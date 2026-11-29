@@ -85,8 +85,8 @@ func TestDocumentFrontmatterAndBody(t *testing.T) {
 		"status": "stable",
 		// Composed by ochakai rather than handed to it, so the moment is
 		// spelled the way SPEC §5 defines one (design doc 0139 §3.2).
-		"stale_after": "2026-12-31T00:00:00Z",
-		"created_by":  "process:claude-code",
+		"stale_after":          "2026-12-31T00:00:00Z",
+		"x-ochakai-created-by": "process:claude-code",
 	} {
 		if fm[key] != want {
 			t.Errorf("frontmatter %s = %v, want %v", key, fm[key], want)
@@ -148,7 +148,7 @@ func TestDocumentRejectedProvenance(t *testing.T) {
 	// entry the removal wrote.
 	for _, want := range []string{
 		"status: draft",
-		"status_note: revenue-seasonality と重複",
+		"x-ochakai-status-note: revenue-seasonality と重複",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("document missing %q:\n%s", want, s)
@@ -213,7 +213,7 @@ func TestDocumentDelegatedActor(t *testing.T) {
 		t.Fatal(err)
 	}
 	generated, _ := fm["generated"].(map[string]any)
-	if generated["by"] != "human:na0" || generated["via"] != "process:insightflow" {
+	if generated["by"] != "human:na0" || generated["x-ochakai-via"] != "process:insightflow" {
 		t.Errorf("generated = %v, want by and via kept apart", fm["generated"])
 	}
 }
@@ -444,7 +444,7 @@ func TestCanonicalOmitsServerOwnedKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, owned := range []string{
-		"generated:", "verified:", "created_by:",
+		"generated:", "verified:", "x-ochakai-created-by:",
 		"rejected_by:", "rejected_at:", "rejected_note:",
 	} {
 		if strings.Contains(string(canon), owned) {
@@ -594,7 +594,7 @@ func TestViewOfHandsBackTheStoredDocument(t *testing.T) {
 	}
 	// Server-owned keys stay in observed, so what comes back can be sent
 	// straight back as a write.
-	for _, owned := range []string{"generated:", "created_by:", "verified:"} {
+	for _, owned := range []string{"generated:", "x-ochakai-created-by:", "verified:"} {
 		if strings.Contains(v.Document, owned) {
 			t.Errorf("the view's document carries the server-owned key %q:\n%s", owned, v.Document)
 		}
@@ -634,15 +634,15 @@ func TestDocumentProducerIsASiblingOfBy(t *testing.T) {
 	}
 	fm := frontmatterOf(t, doc)
 	generated, _ := fm["generated"].(map[string]any)
-	if generated["by"] != "human:na0" || generated["via"] != "process:insightflow" ||
-		generated["producer"] != "insightflow/1.4.0" {
+	if generated["by"] != "human:na0" || generated["x-ochakai-via"] != "process:insightflow" ||
+		generated["x-ochakai-producer"] != "insightflow/1.4.0" {
 		t.Errorf("generated = %v, want by, via and producer kept apart", fm["generated"])
 	}
 	verified, _ := fm["verified"].([]any)
 	if len(verified) != 1 {
 		t.Fatalf("verified = %v, want one entry", fm["verified"])
 	}
-	if v, _ := verified[0].(map[string]any); v["producer"] != "ochakai-cli/0.15.0" {
+	if v, _ := verified[0].(map[string]any); v["x-ochakai-producer"] != "ochakai-cli/0.15.0" {
 		t.Errorf("verified[0] = %v, want the producer carried", verified[0])
 	}
 }
@@ -656,7 +656,7 @@ func TestDocumentOmitsAnUnnamedProducer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(doc), "producer:") {
+	if strings.Contains(string(doc), "x-ochakai-producer:") {
 		t.Errorf("document carries an empty producer key:\n%s", doc)
 	}
 }

@@ -13,10 +13,10 @@ sources:
     title: Working with Claude Code の節
 generated:
     by: process:claude-code
-    via: human:anonymous
-    producer: claude-code/1.0
+    x-ochakai-via: human:anonymous
+    x-ochakai-producer: claude-code/1.0
     at: "2026-08-10T02:37:12Z"
-created_by: process:claude-code via human:anonymous using claude-code/1.0
+x-ochakai-created-by: process:claude-code via human:anonymous using claude-code/1.0
 ---
 
 Claude Code のクラウドセッション(`CLAUDE_CODE_REMOTE=true`)は egress

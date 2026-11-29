@@ -112,6 +112,31 @@ last entry.
   - Migration `0059` drops the column's check and restores the
     producer's value for concepts an earlier import indexed as `draft`
     (`updated_at` and ETags do not move; no re-embedding).
+- **BREAKING: ochakai's own frontmatter keys start with `x-ochakai-`**,
+  as OKF v0.3 §4.1 asks of a producer's keys (decision 0164):
+  `created_by` → `x-ochakai-created-by`, `status_note` →
+  `x-ochakai-status-note`, `received` → `x-ochakai-received`, and inside
+  `generated` and each `verified` entry `via` → `x-ochakai-via` and
+  `producer` → `x-ochakai-producer`. The JSON representations, the
+  `created_by` filter and every CLI flag keep their names.
+  **The old names are no longer read as ochakai's**: a document carrying
+  `status_note` keeps it as a producer key and sets no status note,
+  `received` is not taken for a recorded claim, and `created_by` /
+  `rejected_*` stay in the document where they were written. What an
+  operator or client must do:
+  - Nothing for the instance's own data: migration 0060 renames the keys
+    in every stored document and revision at start-up, and re-derives
+    the ETag and the `fm.` index. The ETag of a concept that held a
+    claim or a status note moves, so an `If-Match` read before the
+    upgrade gets a 412 — read again.
+  - **Re-export after upgrading** a bundle you keep in Git or sync:
+    an export written by an earlier release names the old keys, so
+    importing it no longer comes back `unchanged` (its `created_by`
+    and `received` become producer keys of the concept). The first
+    export after the upgrade is a diff of renamed keys only.
+  - A client or script that writes `status_note:` into a document, or
+    reads `received`, `created_by`, `via` or `producer` out of one,
+    switches to the `x-ochakai-` names.
 
 ## [0.32.0] - 2026-11-29
 

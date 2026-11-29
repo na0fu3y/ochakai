@@ -13,10 +13,10 @@ sources:
     title: DOC の節の実測
 generated:
     by: process:claude-code
-    via: human:anonymous
-    producer: claude-code/1.0
+    x-ochakai-via: human:anonymous
+    x-ochakai-producer: claude-code/1.0
     at: "2026-08-10T02:37:12Z"
-created_by: process:claude-code via human:anonymous using claude-code/1.0
+x-ochakai-created-by: process:claude-code via human:anonymous using claude-code/1.0
 ---
 
 マニュアルの日本語化(G5)で分かった、直感に反する三つ:

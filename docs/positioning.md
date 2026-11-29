@@ -202,7 +202,7 @@ aspect — 本文と、`verified` / `stale_after` / `generated` / `attester` /
 `ochakai export` のバンドルはその入口の形をしている(下の「export は
 第三者の検証器を通る」)。**あちらが写すのは主張である**: `verified` は
 文書の frontmatter から写され、カタログ自身は検証を行わず、行為者の
-identity で記録もしない — ochakai が import で `received` に置くもの
+identity で記録もしない — ochakai が import で `x-ochakai-received` に置くもの
 (0009 §3.2、0046 §2.2)と同じ扱いで、逆向きも同じである。Knowledge
 Catalog から来た `verified` を ochakai は裁定として読まない。OKF への
 書き戻し、レビューキュー、却下、outcome の報告は記事に無い。concept が
@@ -816,7 +816,7 @@ namespace による federation、`manifest.aix.yaml` を足す。この四つの
 は他のバンドルから取り込んだ concept を、向こうの `verified` を洗浄せずに
 再発行する `imported` を提案する。ochakai の答えは
 [0009](design/0009-provenance-portability.md) §3.2 で、持ち込まれた
-`verified` は `received` の下に分かれ、台帳に載るのはこのインスタンス自身の
+`verified` は `x-ochakai-received` の下に分かれ、台帳に載るのはこのインスタンス自身の
 観測だけである。#16 は型付きの関係で、上の aix と同じ穴であり
 ([0136](design/0136-a-concept-is-addressed-not-labelled.md) §2)、その上に
 #22 が `supersedes` と `contested_by` の query 時の意味を登録する提案を
@@ -830,8 +830,8 @@ namespace による federation、`manifest.aix.yaml` を足す。この四つの
 `index.md` と `log.md` は予約名なので取り込まれず(SPEC §3.1)、4 concept
 が 4/4 で入り、10 ファイルで出た。**4 文書とも、provenance 以外は
 frontmatter も本文もバイト一致で戻った。** 動いたのは 0009 §3.2 の
-とおり — 文書が申告した `generated` / `verified` が `received` の下へ分かれ、
-このインスタンス自身の `generated` と `created_by` が付いた。それだけである。
+とおり — 文書が申告した `generated` / `verified` が `x-ochakai-received` の下へ分かれ、
+このインスタンス自身の `generated` と `x-ochakai-created-by` が付いた。それだけである。
 
 **AIX が足した四つは、四つとも原文のまま出てきた。** 恒久的な
 `id: payment-service-v2`、4 本の `links[].rel`(`supersedes`・
@@ -960,13 +960,13 @@ ochakai の過去のコードについては誤っている**。あの規則は�
 
 **二つ目 — 向こうが索引する `verified` 欄は、40 件すべてで空だった。**
 demo の 18 concept はどれもトップレベルの `verified:` を持たない。検証の
-申告は `received` の中にあり
-([0009](design/0009-provenance-portability.md) §3.2)、`received` は
+申告は `x-ochakai-received` の中にあり
+([0009](design/0009-provenance-portability.md) §3.2)、`x-ochakai-received` は
 modeled でないので `extra` の JSON 文字列に落ちる。
 
 **人の裁定を持つベースなら、向きは逆である。** export の `verified` は
 常にこのインスタンスの台帳であり、文書が持ち込んだ申告は
-`received.verified` に分かれている(0009 §3.2)。誰かが verify した
+`x-ochakai-received.verified` に分かれている(0009 §3.2)。誰かが verify した
 ベースを push すれば、その行は向こうの modeled な `verified` 欄に入る。
 **測ったのは裁定が一つも無いベースである** — demo は
 [サンドボックス](design/0087-a-sandbox-says-it-is-one.md)で、
@@ -1038,7 +1038,7 @@ README がそう書いており、[0131](design/0131-a-deployment-says-what-it-c
   した時刻(2026-09-05)になり、文書は持たなかった時刻を得る。`index.md`
   は `okf_version: "0.1"` を名乗る。**それでも ochakai の側は戻りを
   18/18 で読む**: 二重化したリンクは本文のまま入り、`verified` と
-  `generated` と `timestamp` は 0009 §3.2 のとおり `received` に分かれ、
+  `generated` と `timestamp` は 0009 §3.2 のとおり `x-ochakai-received` に分かれ、
   `x-llmwiki` は producer のキーとして残る。壊れたのは本文であって、
   形式ではない。
 

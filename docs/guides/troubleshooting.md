@@ -83,7 +83,7 @@ teams/growth`)。
 - *`--trust human-reviewed` を付けると何も返らない。* trust tier は
   このインスタンスが観測した裁定から決まる。取り込んだばかりのベース
   では誰も裁定していないので、この絞り込みは空になる — バンドルの
-  `verified:` は文書の主張として `received` に残るだけである
+  `verified:` は文書の主張として `x-ochakai-received` に残るだけである
   ([merge は verify ではない](git-review.md#merge-は-verify-ではない))。
   `ochakai verify <id>` か Web UI の「検証」を一手打つ。
 - *検証したはずの concept が unverified に戻っている。* tier に数え

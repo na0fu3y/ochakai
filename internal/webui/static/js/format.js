@@ -101,7 +101,7 @@ export function parseActorText(s) {
   return { kind: 'process', name: s };
 }
 // What an imported document claimed about itself, which the store keeps
-// beside the concept as `received` (design doc 0046 §2.2).
+// beside the concept as `x-ochakai-received` (design doc 0046 §2.2).
 //
 // This is a claim and never a ruling: an import rules on nothing, so the
 // trust tier above is unmoved by anything here (design doc 0009 §3.2).

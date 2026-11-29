@@ -374,8 +374,8 @@ ochakai cannot address, or sent to a deployment that holds no files —
 is skipped; a value read differently than
 it was written is a note and the concept still imports. A document
 that says who generated or confirmed it is one of those: the keys
-are kept as the document's own claim, under `received`, and never
-become this instance's provenance — so a bundle from another
+are kept as the document's own claim, under `x-ochakai-received`, and
+never become this instance's provenance — so a bundle from another
 instance imports with a note per concept, while one exported from
 here imports silently. Both are
 reported and neither fails the command, because a consumer takes the

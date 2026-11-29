@@ -91,7 +91,7 @@ func TestFrontmatterSetsAndUnsetsKeys(t *testing.T) {
 func TestFrontmatterRefusesServerOwnedKeys(t *testing.T) {
 	for _, body := range []string{
 		`{"document":"---\ntype: Metric\n---\n","set":{"verified":[{"by":"human:someone"}]}}`,
-		`{"document":"---\ntype: Metric\n---\n","unset":["created_by"]}`,
+		`{"document":"---\ntype: Metric\n---\n","unset":["x-ochakai-created-by"]}`,
 	} {
 		status, _ := postFrontmatter(t, body)
 		if status != http.StatusBadRequest {

@@ -224,7 +224,7 @@ paths:
             `runtime`, `title`, `usage_window`. A key a producer
             invented is stored and handed back exactly as written (SPEC
             §4.1) but is not part of the query vocabulary — including
-            `status_note`, the one such key ochakai itself writes into a
+            `x-ochakai-status-note`, the one such key ochakai itself reads back from a
             bundle, which OKF does not define. A top-level `id` is a
             producer's key too: a concept's id is its path (SPEC §2), so
             nothing here reads one out of frontmatter. `fm.type`,
@@ -647,14 +647,17 @@ paths:
         decide which — so there is nothing to attribute and nothing to
         route. `index.md` files are generated and are not concepts.
         Frontmatter keys the server owns
-        — `generated`, `verified`, `created_by`, the `rejected_*` keys
-        older bundles carry, and the pre-v0.2 spellings
+        — `generated`, `verified`, `x-ochakai-created-by`, and the
+        pre-v0.2 spellings
         `timestamp` / `verified_by` / `verified_at` — are ignored on
         write; provenance comes from the caller's identity (design docs
         0009, 0075 §3.1).
         There is no exception: a document's own `verified` key changes
-        nothing about the write — it is kept under `received:` as the
+        nothing about the write — it is kept under `x-ochakai-received:` as the
         writer's claim, and this instance's trust ledger never reads it.
+        The unprefixed names releases before 0.33.0 wrote — `created_by`,
+        `status_note`, `received`, `rejected_*` — are a producer's
+        extension keys now, kept where they were written (decision 0164).
 
         `index.md` is one level of the tree — the subdirectories directly
         under the path, each with the count of concepts beneath, plus the
@@ -1368,7 +1371,7 @@ paths:
         about what a value became on the way through YAML.
 
         **The keys this instance owns are refused** — `generated`,
-        `verified`, `created_by`, `rejected_*` and the pre-v0.2
+        `verified`, `x-ochakai-created-by` and the pre-v0.2
         spellings — in `set` and in `unset` alike, with a 400 rather
         than a write nothing would read (design doc 0009). They are
         absent from a stored document, so a read never shows them.
@@ -3216,7 +3219,7 @@ components:
         `POST /api/v1/review/{id}` with `ruling: verified`. SPEC §5.3
         would lead a reader to expect the document's own `verified` key to
         decide this; it does not. A document that arrives carrying one
-        keeps it — under `received:`, as a claim its writer made — and it
+        keeps it — under `x-ochakai-received:`, as a claim its writer made — and it
         is never scored, because a claim of confirmation is not a
         confirmation this instance observed (design doc 0009). Import an
         exported bundle back into a different ochakai and every concept
@@ -3481,7 +3484,7 @@ components:
             body — the bytes as they were written, normalized only for
             line endings, with the keys this instance owns (`generated`,
             `verified`) taken out and, when the document asserted any of
-            them itself, kept under `received`. It is what content_hash is taken over
+            them itself, kept under `x-ochakai-received`. It is what content_hash is taken over
             (design doc 0075 §§3.1-3.2), so it can be
             edited and PUT back with nothing to strip, and the
             provenance those keys would have carried is in `observed`

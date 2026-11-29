@@ -53,7 +53,7 @@ ochakai import ./knowledge
 ## 往復で何が起きないか
 
 **同じインスタンスへの往復は、変えていない concept を一つも動かさない。**
-export された文書に付いている `generated` / `verified` / `created_by` は
+export された文書に付いている `generated` / `verified` / `x-ochakai-created-by` は
 このインスタンス自身の観測であって主張ではないので、書き込み経路がそれを
 見分けて取り除く(0075 §3.1)。結果として、変えていない concept は
 `unchanged` として報告され、リビジョンも `updated_at` も動かない。
@@ -62,10 +62,10 @@ export された文書に付いている `generated` / `verified` / `created_by`
 
 **台帳は diff に出る。ただしレビューの対象ではない。** export はこの
 インスタンスの観測を書き戻すので、`generated` / `verified` /
-`created_by` は .md の中にある — 誰かが `verify` を打てば、
+`x-ochakai-created-by` は .md の中にある — 誰かが `verify` を打てば、
 次の export で `verified:` に一行増え、その行は検証した人の identity を
 持つ。**PR でそれを書き換えても意味は無い**: 取り込みは読み戻さず、
-`received:` の下へ主張として落とすだけである(0075 §3.1)。リビジョン
+`x-ochakai-received:` の下へ主張として落とすだけである(0075 §3.1)。リビジョン
 履歴も同じ扱いで、各段の `log.md` として出て行くが読み戻されない —
 却下の理由がそこに載るのはこのためである(設計ドキュメント
 [0135](../design/0135-a-rejection-is-a-deletion.md) §2)。バンドルが
@@ -79,7 +79,7 @@ Git のレビューを通ったことと、このインスタンスが検証を�
 は動かない。
 
 frontmatter に `verified:` を書き足しても同じである。他所から来た文書の
-trust family は `received:` の下に**主張として**保存され、台帳にも
+trust family は `x-ochakai-received:` の下に**主張として**保存され、台帳にも
 trust tier にも入らない(0075 §3.1) — 文書には観測者がいないからで
 ある。取り込みはそれを黙って落とさず、note として報告する。
 

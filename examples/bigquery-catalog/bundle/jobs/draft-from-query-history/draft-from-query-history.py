@@ -179,7 +179,7 @@ def document(cand: Candidate, fp: str, args) -> tuple[str, str]:
         window = f'usage_window: {{ from: "{cand.first}", to: "{cand.last}" }}\n'
     tags = sorted({slug(t.split(".")[-1]) for t in cand.tables} | {"from-query-history"})
     # No `generated:` key. A document that declares its own provenance
-    # imports as a *claim* — kept under `received`, answering to no trust
+    # imports as a *claim* — kept under `x-ochakai-received`, answering to no trust
     # tier, and noted once per concept (design doc 0075 §3.1). The
     # instance's own record of who wrote these is truer and quieter: it
     # observed the import. What made them is in the tag, the id prefix

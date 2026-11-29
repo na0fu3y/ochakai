@@ -275,7 +275,7 @@ sources:
     author: human:jsmith@example.co.jp
     last_modified: "2026-06-15T00:00:00Z"
 usage_window: { from: "2026-06-01T00:00:00Z", to: "2026-06-30T00:00:00Z" }
-generated: { by: process:analyst@example.iam.gserviceaccount.com, producer: insightflow/1.4.0, at: 2026-07-26T04:12:00Z }
+generated: { by: process:analyst@example.iam.gserviceaccount.com, x-ochakai-producer: insightflow/1.4.0, at: 2026-07-26T04:12:00Z }
 verified:
   - { by: human:tanaka@example.co.jp, at: 2026-07-26T09:30:00Z }
 status: stable                 # draft | stable | deprecated

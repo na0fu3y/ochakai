@@ -284,7 +284,7 @@ export async function viewDetail(id, heading = '') {
   // (design doc 0009 §3.2), so a document asserting a human confirmed it
   // arrives, correctly, as unverified.
   frontmatter().then(({ values = {} } = {}) => {
-    const line = receivedLine(values.received);
+    const line = receivedLine(values['x-ochakai-received']);
     const el = $('#received-line');
     if (!line || !el) return;
     el.textContent = '取り込み時の申告: ' + line;

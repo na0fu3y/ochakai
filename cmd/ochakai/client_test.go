@@ -600,7 +600,7 @@ func TestImportReportsAKeptClaim(t *testing.T) {
 		mux.HandleFunc("PUT /api/v1/bundle/{path...}", func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
 			if !keep {
-				body = []byte(strings.Split(string(body), "received:")[0] + "---\n\nbody\n")
+				body = []byte(strings.Split(string(body), "x-ochakai-received:")[0] + "---\n\nbody\n")
 			}
 			_ = json.NewEncoder(w).Encode(domain.View{Document: string(body)})
 		})
@@ -743,12 +743,12 @@ func TestImportDryRunAsksTheServerAndWritesNothing(t *testing.T) {
 		}
 		k := d.Knowledge
 		k.ID = strings.TrimSuffix(r.PathValue("path"), ".md")
-		// The import moved the trust family under `received` before
+		// The import moved the trust family under `x-ochakai-received` before
 		// sending, so the server sees no keys of its own to report on and
 		// raises no note itself: what it answers is the document it would
 		// have stored, and a claim still on it is the note (design doc
 		// 0046 §2.2). Both modes answer the same way.
-		if !strings.Contains(string(body), "received:") {
+		if !strings.Contains(string(body), "x-ochakai-received:") {
 			t.Errorf("the import sent a trust family the server owns:\n%s", body)
 		}
 		if r.URL.Query().Get("dry_run") == "true" {

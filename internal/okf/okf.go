@@ -66,14 +66,14 @@ type frontmatter struct {
 	// no status, which used to reach the store, and a third party's OKF
 	// reader, as `status: ""`.
 	Status      text        `yaml:"status,omitempty"`
-	StatusNote  text        `yaml:"status_note,omitempty"`
+	StatusNote  text        `yaml:"x-ochakai-status-note,omitempty"` // StatusNoteKey
 	StaleAfter  text        `yaml:"stale_after,omitempty"`
 	Runtime     text        `yaml:"runtime,omitempty"`
 	Parameters  []parameter `yaml:"parameters,omitempty"`
 	Computation text        `yaml:"computation,omitempty"`
 	Executor    *executor   `yaml:"executor,omitempty"`
 	Attester    *attester   `yaml:"attester,omitempty"`
-	CreatedBy   text        `yaml:"created_by,omitempty"` // ochakai extension: OKF records only who produced the current content
+	CreatedBy   text        `yaml:"x-ochakai-created-by,omitempty"` // CreatedByKey: OKF records only who produced the current content
 }
 
 // The YAML spelling of the v0.2 families lives here rather than on the
@@ -128,7 +128,9 @@ type attester struct {
 }
 
 // event is one entry of the trust family: who, when, and — as producer
-// extensions — on whose behalf and with what software. OKF's actor
+// extensions — on whose behalf and with what software, under the
+// x-ochakai- prefix SPEC §4.1 asks of a producer's keys inside OKF
+// mappings as much as at the top level. OKF's actor
 // convention (SPEC §7) has room for exactly one of those three at a time,
 // and folding "A via B" into by would leave a string that is not an
 // actor; sibling keys keep by parseable and the human: prefix intact, so
@@ -141,8 +143,8 @@ type attester struct {
 // (design doc 0052 §3.1).
 type event struct {
 	By       text `yaml:"by,omitempty"` // required by SPEC §5.2; omitted only for an entry that carries no actor at all
-	Via      text `yaml:"via,omitempty"`
-	Producer text `yaml:"producer,omitempty"`
+	Via      text `yaml:"x-ochakai-via,omitempty"`
+	Producer text `yaml:"x-ochakai-producer,omitempty"`
 	At       text `yaml:"at,omitempty"`
 }
 
@@ -254,12 +256,17 @@ func textify(v any) any {
 // path also refuses to accept inside attrs) plus the server-owned
 // provenance keys and the v0.1 trust spellings — the latter because an
 // entry that imported one into attrs before 0.13.0 must not re-emit it
-// beside the v0.2 key that replaced it.
+// beside the v0.2 key that replaced it. The server-owned part is
+// serverOwnedKeys itself, so the two lists cannot disagree.
+//
+// The unprefixed names ochakai used to write — created_by,
+// status_note, received, rejected_* — are not here: they are a
+// producer's extension keys now, and one an attr holds goes back out
+// where its writer put it (decision 0164).
 var reservedKeys = func() map[string]bool {
-	m := map[string]bool{
-		"generated": true, "verified": true,
-		"created_by": true, "rejected_by": true, "rejected_at": true, "rejected_note": true,
-		"timestamp": true, "verified_by": true, "verified_at": true,
+	m := map[string]bool{}
+	for k := range serverOwnedKeys {
+		m[k] = true
 	}
 	for _, k := range domain.EnvelopeKeys {
 		m[k] = true
@@ -423,7 +430,7 @@ func (d *dir) writeIndexes(files map[string][]byte, prefix string, in indexInput
 // Like the rest of the trust family, none of this is read back on import:
 // a bundle carries knowledge, and provenance is the receiving instance's
 // own observation (design doc 0009).
-// actorText renders an actor as the created_by value, and an actor that
+// actorText renders an actor as the CreatedByKey value, and an actor that
 // is no actor as nothing at all: Actor.String would write a bare ":",
 // which is a value no reader can parse back into one and which OKF's
 // convention (SPEC §7) does not have a form for. It is the guard
@@ -471,7 +478,7 @@ func sourcesOut(in []domain.Source) []source {
 
 // Document is the export form of one entry: the document as stored, plus
 // the keys this instance owns and only ever writes — generated and
-// verified (SPEC §5.2), and ochakai's created_by / rejected_* extensions.
+// verified (SPEC §5.2), and ochakai's CreatedByKey extension.
 // This is what an export writes, what a read with Accept: text/markdown
 // returns, and what a revision records.
 //

@@ -23,7 +23,7 @@ test('every key OKF asks a writer for has a field, and no key it does not', () =
   // What this instance observes is not a field: provenance comes from
   // the caller's identity, and the write path ignores these (design doc
   // 0009). Offering them would be offering a box nothing reads.
-  for (const k of ['generated', 'verified', 'created_by', 'rejected_by', 'okf_version']) {
+  for (const k of ['generated', 'verified', 'x-ochakai-created-by', 'x-ochakai-received', 'okf_version']) {
     assert.ok(!keys.includes(k), `${k} is editable, and it is not the writer's`);
   }
 });

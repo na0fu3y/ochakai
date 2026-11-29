@@ -178,6 +178,7 @@ title: Average Pageviews
 resource: https://developers.google.com/analytics/bigquery/basic-queries
 owner: analytics-team
 timestamp: '2026-05-28T22:51:43+00:00'
+x-ochakai-created-by: 'human:mallory'
 created_by: 'agent:someone'
 ---
 
@@ -192,10 +193,15 @@ Body.
 	if k.Attrs["owner"] != "analytics-team" {
 		t.Errorf("unknown keys not kept: %v", k.Attrs)
 	}
-	for _, serverOwned := range []string{"timestamp", "created_by"} {
+	for _, serverOwned := range []string{"timestamp", CreatedByKey} {
 		if _, ok := k.Attrs[serverOwned]; ok {
 			t.Errorf("server-owned key %s leaked into attrs: %v", serverOwned, k.Attrs)
 		}
+	}
+	// The unprefixed name ochakai used to write is nobody's but this
+	// document's now (decision 0164): an extension key, kept as written.
+	if k.Attrs["created_by"] != "agent:someone" {
+		t.Errorf("created_by is a producer's key now, and was not kept: %v", k.Attrs)
 	}
 	if k.CreatedBy.Name != "" {
 		t.Errorf("created_by must come from authentication, not the payload: %v", k.CreatedBy)
@@ -208,6 +214,7 @@ Body.
 	for _, want := range []string{
 		"resource: https://developers.google.com/analytics/bigquery/basic-queries",
 		"owner: analytics-team",
+		"created_by: 'agent:someone'",
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("re-export missing %q:\n%s", want, doc)
@@ -219,15 +226,45 @@ Body.
 }
 
 func TestParseStatusNoteRoundTrip(t *testing.T) {
-	k, _, err := Parse([]byte("---\ntype: insight\ntitle: 重複\nstatus: deprecated\nstatus_note: 既存と重複\n---\n"))
+	k, _, err := Parse([]byte("---\ntype: insight\ntitle: 重複\nstatus: deprecated\nx-ochakai-status-note: 既存と重複\n---\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if k.StatusNote != "既存と重複" {
-		t.Errorf("status_note = %q", k.StatusNote)
+		t.Errorf("status note = %q", k.StatusNote)
 	}
-	if _, ok := k.Attrs["status_note"]; ok {
-		t.Errorf("status_note is an envelope key, not an attr: %v", k.Attrs)
+	if _, ok := k.Attrs[StatusNoteKey]; ok {
+		t.Errorf("%s is an envelope key, not an attr: %v", StatusNoteKey, k.Attrs)
+	}
+	doc, err := Document(&k.Knowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "\nx-ochakai-status-note: 既存と重複\n") {
+		t.Errorf("the note did not go back out under %s:\n%s", StatusNoteKey, doc)
+	}
+}
+
+// The unprefixed status_note ochakai used to write is not read as the
+// note any more (decision 0164): it is the document's own extension key,
+// kept where it was written and handed back unchanged.
+func TestParseUnprefixedStatusNoteIsAProducerKey(t *testing.T) {
+	k, notes, err := Parse([]byte("---\ntype: insight\nstatus: deprecated\nstatus_note: 既存と重複\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.StatusNote != "" || len(notes) != 0 {
+		t.Errorf("status_note was read as ochakai's note: %q, notes %v", k.StatusNote, notes)
+	}
+	if k.Attrs["status_note"] != "既存と重複" {
+		t.Errorf("status_note was not kept as an extension key: %v", k.Attrs)
+	}
+	doc, err := Document(&k.Knowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "\nstatus_note: 既存と重複\n") || strings.Contains(string(doc), StatusNoteKey) {
+		t.Errorf("status_note did not go back out as written:\n%s", doc)
 	}
 }
 
@@ -363,7 +400,6 @@ type: Insight
 title: 売上の季節性
 status: verified
 timestamp: '2026-05-28T22:51:43+00:00'
-created_by: 'process:claude-code'
 verified_by: 'human:na0'
 verified_at: '2026-06-01T00:00:00Z'
 ---
@@ -381,7 +417,7 @@ Body.
 		t.Errorf("status = %q verified = %v", k.Status, k.Verified)
 	}
 	claim, _ := k.Attrs[ClaimKey].(map[string]any)
-	if len(k.Attrs) != 1 || len(claim) != 4 {
+	if len(k.Attrs) != 1 || len(claim) != 3 {
 		t.Errorf("v0.1 trust keys must be a claim and nothing else: %v", k.Attrs)
 	}
 	doc, err := Document(&k.Knowledge)
@@ -765,7 +801,7 @@ func TestStableWithoutVerificationRoundTrips(t *testing.T) {
 // SPEC §11 lists exactly three conformance conditions, and says a
 // consumer "MUST NOT reject a bundle because of" unknown keys, unknown
 // types, missing optional fields, broken links or a missing index.md.
-// SPEC §4.1 gives title, description, resource, status, status_note,
+// SPEC §4.1 gives title, description, resource, status,
 // stale_after, runtime and computation no YAML type at all, so an
 // unquoted 2026 is a title a producer wrote, not a broken document.
 //
@@ -782,7 +818,7 @@ func TestParseTakesNonStringScalars(t *testing.T) {
 			func(d *Doc) string { return d.Title }},
 		{"a float is a description", "---\ntype: Metric\ndescription: 3.14\n---\n", `description is not a string`,
 			func(d *Doc) string { return d.Description }},
-		{"a bool is a status_note", "---\ntype: Metric\nstatus_note: true\n---\n", `status_note is not a string`,
+		{"a bool is a status note", "---\ntype: Metric\nx-ochakai-status-note: true\n---\n", `x-ochakai-status-note is not a string`,
 			func(d *Doc) string { return d.StatusNote }},
 		{"a number is a runtime", "---\ntype: Metric\nruntime: 3\n---\n", `runtime is not a string`,
 			func(d *Doc) string { return d.Runtime }},
@@ -884,7 +920,7 @@ func TestZeroActorWritesNoCreatedBy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), "created_by:") {
+	if strings.Contains(string(out), "x-ochakai-created-by:") {
 		t.Errorf("an actorless entry must write no created_by:\n%s", out)
 	}
 }

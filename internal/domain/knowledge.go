@@ -1097,13 +1097,13 @@ type Knowledge struct {
 // spelling a bundle uses. Attrs carries producer extension keys (SPEC
 // §4.1) and nothing else, so a payload naming one of these inside attrs is
 // rejected rather than stored where nothing will read it (design doc 0036
-// §3.5). Server-owned provenance (generated, verified, created_by,
-// rejected_*) is not here: those keys are ignored on the way in, and the
-// bundle writer keeps its own longer list.
+// §3.5). Server-owned provenance (generated, verified,
+// x-ochakai-created-by) is not here: those keys are ignored on the way
+// in, and the bundle writer keeps its own longer list.
 var EnvelopeKeys = []string{
 	"type", "title", "description", "resource", "tags",
 	"sources", "usage_window",
-	"status", "status_note", "stale_after",
+	"status", StatusNoteKey, "stale_after",
 	"runtime", "parameters", "computation", "executor", "attester",
 }
 
@@ -1113,8 +1113,15 @@ var EnvelopeKeys = []string{
 // frontmatter filter may ask for them.
 var OKFAttrKeys = []string{SupersededByKey}
 
+// StatusNoteKey is the frontmatter key a concept's status note is written
+// under. It is ochakai's own, so it carries the x-<producer>- prefix SPEC
+// §4.1 asks of a producer's keys; the JSON field stays status_note. A
+// document's unprefixed `status_note` is its producer's extension key,
+// kept where it was written and not read as the note (decision 0164).
+const StatusNoteKey = "x-ochakai-status-note"
+
 // OchakaiEnvelopeKeys names the envelope key that is ochakai's own rather
-// than OKF's: the SPEC defines no `status_note`. It is read into a column
+// than OKF's: the SPEC defines no status note. It is read into a column
 // and written back into bundles, so it stays an envelope key — but the
 // frontmatter filter's vocabulary is OKF's (design doc 0136 §5.2), and
 // when ochakai is the producer its own extension keys are refused the same
@@ -1127,7 +1134,7 @@ var OKFAttrKeys = []string{SupersededByKey}
 // design doc 0075) — `sources[].id` is a different key — so `id` is a
 // producer's extension key here like any other, kept in attrs and handed
 // back exactly as written.
-var OchakaiEnvelopeKeys = []string{"status_note"}
+var OchakaiEnvelopeKeys = []string{StatusNoteKey}
 
 // FilterOwnedKeys names, for each OKF key ochakai reads through a column
 // of its own, the filter that owns the question — the one a frontmatter

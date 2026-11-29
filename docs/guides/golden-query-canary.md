@@ -87,7 +87,7 @@ ochakai は関与しない。
   身元で記録され、その検証は machine-confirmed で止まる
   ([FAQ](../faq.md#エージェントは検証できるか))。
 - **失敗または警告の場合**: 影響を受けた concept に対して draft の
-  `Insight`(`kind: caveat`)を作るか、理由を書いた `status_note` 付き
+  `Insight`(`kind: caveat`)を作るか、理由を書いた `x-ochakai-status-note` 付き
   で `status: deprecated` を提案する。人が provenance を見て判断
   する。concept が誤りだと確定したら `ochakai delete <id> --note
   "…"` になる — 却下は理由を添えた削除であり、理由は履歴に残るが

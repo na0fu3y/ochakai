@@ -74,7 +74,7 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 - **必須キーは `type` だけ。** `title` は任意で、無ければ id の末尾
   セグメントが名前になる。export は title が空のときだけ省く。
 - **型の書かれていないキー**(`title`・`description`・`resource`・`status`・
-  `status_note`・`stale_after`・`runtime`・`computation`)が文字列以外の
+  `x-ochakai-status-note`・`stale_after`・`runtime`・`computation`)が文字列以外の
   スカラーなら、書かれたテキストとして読み、note を出す。スカラーの位置に
   マッピングやリストが来たら落とし、note を出す。**concept として書くときの
   ハードエラーは、SPEC §11.1 が非適合とするパースできない frontmatter と、
@@ -85,7 +85,18 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   (決定 [0162](../decisions/0162-a-md-without-type-is-a-file.md))。
 - Attested Computation の `executor` は `resource` があれば有効である。
   `receipt` は要求しない。
-- `status_note` は ochakai が書き、読み戻す唯一の独自キーである。
+- **ochakai が文書に書く独自キーは、すべて `x-ochakai-` で始まる**(SPEC
+  §4.1 の `x-<producer>-<name>`。OKF は `x-` で始まるキーを将来も定義しない)。
+  トップレベルの `x-ochakai-status-note`(状態の理由)・
+  `x-ochakai-created-by`(作成者の観測)・`x-ochakai-received`(文書の主張)
+  と、`generated` と `verified` の各要素の中の `x-ochakai-via`(誰の代わりか)・
+  `x-ochakai-producer`(どのソフトウェアか)である。読み戻すのは
+  `x-ochakai-status-note` と `x-ochakai-received` だけである。
+- **接頭辞の無い旧名は ochakai のキーとして読まない**(決定
+  [0164](../decisions/0164-ochakai-prefixes-its-own-keys.md))。
+  文書に `status_note`・`created_by`・`received`・`rejected_*` があれば、
+  それは producer の拡張キーで、書かれた位置に保たれ、書かれたとおり返る —
+  状態の理由にも主張にもならない。
 - **リンクは文書から導出する**(SPEC §6.4 のバンドルグラフ)。辺は二種類
   ある。一つは本文の markdown リンクで、インラインのリンク
   (`<a b.md>` の山括弧と `"title"` を含む)と参照形式の `[text][ref]`・
@@ -147,15 +158,18 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 
 ### 主張と観測
 
-サーバーが所有するキー(`generated`・`verified`・`created_by`)は、この
+サーバーが所有するキー(`generated`・`verified`・`x-ochakai-created-by`、
+および OKF v0.1 の `timestamp`・`verified_by`・`verified_at`)は、この
 インスタンスの**観測**である。文書が自分について書いた値は同じ名前の位置に
 置いておけない(export で観測を書き戻すのに、YAML は重複キーを許さない)。
 
 - 書き込みはそれらの行を**外科的に取り除き**、他のキー・コメント・順序は
   動かさない。
 - **取り除くことは捨てることではない。** 文書が書いた trust family は
-  `received:` の下に**主張**として残し、取り込みの note に出す。主張は台帳にも
-  trust tier にも `trust=` にも入らない。
+  `x-ochakai-received:` の下に**主張**として残し、取り込みの note に出す。
+  主張は台帳にも trust tier にも `trust=` にも入らない。文書がすでに
+  `x-ochakai-received` を持っていれば、それを主張として保ち、横の trust family
+  は観測として取り除く。接頭辞の無い `received` はこの扱いを受けない。
 - export(と文書の表現)が書く `verified` は、**いまの内容に対して立って
   いる検証だけ**である。OKF の読み手が SPEC §5.3 で出す段が、ochakai の段と
   一致するように。台帳の全体は `log.md` と `?history` が持つ(決定
@@ -163,7 +177,14 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 - **自分の export 形は主張ではない。** 添えられた trust family がこの
   インスタンスの観測と一致すれば戻ってきた自分の観測として取り除く。だから
   get → 編集 → PUT と export → レビュー → import は前と同じバイト列を保存
-  する(`unchanged`)。
+  する(`unchanged`)。0.33.0 より前の版が書いた export 形は旧名を持つので、
+  この扱いを受けない — 取り込み直す前に、新しい版で export し直す。
+- 0.33.0 への更新では、migration 0060 が**このインスタンス自身の**保存形と
+  リビジョンの旧名(`received`・`status_note`、リビジョンでは `created_by` と
+  `generated`/`verified` の中の `via`・`producer` も)を新しい名前に書き換え、
+  ETag と `fm.` の索引を導き直す。保存された `status_note` は書き手を区別
+  できないが、それまで状態の理由として読み戻していたので ochakai のものとして
+  扱う。主張(`x-ochakai-received`)の中身は文書が書いたとおりで、書き換えない。
 
 ### 瞬間の綴り
 

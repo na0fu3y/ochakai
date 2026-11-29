@@ -1414,7 +1414,7 @@ func TestRESTIntegrationDocumentWrites(t *testing.T) {
 	}
 	served, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(served), "generated:") || !strings.Contains(string(served), "created_by:") {
+	if !strings.Contains(string(served), "generated:") || !strings.Contains(string(served), "x-ochakai-created-by:") {
 		t.Fatalf("the served document carries no server-owned provenance:\n%s", served)
 	}
 	edited := strings.Replace(string(served), "title: 売上", "title: 売上(改)", 1)
@@ -1433,7 +1433,7 @@ func TestRESTIntegrationDocumentWrites(t *testing.T) {
 	// The view's document is the stored one: the server-owned keys the
 	// text/markdown read carries are not in it, so it needs no stripping
 	// before the next edit (design docs 0043 §3.5, 0046 §2.2).
-	if strings.Contains(back.Document, "generated:") || strings.Contains(back.Document, "created_by:") {
+	if strings.Contains(back.Document, "generated:") || strings.Contains(back.Document, "x-ochakai-created-by:") {
 		t.Errorf("the view's document carries server-owned keys:\n%s", back.Document)
 	}
 
@@ -1513,7 +1513,7 @@ func TestRESTIntegrationDocumentSurvivesTheRoundTrip(t *testing.T) {
 	}
 	served, _ := io.ReadAll(mdResp.Body)
 	mdResp.Body.Close()
-	for _, want := range []string{"# 定義は財務の合意による", "type: metric", "generated:", "created_by:"} {
+	for _, want := range []string{"# 定義は財務の合意による", "type: metric", "generated:", "x-ochakai-created-by:"} {
 		if !strings.Contains(string(served), want) {
 			t.Errorf("the served document is missing %q:\n%s", want, served)
 		}
@@ -1544,7 +1544,7 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	const written = "---\ntype: Metric\ntitle: 売上\n" +
 		"generated:\n  by: human:sato@example.co.jp\n  at: 2026-07-01T00:00:00Z\n" +
 		"verified:\n  - by: human:ceo@example.co.jp\n    at: 2026-07-02T00:00:00Z\n" +
-		"created_by: human:sato@example.co.jp\n---\n\n受注合計。\n"
+		"x-ochakai-created-by: human:sato@example.co.jp\n---\n\n受注合計。\n"
 
 	resp := putDoc(t, srv.URL, id, []byte(written), true)
 	var created domain.View
@@ -1563,11 +1563,11 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	}
 	// The claim is in the stored bytes, where a later release can still
 	// find it, and out of the keys this instance owns.
-	if !strings.Contains(created.Document, "received:") ||
+	if !strings.Contains(created.Document, "x-ochakai-received:") ||
 		!strings.Contains(created.Document, "human:ceo@example.co.jp") {
 		t.Errorf("the claim was not kept:\n%s", created.Document)
 	}
-	if strings.Contains(created.Document, "\ncreated_by:") ||
+	if strings.Contains(created.Document, "\nx-ochakai-created-by:") ||
 		strings.Contains(created.Document, "\nverified:") {
 		t.Errorf("a claim was left where this instance's own keys go:\n%s", created.Document)
 	}
@@ -1602,7 +1602,7 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	}
 	served, _ := io.ReadAll(mdResp.Body)
 	mdResp.Body.Close()
-	for _, want := range []string{"received:", "generated:", "created_by:"} {
+	for _, want := range []string{"x-ochakai-received:", "generated:", "x-ochakai-created-by:"} {
 		if !strings.Contains(string(served), want) {
 			t.Errorf("the export form is missing %q:\n%s", want, served)
 		}
@@ -3123,7 +3123,7 @@ func TestRESTIntegrationDryRunAnswersWithoutWriting(t *testing.T) {
 	const written = "---\ntype: Metric\ntitle: 売上\n" +
 		"generated:\n  by: human:sato@example.co.jp\n  at: 2026-07-01T00:00:00Z\n" +
 		"verified:\n  - by: human:ceo@example.co.jp\n    at: 2026-07-02T00:00:00Z\n" +
-		"created_by: human:sato@example.co.jp\n---\n\n受注合計。\n"
+		"x-ochakai-created-by: human:sato@example.co.jp\n---\n\n受注合計。\n"
 
 	// The plan for a free id is "created", the note is already there, and
 	// the concept is not.
@@ -3146,7 +3146,7 @@ func TestRESTIntegrationDryRunAnswersWithoutWriting(t *testing.T) {
 		!strings.Contains(notes[0], "received") {
 		t.Errorf("Ochakai-Note = %q, want the claim note the write would report", notes)
 	}
-	if !strings.Contains(planned.Document, "received:") {
+	if !strings.Contains(planned.Document, "x-ochakai-received:") {
 		t.Errorf("the planned document does not carry the claim:\n%s", planned.Document)
 	}
 	getResp, err := http.Get(srv.URL + "/api/v1/bundle/" + id + ".md")

@@ -14,7 +14,7 @@ import (
 // Parse is the inverse of Document: it reads an OKF concept document
 // (YAML frontmatter + markdown body) into a knowledge entry, so
 // `ochakai get` output round-trips through `ochakai put`. Server-owned
-// keys (generated, verified, created_by, rejected_*, and their v0.1
+// keys (generated, verified, x-ochakai-created-by, and the v0.1
 // spellings) never reach a ledger — provenance comes from authentication,
 // never from the payload (design doc 0009) — but they are not thrown away
 // either: what the document said about itself is kept as a claim under
@@ -120,7 +120,7 @@ func yamlScalar(v any) any {
 // misspelled, so there is nothing to read it as.
 //
 // It exists because SPEC §4.1 gives title, description, resource, status,
-// status_note, stale_after, runtime and computation no YAML type, and
+// stale_after, runtime and computation no YAML type, and
 // §11 lets a consumer refuse a document only for unparseable frontmatter
 // or a missing type. `title: 2026` and `status: 3` are documents ochakai
 // must take (design doc 0079); this is what it takes them as.
@@ -189,7 +189,7 @@ func Frontmatter(doc []byte) map[string]any {
 // v0.2 defines (domain.EnvelopeKeys: the base fields, sources and
 // usage_window, the lifecycle pair, and the Attested Computation contract)
 // \u2014 map to Knowledge fields. Server-owned keys (generated, verified,
-// created_by, rejected_*, and the v0.1 spellings timestamp / verified_by /
+// x-ochakai-created-by, and the v0.1 spellings timestamp / verified_by /
 // verified_at) map to no field \u2014 provenance comes from authentication
 // (design doc 0009) \u2014 and move under ClaimKey, where they are the
 // document's claim rather than this instance's observation
@@ -275,7 +275,7 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	}{
 		{"type", &fm.typ}, {"resource", &fm.resource},
 		{"title", &fm.title}, {"description", &fm.description},
-		{"status", &fm.status}, {"status_note", &fm.statusNote},
+		{"status", &fm.status}, {StatusNoteKey, &fm.statusNote},
 		{"stale_after", &fm.staleAfter},
 		{"runtime", &fm.runtime}, {"computation", &fm.computation},
 	} {
@@ -334,16 +334,20 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	}
 	for key, v := range raw {
 		switch key {
-		case "type", "resource", "title", "description", "tags", "status", "status_note", "stale_after",
+		case "type", "resource", "title", "description", "tags", "status", StatusNoteKey, "stale_after",
 			"sources", "usage_window", "runtime", "parameters", "computation", "executor", "attester":
 			// envelope, extracted above and below
-		case "generated", "verified", "created_by", "rejected_by", "rejected_at", "rejected_note",
-			"timestamp", "verified_by", "verified_at":
-			// server-owned, never from the payload — the last three are the
-			// v0.1 spellings, still read (and still ignored) so bundles
-			// written before v0.2 import unchanged (SPEC §13.1)
 		default:
-			setAttr(key, v)
+			// Server-owned keys (serverOwnedKeys) never come from the
+			// payload — the v0.1 spellings among them are still read, and
+			// still ignored, so bundles written before v0.2 import
+			// unchanged (SPEC Appendix B). The unprefixed names ochakai
+			// used to write (created_by, status_note, received,
+			// rejected_*) are not among them: they are this document's
+			// own extension keys (decision 0164).
+			if !serverOwnedKeys[key] {
+				setAttr(key, v)
+			}
 		}
 	}
 	// The frontmatter type is the type, verbatim (design doc 0023).

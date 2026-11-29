@@ -1211,7 +1211,7 @@ func TestBackfillComposesStoredDocuments(t *testing.T) {
 	}
 	// The stored form carries no key this instance owns — that is what
 	// makes the hash a content hash (design doc 0043 §3.4).
-	for _, owned := range []string{"generated:", "created_by:"} {
+	for _, owned := range []string{"generated:", "x-ochakai-created-by:"} {
 		if strings.Contains(doc, owned) {
 			t.Errorf("composed document carries the server-owned key %q:\n%s", owned, doc)
 		}
@@ -1229,7 +1229,7 @@ func TestBackfillComposesStoredDocuments(t *testing.T) {
 	}
 	// A revision keeps the keys this instance owns: it records what the
 	// entry was, and who had confirmed it then is part of that.
-	if !strings.Contains(revs[0].Document, "created_by:") {
+	if !strings.Contains(revs[0].Document, "x-ochakai-created-by:") {
 		t.Errorf("revision document dropped the provenance it is there to record:\n%s", revs[0].Document)
 	}
 
