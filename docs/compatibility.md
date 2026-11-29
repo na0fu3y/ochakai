@@ -131,6 +131,23 @@ moves:
   answers `tags: ["sales, orders"]` where it used to answer two. Neither
   moves a line of the fingerprint, and ochakai never writes either
   shape itself: its own index.md parses and its own `tags` is a list.
+  The sixth and seventh are the same OKF v0.3 reading, in the opposite
+  direction: requests that used to answer 400 now succeed
+  ([decision 0162](decisions/0162-a-md-without-type-is-a-file.md)). A
+  PUT of a `.md` with no frontmatter or no `type` stores a markdown file
+  at that address and answers 201 or 200 with a `File`, where it was the
+  400 0100 introduced — SPEC §3.2 now says such a file is not a concept
+  and does not affect conformance, so the export carrying it conforms,
+  and a `GET`, `DELETE` or `?history` of that address answers for the
+  file. The one such request whose failure changes shape is a typeless
+  body at an address a concept holds: it is a 409 `already_exists`
+  rather than a 400, and so is a concept written where such a file
+  sits — neither kind replaces the other. A frontmatter that does not
+  parse stays a 400. And an Attested Computation without `runtime` is
+  written with an `Ochakai-Note` instead of refused, because SPEC §10.2
+  asks a consumer not to show it as attested, not to reject it. No line
+  of the fingerprint moves for either: the `requestBody`, the `View` /
+  `File` answers and the 409 were already declared.
 - **The rest of `/api/v1` is unstable** — the ruling
   (`POST /api/v1/review/{id}`), the usage totals and outcome reports
   (`/api/v1/usage/{id}`), `stats`, `move` and `reembed`

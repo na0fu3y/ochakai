@@ -387,12 +387,15 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	notes = append(notes, n...)
 	att, n := attesterFrom(raw["attester"])
 	notes = append(notes, n...)
-	// SPEC §10.2 requires runtime on an Attested Computation, but the
-	// conformance rule tells consumers to take the document anyway. The
-	// write path is where a missing runtime is an error (design doc 0036
-	// §3.4); here it is worth saying and nothing more.
+	// SPEC §10.2 requires runtime on an Attested Computation, and what it
+	// asks of a consumer when one is missing is that nothing about the
+	// concept be shown as attested — not that the document be refused,
+	// which §11 rules out for a shape issue (decision 0162). ochakai shows
+	// nothing as attested in the first place, so the concept is kept and
+	// the gap is said, the way every other shape issue is.
 	if domain.EqualType(typ, domain.TypeComputations) && fm.runtime == "" {
-		notes = append(notes, "an Attested Computation without a runtime cannot be executed by a consumer (SPEC §10.2)")
+		notes = append(notes, "an Attested Computation without a runtime is not attestable: "+
+			"no consumer can tell how to run it or what its parameters mean (SPEC §10.2); kept as written")
 	}
 
 	// What was received, with the keys this instance owns moved under
@@ -714,9 +717,47 @@ func extraKeys(m map[string]any, known map[string]bool) domain.Extra {
 	return extra
 }
 
-// CarriesType reports whether a document's frontmatter names a type,
-// which is what makes it a concept (SPEC §11 requires the key). A
-// markdown file without one is not a malformed concept — it is a file
+// NotAConcept reports whether a `.md` document is one OKF SPEC §3.2
+// rule 2 says is not a concept: it has no frontmatter at all, or a
+// frontmatter that parses as a mapping and names no `type` — absent,
+// null, an empty string or an empty list, which §11.2 reads as absent.
+// Such a file "does not affect conformance" (§3.2, §11.1): a README.md,
+// an AGENTS.md or a SKILL.md sits in a bundle as itself, so ochakai
+// stores it as a file at its own `.md` path and hands the same bytes
+// back (decision 0162).
+//
+// Everything else answers false, and is a concept or a refusal rather
+// than a file: a non-empty `type` makes a concept (rule 1), and a
+// frontmatter block that does not parse — unterminated, not YAML, not a
+// mapping — is the shape §11.1 makes non-conformant, which a write is
+// refused for and an import renames rather than stores at `.md`.
+func NotAConcept(doc []byte) bool {
+	s := string(NormalizeText(doc))
+	if !strings.HasPrefix(s, "---\n") {
+		return true
+	}
+	fm, _, ok := splitFrontmatter(s)
+	if !ok {
+		return false
+	}
+	raw, err := frontmatterMap([]byte(fm))
+	if err != nil {
+		return false
+	}
+	switch v := yamlScalar(raw["type"]).(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(v) == ""
+	case []any:
+		return len(v) == 0
+	}
+	return false
+}
+
+// CarriesType reports whether a document's frontmatter names a type
+// ochakai can hold, which is what makes it a concept (SPEC §3.2 rule 1).
+// A markdown file without one is not a malformed concept — it is a file
 // that happens to be markdown, and a bundle that carried one gets it
 // back (design doc 0046 §3.2).
 //

@@ -103,11 +103,12 @@ func InlineServable(mediaType string) bool {
 // ValidFileName reports whether name can be a file's filename:
 // one path segment (so it embeds in bundle paths and URLs unchanged, with
 // the same path-safety-only character rule as ID segments, design doc
-// 0019), not markdown — a ".md" file could masquerade as a concept
-// document in an exported bundle (index.md / log.md fall out of the same
-// rule).
+// 0019), and not one of the names OKF reserves (index.md, log.md). A
+// ".md" name is fine: a markdown file with no `type` is a file of the
+// bundle at its own path (OKF SPEC §3.2, decision 0162).
 func ValidFileName(name string) bool {
-	return validSegment(name) && !strings.HasSuffix(strings.ToLower(name), ".md")
+	lower := strings.ToLower(name)
+	return validSegment(name) && lower != "index.md" && lower != "log.md"
 }
 
 // DetectFileMediaType is the media type of these bytes, as
@@ -143,7 +144,7 @@ func DetectFileMediaType(data []byte) (string, error) {
 // ValidateFile checks the parts of a file writers control.
 func ValidateFile(name string, size int) error {
 	if !ValidFileName(name) {
-		return fmt.Errorf("invalid file name %q (one filename segment, not *.md)", name)
+		return fmt.Errorf("invalid file name %q (one filename segment, not index.md or log.md)", name)
 	}
 	if size == 0 {
 		return fmt.Errorf("file is empty")

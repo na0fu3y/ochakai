@@ -9,9 +9,9 @@
 // so a create starts from a shape rather than an empty textarea.
 //
 // The two halves are separated because they travel differently. REQUIRED
-// is what the write path refuses the type without — an Attested
-// Computation with no runtime is rejected by the server — so a type
-// change carries it into a document somebody is already writing. SEED is
+// is what SPEC marks REQUIRED for the type — an Attested Computation
+// without a runtime is kept but is not attestable (SPEC §10.2) — so a
+// type change carries it into a document somebody is already writing. SEED is
 // illustrative: a sample parameter, a resource spelled out so a fresh
 // template shows the shape. Pasting an example `year` parameter into a
 // half-written document would be putting words in its writer's mouth,

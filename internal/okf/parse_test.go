@@ -902,3 +902,34 @@ func TestFrontmatterIndexesTheSpellingTheDocumentWrote(t *testing.T) {
 		}
 	}
 }
+
+// SPEC §3.2 rule 2: a `.md` with no frontmatter, or with no `type` in it,
+// is not a concept, and a consumer keeps it as a file (decision 0162).
+// A frontmatter that does not parse is not that case: §11.1 makes it the
+// non-conformant one, and a write refuses it rather than storing it.
+func TestNotAConcept(t *testing.T) {
+	for doc, want := range map[string]bool{
+		"# README\n\nNo frontmatter.\n":  true,
+		"":                               true,
+		"\x89PNG\r\n\x1a\n":              true,
+		"---\ntitle: notes\n---\nbody\n": true,
+		"---\nname: skill\ndescription: x\n---\n":            true,
+		"---\n---\nbody\n":                                   true,
+		"---\ntype:\n---\n":                                  true,
+		"---\ntype: \"  \"\n---\n":                           true,
+		"---\ntype: []\n---\n":                               true,
+		"\ufeff---\r\ntitle: notes\r\n---\r\n":               true,
+		"---\ntitle: x\n---\n\n```yaml\ntype: Metric\n```\n": true,
+		"---\ntype: Metric\n---\n":                           false,
+		"---\ntype: 2026\n---\n":                             false,
+		"---\ntype: {a: 1}\n---\n":                           false,
+		"---\ntype: Metric\n---":                             false,
+		"---\ntitle: never closed\n":                         false,
+		"---\ntype: [unclosed\n---\n":                        false,
+		"---\n- a list\n- not a mapping\n---\n":              false,
+	} {
+		if got := NotAConcept([]byte(doc)); got != want {
+			t.Errorf("NotAConcept(%q) = %v, want %v", doc, got, want)
+		}
+	}
+}

@@ -53,7 +53,9 @@ UTF-8・128 バイト以下・制御文字なし・先頭 `.` 禁止、id 全体
   答える(concept はリビジョン、既定 50・上限 200、ファイルは変更行、
   1000/1000)。markdown の履歴は `log.md` がディレクトリ単位で持つ。
 - **書き込みで concept かファイルかを決めるのは住所と frontmatter の `type`**
-  であって `Content-Type` ではない。
+  であって `Content-Type` ではない。`.md` の住所には concept か、`type` の無い
+  markdown ファイル(README.md など)のどちらか一つが居て、互いを黙って
+  置き換えない(409、[okf.md](okf.md))。
 - **削除は `DELETE`(ソフト削除)、`?purge=true` で不可逆な破棄**である。
   `DELETE` に `note` を添えると、それは却下という裁定である
   ([faces.md](faces.md))。
@@ -147,4 +149,5 @@ prefix の下のすべてのファイル。一件の move が運ぶもの(リビ
 [0101](../design/0101-a-level-can-be-walked.md)・
 [0102](../design/0102-one-history-in-one-spelling.md)・
 [0132](../design/0132-a-directory-moves-whole-or-not-at-all.md)・
-[0136](../design/0136-a-concept-is-addressed-not-labelled.md) §1・§3。
+[0136](../design/0136-a-concept-is-addressed-not-labelled.md) §1・§3、決定
+[0162](../decisions/0162-a-md-without-type-is-a-file.md)。

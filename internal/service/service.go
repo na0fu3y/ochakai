@@ -382,6 +382,12 @@ func (s *Service) Put(ctx context.Context, k *domain.Knowledge, actor domain.Act
 		return nil, false, false, err
 	}
 	updated, changed, err = s.Update(ctx, k, actor, nil)
+	if errors.Is(err, store.ErrNotFound) {
+		// Taken, and still no concept to update: what holds the path is a
+		// markdown file that is not a concept (decision 0162), and a
+		// concept does not replace it.
+		return nil, false, false, fileHoldsConcept(k.ID)
+	}
 	if err != nil {
 		return nil, false, false, err
 	}
@@ -437,10 +443,15 @@ func (s *Service) Plan(ctx context.Context, k *domain.Knowledge, actor domain.Ac
 	if ifMatch != nil || !errors.Is(err, store.ErrNotFound) {
 		return nil, false, false, err
 	}
-	// The id is free, so the write would create. Everything a create
-	// validates has already run inside settleUpdate, which reaches the
-	// store only after it; what is left is the two rules create applies to
-	// the concept it stores, so out says what a created concept would say.
+	// The id is free, so the write would create — unless a markdown file
+	// holds the path, which the write's primary key refuses (decision
+	// 0162). Everything a create validates has already run inside
+	// settleUpdate, which reaches the store only after it; what is left is
+	// the two rules create applies to the concept it stores, so out says
+	// what a created concept would say.
+	if err := s.fileAt(ctx, k.ID); err != nil {
+		return nil, false, false, err
+	}
 	k.Status = k.Lifecycle()
 	k.CreatedBy, k.UpdatedBy = actor, actor
 	now := store.NowStored()
@@ -916,14 +927,11 @@ func validateOKF(k *domain.Knowledge) error {
 	if !k.Attester.Valid() {
 		return Invalidf("attester needs a resource (SPEC §10.2)")
 	}
-	// The one place ochakai holds a type to a schema. SPEC §10.2 makes
-	// runtime required, and it is what gives the parameters their meaning —
-	// a contract missing it cannot be executed by any consumer. The
-	// exception stops here; no other type gains a requirement (design docs
-	// 0036 §5, §3.10).
-	if domain.EqualType(k.Type, domain.TypeComputations) && k.Runtime == "" {
-		return Invalidf("an %s needs a runtime (e.g. bigquery, postgres, dbt, python): it is what tells a consumer how to read the parameters", domain.TypeComputations)
-	}
+	// No type is held to a schema. An Attested Computation without a
+	// runtime used to be the one exception, refused here; SPEC v0.3 says
+	// what a consumer does with one instead — shows nothing about it as
+	// attested (§10.2, §11.2) — and §11 refuses a document for no shape
+	// issue, so it is kept with the parser's note (decision 0162).
 	return nil
 }
 

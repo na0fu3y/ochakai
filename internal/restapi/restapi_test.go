@@ -361,11 +361,9 @@ func TestBundleAddressesRefuseByPath(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// A PUT at a `.md` path is a concept write, so it names the
-			// media type the spec declares for one. It used to be
-			// excluded from the validator entirely, because a body with
-			// no `type` was a file write and a file's bytes are opaque —
-			// which is exactly the conflation design doc 0100 removed.
+			// A PUT at a `.md` path carries markdown — a concept, or a
+			// markdown file that is not one — so it names the media type
+			// the spec declares for it.
 			if c.method == http.MethodPut {
 				req.Header.Set("Content-Type", "text/markdown")
 			}

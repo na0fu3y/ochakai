@@ -56,6 +56,34 @@ last entry.
 - The links column of every concept is derived again at start-up
   (migration 0058), so the edges above apply to what is already stored.
   No content hash, timestamp or revision moves.
+- **A `.md` with no frontmatter `type` is a file at its own path**
+  ([decision 0162](docs/decisions/0162-a-md-without-type-is-a-file.md)).
+  OKF v0.3 §3.2 says such a file — a README.md, an AGENTS.md, a
+  SKILL.md — is not a concept and does not affect conformance, so the
+  reason design doc 0100 refused it is gone. `PUT
+  /api/v1/bundle/<p>.md` with no frontmatter, or none naming a `type`,
+  now stores the bytes as a file at `<p>.md` (201/200 with a `File`)
+  where it was a 400; `GET`, `DELETE`, `?history`, the listing (under
+  files) and the export answer for it at that same path, byte for byte.
+  Neither kind replaces the other: a typeless body where a concept
+  sits — including a deleted one not yet purged — or a concept where
+  such a file sits is a **409 `already_exists`** (the typeless-over-a-
+  concept case was a 400), and a dry run answers the same. Frontmatter
+  that does not parse stays a 400. `ochakai import` keeps such files at
+  their path and prints a `warn:` line, which `--strict` does not fail
+  on; only a `.md` whose frontmatter does not parse is still renamed to
+  `.markdown` with a note. `ochakai put <p>.md` sends typeless markdown
+  as a file, and `ochakai get <p>.md` falls back to the file there.
+  **Files the 0.23.0 migration renamed to `.markdown` stay `.markdown`**:
+  the migration recorded no original name, so they cannot be told from
+  files that were always `.markdown`. Rename one back by writing it at
+  its `.md` path and deleting the `.markdown`.
+- **An Attested Computation without `runtime` is accepted**, with a note
+  that it is not attestable (SPEC §10.2). It used to be the one 400
+  ochakai gave for a document's shape; v0.3 asks a consumer to show it
+  as not attested, which ochakai already does for everything — no
+  surface shows anything as attested. `ochakai import` no longer skips
+  such a document.
 
 ## [0.32.0] - 2026-11-29
 

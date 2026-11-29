@@ -945,8 +945,6 @@ func TestOKFFamilyValidationIntegration(t *testing.T) {
 			Type: domain.TypeTerms, Executor: &domain.Executor{Receipt: []string{"job_id"}}},
 		"an attester with no resource": {
 			Type: domain.TypeTerms, Attester: &domain.Attester{}},
-		"an Attested Computation with no runtime": {
-			Type: domain.TypeComputations},
 		// An attr shadowing an envelope key used to survive the write and
 		// then vanish from the export; refusing it says so at the boundary.
 		"an envelope key hidden in attrs": {
@@ -961,12 +959,15 @@ func TestOKFFamilyValidationIntegration(t *testing.T) {
 		})
 	}
 
-	// The runtime requirement is scoped to the one type SPEC §10.2 puts it
-	// on; no other type gains a required field (design doc 0036 §5).
-	if _, err := svc.Create(ctx, &domain.Knowledge{
-		Type: domain.TypeTerms, ID: uid(t, "no-runtime-ok"), Title: "x",
-	}, actor); err != nil {
-		t.Fatalf("a Glossary Term must not need a runtime: %v", err)
+	// SPEC §10.2's runtime makes an Attested Computation attestable; its
+	// absence makes one that is not, which a consumer keeps (§10.2, §11.2)
+	// — so it is written, on that type as on any other (decision 0162).
+	for _, ty := range []domain.Type{domain.TypeTerms, domain.TypeComputations} {
+		if _, err := svc.Create(ctx, &domain.Knowledge{
+			Type: ty, ID: uid(t, "no-runtime-ok"), Title: "x",
+		}, actor); err != nil {
+			t.Fatalf("a %s without a runtime must be writable: %v", ty, err)
+		}
 	}
 
 	// And the receipt was never one of SPEC §10.2's requirements: only

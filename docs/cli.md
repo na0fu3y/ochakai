@@ -346,16 +346,18 @@ Import an OKF bundle (a directory of markdown + YAML frontmatter, or
 a tar.gz of one; "-" reads the tar.gz from stdin). The inverse of
 `ochakai export`: each path names its concept (the path minus .md is
 the id), the frontmatter type key names the type (required — a
-markdown file without one is not a concept, and is kept as a file at
-a renamed path, since `.md` is a concept's address and a note says
-where it landed),
+markdown file without one — a README.md, a SKILL.md — is not a
+concept and is kept as a file at its own path, with a warning that
+--strict does not fail on, since OKF says such a file does not affect
+conformance; one whose frontmatter does not parse is kept at a
+renamed `.markdown` path, with a note),
 an index.md is sent so the server keeps what it says each
 subdirectory is for (the listing itself is generated), log.md is
 skipped, keys the format does
 not define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical
 to what is stored are left untouched and reported as unchanged;
-a document the server refuses as a concept — e.g. an Attested
-Computation with no runtime — is not stored, and is reported by path
+a document the server refuses as a concept — e.g. one whose type is
+not a single line — is not stored, and is reported by path
 and reason; the bundle you imported from still has it, and the files
 it pointed at are written anyway).
 Files referenced by a concept's body markdown links become

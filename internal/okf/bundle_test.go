@@ -194,9 +194,10 @@ func TestFromBundleNFCPaths(t *testing.T) {
 // id verbatim, the frontmatter alone names the type (design doc 0016),
 // the reserved index.md / log.md files are skipped silently, and a
 // non-markdown file or a typeless document — neither of which is a
-// concept — is kept as a file of the bundle (design doc 0046 §3.2).
-// The typeless one cannot keep a concept's address, so it arrives at
-// `.markdown` and the note says so (design doc 0100 §3).
+// concept — is kept as a file of the bundle (design doc 0046 §3.2), at
+// its own path: SPEC §3.2 says a typeless `.md` is not a concept and does
+// not affect conformance (decision 0162). Only a `.md` whose frontmatter
+// does not parse still arrives at `.markdown`, with a note.
 func TestFromBundleForeign(t *testing.T) {
 	files := map[string][]byte{
 		"index.md":         []byte("# my bundle\n"),
@@ -206,34 +207,48 @@ func TestFromBundleForeign(t *testing.T) {
 		"tables/users.md":  []byte("---\ntype: Table\ntitle: users\n---\n\nUser table.\n"),
 		"datasets/ga4.md":  []byte("---\ntype: dataset\ntitle: GA4\n---\n"),
 		"notes/2026/q3.md": []byte("---\ntitle: Q3 notes\n---\n"), // no frontmatter type at all
+		"skills/SKILL.md":  []byte("---\nname: run-on-bq\ndescription: Run a query\ntype: \"\"\n---\n"),
+		"README.md":        []byte("# my bundle\n\nNo frontmatter.\n"),
+		"broken.md":        []byte("---\ntype: [unclosed\n---\n"),
 		"viz.html":         []byte("<html></html>"),
 	}
 	entries, _, loose, skipped, notes := FromBundle(files)
-	// A document with no type is not a concept (SPEC §11) and not a
-	// mistake either: it is a markdown file, and it goes back — at a
-	// spelling that does not claim to be a concept, since `.md` is an
-	// address SPEC §3.1 reserves for one. The HTML nobody references
-	// keeps its own name: it never claimed anything.
+	// A document with no type is not a concept (SPEC §3.2) and not a
+	// mistake either: it is a markdown file, and it goes back where it
+	// came from. The HTML nobody references keeps its own name too.
 	var kept []string
 	for _, f := range loose {
 		kept = append(kept, f.Path)
 	}
-	if !reflect.DeepEqual(kept, []string{"notes/2026/q3.markdown", "viz.html"}) {
-		t.Errorf("kept = %v, want the renamed typeless document and viz.html", kept)
+	want := []string{"README.md", "broken.markdown", "notes/2026/q3.md", "skills/SKILL.md", "viz.html"}
+	if !reflect.DeepEqual(kept, want) {
+		t.Errorf("kept = %v, want %v", kept, want)
+	}
+	for _, f := range loose {
+		if f.Path != "broken.markdown" && string(f.Data) != string(files[f.Path]) {
+			t.Errorf("%s came back as %q", f.Path, f.Data)
+		}
 	}
 	if len(skipped) != 0 {
 		t.Errorf("skipped = %v, want nothing", skipped)
 	}
-	// Renaming is a loss of a kind — the bundle that comes back is not
-	// byte-identical to the one that went in — so it is said, not done
-	// quietly. --strict reads the note as the refusal it is.
+	// The typeless files are read exactly as written, so no note speaks of
+	// them (the import prints NotAConceptWarning instead, which --strict
+	// does not fail on). The one renamed is a loss of a kind — the bundle
+	// that comes back is not byte-identical to the one that went in — so
+	// it is said, and --strict reads the note as the refusal it is.
 	var renamed string
 	for _, n := range notes {
-		if strings.Contains(n, "notes/2026/q3.md") {
+		for _, p := range []string{"README.md", "notes/2026/q3.md", "skills/SKILL.md"} {
+			if strings.HasPrefix(n, p+":") {
+				t.Errorf("a typeless .md is noted: %q", n)
+			}
+		}
+		if strings.HasPrefix(n, "broken.md:") {
 			renamed = n
 		}
 	}
-	if !strings.Contains(renamed, "notes/2026/q3.markdown") {
+	if !strings.Contains(renamed, "broken.markdown") {
 		t.Errorf("note about the renamed file = %q, want it to name the address it landed at", renamed)
 	}
 	byURI := map[string]domain.Knowledge{}
@@ -413,7 +428,7 @@ func TestFromBundleKeepsWhatItCannotAttribute(t *testing.T) {
 
 		// Nobody's, all of it kept.
 		"seeds/orders.csv":  []byte("a,b\n1,2\n"),
-		"notes/meeting.md":  []byte("# 議事録\n\ntype なし。\n"),      // not a concept (SPEC §11); lands at .markdown
+		"notes/meeting.md":  []byte("# 議事録\n\ntype なし。\n"),      // not a concept (SPEC §3.2); kept at its own path
 		"vendor/report.zip": append([]byte("PK\x03\x04"), 0, 0), // never was on any allowlist
 		"diagrams/er.svg":   []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`),
 
@@ -435,9 +450,9 @@ func TestFromBundleKeepsWhatItCannotAttribute(t *testing.T) {
 	for _, f := range loose {
 		kept = append(kept, f.Path)
 	}
-	// notes/meeting.md keeps its bytes and loses its claim to a concept's
-	// address (design doc 0100 §3); everything else keeps its own name.
-	want := []string{"diagrams/er.svg", "notes/meeting.markdown", "seeds/orders.csv", "vendor/report.zip"}
+	// Everything keeps its own name, notes/meeting.md included — a `.md`
+	// that is not a concept is a file at its own path (decision 0162).
+	want := []string{"diagrams/er.svg", "notes/meeting.md", "seeds/orders.csv", "vendor/report.zip"}
 	if !reflect.DeepEqual(kept, want) {
 		t.Errorf("kept = %v, want %v", kept, want)
 	}

@@ -24,15 +24,32 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 | | 何か | 置き場所 |
 |---|---|---|
 | **concept** | `type` を持つ frontmatter のある `.md` | 文書のバイト列(DB) |
-| **ファイル** | それ以外のすべて(`.md` 以外の拡張子) | バケットがあれば GCS、無ければ DB |
+| **ファイル** | それ以外のすべて(`type` の無い `.md` を含む) | バケットがあれば GCS、無ければ DB |
 
 - **バンドルに入ったものは出てくる。** これが中心の不変条件である。取り込みが
   `skipped` に落としてよいのは、バンドルパスとして不正なもの(文字種違反、
   `..` の脱出、隠しパス)と、導出面の `index.md` / `log.md` と、書き込み経路が
   concept として拒んだ文書だけで、どれも理由を添えて報告する。
-- **`.md` の住所に座れるのは concept と予約名だけ**である(SPEC §3.1・§11)。
-  `type` の無い `.md` の書き込みは 400 で、ファイルは `.md` を名乗れない。
-  export が非適合のバンドルを出さないためである。
+- **`type` の無い `.md` はファイルで、その `.md` の住所に置く**(SPEC §3.2
+  規則 2)。frontmatter が無いか、`type` が無い・空(null・空文字列・空リスト)
+  の `.md` は concept ではなく、適合にも影響しない — README.md・AGENTS.md・
+  SKILL.md がバンドルにそのまま居られる。PUT はそれをファイルとして保存し、
+  GET・export は同じパスで同じバイト列を返す。一覧では「ファイル」に載り、
+  検索の concept にはならない(決定
+  [0162](../decisions/0162-a-md-without-type-is-a-file.md))。
+- **一つの `.md` の住所に居るのは concept かそういうファイルのどちらか一つで、
+  互いを黙って置き換えない。** concept(削除済みで purge していない墓石を
+  含む)の住所への `type` の無い PUT も、そういうファイルの住所への concept の
+  PUT も 409 で、dry run も同じ答えを返す。`type` を書き忘れた編集で concept が
+  ファイルに化けないためである。DELETE と `?history` は、そこに居る方に
+  ついて答える。ファイルなので `If-Match` と `note` は取らない。
+- **frontmatter がパースできない `.md`**(閉じていない、YAML でない、
+  mapping でない)は concept にもファイルにもならず 400 である — SPEC §11.1 が
+  非適合とするのはこれだけで、export が非適合のバンドルを出さないためである。
+  取り込みでは `.markdown` に改名して置き、note を出す。
+- 以前の版(0100 の移行)が `.markdown` に改めた保存済みのファイルは、
+  そのまま `.markdown` である。移行は元の名前を記録しておらず、もともと
+  `.markdown` だったファイルと区別できないので、戻さない。
 - 上限は一オブジェクト 5 MiB、concept 本文 4 MiB。ファイルのバイト列は
   `OCHAKAI_GCS_BUCKET` があれば GCS、無ければ PostgreSQL に置く — どの
   デプロイもバンドルを丸ごと往復できる(決定
@@ -59,9 +76,13 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 - **型の書かれていないキー**(`title`・`description`・`resource`・`status`・
   `status_note`・`stale_after`・`runtime`・`computation`)が文字列以外の
   スカラーなら、書かれたテキストとして読み、note を出す。スカラーの位置に
-  マッピングやリストが来たら落とし、note を出す。**ハードエラーは SPEC §11 が
-  非適合とするもの(パースできない frontmatter と空の `type`)と、
-  `runtime` の無い Attested Computation だけ**である。
+  マッピングやリストが来たら落とし、note を出す。**concept として書くときの
+  ハードエラーは、SPEC §11.1 が非適合とするパースできない frontmatter と、
+  ochakai が持てない `type`(一行でないなど)だけ**である。
+- `runtime` の無い Attested Computation は受け取り、attestable でないことを
+  note で言う。SPEC §10.2・§11.2 が consumer に求めるのは「attested と見せない」
+  ことで、拒否ではない。ochakai はどの面でも何かを attested と表示しない
+  (決定 [0162](../decisions/0162-a-md-without-type-is-a-file.md))。
 - Attested Computation の `executor` は `resource` があれば有効である。
   `receipt` は要求しない。
 - `status_note` は ochakai が書き、読み戻す唯一の独自キーである。
@@ -224,6 +245,10 @@ RFC 3339 で書く。
   `plan` で答える(常に 200、ETag 無し、DELETE では 400、read-only では
   「書けない」)。`--strict` は note とスキップで落ちるので、CI の関門に
   なる。
+- `type` の無い `.md` は、そのパスのままファイルとして書き、`warn:` の行を
+  出す(SPEC §3.2「validator は警告すべき」)。これは note ではなく、
+  `--strict` は落ちない — 書かれたとおりに読んでおり、SPEC が適合に影響しない
+  と言うからである。
 
 ### provenance はインスタンスのものである
 
@@ -280,4 +305,5 @@ frontmatter は索引され、`fm.<key>=<value>` で引ける(完全一致と包
 [0100](../design/0100-md-is-how-a-concept-is-spelled.md)・
 [0135](../design/0135-a-rejection-is-a-deletion.md)・
 [0136](../design/0136-a-concept-is-addressed-not-labelled.md)・
-[0139](../design/0139-ochakai-does-not-choose-a-spelling.md)。
+[0139](../design/0139-ochakai-does-not-choose-a-spelling.md)、決定
+[0162](../decisions/0162-a-md-without-type-is-a-file.md)。

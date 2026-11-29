@@ -137,6 +137,16 @@ export async function viewDetail(id, heading = '') {
     // doc 0043 §3.5). The summary is flattened onto entry so the header
     // reads one object; the document is the entry itself.
     const v = await api(conceptURL(id));
+    // A `.md` can hold a markdown file that is not a concept — no
+    // `type`, OKF SPEC §3.2 — and its JSON read is the file's metadata,
+    // with no document (decision 0162). Point at the bytes rather than
+    // draw a concept page around nothing.
+    if (!v.summary) {
+      const href = BASE + conceptURL(id);
+      view.innerHTML = `<div class="empty">${esc(id)}.md はナレッジではなく、type の無い markdown ファイルです。` +
+        ` <a href="${href}" target="_blank" rel="noopener">ファイルを開く</a></div>`;
+      return;
+    }
     entry = Object.assign({ id: v.id, files: v.files || [] }, v.summary);
     observed = v.observed || {};
     document_ = v.document || '';

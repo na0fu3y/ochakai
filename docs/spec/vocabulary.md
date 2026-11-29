@@ -14,8 +14,10 @@
 - 1 行・128 バイト以内。`/` も使える(`acme/Table` は正当な OKF である)。
 - 型は「何であるか」で、住所ではない。パスから型を推測しない
   ([addressing.md](addressing.md))。
-- 書き込みが型を見て検証するのは一つだけ — **Attested Computation は
-  `runtime` が要る**(SPEC §10.2)。型ごとのスキーマは持たない。
+- 型ごとのスキーマは持たない。**Attested Computation の `runtime`** は
+  SPEC §10.2 が必須とするが、無いものも受け取り、attestable でないことを
+  note で言う(SPEC §10.2・§11.2 が求めるのは attested と見せないことで、
+  拒否ではない — [okf.md](okf.md))。
 
 **製品が教える語彙**(`--type` のヘルプ、MCP のスキーマ、Web UI の選択肢に
 出るもの)は次の 9 つで、並びは「定義 → 実行 → 解釈と規範 → カタログ →

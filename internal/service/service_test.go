@@ -617,9 +617,10 @@ func (e *shrinkEmbedder) Embed(_ context.Context, _ embed.Task, texts []string) 
 
 // TestRecommendedTypesAreWritable pins design doc 0038 §4.2: adding a type
 // to the vocabulary adds no server behavior. Every recommended type must
-// pass the write path carrying nothing but an id and a title — the sole
-// exception being the runtime SPEC §10.2 requires on an Attested
-// Computation (design doc 0036 §3.10).
+// pass the write path carrying nothing but an id and a title. An Attested
+// Computation without the runtime SPEC §10.2 requires used to be the one
+// exception; it is written with a note now, because v0.3 asks a consumer
+// to show it as not attestable rather than to refuse it (decision 0162).
 //
 // This is also the guard the vocabulary change itself needed. Swapping a
 // test fixture's type to Attested Computation without giving it a runtime
@@ -637,8 +638,8 @@ func TestRecommendedTypesAreWritable(t *testing.T) {
 		}
 	}
 	bare := &domain.Knowledge{Type: domain.TypeComputations, ID: "probe/concept", Title: "probe"}
-	if err := validate(bare); err == nil {
-		t.Error("an Attested Computation without a runtime must still be refused")
+	if err := validate(bare); err != nil {
+		t.Errorf("an Attested Computation without a runtime is refused: %v (SPEC §10.2 makes it not attestable, not invalid)", err)
 	}
 }
 

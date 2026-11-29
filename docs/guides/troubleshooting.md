@@ -143,10 +143,11 @@ MCP 経由では、削除前に verified・deprecated だったものを蘇ら�
 (`imported N concepts (…, M skipped)`)。スキップに見えて数えられない
 二つのこと: frontmatter に `type` が無いファイルはスキップではない —
 type はパスから推測されることは無いので(design doc 0075 §2)、代わりに
-素の bundle ファイルとしてインポートされる。ただし `.md` は concept の
-住所なので(design doc 0100)、`notes/meeting.md` は
-`notes/meeting.markdown` として入り、note がそう言う — バイト列は失わ
-れず、綴りだけが動く。予約済みの `index.md`・
+素の bundle ファイルとしてインポートされる。`notes/meeting.md` は同じ
+パスのままファイルとして入り(OKF SPEC §3.2、決定 0162)、`warn:` の行が
+そう言う — `--strict` はこれでは落ちない。frontmatter がパースできない
+`.md` だけは `.markdown` に改名して入り、note がそう言う。以前の版が
+`.markdown` に改めた保存済みのファイルは、そのまま残る。予約済みの `index.md`・
 `log.md`、あるいは隠しパスは黙って捨てられ、出力にも件数にも現れない。
 スキップであるもの:
 
