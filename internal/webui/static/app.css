@@ -527,6 +527,7 @@ pre.diff { padding: .4rem 0; }
 table.kv { border-collapse: collapse; width: 100%; }
 table.kv td { border-bottom: 1px solid var(--border); padding: .45rem .6rem .45rem 0; vertical-align: top; }
 table.kv td.k { color: var(--muted); width: 11rem; white-space: nowrap; }
+.link-path { color: var(--muted); font-size: .86em; }
 /* Narrow screens: stack key over value so wide values (SQL) get the full width. */
 @media (max-width: 640px) {
   table.kv, table.kv tbody, table.kv tr, table.kv td { display: block; width: auto; }
