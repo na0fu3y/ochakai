@@ -86,6 +86,10 @@ path, and every step where the choice was a guess. Walks with a history
 of what came before agree with real users far more than isolated
 screens do (§2), so keep a task's stops together.
 
+Rulings are the person's, here as everywhere: an agent session cannot
+press 検証 or 却下, and the harness refuses it. Walk up to the ruling,
+take the stop, and leave the step itself to the person.
+
 An agent that succeeds proves little — it is more competent than the
 people it imitates. **What counts is where it failed, guessed, or took
 the long way**, and a step that could not be written because nothing on
@@ -108,7 +112,10 @@ Every stop gets two kinds of reading:
   finding only when **two of the three** report it. Each finding names
   the stop file, the element as the outline names it, where on the
   screenshot it is, the rubric check it fails, and a severity 0–4. A
-  finding without locatable evidence is dropped, not argued.
+  finding without locatable evidence is dropped, not argued. A finding
+that something has no name gets one look in the browser first: the
+evaluators trust the outline, so a defect in `walk.mjs` comes back as a
+confident finding (round 1's chart).
 
 Japanese copy is held by `copy.test.js` and the rules in CONTRIBUTING.md
 (*The web UI's Japanese*). The judged pass only asks what a test cannot:

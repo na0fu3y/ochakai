@@ -28,7 +28,7 @@
 // webui-screenshots says why each has to be forced). Not a test: it
 // exits 0 whatever it finds, and nothing in CI runs it.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { consoleErrors, findBrowser, launch, reachable, sleep } from './cdp.mjs';
 
@@ -64,6 +64,9 @@ if (!await reachable(BASE + '/')) {
   process.exit(1);
 }
 const steps = STEPS ? JSON.parse(readFileSync(STEPS, 'utf8')).steps : TOUR;
+// A fresh directory each run: stops left by a longer earlier run of the
+// same task would otherwise sit beside this one's and be read as its.
+rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
 const json = v => JSON.stringify(v);
