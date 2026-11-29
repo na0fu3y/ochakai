@@ -148,10 +148,12 @@ func checkedFilter(f store.Filter) (store.Filter, error) {
 	// was "that word does not exist" (design doc 0064). status is not
 	// closed — SPEC §5.4 keeps a value it does not define, and so does the
 	// store (decision 0163) — so any value a concept could carry is
-	// askable, matched exactly; only one no concept could carry is named.
+	// askable, matched exactly, lines and surrounding space included
+	// (decision 0166); only one no concept could carry — empty, not
+	// UTF-8, a NUL — is named.
 	for _, s := range f.Statuses {
 		if !domain.ValidStatus(s) {
-			return f, Invalidf("status must be one line of at most 128 bytes, not %q (OKF defines %s; any other value matches as written)", string(s), domain.StatusesHint())
+			return f, Invalidf("status %q is not a value a concept can carry: it must be non-empty UTF-8 text without a NUL (OKF defines %s; any other value matches as written)", string(s), domain.StatusesHint())
 		}
 	}
 	for _, t := range f.Trust {

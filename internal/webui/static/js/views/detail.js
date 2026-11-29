@@ -222,7 +222,7 @@ export async function viewDetail(id, heading = '') {
     <div class="detail-head">
       <span class="type-ico" style="font-size:1.4rem">${icon(entry.type)}</span>
       <h1>${esc(displayTitle(entry))}</h1>
-      <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="${esc(entry.status)} — ステータスを変更します">
         <span aria-hidden="true">${esc(entry.status)}</span>
         <select class="write-only" id="act-status" aria-label="ステータス">
           ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}

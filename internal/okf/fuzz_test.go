@@ -51,11 +51,12 @@ func FuzzParse(f *testing.F) {
 		if !domain.ValidStaleAfter(k.StaleAfter) {
 			t.Errorf("accepted stale_after %q", k.StaleAfter)
 		}
-		// The status is either one the write path can hold — any one-line
-		// value, OKF-defined or not (decision 0163) — or deliberately
-		// unset: "" means "the document named none", which reads as OKF's
-		// stable default (SPEC §5.4).
-		if k.Status != "" && !domain.ValidStatus(k.Status) {
+		// The status is what YAML yielded — any text, OKF-defined or not
+		// (decisions 0163, 0166) — or deliberately unset: "" means "the
+		// document named none", which reads as OKF's stable default (SPEC
+		// §5.4). A NUL spelled as an escape is the one value the parser
+		// passes on that the write path then refuses: no store holds it.
+		if k.Status != "" && !domain.ValidStatus(k.Status) && !strings.ContainsRune(string(k.Status), 0) {
 			t.Errorf("accepted status %q", k.Status)
 		}
 		if b := strings.TrimSpace(k.Body); b != k.Body {

@@ -24,6 +24,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"golang.org/x/sync/errgroup"
 
@@ -445,7 +446,7 @@ func printHits(page *apiclient.SearchResult, feed string) {
 		// (design doc 0111). Nothing between them is touched: the status
 		// is a value the reader compares down the column, and a feed's
 		// first field is the key they asked to be ordered by (0110).
-		line := fmt.Sprintf("%s\t%s\t%s", bold(h.URI()), h.Status, domain.DisplayTitle(h.Title, h.ID))
+		line := fmt.Sprintf("%s\t%s\t%s", bold(h.URI()), statusField(h.Status), domain.DisplayTitle(h.Title, h.ID))
 		// A feed leads with the key it ordered by. The feeds are the whole
 		// of that list: a search and a reverse lookup arrive here with no
 		// feed and lead with the address, so their first field is the one
@@ -529,7 +530,7 @@ func cmdBrowse(ctx context.Context, args []string) error {
 		if prefix != "" {
 			seg = strings.TrimPrefix(seg, prefix+"/")
 		}
-		fmt.Printf("%s\t%s\t%s\t%s\n", bold(seg), e.Type, e.Status, domain.DisplayTitle(e.Title, e.ID))
+		fmt.Printf("%s\t%s\t%s\t%s\n", bold(seg), e.Type, statusField(e.Status), domain.DisplayTitle(e.Title, e.ID))
 	}
 	// The files in the directory, after the concepts and marked as what
 	// they are: a file is an object in the bundle (design doc 0046 §3.3)
@@ -600,6 +601,24 @@ func cmdUsage(ctx context.Context, args []string) error {
 // first column if there is one per line). The whole note is in --json.
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// statusField renders a status for a line of tab-separated output. A
+// status is the producer's string as written (decision 0166), so it may
+// span lines, carry a tab or surrounding space, or be empty-looking;
+// printed bare, any of those breaks the one-record-per-line shape every
+// reader of the output relies on, or makes two values look like one.
+// Such a value is printed Go-quoted instead, which is one line and says
+// exactly what is stored; an ordinary value, the three OKF defines among
+// them, is printed as it is. --json carries every value raw.
+func statusField(s domain.Status) string {
+	v := string(s)
+	plain := v != "" && strings.TrimSpace(v) == v && !strings.HasPrefix(v, `"`) &&
+		strings.IndexFunc(v, func(r rune) bool { return !unicode.IsPrint(r) && r != ' ' }) < 0
+	if plain {
+		return v
+	}
+	return strconv.Quote(v)
 }
 
 func cmdStats(ctx context.Context, args []string) error {
@@ -681,10 +700,11 @@ func cmdStats(ctx context.Context, args []string) error {
 	}
 	// A status OKF does not define is kept as written (decision 0163), and
 	// the server counts it under its own spelling; those follow the three,
-	// sorted, so the lines still add up to the total.
+	// sorted, so the lines still add up to the total. A value that would
+	// break its line or its first field is printed quoted (statusField).
 	for _, s := range slices.Sorted(maps.Keys(st.Concepts.Status)) {
 		if !domain.DefinedStatus(domain.Status(s)) {
-			fmt.Printf("%s\t%d\n", s, st.Concepts.Status[s])
+			fmt.Printf("%s\t%d\n", statusField(domain.Status(s)), st.Concepts.Status[s])
 		}
 	}
 	for _, t := range domain.Trusts {
@@ -1182,11 +1202,11 @@ func cmdPut(ctx context.Context, args []string) error {
 	}
 	switch {
 	case created:
-		fmt.Printf("created %s (%s)\n", written.URI(), written.Summary.Status)
+		fmt.Printf("created %s (%s)\n", written.URI(), statusField(written.Summary.Status))
 	case !changed:
-		fmt.Printf("unchanged %s (%s)\n", written.URI(), written.Summary.Status)
+		fmt.Printf("unchanged %s (%s)\n", written.URI(), statusField(written.Summary.Status))
 	default:
-		fmt.Printf("updated %s (%s)\n", written.URI(), written.Summary.Status)
+		fmt.Printf("updated %s (%s)\n", written.URI(), statusField(written.Summary.Status))
 	}
 	return nil
 }

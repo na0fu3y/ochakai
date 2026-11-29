@@ -368,15 +368,18 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	// old reading of an unconfirmed stable as a draft.
 	// A value OKF does not define is kept as written and is not stable
 	// (SPEC §5.4, decision 0163); the note is the warning a validator MAY
-	// give, not a change to what is stored.
-	status, held := domain.StatusFromOKF(strings.TrimSpace(fm.status))
-	switch {
-	case !held:
-		notes = append(notes, fmt.Sprintf("status %q is not one line of at most 128 bytes; read as %s",
-			fm.status, status))
-	case status != "" && !domain.DefinedStatus(status):
+	// give, not a change to what is stored. Written means what YAML
+	// yields: a plain scalar comes back trimmed because YAML trims it, a
+	// quoted one keeps its spaces, a block scalar keeps its lines — OKF
+	// limits none of that, so nothing here does (decision 0166). Only
+	// the empty string is absence (SPEC §11.2), and absence stays unset
+	// rather than becoming stable here: OKF's default is applied where
+	// the value is read (domain.LifecycleOf), so the parser reports what
+	// the document says, and this one says nothing.
+	status := domain.Status(fm.status)
+	if status != "" && !domain.DefinedStatus(status) {
 		notes = append(notes, fmt.Sprintf("status %q is not one OKF defines (%s); kept as written, and not stable",
-			string(status), domain.StatusesHint()))
+			fm.status, domain.StatusesHint()))
 	}
 	// A stale_after that is not an instant is never fresh (SPEC §5.5):
 	// dropping it would read as no expiry at all. It reads as

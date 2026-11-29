@@ -149,6 +149,20 @@ test('a status is a suggestion list too, and keeps a value OKF does not define',
   assert.doesNotMatch(html, /<select[^>]*data-fm-key="status"/);
 });
 
+test('a status is kept as typed, lines and surrounding space included', () => {
+  // OKF sets no line or character limit on a status (decision 0166): a
+  // value spanning lines gets a text area, which keeps its line breaks
+  // where a one-line input would drop them, and the form trims nothing.
+  const html = fieldsMarkup({ type: 'Metric', status: 'in\nreview' });
+  assert.match(html, /<textarea[^>]*data-fm-key="status"[^>]*>in\nreview<\/textarea>/);
+  assert.doesNotMatch(html, /<input[^>]*data-fm-key="status"/);
+  assert.equal(valueOf(field('status'), '  retired  '), '  retired  ');
+  assert.equal(valueOf(field('status'), 'in\nreview\n'), 'in\nreview\n');
+  assert.equal(valueOf(field('status'), ''), undefined);
+  // Other fields still trim.
+  assert.equal(valueOf(field('title'), ' Revenue '), 'Revenue');
+});
+
 // Every string in a document's frontmatter, with the key it sits at.
 // The point of the walk is that it privileges nothing: `computation` is
 // found the way a producer's own key is, so the files tab can say which

@@ -126,28 +126,40 @@ last entry.
   to read such a value as `draft`; it now stores and serves it as
   written — `status: retired` comes back as `retired`, and `Stable` is
   not `stable` ([decision 0163](docs/decisions/0163-a-status-is-the-producers-word.md)).
+  Written means exactly what YAML yields: OKF sets no line, length or
+  character limit on a status, so neither does ochakai — a quoted
+  `" retired "` keeps its spaces, a block scalar its lines, and a long
+  value every byte; whitespace alone is a value, and only null and the
+  empty string are absence
+  ([decision 0166](docs/decisions/0166-a-status-has-no-limit-okf-does-not-set.md)).
   The import note says the value was kept and is not stable. Only an
   absent status or exactly `stable` reads as current; the drafts queue,
   publishing a draft on verify and the agent's drafts key on exactly
   `draft`, and the curation guard on exactly `deprecated`. ochakai's own
   surfaces still only write the three OKF values. What a client sees:
-  - The frozen `Status` schema loses its `enum` and takes a one-line
-    `pattern` instead — a line of `api/openapi.frozen.txt` moves, on the
+  - The frozen `Status` schema loses its `enum`, with no `pattern` in
+    its place — a line of `api/openapi.frozen.txt` moves, on the
     OKF-conformance reason (docs/compatibility.md). A client that
-    validates responses against the enum must accept other strings.
-  - `GET /api/v1/search?status=…` (and `--status`, MCP `statuses`)
-    matches any value exactly instead of answering 400 for one outside
-    the three; a value no concept could carry (more than one line, over
-    128 bytes, a control character) is still a 400. A PUT whose status
-    is such a value is a 400 too; any other one-line value is accepted.
+    validates responses against the enum must accept other strings,
+    multi-line and long ones included.
+  - `GET /api/v1/search?status=…` (and `--status`, MCP `statuses`, the
+    agent's filter) matches any value exactly instead of answering 400
+    for one outside the three — percent-encode a newline or a space;
+    only an empty value or one holding a NUL is still a 400. A PUT whose
+    status holds a NUL is a 400 too; any other value is accepted.
   - `stats` counts a value outside the three under its own spelling,
-    after the three, and the CLI prints those lines after them.
-  - The web UI shows the raw value; its frontmatter form takes any
-    status (a suggestion list instead of a menu that would drop the
-    value on save).
-  - Migration `0059` drops the column's check and restores the
+    after the three, and the CLI prints those lines after them. Every
+    CLI line that prints a status (`search`, `list`, `browse`, `stats`,
+    `put`) prints one with a line break, a tab or surrounding space
+    Go-quoted, so it stays one record per line.
+  - The web UI shows the raw value, cut to one line with the whole of it
+    in the tooltip; its frontmatter form takes any status (a suggestion
+    list instead of a menu that would drop the value on save, a text
+    area for one spanning lines, nothing trimmed), and changing the
+    status from the detail page replaces a multi-line value whole.
+  - Migrations `0059` and `0062` drop the column's check and restore the
     producer's value for concepts an earlier import indexed as `draft`
-    (`updated_at` and ETags do not move; no re-embedding).
+    or trimmed (`updated_at` and ETags do not move; no re-embedding).
 - **BREAKING: ochakai's own frontmatter keys start with `x-ochakai-`**,
   as OKF v0.3 §4.1 asks of a producer's keys (decision 0164):
   `created_by` → `x-ochakai-created-by`, `status_note` →

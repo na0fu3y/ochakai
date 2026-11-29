@@ -354,12 +354,20 @@ func TestParseStatusMapping(t *testing.T) {
 		{"ochakai 0.12 wrote status: rejected", "status: rejected\n", "rejected", false, true},
 		{"an unknown value is kept, not a rejected document", "status: retired\n", "retired", false, true},
 		{"case is part of the value", "status: Stable\n", "Stable", false, true},
-		{"surrounding space is not", "status: '  retired  '\n", "retired", false, true},
+		// Written means what YAML yields (decision 0166): a quoted value
+		// keeps its spaces, which a plain one cannot carry.
+		{"quoted surrounding space is part of the value", "status: '  retired  '\n", "  retired  ", false, true},
+		{"a plain scalar is trimmed by YAML, not by ochakai", "status:   retired   \n", "retired", false, true},
+		{"whitespace alone is a value, not absence", "status: '   '\n", "   ", false, true},
 		{"a number is the status its producer wrote", "status: 3\n", "3", false, true},
 		{"an empty status is absent", "status: ''\n", "", false, false},
-		// What cannot be held as written — more than one line — is not
-		// stable either, so it reads as draft, and the note says so.
-		{"a block scalar spanning lines reads as draft", "status: |\n  in\n  review\n", domain.StatusDraft, false, true},
+		{"a null status is absent", "status: ~\n", "", false, false},
+		// OKF sets no line or length limit on a status, so a block
+		// scalar is kept with its lines and a long value whole.
+		{"a block scalar spanning lines is kept as written", "status: |\n  in\n  review\n", "in\nreview\n", false, true},
+		{"a long value is kept whole", "status: " + strings.Repeat("x", 300) + "\n", domain.Status(strings.Repeat("x", 300)), false, true},
+		// A mapping where a scalar belongs has no text to keep.
+		{"a mapping is dropped", "status: {a: b}\n", "", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, notes, err := Parse([]byte("---\ntype: Insight\n" + tc.frontmatter + "---\n"))

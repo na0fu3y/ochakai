@@ -30,7 +30,7 @@ export function hitCard(h) {
     <div class="head">
       <span class="type-ico" title="${esc(h.type)}">${icon(h.type)}</span>
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      <span class="badge ${statusClass(h.status)}">${esc(h.status)}</span>
+      <span class="badge ${statusClass(h.status)}" title="${esc(h.status)}">${esc(h.status)}</span>
       ${tags}
     </div>
     ${h.description ? descHTML(h.description) : ''}

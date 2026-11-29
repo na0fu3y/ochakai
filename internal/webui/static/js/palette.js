@@ -39,7 +39,7 @@ function render() {
          <span class="type-ico" aria-hidden="true">${icon(r.hit.type)}</span>
          <span class="palette-title">${esc(displayTitle(r.hit))}</span>
          <span class="palette-id mono">${esc(r.hit.id)}</span>
-         <span class="badge ${statusClass(r.hit.status)}">${esc(r.hit.status)}</span>
+         <span class="badge ${statusClass(r.hit.status)}" title="${esc(r.hit.status)}">${esc(r.hit.status)}</span>
        </div>`).join('');
   list.innerHTML = items || `<div class="empty">${q ? '一致するナレッジが見つかりません。' : 'まだナレッジがありません。'}</div>`;
   // The typed words, marked in the titles and ids they matched. The

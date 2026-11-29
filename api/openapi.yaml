@@ -3171,14 +3171,18 @@ components:
         §5.4 defines three: draft is "not yet reviewed, possibly
         incomplete", stable is "ready for consumption", deprecated is
         "kept for links and history, no longer current". Any other
-        single-line value is kept and served as written — SPEC §5.4: "A
+        value is kept and served exactly as written — SPEC §5.4: "A
         value that is not in this list is not `stable`. Consumers that
         filter to current knowledge exclude the concept. Consumers SHOULD
-        show the raw value." Matching is exact and case-sensitive:
+        show the raw value." OKF sets no line, length or character limit,
+        so neither does ochakai: a quoted value keeps its surrounding
+        space, a block scalar keeps its lines, and a long value is kept
+        whole (decision 0166). Matching is exact and case-sensitive:
         `Stable` is not `stable`, and is not current. ochakai's own
         surfaces only ever write the three OKF defines (decision 0163).
-        As a filter, any value matches as written; a value no concept
-        could carry (more than one line, over 128 bytes) is a 400.
+        As a filter, any value matches as written — percent-encode a
+        newline or a space like any other byte; only a value no concept
+        could carry (empty, or containing a NUL) is a 400.
 
         It says nothing about whether anyone confirmed the concept — SPEC
         §5.3 puts that in `verified`, and ochakai keeps it in the
@@ -3190,11 +3194,7 @@ components:
         ochakai does not write a key its writer left out, so what comes
         back here is the value a reader reads, while the document keeps
         its silence (design doc 0075 §3).
-        The pattern below is the loosest spelling a portable regex can
-        carry, as for Type: the server also refuses every other control
-        character and surrounding space, and counts the cap in bytes.
       examples: [draft, stable, deprecated]
-      pattern: "^[^\\r\\n]{1,128}$"
     Trust:
       type: string
       description: >
