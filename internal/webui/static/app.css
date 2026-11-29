@@ -441,6 +441,9 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 }
 .menu-body button:hover { background: var(--accent-weak); color: var(--accent-strong); }
 .menu-body button.danger:hover { background: var(--rejected-bg); color: var(--rejected-fg); }
+/* Moving and deleting change where a concept is or whether it is; the
+   rule keeps the second from sitting under the pointer meant for the first. */
+.menu-body hr { border: 0; border-top: 1px solid var(--border); margin: .25rem .3rem; }
 .provenance { color: var(--muted); font-size: .84rem; margin: .45rem 0 0; }
 /* The claim an imported document made about itself, under the ledger's
    own line. The rule marks it as the quoted thing it is: what the bundle

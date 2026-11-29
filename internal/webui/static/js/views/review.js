@@ -1,7 +1,6 @@
 // The review queue: what agents drafted, what was reported wrong, what
 // is past its expiry — and the loop's own numbers above them.
 
-import { rejectEntry, verifyEntry } from '../actions.js';
 import { api, toast } from '../api.js';
 import { cardThumbs } from '../cards.js';
 import { $, view } from '../dom.js';
@@ -9,8 +8,7 @@ import { esc } from '../escape.js';
 import { actorStr, daysSince, displayTitle, entryHash, fmtAge } from '../format.js';
 import { descHTML, md } from '../markdown.js';
 import { queueStrip, refreshQueues } from '../queues.js';
-import { askRejectNote } from '../dialog.js';
-import { knownDirs, refreshTree } from '../tree.js';
+import { knownDirs } from '../tree.js';
 import { icon } from '../vocab.js';
 import { debounce, explore } from './explore.js';
 
@@ -268,7 +266,6 @@ export async function runReview(append = false) {
              <a href="#" id="review-more">さらに読み込む</a></div>`
         : '');
     $('#review-more')?.addEventListener('click', e => { e.preventDefault(); runReview(true); });
-    wireReviewActions(out);
   } catch (e) {
     if (my !== runReview._seq || out !== $('#review-results')) return;
     out.innerHTML = `<div class="error-banner" role="alert">レビューキューを読み込めませんでした: ${esc(e.message)}</div>`;
@@ -305,47 +302,9 @@ export function reviewCard(h) {
       <span class="badge draft">draft</span>
       ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索ヒットがありません(削除の候補)">🕸️ 未使用</span>' : ''}
       ${tags}
-      <span class="actions write-only" style="margin-left:auto;display:flex;gap:.45rem">
-        <button class="btn small primary" data-act="verify" title="検証として記録し、stable にします">✓ 検証</button>
-        <button class="btn small danger" data-act="reject" title="理由を残して削除します">却下</button>
-      </span>
     </div>
     <div class="meta">${meta}</div>
     ${h.description ? descHTML(h.description) : ''}
     ${cardThumbs(h)}
   </article>`;
-}
-
-export function wireReviewActions(container) {
-  container.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', async () => {
-    const card = btn.closest('[data-id]');
-    const id = card.dataset.id;
-    try {
-      if (btn.dataset.act === 'verify') {
-        // Verifying a draft publishes it as stable on the server, before
-        // the verification is recorded (decision 0157). The queue used
-        // to set the status itself afterwards, which unseated the
-        // verification it had just made. The card's version goes with
-        // it, so an edit that landed since the queue was read is refused
-        // rather than published unread.
-        await verifyEntry(id, card.dataset.version && `"${card.dataset.version}"`);
-        toast('検証し、stable にしました。');
-      } else {
-        const note = await askRejectNote(id);
-        if (note === null) return;
-        await rejectEntry(id, note);
-        toast('却下しました。');
-      }
-      refreshTree(); // the tree shows status badges
-      runReview();
-      loadLoopStats(); // the band and the strip count what the ruling moved
-    } catch (e) {
-      if (btn.dataset.act === 'verify' && e.code === 'precondition_failed') {
-        toast('キューを読み込んでから内容が変わったため、検証していません。キューを読み直したので、開いて確かめてから検証してください。');
-        runReview();
-        return;
-      }
-      toast((btn.dataset.act === 'verify' ? '検証' : '却下') + 'できませんでした: ' + e.message);
-    }
-  }));
 }

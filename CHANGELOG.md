@@ -23,6 +23,12 @@ last entry.
 
 ### Changed
 
+- **The web UI rules where the body is read.** A concept's page shows
+  検証する beside its title (and, on a draft, 却下… beside it) instead of
+  inside the ⋯ menu, which keeps 移動… and 削除… apart under a rule. The
+  review queue's cards no longer carry ✓ 検証 / 却下: a card shows a
+  one-line description, and verifying from it put human-reviewed on text
+  nobody had opened. Open the card to rule on it.
 - **A `stale_after` that is not an instant is stale, and reads as
   `malformed`** (OKF SPEC §5.5: never fresh). It used to be dropped with
   a note, which read as no expiry at all. It is now accepted with a
