@@ -2952,7 +2952,11 @@ components:
         `not_deleted` — and telling them apart used to mean matching the
         prose. Where the status already determines the
         condition the code repeats it, so a client never has to ask
-        whether this particular failure carries one.
+        whether this particular failure carries one. A NUL (U+0000) is
+        `invalid` wherever it arrives — the path, a query parameter, a
+        JSON body, or a document's frontmatter or body — because no text
+        ochakai stores can carry one; a file's bytes are not text and
+        may.
       headers:
         Ochakai-Read-Only: { $ref: "#/components/headers/ReadOnly" }
       content:

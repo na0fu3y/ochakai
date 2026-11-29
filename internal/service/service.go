@@ -876,10 +876,44 @@ func validate(k *domain.Knowledge) error {
 	if k.Status != "" && !domain.ValidStatus(k.Status) {
 		return Invalidf("invalid status %q (not text: invalid UTF-8 or a NUL; OKF defines %s, and any other value is kept as written)", k.Status, domain.StatusesHint())
 	}
+	// After the three above, which say more about their own fields than
+	// the general refusal would — a status names the values OKF defines.
+	if err := refuseNUL(k); err != nil {
+		return err
+	}
 	if !domain.ValidStaleAfter(k.StaleAfter) {
 		return Invalidf("invalid stale_after %q (an absolute moment: %s)", k.StaleAfter, domain.InstantsHint)
 	}
 	return validateOKF(k)
+}
+
+// refuseNUL refuses a concept carrying a NUL (U+0000) anywhere a write
+// would store it as text (domain.NULAt says why none can be). Every
+// concept write passes validate — REST, MCP, an import, the agent's
+// drafts — so this is the one place a document is asked, rather than
+// one check per column.
+//
+// Three places, in the order a writer would look. The frontmatter as
+// the store indexes it, first: it holds every key the document wrote,
+// including a value the parse dropped with a note (`title: {a: "\0"}`
+// is not a title, and is still indexed), and it names the key the way
+// the writer spelled it. Then the entry's own fields, which is all an
+// entry composed in memory has, and where the body is. Then the stored
+// bytes themselves, so that nothing the first two did not read can
+// carry one into the row.
+func refuseNUL(k *domain.Knowledge) error {
+	if k.Doc != "" {
+		if p, ok := domain.NULAt(okf.Frontmatter([]byte(k.Doc))); ok {
+			return Invalidf("%s", domain.NULInDocumentRefusal("frontmatter `"+p+"`"))
+		}
+	}
+	if p, ok := domain.NULAt(k); ok {
+		return Invalidf("%s", domain.NULRefusal("`"+p+"`"))
+	}
+	if strings.ContainsRune(k.Doc, 0) {
+		return Invalidf("%s", domain.NULRefusal("the document"))
+	}
+	return nil
 }
 
 // validateOKF holds the write path to the shape OKF defines for its

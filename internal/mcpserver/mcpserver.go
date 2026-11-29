@@ -165,6 +165,12 @@ func tool[In, Out any](svc *service.Service,
 		if err != nil {
 			return nil, nil, err
 		}
+		// An argument holding a NUL is refused here, once for every tool,
+		// as REST refuses one in a path, a query or a body: none of them
+		// is text the database can carry (domain.NULAt).
+		if p, ok := domain.NULAt(in); ok {
+			return nil, nil, service.Invalidf("%s", domain.NULRefusal("`"+p+"`"))
+		}
 		res, out, err := fn(ctx, actor, in)
 		if err != nil {
 			return nil, nil, err

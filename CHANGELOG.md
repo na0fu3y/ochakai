@@ -202,6 +202,16 @@ last entry.
   that names a moved file relatively (`computation: q.sql`) is now
   found and repaired too; before, it was missed and kept naming the
   old place. Values are compared percent-decoded.
+- **A NUL (U+0000) is a 400 `invalid`, not a 500.** PostgreSQL's text
+  and jsonb cannot hold one, so a document whose frontmatter spelled one
+  with the YAML escape `\0` (`title: "a\0b"`, a tag, a source, an
+  extension key or value) or whose body carried a raw NUL byte failed in
+  the database and answered `internal error`; so did a NUL in a path, a
+  query parameter (`q`, `fm.*`, `tag`, `note`, …), a JSON body (an
+  outcome's or a ruling's note) or an MCP tool argument. Each is now
+  refused before anything is written, naming where the NUL was, and
+  `ochakai import` reports such a document as a skip. A file's bytes are
+  not text and may still hold NUL.
 
 ## [0.32.0] - 2026-11-29
 

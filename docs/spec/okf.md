@@ -82,7 +82,16 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   スカラーなら、書かれたテキストとして読み、note を出す。スカラーの位置に
   マッピングやリストが来たら落とし、note を出す。**concept として書くときの
   ハードエラーは、SPEC §11.1 が非適合とするパースできない frontmatter と、
-  ochakai が持てない `type`(一行でないなど)だけ**である。
+  ochakai が持てない `type`(一行でないなど)と、NUL(U+0000)だけ**である。
+  NUL はテキストではない — OKF の文書は UTF-8 の Markdown で、ochakai が
+  文書と frontmatter の索引を置く PostgreSQL の text と jsonb は U+0000 を
+  持てない。本文の生の NUL バイトも、frontmatter の YAML エスケープ `\0` が
+  綴る NUL も(どのキーの値でも、キー名でも、パースが note を出して落とす値
+  でも)、400 `invalid` で、どこにあったか(`` frontmatter `title` ``・`` `body` ``)
+  を名指す。取り込みではその文書のスキップになる。同じ理由で、パス・クエリ
+  パラメータ・JSON の本文・MCP の引数の NUL も、どの面でも 400 `invalid`
+  (MCP ではツールのエラー)である。ファイルのバイト列はテキストではないので、
+  NUL を含んでよい。
 - `runtime` の無い Attested Computation は受け取り、attestable でないことを
   note で言う。SPEC §10.2・§11.2 が consumer に求めるのは「attested と見せない」
   ことで、拒否ではない。ochakai はどの面でも何かを attested と表示しない

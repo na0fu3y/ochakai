@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"path"
 	"regexp"
@@ -56,6 +57,14 @@ func (s *Service) DescribeDirectories(ctx context.Context, dir string, doc []byt
 	// the caller's to describe as well.
 	if err := s.mayWrite(ctx, dir); err != nil {
 		return "", err
+	}
+	// What is kept from it — the descriptions, and the root's metadata —
+	// is text, which cannot carry a NUL (refuseNUL says why).
+	if p, ok := domain.NULAt(okf.Frontmatter(doc)); ok {
+		return "", Invalidf("%s", domain.NULInDocumentRefusal("index.md's frontmatter `"+p+"`"))
+	}
+	if bytes.IndexByte(doc, 0) >= 0 {
+		return "", Invalidf("%s", domain.NULRefusal("index.md"))
 	}
 	var meta *string
 	if dir == "" {
