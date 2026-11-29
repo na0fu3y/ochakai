@@ -212,6 +212,11 @@ last entry.
   refused before anything is written, naming where the NUL was, and
   `ochakai import` reports such a document as a skip. A file's bytes are
   not text and may still hold NUL.
+- **File bytes kept in PostgreSQL that nothing names are reclaimed.** A
+  file write whose transaction failed after its upload left its bytes in
+  the database with no ledger row, where the blob sweep — which reads
+  hashes off that ledger — never found them. The sweep that runs after
+  a purge or a file delete now removes them too.
 
 ## [0.32.0] - 2026-11-29
 

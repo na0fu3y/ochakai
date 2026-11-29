@@ -62,27 +62,40 @@ func (s *Store) SweepBlobs(ctx context.Context) (int, error) {
 		if err != nil {
 			return err
 		}
-		if len(shas) == 0 {
-			return nil
-		}
-		// Bytes before rows: a failure between the two leaves a row whose
-		// bytes are gone, which only the next sweep ever reads — the row
-		// is unreferenced, and a re-upload of the same content finds the
-		// object absent and stores it again. Rows before bytes would
-		// instead forget the hash and leak the bytes with nothing left to
-		// name them.
-		if s.blobs != nil {
-			for _, sha := range shas {
-				if err := s.blobs.Delete(ctx, sha); err != nil {
-					return err
+		if len(shas) > 0 {
+			// Bytes before rows: a failure between the two leaves a row
+			// whose bytes are gone, which only the next sweep ever reads —
+			// the row is unreferenced, and a re-upload of the same content
+			// finds the object absent and stores it again. Rows before
+			// bytes would instead forget the hash and leak the bytes with
+			// nothing left to name them.
+			if s.blobs != nil {
+				for _, sha := range shas {
+					if err := s.blobs.Delete(ctx, sha); err != nil {
+						return err
+					}
 				}
 			}
+			if _, err := tx.Exec(ctx, `DELETE FROM blob WHERE sha256 = ANY($1)`, shas); err != nil {
+				return err
+			}
+			deleted = len(shas)
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM blob WHERE sha256 = ANY($1)`, shas); err != nil {
-			return err
-		}
-		deleted = len(shas)
-		return nil
+		// Then, whatever the ledger held, the bytes this database keeps
+		// (blob_bytes, decision 0156) that no ledger row names. Under the
+		// exclusive lock no writer is between its upload and its commit,
+		// so every such row is an orphan: the bytes of a write whose
+		// transaction failed after its upload (the upload commits on a
+		// connection of its own, and the rollback takes only the ledger
+		// row), or of a ledger row swept by a Store whose blob store did
+		// not hold them. The ledger sweep above can
+		// see neither — it reads hashes off the ledger, and these have
+		// none — so without this they stayed for good. The same
+		// transaction, so a ledger row and the bytes it named here leave
+		// together whichever blob store did the sweeping.
+		_, err = tx.Exec(ctx, `DELETE FROM blob_bytes bb
+			WHERE NOT EXISTS (SELECT 1 FROM blob b WHERE b.sha256 = bb.sha256)`)
+		return err
 	})
 	return deleted, err
 }
