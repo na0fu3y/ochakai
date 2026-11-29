@@ -444,11 +444,8 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		{"adding a file", `id="att-upload"`, `<div class="toolbar write-only files-only"`, "</div>"},
 		{"Edit", `href="#/edit/`, `<span class="actions write-only">`, "</span>"},
 		{"Verify", `id="act-verify"`, `<span class="actions write-only">`, "</span>"},
-		{"Reject…", `id="act-reject"`, `<span class="actions write-only">`, "</span>"},
 		{"Move…", `id="act-move"`, `<span class="actions write-only">`, "</span>"},
 		{"Delete…", `id="act-delete"`, `<span class="actions write-only">`, "</span>"},
-		{"queue Verify", `data-act="verify"`, `<span class="actions write-only" style="margin-left:auto`, "</span>"},
-		{"queue Reject", `data-act="reject"`, `<span class="actions write-only" style="margin-left:auto`, "</span>"},
 	} {
 		if n := strings.Count(page, aff.marker); n != 1 {
 			t.Errorf("%s appears %d times; every copy needs gating, so this guard needs updating", aff.what, n)
@@ -457,6 +454,25 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		if !strings.Contains(section(t, page, aff.open, aff.close), aff.marker) {
 			t.Errorf("%s is no longer inside an action bar that hides it on a read-only deployment", aff.what)
 		}
+	}
+
+	// Reject… is drawn by one helper and placed by the action bar: beside
+	// 検証する on a draft, in the ⋯ menu otherwise. The button is written
+	// once, in the helper, and every call to the helper must sit inside the
+	// bar that hides on a read-only deployment.
+	if n := strings.Count(page, `id="act-reject"`); n != 1 {
+		t.Errorf("Reject… is written %d times; every copy needs gating, so this guard needs updating", n)
+	}
+	if bar := section(t, page, `<span class="actions write-only">`, "</details>"); strings.Count(bar, "rejectButton(") != 2 {
+		t.Errorf("Reject… is not placed only from inside the action bar that hides on a read-only deployment:\n%s", bar)
+	}
+	if n := strings.Count(page, "rejectButton("); n != 3 {
+		t.Errorf("rejectButton( appears %d times, not its definition and the action bar's two calls; a call outside the bar would not be hidden", n)
+	}
+	// The review queue's cards carry no ruling at all: a ruling is made on
+	// the page where the body is read.
+	if strings.Contains(page, `data-act="verify"`) || strings.Contains(page, `data-act="reject"`) {
+		t.Error("a ruling button is back on the review queue's cards")
 	}
 
 	// Drag-to-move is a write affordance with no button: dropping an entry
