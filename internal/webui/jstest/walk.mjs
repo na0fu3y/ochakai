@@ -110,9 +110,12 @@ async function settle(evalJS) {
 async function inspect(page) {
   const { send, evalJS } = page;
   const { result } = await send('Accessibility.getFullAXTree');
+  // Chrome names an image's role `image`, not ARIA's `img`; keeping only
+  // the second dropped every chart from the outline, and the first
+  // round's evaluators reported a labelled chart as having no name.
   const KEEP = new Set(['heading', 'button', 'link', 'textbox', 'searchbox', 'combobox',
     'checkbox', 'radio', 'tab', 'switch', 'menuitem', 'dialog', 'alert', 'status',
-    'navigation', 'main', 'banner', 'complementary', 'region', 'img', 'table', 'listbox']);
+    'navigation', 'main', 'banner', 'complementary', 'region', 'img', 'image', 'table', 'listbox']);
   const INTERACTIVE = new Set(['button', 'link', 'textbox', 'searchbox', 'combobox',
     'checkbox', 'radio', 'tab', 'switch', 'menuitem', 'listbox']);
   const outline = [];
