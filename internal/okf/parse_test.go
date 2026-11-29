@@ -354,12 +354,20 @@ func TestParseStatusMapping(t *testing.T) {
 		{"ochakai 0.12 wrote status: rejected", "status: rejected\n", "rejected", false, true},
 		{"an unknown value is kept, not a rejected document", "status: retired\n", "retired", false, true},
 		{"case is part of the value", "status: Stable\n", "Stable", false, true},
-		{"surrounding space is not", "status: '  retired  '\n", "retired", false, true},
+		// Written means what YAML yields (decision 0166): a quoted value
+		// keeps its spaces, which a plain one cannot carry.
+		{"quoted surrounding space is part of the value", "status: '  retired  '\n", "  retired  ", false, true},
+		{"a plain scalar is trimmed by YAML, not by ochakai", "status:   retired   \n", "retired", false, true},
+		{"whitespace alone is a value, not absence", "status: '   '\n", "   ", false, true},
 		{"a number is the status its producer wrote", "status: 3\n", "3", false, true},
 		{"an empty status is absent", "status: ''\n", "", false, false},
-		// What cannot be held as written — more than one line — is not
-		// stable either, so it reads as draft, and the note says so.
-		{"a block scalar spanning lines reads as draft", "status: |\n  in\n  review\n", domain.StatusDraft, false, true},
+		{"a null status is absent", "status: ~\n", "", false, false},
+		// OKF sets no line or length limit on a status, so a block
+		// scalar is kept with its lines and a long value whole.
+		{"a block scalar spanning lines is kept as written", "status: |\n  in\n  review\n", "in\nreview\n", false, true},
+		{"a long value is kept whole", "status: " + strings.Repeat("x", 300) + "\n", domain.Status(strings.Repeat("x", 300)), false, true},
+		// A mapping where a scalar belongs has no text to keep.
+		{"a mapping is dropped", "status: {a: b}\n", "", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, notes, err := Parse([]byte("---\ntype: Insight\n" + tc.frontmatter + "---\n"))
@@ -448,9 +456,9 @@ func TestParseStaleAfter(t *testing.T) {
 		t.Errorf("stale_after is an envelope key, not an attr: %v", k.Attrs)
 	}
 	// The export is the document as written, so the writer's own bare
-	// date comes back (design doc 0046 §2.2) — while the canonical
-	// rendering, which composes a date rather than passing one through,
-	// quotes it so YAML does not type it as a timestamp on the way back
+	// date comes back (design doc 0046 §2.2) — and the canonical
+	// rendering, which composes a document rather than passing one
+	// through, quotes it so YAML does not type it as a timestamp on the way back
 	// in (design doc 0036 §3.7).
 	doc, err := Document(&k.Knowledge)
 	if err != nil {
@@ -463,12 +471,21 @@ func TestParseStaleAfter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The canonical form is ochakai composing rather than keeping, so the
-	// moment is spelled the way SPEC §5 defines one — while Document
-	// above kept the writer's bare date, its bytes being the writer's
-	// (design doc 0139 §3.2, §3.4).
-	if !strings.Contains(string(canon), "stale_after: \"2026-12-31T00:00:00Z\"") {
-		t.Errorf("stale_after not spelled as an instant in the canonical form:\n%s", canon)
+	// The canonical form composes from the fields, and the field holds
+	// the writer's date: a date is one of SPEC §5's two spellings, so
+	// ochakai has no reason to respell text it has (docs/spec/okf.md,
+	// 瞬間の綴り). Only the column, which holds a moment and no text, is
+	// spelled RFC 3339.
+	if !strings.Contains(string(canon), "stale_after: \"2026-12-31\"\n") {
+		t.Errorf("stale_after not kept as the writer's date in the canonical form:\n%s", canon)
+	}
+	// The two spellings of one moment are one claim, so a document that
+	// writes the date agrees with the row whose column hands it back as
+	// a midnight datetime.
+	col := k.Knowledge
+	col.StaleAfter = "2026-12-31T00:00:00Z"
+	if !k.SameContent(&col) {
+		t.Error("a date and the midnight it opens compare as different content")
 	}
 
 	// A value that is not an instant is never fresh (SPEC §5.5): it reads

@@ -270,8 +270,8 @@ func FoldType(t Type) string {
 // links and history, no longer current" — and says what happens to the
 // rest: "A value that is not in this list is not `stable`. Consumers that
 // filter to current knowledge exclude the concept. Consumers SHOULD show
-// the raw value." So any one-line string is a status, stored and served
-// as written (decision 0163), and only an absent status or exactly
+// the raw value." So any string is a status, stored and served exactly
+// as written (decisions 0163, 0166), and only an absent status or exactly
 // `stable` reads as current. Matching is exact: SPEC spells the values,
 // and `Stable` is not one of them.
 //
@@ -296,24 +296,19 @@ const (
 // set a status is drawn from: a producer's other values are kept.
 var Statuses = []Status{StatusDraft, StatusStable, StatusDeprecated}
 
-// maxStatusLen is the bound a type carries too (ValidType): ordinary
-// defensive practice rather than anything SPEC derives.
-const maxStatusLen = 128
-
-// ValidStatus reports whether s can be held as a status: one non-empty
-// line within 128 bytes, with no control character and no surrounding
-// space. Any such string is a status — SPEC §5.4 keeps a value it does
-// not define rather than refusing it — and the rule is what keeps the
-// value spoken in a query parameter, a CLI flag and a frontmatter line
-// the same value in all three.
+// ValidStatus reports whether s can be held as a status. Any string a
+// producer can write is one: SPEC §5.4 keeps a value it does not define,
+// and OKF sets no line, length or character limit on it, so neither does
+// ochakai — a value spanning lines, one with surrounding space and one
+// of any length up to the document's own cap are all kept as written
+// (decision 0166). What is left out is what cannot be text at all: bytes
+// that are not UTF-8, and NUL, which PostgreSQL's text cannot carry and
+// a YAML document can only spell as an escape. The empty string is not
+// a status either — it is absence (SPEC §11.2) — and callers ask about
+// it before asking this.
 func ValidStatus(s Status) bool {
 	v := string(s)
-	if v == "" || len(v) > maxStatusLen || strings.TrimSpace(v) != v {
-		return false
-	}
-	return strings.IndexFunc(v, func(r rune) bool {
-		return r < 0x20 || r == 0x7f
-	}) < 0
+	return v != "" && utf8.ValidString(v) && !strings.ContainsRune(v, 0)
 }
 
 // DefinedStatus reports whether s is one of the values OKF defines.
@@ -412,40 +407,6 @@ func LifecycleOf(s Status) Status {
 	return s
 }
 
-// StatusFromOKF reads a frontmatter status, already trimmed. It is the
-// identity on every value ochakai can hold (ValidStatus): the three OKF
-// defines, and any other one-line string, which SPEC §5.4 says a consumer
-// keeps and reads as not stable (decision 0163). SPEC §11 forbids
-// rejecting a concept over an unknown field value, so nothing here
-// refuses the document.
-//
-// ok is false only for a value that cannot be held as written — a block
-// scalar spanning lines, a control character, more than 128 bytes. It is
-// not stable either way, so it reads as draft, and ok lets an importer
-// say so rather than silently reinterpreting.
-//
-// An absent status stays unset ("") rather than becoming a value. OKF
-// reads absence as stable (§5.4), and that default is applied where the
-// value is read (LifecycleOf, and the write path's k.Lifecycle() — design
-// doc 0046 §3.9) rather than stamped in here: the parser reports what the
-// document says, and this one says nothing.
-//
-// Whether the document carried a verified key is deliberately not an
-// input. Until 0043 it was: with no way to say "stable but unconfirmed",
-// a foreign bundle's stable entry had to be demoted to draft or it would
-// have claimed a confirmation nobody made. The verification ledger can
-// hold that state, so the lifecycle value now arrives unaltered and the
-// trust signal is recorded beside it (§3.2).
-func StatusFromOKF(raw string) (s Status, ok bool) {
-	if raw == "" {
-		return "", true
-	}
-	if st := Status(raw); ValidStatus(st) {
-		return st, true
-	}
-	return StatusDraft, false
-}
-
 // DateLayout is the YYYY-MM-DD form. OKF fixes it in exactly one place —
 // the date headings of a log.md (SPEC §9) — and nowhere else: it is not
 // the form of the moments below, whatever this constant's name once
@@ -520,6 +481,18 @@ const InstantsHint = "an RFC 3339 datetime (2026-12-31T18:30:00Z) or a YYYY-MM-D
 // round-tripped through ochakai came back spelled in dates.
 func FormatInstant(t time.Time) string {
 	return t.UTC().Format(instantLayout)
+}
+
+// SameInstant reports whether a and b name the same moment: the same
+// text, or two spellings ParseInstant reads as one instant — a date and
+// the RFC 3339 midnight it opens, or one datetime at two offsets.
+func SameInstant(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ta, okA := ParseInstant(a)
+	tb, okB := ParseInstant(b)
+	return okA && okB && ta.Equal(tb)
 }
 
 // ValidStaleAfter reports whether s can be a stale_after: unset, an
@@ -1290,6 +1263,12 @@ const missKeyEdge = `?？!！.。,、:：;；'"“”「」『』()（）[]【�
 // which is what lets a silent document round-trip without the index
 // column it derives disagreeing with it.
 //
+// stale_after is compared as the moment it names, so 2026-12-31 and
+// 2026-12-31T00:00:00Z are the same claim. The column holds the moment
+// and hands it back in RFC 3339, while a document keeps its producer's
+// spelling; comparing the text would read every date-only stale_after
+// as changed against the row it was stored in.
+//
 // The list comparisons are order-sensitive on purpose: reordering an
 // entry's citations or an Attested Computation's parameters is a change to
 // what it says, and a write that reorders them must not be swallowed as a
@@ -1299,7 +1278,7 @@ func (k *Knowledge) SameContent(o *Knowledge) bool {
 		k.Title == o.Title && k.Description == o.Description &&
 		k.Resource == o.Resource &&
 		k.Lifecycle() == o.Lifecycle() && k.StatusNote == o.StatusNote &&
-		k.StaleAfter == o.StaleAfter &&
+		SameInstant(k.StaleAfter, o.StaleAfter) &&
 		k.Runtime == o.Runtime && k.Computation == o.Computation &&
 		k.Body == o.Body &&
 		slices.Equal(k.Tags, o.Tags) &&

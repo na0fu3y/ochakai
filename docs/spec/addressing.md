@@ -85,7 +85,11 @@ UTF-8・128 バイト以下・制御文字なし・先頭 `.` 禁止、id 全体
   frontmatter のパスの欄(OKF SPEC §6.2 の `resource`・`sources[].resource`・
   `computation`・`executor.resource`・`attester.resource`)が、動く concept か
   その名前空間のファイルを指すものを書き換え、それぞれを `update` の
-  リビジョンとして記録する。書き換えた値は絶対パスになる。frontmatter は
+  リビジョンとして記録する。本文のリンクと画像がファイルを指すかどうかは、
+  そのパスに実際に動いたファイルが居たかで決める — `.md` のパスでも、
+  ファイルが居れば書き換え、名前空間の下の concept(動かない)なら書き換え
+  ない(決定 [0165](../decisions/0165-a-md-link-names-what-is-there.md))。
+  書き換えた値は絶対パスになる。frontmatter は
   その値のトークンだけを差し替え、字下げ・コメント・他のキーは書かれた
   まま残す(一行に収まらない値だけ、そのキーのブロックを描き直す)。
   動く concept 自身の相対リンクと相対パスも、元のディレクトリで解決して
@@ -150,4 +154,5 @@ prefix の下のすべてのファイル。一件の move が運ぶもの(リビ
 [0102](../design/0102-one-history-in-one-spelling.md)・
 [0132](../design/0132-a-directory-moves-whole-or-not-at-all.md)・
 [0136](../design/0136-a-concept-is-addressed-not-labelled.md) §1・§3、決定
-[0162](../decisions/0162-a-md-without-type-is-a-file.md)。
+[0162](../decisions/0162-a-md-without-type-is-a-file.md)・
+[0165](../decisions/0165-a-md-link-names-what-is-there.md)。

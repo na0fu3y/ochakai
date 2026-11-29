@@ -65,8 +65,10 @@ export const FIELDS = [
   },
   // A suggestion list, not a vocabulary: OKF defines three values and
   // keeps any other as written (SPEC §5.4, decision 0163), so a select
-  // would drop a producer's value the moment the form saved.
-  { key: 'status', kind: 'combo', label: '状態', options: STATUSES },
+  // would drop a producer's value the moment the form saved. Verbatim,
+  // too: a status is the producer's string exactly, surrounding space
+  // and lines included (decision 0166), so the form does not trim it.
+  { key: 'status', kind: 'combo', label: '状態', options: STATUSES, verbatim: true },
   { key: 'stale_after', kind: 'date', label: '再確認日' },
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
@@ -133,7 +135,7 @@ export function valueOf(field, raw) {
     case 'object':
       return objectValue(field.columns, raw);
     default:
-      return scalarValue({ kind: field.kind }, raw);
+      return scalarValue({ kind: field.kind, verbatim: field.verbatim }, raw);
   }
 }
 
@@ -160,6 +162,11 @@ function scalarValue(col, raw) {
     // written. A `required: false` line would be a key the writer did
     // not ask for.
     return raw === true ? true : undefined;
+  }
+  // A verbatim field is sent as typed: only nothing at all removes it.
+  if (col.verbatim) {
+    const v = String(raw ?? '');
+    return v === '' ? undefined : v;
   }
   const s = String(raw ?? '').trim();
   if (s === '') return undefined;
@@ -264,7 +271,13 @@ function inputMarkup(field, id, key, path, value, col) {
     case 'combo':
       // A list of suggestions, not a vocabulary: the key takes any
       // string, and a <select> would make the page refuse what the
-      // format allows.
+      // format allows. A value spanning lines — a status may (decision
+      // 0166) — gets a text area instead, because a one-line input drops
+      // its line breaks, and the form does not rewrite what somebody
+      // else wrote.
+      if (typeof value === 'string' && /[\r\n]/.test(value)) {
+        return `<textarea id="${id}" ${at} class="mono" rows="${Math.min(value.split('\n').length, 6)}">${esc(value)}</textarea>`;
+      }
       return `<input type="text" id="${id}" ${at} list="fm-list-${key}" value="${esc(value ?? '')}"${place}>`
         + `<datalist id="fm-list-${key}">${spec.options.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>`;
     default:

@@ -507,7 +507,9 @@ func (a args) filter() store.Filter {
 	if t := a.str("type"); t != "" {
 		f.Types = []domain.Type{domain.Type(t)}
 	}
-	if s := a.str("status"); s != "" {
+	// Not trimmed, unlike the type: a status is matched exactly as its
+	// producer wrote it, surrounding space included (decision 0166).
+	if s, _ := a["status"].(string); s != "" {
 		f.Statuses = []domain.Status{domain.Status(s)}
 	}
 	return f

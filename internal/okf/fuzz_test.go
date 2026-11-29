@@ -51,11 +51,12 @@ func FuzzParse(f *testing.F) {
 		if !domain.ValidStaleAfter(k.StaleAfter) {
 			t.Errorf("accepted stale_after %q", k.StaleAfter)
 		}
-		// The status is either one the write path can hold — any one-line
-		// value, OKF-defined or not (decision 0163) — or deliberately
-		// unset: "" means "the document named none", which reads as OKF's
-		// stable default (SPEC §5.4).
-		if k.Status != "" && !domain.ValidStatus(k.Status) {
+		// The status is what YAML yielded — any text, OKF-defined or not
+		// (decisions 0163, 0166) — or deliberately unset: "" means "the
+		// document named none", which reads as OKF's stable default (SPEC
+		// §5.4). A NUL spelled as an escape is the one value the parser
+		// passes on that the write path then refuses: no store holds it.
+		if k.Status != "" && !domain.ValidStatus(k.Status) && !strings.ContainsRune(string(k.Status), 0) {
 			t.Errorf("accepted status %q", k.Status)
 		}
 		if b := strings.TrimSpace(k.Body); b != k.Body {
@@ -92,7 +93,8 @@ func FuzzParse(f *testing.F) {
 // their zero values here, so the property does not yet say anything
 // about them. Worth extending when someone next touches them.
 func FuzzDocumentRoundTrip(f *testing.F) {
-	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31T00:00:00Z", "Body text.") // a status OKF does not define: kept as written (decision 0163)
+	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31", "Body text.") // a status OKF does not define: kept as written (decision 0163); a date-only stale_after: kept as a date
+	f.Add("Metric", "", "", "", "draft", "2026-12-31T09:00:00+09:00", "")                                     // a datetime at an offset: kept as written, not respelled in UTC
 	f.Add("Attested Computation", "", "", "", "draft", "", "")
 	f.Add("Attested Computation", "T", "D", "one", "rejected", "", "- a list\n- of things")
 	f.Add("カスタム型", "タイトル", "説明", "タグ", "deprecated", "", "本文です。")

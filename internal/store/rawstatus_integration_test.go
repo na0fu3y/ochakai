@@ -98,3 +98,55 @@ func TestIntegrationAStatusIsKeptAsWritten(t *testing.T) {
 			got.Status, got.UpdatedAt, status, k.UpdatedAt)
 	}
 }
+
+// What 0059 could not restore (decision 0166): a value the parser then
+// read as draft — more than one line, over 128 bytes — and a quoted one
+// whose surrounding space it trimmed. Migration 0062 reads each back
+// from the frontmatter index, which always held it exactly, and leaves
+// a row whose column already agrees alone.
+func TestIntegrationAnyStatusIsRestoredFromTheDocument(t *testing.T) {
+	ctx := context.Background()
+	s, err := New(ctx, testdb.URL(t), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	unique := testdb.Unique(t, "it-anystatus")
+	for _, tc := range []struct {
+		name   string
+		status domain.Status
+		column string // what an earlier release indexed
+	}{
+		{"lines", "in\nreview\n", "draft"},
+		{"long", domain.Status(strings.Repeat("x", 300)), "draft"},
+		{"spaces", "  retired  ", "retired"},
+		{"agrees", domain.StatusDraft, string(domain.StatusDraft)},
+	} {
+		k := &domain.Knowledge{Type: domain.TypeMetrics, ID: unique + "/" + tc.name, Status: tc.status,
+			CreatedBy: domain.Actor{Kind: domain.ActorHuman, Name: "tanaka"}}
+		if err := s.Create(ctx, k, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.pool.Exec(ctx, `UPDATE object SET status = $2 WHERE id = $1`, k.ID, tc.column); err != nil {
+			t.Fatal(err)
+		}
+		mig, err := migrationFS.ReadFile("migrations/0062_any_status_okf_permits.sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.pool.Exec(ctx, string(mig)[strings.Index(string(mig), "UPDATE object"):]); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.Get(ctx, k.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Status != tc.status || !got.UpdatedAt.Equal(k.UpdatedAt) {
+			t.Errorf("%s: after the backfill status = %q updated_at = %v, want %q and %v unchanged",
+				tc.name, got.Status, got.UpdatedAt, tc.status, k.UpdatedAt)
+		}
+	}
+}

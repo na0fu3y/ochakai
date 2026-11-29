@@ -303,53 +303,33 @@ func TestToTypesAndToStatuses(t *testing.T) {
 	}
 }
 
-// A status is the value its producer wrote (SPEC §5.4, decision 0163):
-// the reading is the identity on every one-line value, defined by OKF or
-// not, and only a value that cannot be held as written reads as draft.
-func TestOKFStatusMapping(t *testing.T) {
-	for _, tc := range []struct {
-		raw       string
-		want      Status
-		wantKnown bool
-	}{
-		{"draft", StatusDraft, true},
-		{"stable", StatusStable, true},
-		{"deprecated", StatusDeprecated, true},
-		{"", "", true}, // unset: the write path applies its own default
-		// A value OKF does not define is kept as written — including the
-		// ones ochakai wrote before 0.16 ("verified", "rejected"), which
-		// are some producer's words now like any other — and is not
-		// stable. Case is part of the value: `Stable` is not `stable`.
-		{"verified", "verified", true},
-		{"rejected", "rejected", true},
-		{"retired", "retired", true},
-		{"Stable", "Stable", true},
-		{"レビュー中", "レビュー中", true},
-		// Nothing that is more than one line, or carries a control
-		// character, or exceeds 128 bytes can be held as written.
-		{"in\nreview", StatusDraft, false},
-		{"tab\there", StatusDraft, false},
-		{strings.Repeat("x", 129), StatusDraft, false},
+// A status is the value its producer wrote (SPEC §5.4, decisions 0163
+// and 0166): OKF sets no line, length or character limit, so every
+// string that is text can be held — lines, surrounding space, any
+// length. What is left out is what cannot be text: empty (absence, SPEC
+// §11.2), bytes that are not UTF-8, and NUL.
+func TestValidStatus(t *testing.T) {
+	for _, s := range []Status{
+		StatusDraft, StatusStable, StatusDeprecated,
+		"verified", "rejected", "retired", "Stable", "レビュー中",
+		" retired ", "   ", "in\nreview", "tab\there", "a\x7fb", "line one\nline two\n",
+		Status(strings.Repeat("x", 300)), Status(strings.Repeat("あ", 10000)),
 	} {
-		got, known := StatusFromOKF(tc.raw)
-		if got != tc.want || known != tc.wantKnown {
-			t.Errorf("StatusFromOKF(%q) = (%q, %v), want (%q, %v)",
-				tc.raw, got, known, tc.want, tc.wantKnown)
+		if !ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = false, want a value kept as written", s)
 		}
 	}
-
+	for _, s := range []Status{"", "a\x00b", "\xff\xfe"} {
+		if ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = true, want refused: no concept can carry it", s)
+		}
+	}
 	// A stable entry nobody confirmed keeps its lifecycle value. Until
 	// 0.16 it was demoted to a draft, because with confirmation held as a
 	// status there was no way to say "ready for consumption, unverified"
 	// (design doc 0043 §3.2).
-	if got, known := StatusFromOKF("stable"); got != StatusStable || !known {
-		t.Errorf("an unconfirmed stable entry read as (%q, %v)", got, known)
-	}
-
-	for _, s := range Statuses {
-		if got, known := StatusFromOKF(string(s)); got != s || !known {
-			t.Errorf("round-trip of %q gave (%q, %v)", s, got, known)
-		}
+	if got := LifecycleOf(StatusStable); got != StatusStable {
+		t.Errorf("an unconfirmed stable entry read as %q", got)
 	}
 }
 
@@ -372,9 +352,11 @@ func TestUnknownStatusIsNotStableAndNotARuling(t *testing.T) {
 			t.Errorf("a concept whose status is %q reads as curated", s)
 		}
 	}
-	for _, s := range []Status{"", " stable", "stable ", "a\nb", "a\x7fb"} {
-		if ValidStatus(s) {
-			t.Errorf("ValidStatus(%q) = true", s)
+	// Spelled differently is a different value: surrounding space and a
+	// second line are part of it, so neither reads as stable.
+	for _, s := range []Status{" stable", "stable ", "stable\n", "a\nb"} {
+		if DefinedStatus(s) || LifecycleOf(s) != s {
+			t.Errorf("%q reads as an OKF value", s)
 		}
 	}
 	if LifecycleOf("") != StatusStable {

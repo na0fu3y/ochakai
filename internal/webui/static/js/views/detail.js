@@ -10,7 +10,7 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine, trustOf } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
-import { checkTargets } from '../links.js';
+import { checkTargets, targetPath } from '../links.js';
 import { descHTML, md } from '../markdown.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
@@ -222,7 +222,7 @@ export async function viewDetail(id, heading = '') {
     <div class="detail-head">
       <span class="type-ico" style="font-size:1.4rem">${icon(entry.type)}</span>
       <h1>${esc(displayTitle(entry))}</h1>
-      <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="${esc(entry.status)} — ステータスを変更します">
         <span aria-hidden="true">${esc(entry.status)}</span>
         <select class="write-only" id="act-status" aria-label="ステータス">
           ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
@@ -324,12 +324,18 @@ export async function viewDetail(id, heading = '') {
   // references. A frontmatter value says nothing of the kind, so it is
   // matched strictly: `title: recompute.py` is a title, and treating it
   // as a reference would be this page inventing one.
+  //
+  // Either way the reference is a URI reference (OKF SPEC §6), so it is
+  // matched as the path it names — `my%20file.csv` is `my file.csv`, and
+  // a #fragment is not part of the file's name (targetPath).
   const findFile = (ref, loose) => {
-    const p = normalize(ref.startsWith('/') ? ref : (docDir ? docDir + '/' : '') + ref);
+    const path = targetPath(ref);
+    if (!path) return null;
+    const p = normalize(path.startsWith('/') ? path : (docDir ? docDir + '/' : '') + path);
     const canonical = a => entry.id + '/' + a.name;
     const hit = atts.find(a => p === a.path || p === canonical(a));
     if (hit || !loose) return hit || null;
-    return atts.find(a => a.name === ref.split('/').pop()) || null;
+    return atts.find(a => a.name === path.split('/').pop()) || null;
   };
   const resolveFile = ref => {
     const hit = findFile(ref, true);
@@ -340,12 +346,16 @@ export async function viewDetail(id, heading = '') {
   // "/x/y.md" and relative "./y.md" against the document's directory. A
   // reference to anything else — a file, an external URL, an
   // anchor, a URI scheme — is not an entry link and stays literal text.
+  // A .md path holding one of this concept's files is that file (OKF
+  // SPEC §6.1, decision 0165): the server attributes it to this concept
+  // because the body names it, so the link opens the file.
   const resolveEntry = ref => {
-    const target = String(ref).split(/[#?]/)[0];
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(String(ref).trim())) return null; // a scheme: outside the bundle
+    const target = targetPath(ref);
     if (!target) return null;
     let id;
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return null; // a scheme: outside the bundle
-    else if (!target.endsWith('.md')) return null; // a file, not an entry
+    if (!target.endsWith('.md')) return null; // a file, not an entry
+    else if (findFile(ref, false)) return null; // a markdown file, not an entry
     else {
       const rel = target.slice(0, -'.md'.length);
       id = normalize(rel.startsWith('/') ? rel : (docDir ? docDir + '/' : '') + rel);
@@ -399,7 +409,10 @@ export async function viewDetail(id, heading = '') {
       const links = entry.links || [];
       const rows = links.map(l => {
         const target = String(l.target || '').replace(/^ochakai:\/\//, '');
-        const href = target ? '#/k/' + idPath(target) : null;
+        // A target holding one of this concept's markdown files is that
+        // file, not a missing concept (decision 0165).
+        const file = target ? findFile('/' + target + '.md', false) : null;
+        const href = file ? attURL(attAddr(file)) : target ? '#/k/' + idPath(target) : null;
         const text = l.text || target.split('/').pop() || target;
         return `<tr><td class="k">${esc(text)}</td>
           <td>${href ? `<a class="mono" href="${href}">${esc(target)}</a>` : `<span class="mono">${esc(target)}</span>`}</td></tr>`;
@@ -787,7 +800,7 @@ export async function viewDetail(id, heading = '') {
     const targets = new Set();
     for (const l of entry.links || []) {
       const t = String(l.target || '').replace(/^ochakai:\/\//, '');
-      if (t) targets.add(t);
+      if (t && !findFile('/' + t + '.md', false)) targets.add(t); // a markdown file is not a neighbour
     }
     for (const a of body.querySelectorAll('a[href^="#/k/"]')) targets.add(idFromHash(a.getAttribute('href')));
     // A heading's own ¶ is a link to this concept, which is the one

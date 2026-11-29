@@ -39,7 +39,7 @@ export function groupByType(concepts) {
 // statuses and have their own actions (design doc 0043 §§3.2-3.3).
 export const STATUSES = ['draft', 'stable', 'deprecated'];
 
-// The CSS class a status is drawn with. A status is any one-line string
+// The CSS class a status is drawn with. A status is any string
 // its producer wrote (decision 0163), and the page shows that raw value,
 // but only the three OKF defines get their own colors: anything else is
 // "other" — not stable, per SPEC §5.4 — rather than a class name a

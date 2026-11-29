@@ -441,9 +441,9 @@ func TestValidateRejectsBadInput(t *testing.T) {
 		"bad id":   func(k *domain.Knowledge) { k.ID = "UPPER//bad" },
 		"index id": func(k *domain.Knowledge) { k.ID = "sales/index" },
 		"log id":   func(k *domain.Knowledge) { k.ID = "sales/log" },
-		// Any one-line status is held as written (decision 0163); what
-		// is refused is one no concept could carry.
-		"bad status": func(k *domain.Knowledge) { k.Status = "in\nreview" },
+		// Any status a producer can write is held as written (decisions
+		// 0163, 0166); what is refused is one no concept could carry.
+		"bad status": func(k *domain.Knowledge) { k.Status = "in\x00review" },
 	} {
 		k := base()
 		mutate(k)
@@ -456,7 +456,8 @@ func TestValidateRejectsBadInput(t *testing.T) {
 
 	// A status OKF does not define is not a bad status: SPEC §5.4 keeps
 	// it, and so does the write path.
-	for _, s := range []domain.Status{"published", "Stable", "verified"} {
+	for _, s := range []domain.Status{"published", "Stable", "verified",
+		" retired ", "in\nreview\n", domain.Status(strings.Repeat("x", 300))} {
 		k := base()
 		k.Status = s
 		if err := validate(k); err != nil {
@@ -467,7 +468,7 @@ func TestValidateRejectsBadInput(t *testing.T) {
 	// Refusing is half the job: the message has to name the values OKF
 	// defines, so the writer knows what ochakai reads as what.
 	bad := base()
-	bad.Status = "in\nreview"
+	bad.Status = "in\x00review"
 	msg := validate(bad).Error()
 	for _, s := range domain.Statuses {
 		if !strings.Contains(msg, string(s)) {
@@ -707,12 +708,14 @@ func TestCheckedFilterRejectsImpossiblePaths(t *testing.T) {
 	}
 }
 
-// status is not a closed vocabulary (SPEC §5.4, decision 0163): any
-// value a concept could carry is askable and passes through as written,
-// case included; only one no concept could carry is refused, naming the
-// values OKF defines. trust stays closed.
+// status is not a closed vocabulary (SPEC §5.4, decisions 0163, 0166):
+// any value a concept could carry is askable and passes through as
+// written — case, surrounding space, lines and length included; only one
+// no concept could carry is refused, naming the values OKF defines.
+// trust stays closed.
 func TestCheckedFilterTakesAnyStatusAConceptCouldCarry(t *testing.T) {
-	for _, s := range append(slices.Clone(domain.Statuses), "retired", "Stable", "レビュー中") {
+	for _, s := range append(slices.Clone(domain.Statuses), "retired", "Stable", "レビュー中",
+		"in\nreview", " draft", "   ", domain.Status(strings.Repeat("x", 300))) {
 		f, err := checkedFilter(store.Filter{Statuses: []domain.Status{s}})
 		if err != nil {
 			t.Errorf("status %q refused: %v", s, err)
@@ -722,7 +725,7 @@ func TestCheckedFilterTakesAnyStatusAConceptCouldCarry(t *testing.T) {
 			t.Errorf("status %q became %q", s, f.Statuses)
 		}
 	}
-	for _, s := range []domain.Status{"", "in\nreview", " draft", domain.Status(strings.Repeat("x", 129))} {
+	for _, s := range []domain.Status{"", "a\x00b", "\xff"} {
 		_, err := checkedFilter(store.Filter{Statuses: []domain.Status{s}})
 		if _, ok := errors.AsType[*InvalidInputError](err); !ok {
 			t.Errorf("status %q error = %v, want an InvalidInputError", s, err)

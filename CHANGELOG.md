@@ -31,6 +31,17 @@ last entry.
   a read is the word `malformed` rather than a date nobody wrote
   (decision 0161). Fix the document's value to clear it. Concepts
   already stored are read again from their documents at start-up.
+- **A date-only `stale_after` stays a date** (SPEC §5). An entry written
+  as fields rather than as a document — JSON on REST, or a client that
+  composes the document for you — used to have its `2026-06-30` respelled
+  `2026-06-30T00:00:00Z` in the stored document; it is now written as
+  given, the way a document's own bytes always were. A date and the
+  midnight it opens are one moment, so a write that changes only that
+  spelling, or a row whose document spells the date while its column
+  reads the datetime, no longer counts as changed content: `generated`
+  stays with whoever the content stood by, and promoting a draft no
+  longer rewrites its document. `stale_after` on a read is still the
+  column's RFC 3339.
 - **Path fields are edges** (SPEC §6.4). A `resource`,
   `sources[].resource`, `computation`, `executor.resource`,
   `attester.resource` or `superseded_by` that resolves to a concept now
@@ -46,7 +57,10 @@ last entry.
   generated `index.md` and `log.md`, and what a move rewrites) encode a
   space, `#`, `?`, `%`, parentheses and the other reserved ASCII. Letters
   outside ASCII are written as they are. Link text in the generated
-  files escapes brackets.
+  files escapes brackets. The web UI reads them the same way: the files
+  tab finds `data/my file.csv` from `resource: data/my%20file.csv`, and a
+  body link to a file or a concept resolves by its decoded path, with any
+  `#fragment` or `?query` cut off.
 - **Absent and oddly shaped values** (SPEC §11.2): an empty entry in
   `tags`, `sources` or `parameters` is dropped without a note; one
   mapping where `sources` or `parameters` expects a list is a list of
@@ -78,6 +92,28 @@ last entry.
   the migration recorded no original name, so they cannot be told from
   files that were always `.markdown`. Rename one back by writing it at
   its `.md` path and deleting the `.markdown`.
+- **A link to such a file is a link to a file** (OKF SPEC §6.1,
+  [decision 0165](docs/decisions/0165-a-md-link-names-what-is-there.md)).
+  A body's `[guide](README.md)` where a typeless markdown file sits now
+  puts that file among the concept's `files`, wherever the file lives —
+  before, only one directly under the concept's `<id>/` namespace was.
+  The target stays in `links`, as a link to an absent concept always
+  has, and connects if a concept is put there later. The web UI opens
+  such a link as the file instead of marking it a missing concept.
+  Concepts already stored have their files column derived again at
+  start-up (migration 0061); no content hash, timestamp or revision
+  moves.
+- **A move rewrites body links to the files it carries**, a markdown
+  file included: an image or link naming a file in a moved concept's
+  namespace, or in a moved directory, now names where it went, from
+  the moved concept's own body and from every other concept's, each
+  repair an `update` revision as with links to the concept. It used to
+  rewrite only links to concepts, leaving such a body pointing at the
+  old path. A moved concept that changes directory also makes its own
+  relative links to files absolute, as it already did for links to
+  concepts. Because more referrers are rewritten, a scoped caller's
+  move is refused (403) when a concept linking one of the moved files
+  sits outside the caller's write scope.
 - **An Attested Computation without `runtime` is accepted**, with a note
   that it is not attestable (SPEC §10.2). It used to be the one 400
   ochakai gave for a document's shape; v0.3 asks a consumer to show it
@@ -90,28 +126,40 @@ last entry.
   to read such a value as `draft`; it now stores and serves it as
   written — `status: retired` comes back as `retired`, and `Stable` is
   not `stable` ([decision 0163](docs/decisions/0163-a-status-is-the-producers-word.md)).
+  Written means exactly what YAML yields: OKF sets no line, length or
+  character limit on a status, so neither does ochakai — a quoted
+  `" retired "` keeps its spaces, a block scalar its lines, and a long
+  value every byte; whitespace alone is a value, and only null and the
+  empty string are absence
+  ([decision 0166](docs/decisions/0166-a-status-has-no-limit-okf-does-not-set.md)).
   The import note says the value was kept and is not stable. Only an
   absent status or exactly `stable` reads as current; the drafts queue,
   publishing a draft on verify and the agent's drafts key on exactly
   `draft`, and the curation guard on exactly `deprecated`. ochakai's own
   surfaces still only write the three OKF values. What a client sees:
-  - The frozen `Status` schema loses its `enum` and takes a one-line
-    `pattern` instead — a line of `api/openapi.frozen.txt` moves, on the
+  - The frozen `Status` schema loses its `enum`, with no `pattern` in
+    its place — a line of `api/openapi.frozen.txt` moves, on the
     OKF-conformance reason (docs/compatibility.md). A client that
-    validates responses against the enum must accept other strings.
-  - `GET /api/v1/search?status=…` (and `--status`, MCP `statuses`)
-    matches any value exactly instead of answering 400 for one outside
-    the three; a value no concept could carry (more than one line, over
-    128 bytes, a control character) is still a 400. A PUT whose status
-    is such a value is a 400 too; any other one-line value is accepted.
+    validates responses against the enum must accept other strings,
+    multi-line and long ones included.
+  - `GET /api/v1/search?status=…` (and `--status`, MCP `statuses`, the
+    agent's filter) matches any value exactly instead of answering 400
+    for one outside the three — percent-encode a newline or a space;
+    only an empty value or one holding a NUL is still a 400. A PUT whose
+    status holds a NUL is a 400 too; any other value is accepted.
   - `stats` counts a value outside the three under its own spelling,
-    after the three, and the CLI prints those lines after them.
-  - The web UI shows the raw value; its frontmatter form takes any
-    status (a suggestion list instead of a menu that would drop the
-    value on save).
-  - Migration `0059` drops the column's check and restores the
+    after the three, and the CLI prints those lines after them. Every
+    CLI line that prints a status (`search`, `list`, `browse`, `stats`,
+    `put`) prints one with a line break, a tab or surrounding space
+    Go-quoted, so it stays one record per line.
+  - The web UI shows the raw value, cut to one line with the whole of it
+    in the tooltip; its frontmatter form takes any status (a suggestion
+    list instead of a menu that would drop the value on save, a text
+    area for one spanning lines, nothing trimmed), and changing the
+    status from the detail page replaces a multi-line value whole.
+  - Migrations `0059` and `0062` drop the column's check and restore the
     producer's value for concepts an earlier import indexed as `draft`
-    (`updated_at` and ETags do not move; no re-embedding).
+    or trimmed (`updated_at` and ETags do not move; no re-embedding).
 - **BREAKING: ochakai's own frontmatter keys start with `x-ochakai-`**,
   as OKF v0.3 §4.1 asks of a producer's keys (decision 0164):
   `created_by` → `x-ochakai-created-by`, `status_note` →

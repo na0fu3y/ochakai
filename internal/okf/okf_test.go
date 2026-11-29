@@ -83,9 +83,10 @@ func TestDocumentFrontmatterAndBody(t *testing.T) {
 		"type":   "Insight",
 		"title":  "売上の季節性",
 		"status": "stable",
-		// Composed by ochakai rather than handed to it, so the moment is
-		// spelled the way SPEC §5 defines one (design doc 0139 §3.2).
-		"stale_after":          "2026-12-31T00:00:00Z",
+		// The entry holds the writer's date, so the date is what comes
+		// out: ochakai does not choose a spelling for text it has
+		// (docs/spec/okf.md, 瞬間の綴り). Quoted, so it reads back as text.
+		"stale_after":          "2026-12-31",
 		"x-ochakai-created-by": "process:claude-code",
 	} {
 		if fm[key] != want {

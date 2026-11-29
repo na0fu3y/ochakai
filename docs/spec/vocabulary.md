@@ -65,15 +65,22 @@ VOCAB が数える語のうち、書き手と読み手が綴るもの:
 - **status**(内容の段階。書き手が書く): OKF が定めるのは `draft` /
   `stable` / `deprecated` の三つで、ochakai の面が書くのもこの三つだけである。
   書かれていなければ `stable` と読む(MCP から書いた文書は `draft` として
-  書かれる)。**それ以外の一行の値は書かれたとおり保ち、返す**(SPEC §5.4、
-  [0163](../decisions/0163-a-status-is-the-producers-word.md))。大小も値の
+  書かれる)。**それ以外の値は書かれたとおり保ち、返す**(SPEC §5.4、
+  [0163](../decisions/0163-a-status-is-the-producers-word.md))。書かれた
+  とおりとは YAML が返した文字列そのもので、OKF が行・長さ・文字の制限を
+  置かないので ochakai も置かない([0166](../decisions/0166-a-status-has-no-limit-okf-does-not-set.md)):
+  引用した値の前後の空白、ブロックスカラーの改行、文書の上限までの長さを
+  保つ。不在は null と空文字列だけで、空白だけの値は値である。大小も値の
   うちで、`Stable` は `stable` ではない。「いまの知識」と読めるのは、書かれて
   いない status と、ちょうど `stable` だけである。`draft` に結びつく振る舞い
   (draft のキュー、検証で stable にすること、エージェントの下書き)はちょうど
   `draft` にだけ、`deprecated` に結びつく振る舞い(裁定済みとして置き換えを
   拒むこと)はちょうど `deprecated` にだけ働き、未知の値はどちらでもない。
-  `status=` の絞り込みはどの値も書かれたとおり完全一致で引き、二行以上・
-  128 バイト超・制御文字を含むなど、concept が持ちえない値だけを 400 にする。
+  `status=` の絞り込みはどの値も書かれたとおり完全一致で引き(改行や空白は
+  パーセントエンコードして渡す)、concept が持ちえない値 — 空、NUL を含む
+  もの — だけを 400 にする。書き込みも同じで、NUL を含む status は 400 に
+  なる。CLI の一行の出力では、改行・タブ・前後の空白を含む status を引用
+  して出し、画面は長い値を一行で切って全体をツールチップに出す。
 - **trust**(台帳から導く。書けない): `unverified` / `machine-confirmed` /
   `human-reviewed`([loop.md](loop.md))。
 - **sort**(一覧の並び): `usage` / `verified_at` / `failed` / `stale_after`。
