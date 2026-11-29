@@ -4,8 +4,8 @@
 // and until there was a browser in the loop neither was visible to CI.
 //
 // Driven over the Chrome DevTools Protocol with Node's own WebSocket, so
-// the whole harness is this file: no package.json, no lockfile, no
-// node_modules in a Go repository. What it needs is a browser and a
+// the whole harness is this file and cdp.mjs: no package.json, no
+// lockfile, no node_modules in a Go repository. What it needs is a browser and a
 // running `ochakai ui`, and it says which one is missing.
 //
 //   node internal/webui/jstest/smoke.mjs http://127.0.0.1:8098
@@ -13,10 +13,7 @@
 // The concepts it looks for are examples/demo's, which is what CI
 // imports before running this.
 
-import { spawn } from 'node:child_process';
-import { accessSync, mkdtempSync, readdirSync, constants } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { consoleErrors, findBrowser, launch, reachable, sleep } from './cdp.mjs';
 
 const BASE = (process.argv[2] || 'http://127.0.0.1:8098').replace(/\/+$/, '');
 const PORT = process.env.OCHAKAI_TEST_SMOKE_CDP_PORT || '9222';
@@ -36,141 +33,13 @@ function unavailable(why) {
   process.exit(REQUIRED ? 1 : 0);
 }
 
-// $CHROME first, so a machine with an unusual one says so once instead
-// of being guessed at. The rest are the spellings the common images use;
-// PLAYWRIGHT_BROWSERS_PATH covers a devcontainer that has one installed
-// for other reasons.
-function findBrowser() {
-  const pw = process.env.PLAYWRIGHT_BROWSERS_PATH;
-  const candidates = [
-    process.env.CHROME,
-    'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable',
-    '/usr/bin/chromium', '/usr/bin/google-chrome',
-  ].filter(Boolean);
-  for (const c of candidates) {
-    if (!c.includes('/')) {
-      for (const dir of (process.env.PATH || '').split(':')) {
-        try { accessSync(join(dir, c), constants.X_OK); return join(dir, c); } catch { /* next */ }
-      }
-      continue;
-    }
-    try { accessSync(c, constants.X_OK); return c; } catch { /* next */ }
-  }
-  // A scan is the last resort: Playwright names its directory after the
-  // build it downloaded, which no caller should have to know.
-  if (pw) {
-    let entries = [];
-    try { entries = readdirSync(pw); } catch { /* no such directory */ }
-    for (const d of entries) {
-      const p = join(pw, d, 'chrome-linux', 'chrome');
-      try { accessSync(p, constants.X_OK); return p; } catch { /* next */ }
-    }
-  }
-  return null;
-}
-
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-
-async function reachable(url) {
-  try { return (await fetch(url, { redirect: 'manual' })).status < 500; } catch { return false; }
-}
-
 const browser = findBrowser();
 if (!browser) unavailable('no chromium found (set $CHROME)');
 if (!await reachable(BASE + '/')) {
   unavailable(`nothing serving the UI at ${BASE} (start \`ochakai ui\`)`);
 }
 
-const profile = mkdtempSync(join(tmpdir(), 'ochakai-smoke-'));
-// stderr is kept, not discarded. It is where chromium says why it will
-// not start — a missing shared library, a sandbox it cannot use, a
-// profile directory it cannot write — and it is also where it announces
-// "DevTools listening on ws://…". Throwing it away is what made a
-// failed launch unactionable: the harness could say only that a port
-// never opened, and every such failure cost a re-run to learn nothing.
-// Bounded, because a browser that is unhappy repeats itself.
-const chrome = spawn(browser, [
-  '--headless=new', '--remote-debugging-port=' + PORT, '--no-sandbox',
-  '--disable-gpu', '--user-data-dir=' + profile, 'about:blank',
-], { stdio: ['ignore', 'ignore', 'pipe'] });
-
-let said = '';
-chrome.stderr.setEncoding('utf8');
-chrome.stderr.on('data', d => { said = (said + d).slice(-4000); });
-
-// Whether the process is still trying. A launch that fails and a launch
-// that is slow look identical from the port alone, and they are not the
-// same failure: one is this machine, the other is this minute.
-let exit = null;
-chrome.on('exit', (code, signal) => { exit = { code, signal }; });
-
-// 60 seconds, from 20. The evidence for the raise is what CI leaves
-// behind when this fails: the chrome process is still alive at job
-// cleanup, so it had not crashed — it had not finished starting. A cold
-// first launch on a loaded runner is slower than the old budget, and the
-// job that pays for it is the one that just built the Go binaries.
-// Nothing waits the full minute on a healthy run: the loop ends the
-// moment the port answers.
-const launchBudgetMs = 60_000;
-
-async function debuggerURL() {
-  const step = 250;
-  for (let waited = 0; waited < launchBudgetMs; waited += step) {
-    try {
-      return (await (await fetch(`http://127.0.0.1:${PORT}/json/version`)).json()).webSocketDebuggerUrl;
-    } catch { /* not up yet */ }
-    if (exit) {
-      throw new Error(`chromium exited before opening its debugging port ` +
-        `(${exit.signal ? 'signal ' + exit.signal : 'exit code ' + exit.code})` + saidBy(said));
-    }
-    await sleep(step);
-  }
-  throw new Error(`chromium never opened its debugging port within ${launchBudgetMs / 1000}s ` +
-    `(it is still running, so it was starting rather than broken)` + saidBy(said));
-}
-
-// What chromium said, indented under the error, or nothing when it said
-// nothing — an empty "chromium said:" reads like the output was lost.
-function saidBy(text) {
-  text = text.trim();
-  return text ? '\nchromium said:\n  ' + text.replace(/\n/g, '\n  ') : '';
-}
-
-const ws = new WebSocket(await debuggerURL());
-await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
-let seq = 0;
-const pending = new Map();
-const events = [];
-ws.onmessage = e => {
-  const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
-  else if (m.method) events.push(m);
-};
-const send = (method, params = {}, sessionId) =>
-  new Promise(res => {
-    const id = ++seq;
-    pending.set(id, res);
-    ws.send(JSON.stringify({ id, method, params, sessionId }));
-  });
-
-const { result: { targetId } } = await send('Target.createTarget', { url: 'about:blank' });
-const { result: { sessionId } } = await send('Target.attachToTarget', { targetId, flatten: true });
-for (const domain of ['Runtime', 'Log', 'Page']) await send(domain + '.enable', {}, sessionId);
-
-// A desktop viewport, stated rather than inherited: headless opens
-// 800x600, which is exactly the width at which the page switches to its
-// stacked narrow layout — so the layout every reader on a laptop sees
-// would be the one this walk never loaded.
-await send('Emulation.setDeviceMetricsOverride',
-  { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
-
-async function evalJS(expression) {
-  const r = await send('Runtime.evaluate',
-    { expression, awaitPromise: true, returnByValue: true }, sessionId);
-  const bad = r.result?.exceptionDetails;
-  if (bad) throw new Error(expression + ' → ' + (bad.exception?.description ?? JSON.stringify(bad)));
-  return r.result.result.value;
-}
+const { evalJS, events, kill } = await launch(browser, { port: PORT });
 
 // Every view renders from a fetch, so there is nothing synchronous to
 // wait for — and a fixed sleep is the wrong answer to that. It has to be
@@ -535,18 +404,12 @@ await check('the page is served under a content security policy',
 await sleep(500);
 
 // A module that failed to load is silent in the view and loud here,
-// which is the whole reason this file exists. favicon.ico is the one
-// exception: the page has never carried one, and its 404 predates the
-// split this test was written for.
-const noise = events.filter(e =>
-  e.method === 'Runtime.exceptionThrown' ||
-  (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error') ||
-  (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' &&
-   !String(e.params.entry.url || '').endsWith('/favicon.ico')));
+// which is the whole reason this file exists.
+const noise = consoleErrors(events);
 await check('nothing threw and nothing logged an error', noise.length === 0,
   () => noise.map(e => JSON.stringify(e.params).slice(0, 400)).join('\n     '));
 
-chrome.kill();
+kill();
 if (failed.length) {
   console.error(`\nsmoke: ${failed.length} of the checks above failed`);
   process.exit(1);
