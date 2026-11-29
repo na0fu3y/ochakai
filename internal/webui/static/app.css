@@ -52,10 +52,20 @@
   }
 }
 * { box-sizing: border-box; }
+/* Type set for Japanese first (G5). 16px is the size the Digital Agency
+   and SmartHR design systems both make standard, and the floor below
+   which kanji start to close up; 15px read small on every screen. The
+   faces are the OS's own Japanese gothics, named, so a Windows machine
+   reaches Yu Gothic UI rather than whatever Segoe UI falls back to, and
+   nothing is downloaded. Controls keep 1.55; prose below gets more. */
 body {
   margin: 0; background: var(--bg); color: var(--text);
-  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 16px/1.55 system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Noto Sans JP", "BIZ UDPGothic", "Yu Gothic UI", "Segoe UI", Meiryo, sans-serif;
 }
+/* Proportional kana in headings only, as Japanese typesetting does: body
+   text is set solid, and palt there makes long passages uneven. */
+h1, h2, h3, .section-title { font-feature-settings: "palt"; }
 a { color: var(--accent-strong); text-decoration: none; }
 a:hover { text-decoration: underline; }
 code, pre, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
@@ -574,6 +584,10 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
 /* h4 and below stop growing and start leaning on weight and colour:
    past the third level a document is showing structure, not shouting. */
 .md h4, .md h5, .md h6 { font-size: .95rem; color: var(--muted); }
+/* Prose a reader reads through — a concept's body — at the line height
+   Japanese text wants (1.7; DADS sets its body at 170%). With no spaces
+   between words, the space between lines is what the eye travels on. */
+.md:not(.desc) { line-height: 1.75; }
 .md p { margin: .5em 0; }
 .md ul, .md ol { margin: .4em 0; padding-left: 1.5em; }
 /* A nested list sits inside its item, so it needs no margin of its own
