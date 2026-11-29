@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -28,13 +29,22 @@ type PathMove struct {
 }
 
 // ConceptMoves are the renames moving one concept performs: its own
-// document, and the namespace directory whose files go with it (design
-// doc 0075 §5).
-func ConceptMoves(oldID, newID string) []PathMove {
-	return []PathMove{
-		{Old: ConceptPath(oldID), New: ConceptPath(newID)},
-		{Old: oldID + "/", New: newID + "/"},
+// document, and each file that went with it from its namespace (design
+// doc 0075 §5) — files maps the old bundle path of each to its new one,
+// as the move found them.
+//
+// One rename per file rather than one for the namespace directory,
+// because a path under the namespace may name a concept, which a
+// one-concept move leaves where it is, and a value naming it has to keep
+// naming it. Only what really moved says which (RewriteBodyFileLinks
+// reads body links the same way).
+func ConceptMoves(oldID, newID string, files map[string]string) []PathMove {
+	moves := make([]PathMove, 0, 1+len(files))
+	moves = append(moves, PathMove{Old: ConceptPath(oldID), New: ConceptPath(newID)})
+	for _, old := range slices.Sorted(maps.Keys(files)) {
+		moves = append(moves, PathMove{Old: old, New: files[old]})
 	}
+	return moves
 }
 
 // PrefixMoves is the rename moving a directory performs: everything

@@ -170,11 +170,21 @@ func TestPathFieldLinks(t *testing.T) {
 }
 
 func TestMovePathValueEncoding(t *testing.T) {
-	moves := ConceptMoves("metrics/my concept", "new place/revenue")
+	moves := ConceptMoves("metrics/my concept", "new place/revenue",
+		map[string]string{"metrics/my concept/eq#1.py": "new place/revenue/eq#1.py"})
 	if got, ok := MovePathValue("metrics/x", "my%20concept.md", moves, false); !ok || got != "/new%20place/revenue.md" {
 		t.Errorf("encoded value: %q, %v", got, ok)
 	}
 	if got, ok := MovePathValue("metrics/x", "/metrics/my%20concept/eq%231.py", moves, false); !ok || got != "/new%20place/revenue/eq%231.py" {
 		t.Errorf("namespace value: %q, %v", got, ok)
+	}
+	// Decoded to match: a relative value spelling the file encoded is
+	// the file that moved.
+	if got, ok := MovePathValue("metrics/my concept/child", "eq%231.py", moves, false); !ok || got != "/new%20place/revenue/eq%231.py" {
+		t.Errorf("relative encoded file: %q, %v", got, ok)
+	}
+	// A concept under the namespace stays, however it is spelled.
+	if got, ok := MovePathValue("metrics/x", "/metrics/my%20concept/child.md", moves, false); ok {
+		t.Errorf("a concept under the namespace moved: %q", got)
 	}
 }

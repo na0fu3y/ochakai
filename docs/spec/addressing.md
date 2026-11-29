@@ -83,12 +83,15 @@ UTF-8・128 バイト以下・制御文字なし・先頭 `.` 禁止、id 全体
 
 - **内向き参照を書き換える。** 生きている concept のうち、本文のリンクか、
   frontmatter のパスの欄(OKF SPEC §6.2 の `resource`・`sources[].resource`・
-  `computation`・`executor.resource`・`attester.resource`)が、動く concept か
-  その名前空間のファイルを指すものを書き換え、それぞれを `update` の
-  リビジョンとして記録する。本文のリンクと画像がファイルを指すかどうかは、
-  そのパスに実際に動いたファイルが居たかで決める — `.md` のパスでも、
-  ファイルが居れば書き換え、名前空間の下の concept(動かない)なら書き換え
-  ない(決定 [0165](../decisions/0165-a-md-link-names-what-is-there.md))。
+  `computation`・`executor.resource`・`attester.resource`・`superseded_by`)が、
+  動く concept かその名前空間のファイルを指すものを書き換え、それぞれを
+  `update` のリビジョンとして記録する。本文のリンク・画像とパスの欄の値が
+  ファイルを指すかどうかは、そのパスに実際に動いたファイルが居たかで決める —
+  `.md` のパスでも、ファイルが居れば書き換え、名前空間の下の concept
+  (動かない)なら書き換えない(決定 [0165](../decisions/0165-a-md-link-names-what-is-there.md))。
+  名前空間の下に居る concept が名前空間のファイルを `q.sql` のように相対で
+  指していれば、その concept も書き換える。値は URI 参照として、デコードして
+  照らし合わせる。
   書き換えた値は絶対パスになる。frontmatter は
   その値のトークンだけを差し替え、字下げ・コメント・他のキーは書かれた
   まま残す(一行に収まらない値だけ、そのキーのブロックを描き直す)。

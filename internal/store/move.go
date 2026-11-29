@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -209,6 +210,21 @@ func referrerFilePaths(files map[string]string) []string {
 	return out
 }
 
+// movedNames is what a path field naming something a one-concept move
+// carried has to spell: the concept's last segment, or the name of a
+// file that went with it. The concept's name alone would not do — a
+// concept under the namespace that stays where it is names a moved file
+// as a bare "q.sql", with nothing of the moved concept in it. Each as
+// written or percent-encoded (SPEC §6).
+func movedNames(oldID string, files map[string]string) []string {
+	names := []string{path.Base(oldID), domain.EncodeTarget(path.Base(oldID))}
+	for old := range files {
+		names = append(names, path.Base(old), domain.EncodeTarget(path.Base(old)))
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
 // rewriteReferences updates live entries that reference oldID — the
 // markdown links in their body, and attrs.model (design doc 0019) — each
 // rewrite recorded as an "update" revision. Runs after the rename itself,
@@ -243,8 +259,8 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 	rows, err := tx.Query(ctx,
 		`SELECT `+knowledgeSelectDoc+` FROM object
 		 WHERE deleted_at IS NULL AND (links @> $1 OR attrs->>'model' = $2 OR id = $3
-		       OR (frontmatter ?| $4 AND (strpos(doc, $5) > 0 OR strpos(doc, $6) > 0))
-		       OR files ?| $7::text[])
+		       OR (frontmatter ?| $4 AND EXISTS (SELECT 1 FROM unnest($5::text[]) AS n(s) WHERE strpos(doc, n.s) > 0))
+		       OR files ?| $6::text[])
 		 ORDER BY id FOR UPDATE`,
 		// The same containment the reverse lookup asks with, marshalled
 		// rather than formatted: %q spells a Go literal, and the two
@@ -254,11 +270,10 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 		oldID, newID,
 		// A path in the frontmatter (OKF SPEC §6.2) is not in the links
 		// index, so the candidates are the documents that carry such a
-		// key and spell the moved name somewhere; which of them really
-		// point at the move is decided below, per value.
-		// Spelled as written or percent-encoded (SPEC §6), the name is
-		// one of the two.
-		domain.PathFieldKeys, path.Base(oldID), domain.EncodeTarget(path.Base(oldID)),
+		// key and spell the name of something that moved somewhere;
+		// which of them really point at the move is decided below, per
+		// value.
+		domain.PathFieldKeys, movedNames(oldID, files),
 		referrerFilePaths(files))
 	if err != nil {
 		return err
@@ -272,7 +287,7 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 	}
 	now := NowStored()
 	movedDirs := path.Dir(oldID) != path.Dir(newID)
-	moves := domain.ConceptMoves(oldID, newID)
+	moves := domain.ConceptMoves(oldID, newID, files)
 	// Each referrer's repair is worked out before any is written, because
 	// only a referrer that really changes decides the blast radius: a
 	// candidate that merely spelled the name matches the query and needs

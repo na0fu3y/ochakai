@@ -186,6 +186,23 @@ last entry.
     reads `received`, `created_by`, `via` or `producer` out of one,
     switches to the `x-ochakai-` names.
 
+### Fixed
+
+- **A move leaves a path field naming a concept under the moved
+  concept's namespace alone** (OKF SPEC §6.2). Moving `a` to `b` used to
+  rewrite every `resource`, `sources[].resource`, `computation`,
+  `executor.resource`, `attester.resource` or `superseded_by` under
+  `a/` to `b/` — in other concepts and in the moved one — including
+  `/a/child.md` where `a/child` is a concept, which a one-concept move
+  does not carry; the value then named nothing. A path field now
+  follows exactly what moved, the concept and the files in its
+  namespace, the way body links already did; a path under `a/` where
+  no file is stored is left as written. A directory move is
+  unchanged: everything under it moves. A concept under the namespace
+  that names a moved file relatively (`computation: q.sql`) is now
+  found and repaired too; before, it was missed and kept naming the
+  old place. Values are compared percent-decoded.
+
 ## [0.32.0] - 2026-11-29
 
 ### Changed
