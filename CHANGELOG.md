@@ -31,6 +31,17 @@ last entry.
   a read is the word `malformed` rather than a date nobody wrote
   (decision 0161). Fix the document's value to clear it. Concepts
   already stored are read again from their documents at start-up.
+- **A date-only `stale_after` stays a date** (SPEC §5). An entry written
+  as fields rather than as a document — JSON on REST, or a client that
+  composes the document for you — used to have its `2026-06-30` respelled
+  `2026-06-30T00:00:00Z` in the stored document; it is now written as
+  given, the way a document's own bytes always were. A date and the
+  midnight it opens are one moment, so a write that changes only that
+  spelling, or a row whose document spells the date while its column
+  reads the datetime, no longer counts as changed content: `generated`
+  stays with whoever the content stood by, and promoting a draft no
+  longer rewrites its document. `stale_after` on a read is still the
+  column's RFC 3339.
 - **Path fields are edges** (SPEC §6.4). A `resource`,
   `sources[].resource`, `computation`, `executor.resource`,
   `attester.resource` or `superseded_by` that resolves to a concept now

@@ -513,20 +513,21 @@ func Document(k *domain.Knowledge) ([]byte, error) {
 // handed one.
 //
 // It is a pure function of the fields SameContent compares, so two
-// entries render alike if and only if they say the same thing.
+// entries that render alike say the same thing. The converse holds but
+// for stale_after, which is written as held: SameContent reads a date and
+// the midnight datetime it opens as one moment, and they render as the
+// two spellings they are.
 func Canonical(k *domain.Knowledge) ([]byte, error) { return render(k, false) }
 
 func render(k *domain.Knowledge, serverKeys bool) ([]byte, error) {
-	// stale_after is spelled the way the column hands it back, so a
-	// document ochakai composed reads back byte-identical to what was
-	// stored and the index stays a derivation of it (design doc 0043
-	// §3.1). This is ochakai writing, not ochakai rewriting: a document
-	// it was handed keeps its own bytes and never reaches here
-	// (Document). Design doc 0139 §3.2.
+	// stale_after is written as held: the writer's text when the entry
+	// came from one (a date stays a date), and the column's RFC 3339 when
+	// it came from the row (docs/spec/okf.md, 瞬間の綴り). It used to be
+	// respelled the way the column hands it back, which turned a
+	// date-only stale_after into a midnight datetime on the way out.
+	// SameContent compares the moment, not the spelling, so the two forms
+	// of one stale_after do not read as a change.
 	staleAfter := k.StaleAfter
-	if at, ok := domain.ParseInstant(staleAfter); ok {
-		staleAfter = domain.FormatInstant(at)
-	}
 	fm := frontmatter{
 		Type:        text(k.Type),
 		Resource:    text(k.Resource),

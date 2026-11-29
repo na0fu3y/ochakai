@@ -522,6 +522,18 @@ func FormatInstant(t time.Time) string {
 	return t.UTC().Format(instantLayout)
 }
 
+// SameInstant reports whether a and b name the same moment: the same
+// text, or two spellings ParseInstant reads as one instant — a date and
+// the RFC 3339 midnight it opens, or one datetime at two offsets.
+func SameInstant(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ta, okA := ParseInstant(a)
+	tb, okB := ParseInstant(b)
+	return okA && okB && ta.Equal(tb)
+}
+
 // ValidStaleAfter reports whether s can be a stale_after: unset, an
 // instant, or StaleAfterMalformed.
 func ValidStaleAfter(s string) bool { return s == StaleAfterMalformed || ValidInstant(s) }
@@ -1290,6 +1302,12 @@ const missKeyEdge = `?？!！.。,、:：;；'"“”「」『』()（）[]【�
 // which is what lets a silent document round-trip without the index
 // column it derives disagreeing with it.
 //
+// stale_after is compared as the moment it names, so 2026-12-31 and
+// 2026-12-31T00:00:00Z are the same claim. The column holds the moment
+// and hands it back in RFC 3339, while a document keeps its producer's
+// spelling; comparing the text would read every date-only stale_after
+// as changed against the row it was stored in.
+//
 // The list comparisons are order-sensitive on purpose: reordering an
 // entry's citations or an Attested Computation's parameters is a change to
 // what it says, and a write that reorders them must not be swallowed as a
@@ -1299,7 +1317,7 @@ func (k *Knowledge) SameContent(o *Knowledge) bool {
 		k.Title == o.Title && k.Description == o.Description &&
 		k.Resource == o.Resource &&
 		k.Lifecycle() == o.Lifecycle() && k.StatusNote == o.StatusNote &&
-		k.StaleAfter == o.StaleAfter &&
+		SameInstant(k.StaleAfter, o.StaleAfter) &&
 		k.Runtime == o.Runtime && k.Computation == o.Computation &&
 		k.Body == o.Body &&
 		slices.Equal(k.Tags, o.Tags) &&

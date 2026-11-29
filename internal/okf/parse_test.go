@@ -448,9 +448,9 @@ func TestParseStaleAfter(t *testing.T) {
 		t.Errorf("stale_after is an envelope key, not an attr: %v", k.Attrs)
 	}
 	// The export is the document as written, so the writer's own bare
-	// date comes back (design doc 0046 §2.2) — while the canonical
-	// rendering, which composes a date rather than passing one through,
-	// quotes it so YAML does not type it as a timestamp on the way back
+	// date comes back (design doc 0046 §2.2) — and the canonical
+	// rendering, which composes a document rather than passing one
+	// through, quotes it so YAML does not type it as a timestamp on the way back
 	// in (design doc 0036 §3.7).
 	doc, err := Document(&k.Knowledge)
 	if err != nil {
@@ -463,12 +463,21 @@ func TestParseStaleAfter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The canonical form is ochakai composing rather than keeping, so the
-	// moment is spelled the way SPEC §5 defines one — while Document
-	// above kept the writer's bare date, its bytes being the writer's
-	// (design doc 0139 §3.2, §3.4).
-	if !strings.Contains(string(canon), "stale_after: \"2026-12-31T00:00:00Z\"") {
-		t.Errorf("stale_after not spelled as an instant in the canonical form:\n%s", canon)
+	// The canonical form composes from the fields, and the field holds
+	// the writer's date: a date is one of SPEC §5's two spellings, so
+	// ochakai has no reason to respell text it has (docs/spec/okf.md,
+	// 瞬間の綴り). Only the column, which holds a moment and no text, is
+	// spelled RFC 3339.
+	if !strings.Contains(string(canon), "stale_after: \"2026-12-31\"\n") {
+		t.Errorf("stale_after not kept as the writer's date in the canonical form:\n%s", canon)
+	}
+	// The two spellings of one moment are one claim, so a document that
+	// writes the date agrees with the row whose column hands it back as
+	// a midnight datetime.
+	col := k.Knowledge
+	col.StaleAfter = "2026-12-31T00:00:00Z"
+	if !k.SameContent(&col) {
+		t.Error("a date and the midnight it opens compare as different content")
 	}
 
 	// A value that is not an instant is never fresh (SPEC §5.5): it reads

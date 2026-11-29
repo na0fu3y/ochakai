@@ -3083,7 +3083,11 @@ func TestIntegrationStoredDocumentMatchesTheIndex(t *testing.T) {
 	k := &domain.Knowledge{
 		Type: domain.TypeComputations, ID: id, Title: "月次売上", Description: "説明",
 		Resource: "bq://p.d.t", Tags: []string{"finance", "core"},
-		Status: domain.StatusStable, StatusNote: "checked", StaleAfter: "2027-01-31",
+		// RFC 3339, the one spelling the column can hand back: a date
+		// the writer typed is kept as typed, which the index then
+		// reproduces as the same moment rather than the same bytes
+		// (TestIntegrationDateOnlyStaleAfterKeepsItsSpelling).
+		Status: domain.StatusStable, StatusNote: "checked", StaleAfter: "2027-01-31T00:00:00Z",
 		Runtime: "bigquery", Computation: "queries/rev.sql",
 		Sources: []domain.Source{{Resource: "https://example.test/policy", ID: "pol",
 			UsageCount: &count, LastModified: "2026-05-30"}},
@@ -3122,6 +3126,53 @@ func TestIntegrationStoredDocumentMatchesTheIndex(t *testing.T) {
 	}
 	if hash != read.ContentHash {
 		t.Errorf("stored hash %q does not match the document's %q", read.ContentHash, hash)
+	}
+}
+
+// A date-only stale_after is one of SPEC §5's two spellings, and ochakai
+// returns the text it has (docs/spec/okf.md, 瞬間の綴り): an entry written
+// with a date stores the date, while the column, which holds only the
+// moment, reads back as the RFC 3339 midnight. The two must still agree —
+// a row whose document and column spell one moment differently is not a
+// row whose document went stale, so storing it again keeps its bytes.
+func TestIntegrationDateOnlyStaleAfterKeepsItsSpelling(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx := context.Background()
+	s, err := New(ctx, dbURL, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	actor := domain.Actor{Kind: domain.ActorHuman, Name: "test"}
+	id := testdb.Unique(t, "it-dateonly-")
+	k := &domain.Knowledge{
+		Type: domain.TypeMetrics, ID: id, Title: "Revenue", StaleAfter: "2027-01-31",
+		Status: domain.StatusDraft, CreatedBy: actor,
+	}
+	if err := s.Create(ctx, k, false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.pool.Exec(ctx, `DELETE FROM object WHERE id = $1`, id) })
+
+	read, err := s.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read.Doc, "stale_after: \"2027-01-31\"\n") {
+		t.Errorf("stored document does not keep the writer's date:\n%s", read.Doc)
+	}
+	if read.StaleAfter != "2027-01-31T00:00:00Z" {
+		t.Errorf("column stale_after = %q, want the midnight the date opens", read.StaleAfter)
+	}
+	again, hash, err := storedDoc(read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != read.Doc || hash != read.ContentHash {
+		t.Errorf("storing the row again rewrote its document:\n--- stored ---\n%s\n--- again ---\n%s", read.Doc, again)
 	}
 }
 

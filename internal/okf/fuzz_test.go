@@ -92,7 +92,8 @@ func FuzzParse(f *testing.F) {
 // their zero values here, so the property does not yet say anything
 // about them. Worth extending when someone next touches them.
 func FuzzDocumentRoundTrip(f *testing.F) {
-	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31T00:00:00Z", "Body text.") // a status OKF does not define: kept as written (decision 0163)
+	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31", "Body text.") // a status OKF does not define: kept as written (decision 0163); a date-only stale_after: kept as a date
+	f.Add("Metric", "", "", "", "draft", "2026-12-31T09:00:00+09:00", "")                                     // a datetime at an offset: kept as written, not respelled in UTC
 	f.Add("Attested Computation", "", "", "", "draft", "", "")
 	f.Add("Attested Computation", "T", "D", "one", "rejected", "", "- a list\n- of things")
 	f.Add("カスタム型", "タイトル", "説明", "タグ", "deprecated", "", "本文です。")
