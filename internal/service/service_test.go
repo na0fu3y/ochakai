@@ -437,11 +437,13 @@ func TestValidateRejectsBadInput(t *testing.T) {
 	for name, mutate := range map[string]func(*domain.Knowledge){
 		// "/" is legal in a type since design doc 0064 (OKF SPEC §4.1);
 		// what is left is one line, non-empty, up to 128 bytes.
-		"bad type":   func(k *domain.Knowledge) { k.Type = "two\nlines" },
-		"bad id":     func(k *domain.Knowledge) { k.ID = "UPPER//bad" },
-		"index id":   func(k *domain.Knowledge) { k.ID = "sales/index" },
-		"log id":     func(k *domain.Knowledge) { k.ID = "sales/log" },
-		"bad status": func(k *domain.Knowledge) { k.Status = "published" },
+		"bad type": func(k *domain.Knowledge) { k.Type = "two\nlines" },
+		"bad id":   func(k *domain.Knowledge) { k.ID = "UPPER//bad" },
+		"index id": func(k *domain.Knowledge) { k.ID = "sales/index" },
+		"log id":   func(k *domain.Knowledge) { k.ID = "sales/log" },
+		// Any one-line status is held as written (decision 0163); what
+		// is refused is one no concept could carry.
+		"bad status": func(k *domain.Knowledge) { k.Status = "in\nreview" },
 	} {
 		k := base()
 		mutate(k)
@@ -452,22 +454,24 @@ func TestValidateRejectsBadInput(t *testing.T) {
 		}
 	}
 
-	// Rejecting is half the job: the message has to name the vocabulary
-	// the writer can use. It named `verified` and `rejected` — a ledger
-	// and a ruling since design doc 0043 §§3.2-3.3, not statuses — and
-	// never named `stable`, so whoever wrote `published` was told to retry
-	// with a value that fails exactly the same way.
+	// A status OKF does not define is not a bad status: SPEC §5.4 keeps
+	// it, and so does the write path.
+	for _, s := range []domain.Status{"published", "Stable", "verified"} {
+		k := base()
+		k.Status = s
+		if err := validate(k); err != nil {
+			t.Errorf("status %q refused: %v", s, err)
+		}
+	}
+
+	// Refusing is half the job: the message has to name the values OKF
+	// defines, so the writer knows what ochakai reads as what.
 	bad := base()
-	bad.Status = "published"
+	bad.Status = "in\nreview"
 	msg := validate(bad).Error()
 	for _, s := range domain.Statuses {
 		if !strings.Contains(msg, string(s)) {
 			t.Errorf("the invalid-status error never names %q: %s", s, msg)
-		}
-	}
-	for _, retired := range []string{"verified", "rejected"} {
-		if strings.Contains(msg, retired) {
-			t.Errorf("the invalid-status error still offers %q, not a status since design doc 0043: %s", retired, msg)
 		}
 	}
 }
@@ -700,6 +704,36 @@ func TestCheckedFilterRejectsImpossiblePaths(t *testing.T) {
 	f, err := checkedFilter(store.Filter{Tags: []string{"core"}})
 	if err != nil || f.Prefixes != nil {
 		t.Errorf("unscoped filter = %+v, %v; want it unchanged", f, err)
+	}
+}
+
+// status is not a closed vocabulary (SPEC §5.4, decision 0163): any
+// value a concept could carry is askable and passes through as written,
+// case included; only one no concept could carry is refused, naming the
+// values OKF defines. trust stays closed.
+func TestCheckedFilterTakesAnyStatusAConceptCouldCarry(t *testing.T) {
+	for _, s := range append(slices.Clone(domain.Statuses), "retired", "Stable", "レビュー中") {
+		f, err := checkedFilter(store.Filter{Statuses: []domain.Status{s}})
+		if err != nil {
+			t.Errorf("status %q refused: %v", s, err)
+			continue
+		}
+		if !reflect.DeepEqual(f.Statuses, []domain.Status{s}) {
+			t.Errorf("status %q became %q", s, f.Statuses)
+		}
+	}
+	for _, s := range []domain.Status{"", "in\nreview", " draft", domain.Status(strings.Repeat("x", 129))} {
+		_, err := checkedFilter(store.Filter{Statuses: []domain.Status{s}})
+		if _, ok := errors.AsType[*InvalidInputError](err); !ok {
+			t.Errorf("status %q error = %v, want an InvalidInputError", s, err)
+			continue
+		}
+		if !strings.Contains(err.Error(), domain.StatusesHint()) {
+			t.Errorf("status %q error = %q, want it to name %s", s, err, domain.StatusesHint())
+		}
+	}
+	if _, err := checkedFilter(store.Filter{Trust: []domain.Trust{"verified"}}); err == nil {
+		t.Error("trust=verified accepted: trust is still a closed vocabulary")
 	}
 }
 

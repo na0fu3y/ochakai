@@ -658,6 +658,8 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
 }
 .status-dot.draft { background: var(--draft-fg); }
 .status-dot.deprecated { background: var(--deprecated-fg); }
+/* A status OKF does not define, shown as written: not stable (SPEC §5.4). */
+.status-dot.other { background: var(--muted); }
 /* Drag-and-drop move targets (directories and the root). */
 .browse details.node > summary.drop-hover, #tree.drop-hover { background: var(--accent-weak); border-radius: 6px; }
 

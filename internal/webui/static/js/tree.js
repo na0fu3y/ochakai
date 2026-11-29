@@ -6,7 +6,7 @@ import { descendSingleRoad } from './descend.js';
 import { $ } from './dom.js';
 import { esc } from './escape.js';
 import { dirHash, displayTitle, idPath } from './format.js';
-import { icon } from './vocab.js';
+import { icon, statusClass } from './vocab.js';
 
 // The folder view of the ID hierarchy (design docs 0014, 0016) is the
 // primary navigation: a persistent sidebar where the id's segments are
@@ -111,7 +111,7 @@ export function levelHTML(res, prefix) {
        title="${esc(e.id)} · ${esc(e.status)}">
       <span class="type-ico" title="${esc(e.type)}">${icon(e.type)}</span>
       <span class="entry-title">${esc(displayTitle(e))}</span>
-      ${e.status === 'stable' ? '' : `<span class="status-dot ${esc(e.status)}" title="${esc(e.status)}"></span>`}
+      ${e.status === 'stable' ? '' : `<span class="status-dot ${statusClass(e.status)}" title="${esc(e.status)}"></span>`}
     </a>`).join('');
   return dirs + concepts;
 }

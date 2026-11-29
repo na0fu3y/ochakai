@@ -138,8 +138,15 @@ test('a type is a suggestion list, not a menu', () => {
   const html = fieldsMarkup({ type: 'Runbook' });
   assert.match(html, /<input type="text"[^>]*list="fm-list-type"[^>]*value="Runbook"/);
   assert.match(html, /<datalist id="fm-list-type">/);
-  // status is the opposite case: SPEC §5.4 gives it three values.
-  assert.match(html, /<select[^>]*data-fm-key="status"/);
+});
+
+test('a status is a suggestion list too, and keeps a value OKF does not define', () => {
+  // SPEC §5.4 defines three values and keeps any other as written
+  // (decision 0163); a <select> would drop `proposed` on save.
+  const html = fieldsMarkup({ type: 'Metric', status: 'proposed' });
+  assert.match(html, /<input type="text"[^>]*list="fm-list-status"[^>]*value="proposed"/);
+  assert.match(html, /<datalist id="fm-list-status">/);
+  assert.doesNotMatch(html, /<select[^>]*data-fm-key="status"/);
 });
 
 // Every string in a document's frontmatter, with the key it sits at.

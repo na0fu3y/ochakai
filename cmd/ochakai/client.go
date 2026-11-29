@@ -288,7 +288,7 @@ type searchFilters struct {
 func addSearchFilters(fs *flag.FlagSet) *searchFilters {
 	f := &searchFilters{}
 	fs.Var(&f.types, "type", "filter by type: "+typeList()+", or any custom type (repeatable)")
-	fs.Var(&f.statuses, "status", "filter by status: "+statusList()+" (repeatable)")
+	fs.Var(&f.statuses, "status", "filter by status: "+statusList()+", or any other value, matched as written (repeatable)")
 	fs.Var(&f.tags, "tag", "filter by tag (repeatable)")
 	fs.Var(&f.prefixes, "prefix", "only concepts under this `path`, e.g. teams/growth — matched on segment boundaries, so it does not reach teams/growth-archive (repeatable, OR-ed)")
 	f.source = fs.String("source", "", "only concepts citing this `resource` (exact match against sources[].resource) — what derives from one piece of material")
@@ -678,6 +678,14 @@ func cmdStats(ctx context.Context, args []string) error {
 	fmt.Printf("concepts\t%d\n", st.Concepts.Total)
 	for _, s := range domain.Statuses {
 		fmt.Printf("%s\t%d\n", s, st.Concepts.Status[string(s)])
+	}
+	// A status OKF does not define is kept as written (decision 0163), and
+	// the server counts it under its own spelling; those follow the three,
+	// sorted, so the lines still add up to the total.
+	for _, s := range slices.Sorted(maps.Keys(st.Concepts.Status)) {
+		if !domain.DefinedStatus(domain.Status(s)) {
+			fmt.Printf("%s\t%d\n", s, st.Concepts.Status[s])
+		}
 	}
 	for _, t := range domain.Trusts {
 		fmt.Printf("%s\t%d\n", t, st.Concepts.Trust[string(t)])

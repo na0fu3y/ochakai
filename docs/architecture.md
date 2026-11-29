@@ -294,8 +294,9 @@ stale_after: "2026-12-31T00:00:00Z"   # 参考情報: この瞬間以降に見�
 [0141](design/0141-a-miss-is-read-off-the-words.md) §2.4。
 台帳そのものは append-only のまま残る)。
 ochakai はこれらを spec が定義するとおりに保持する:
-`status` は lifecycle の値だけを持ち(`draft`、`stable`、
-`deprecated` — SPEC §5.4)、`verified` は確認のたびに追記される
+`status` は lifecycle の値だけを持ち(SPEC §5.4 が定める `draft`、
+`stable`、`deprecated`。それ以外の一行の値も書かれたとおり保ち、
+stable とは読まない — 決定 0163)、`verified` は確認のたびに追記される
 だけの ledger であり、この二つの信号は独立したまま保たれる。誰かが
 確認した draft も、誰も確認していない stable な concept も、どちら
 もこのモデルが持てる状態であり、他所の bundle の lifecycle の値も

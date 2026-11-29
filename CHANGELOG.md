@@ -84,6 +84,34 @@ last entry.
   as not attested, which ochakai already does for everything — no
   surface shows anything as attested. `ochakai import` no longer skips
   such a document.
+- **BREAKING: a status is kept as its producer wrote it.** OKF SPEC §5.4
+  defines `draft`, `stable` and `deprecated` and says a consumer keeps
+  any other value, reads it as not stable, and shows it raw. ochakai used
+  to read such a value as `draft`; it now stores and serves it as
+  written — `status: retired` comes back as `retired`, and `Stable` is
+  not `stable` ([decision 0163](docs/decisions/0163-a-status-is-the-producers-word.md)).
+  The import note says the value was kept and is not stable. Only an
+  absent status or exactly `stable` reads as current; the drafts queue,
+  publishing a draft on verify and the agent's drafts key on exactly
+  `draft`, and the curation guard on exactly `deprecated`. ochakai's own
+  surfaces still only write the three OKF values. What a client sees:
+  - The frozen `Status` schema loses its `enum` and takes a one-line
+    `pattern` instead — a line of `api/openapi.frozen.txt` moves, on the
+    OKF-conformance reason (docs/compatibility.md). A client that
+    validates responses against the enum must accept other strings.
+  - `GET /api/v1/search?status=…` (and `--status`, MCP `statuses`)
+    matches any value exactly instead of answering 400 for one outside
+    the three; a value no concept could carry (more than one line, over
+    128 bytes, a control character) is still a 400. A PUT whose status
+    is such a value is a 400 too; any other one-line value is accepted.
+  - `stats` counts a value outside the three under its own spelling,
+    after the three, and the CLI prints those lines after them.
+  - The web UI shows the raw value; its frontmatter form takes any
+    status (a suggestion list instead of a menu that would drop the
+    value on save).
+  - Migration `0059` drops the column's check and restores the
+    producer's value for concepts an earlier import indexed as `draft`
+    (`updated_at` and ETags do not move; no re-embedding).
 
 ## [0.32.0] - 2026-11-29
 

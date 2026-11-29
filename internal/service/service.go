@@ -854,6 +854,7 @@ func (s *Service) Move(ctx context.Context, id, newID string, actor domain.Actor
 func normalizeKeys(k *domain.Knowledge) {
 	k.ID = domain.Normalize(k.ID)
 	k.Type = domain.Type(strings.TrimSpace(domain.Normalize(string(k.Type))))
+	k.Status = domain.Status(strings.TrimSpace(string(k.Status)))
 }
 
 // deriveLinks replaces whatever links the payload carried with the edges
@@ -874,7 +875,7 @@ func validate(k *domain.Knowledge) error {
 		return Invalidf(`invalid id %q (path segments separated by "/", e.g. sales/orders; segments must not start with "." and the last must not be "index" or "log")`, k.ID)
 	}
 	if k.Status != "" && !domain.ValidStatus(k.Status) {
-		return Invalidf("invalid status %q (valid: %s)", k.Status, domain.StatusesHint())
+		return Invalidf("invalid status %q (one line, up to 128 bytes; OKF defines %s, and any other value is kept as written)", k.Status, domain.StatusesHint())
 	}
 	if !domain.ValidStaleAfter(k.StaleAfter) {
 		return Invalidf("invalid stale_after %q (an absolute moment: %s)", k.StaleAfter, domain.InstantsHint)

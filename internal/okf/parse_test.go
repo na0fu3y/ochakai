@@ -306,14 +306,23 @@ func TestParseStatusMapping(t *testing.T) {
 		{"deprecated stays deprecated", "status: deprecated\n", domain.StatusDeprecated, false, false},
 		{"an absent status stays unset for the write path to default", "", "", false, false},
 		{"an absent status with a verification stays unset too", verified, "", true, false},
-		// The values ochakai wrote before 0.16 are unrecognized: OKF's
-		// vocabulary is the three above. A 0.12 bundle's verified entries
-		// still import as verified, but through the verified key SPEC
-		// §5.3 makes authoritative, not through an ochakai-only alias.
-		{"ochakai 0.12 wrote status: verified", "status: verified\n" + verified, domain.StatusDraft, true, true},
-		{"a legacy status with no verification is an unverified draft", "status: verified\n", domain.StatusDraft, false, true},
-		{"ochakai 0.12 wrote status: rejected", "status: rejected\n", domain.StatusDraft, false, true},
-		{"an unknown value is a draft, not a rejected document", "status: retired\n", domain.StatusDraft, false, true},
+		// A value OKF does not define is kept as written and is not
+		// stable (SPEC §5.4, decision 0163), with a note — the warning a
+		// validator MAY give. The values ochakai wrote before 0.16 are
+		// such values now: a 0.12 bundle's verified entries still import
+		// as verified, but through the verified key SPEC §5.3 makes
+		// authoritative, while the status says what the document says.
+		{"ochakai 0.12 wrote status: verified", "status: verified\n" + verified, "verified", true, true},
+		{"a legacy status with no verification is kept, unverified", "status: verified\n", "verified", false, true},
+		{"ochakai 0.12 wrote status: rejected", "status: rejected\n", "rejected", false, true},
+		{"an unknown value is kept, not a rejected document", "status: retired\n", "retired", false, true},
+		{"case is part of the value", "status: Stable\n", "Stable", false, true},
+		{"surrounding space is not", "status: '  retired  '\n", "retired", false, true},
+		{"a number is the status its producer wrote", "status: 3\n", "3", false, true},
+		{"an empty status is absent", "status: ''\n", "", false, false},
+		// What cannot be held as written — more than one line — is not
+		// stable either, so it reads as draft, and the note says so.
+		{"a block scalar spanning lines reads as draft", "status: |\n  in\n  review\n", domain.StatusDraft, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, notes, err := Parse([]byte("---\ntype: Insight\n" + tc.frontmatter + "---\n"))
@@ -364,11 +373,11 @@ Body.
 	if err != nil {
 		t.Fatal(err)
 	}
-	// "verified" was never an OKF lifecycle value, so it reads as a draft
-	// — but verified_at is v0.1's spelling of the trust key, and SPEC
-	// §5.3 keeps the two signals independent, so the document still
-	// arrives confirmed.
-	if k.Status != domain.StatusDraft || !k.Verified {
+	// "verified" was never an OKF lifecycle value, so it is kept as
+	// written and is not stable (SPEC §5.4) — but verified_at is v0.1's
+	// spelling of the trust key, and SPEC §5.3 keeps the two signals
+	// independent, so the document still arrives confirmed.
+	if k.Status != "verified" || !k.Verified {
 		t.Errorf("status = %q verified = %v", k.Status, k.Verified)
 	}
 	claim, _ := k.Attrs[ClaimKey].(map[string]any)

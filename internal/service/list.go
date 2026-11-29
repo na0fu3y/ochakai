@@ -142,13 +142,16 @@ func checkedFilter(f store.Filter) (store.Filter, error) {
 				"written, not asked for. Askable: %s", key, key, askableHint)
 		}
 	}
-	// status and trust are closed vocabularies, so a value outside them
-	// is named rather than matched against nothing: an unknown tier used
-	// to answer 200 with no hits, which reads as "the base holds nothing"
-	// when the truth was "that word does not exist" (design doc 0064).
+	// trust is a closed vocabulary, so a value outside it is named rather
+	// than matched against nothing: an unknown tier used to answer 200
+	// with no hits, which reads as "the base holds nothing" when the truth
+	// was "that word does not exist" (design doc 0064). status is not
+	// closed — SPEC §5.4 keeps a value it does not define, and so does the
+	// store (decision 0163) — so any value a concept could carry is
+	// askable, matched exactly; only one no concept could carry is named.
 	for _, s := range f.Statuses {
 		if !domain.ValidStatus(s) {
-			return f, Invalidf("status must be one of %s, not %q", domain.StatusesHint(), string(s))
+			return f, Invalidf("status must be one line of at most 128 bytes, not %q (OKF defines %s; any other value matches as written)", string(s), domain.StatusesHint())
 		}
 	}
 	for _, t := range f.Trust {

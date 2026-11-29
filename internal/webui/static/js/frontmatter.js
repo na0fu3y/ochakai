@@ -63,7 +63,10 @@ export const FIELDS = [
       { name: 'to', label: '終了', kind: 'date' },
     ],
   },
-  { key: 'status', kind: 'enum', label: '状態', options: STATUSES },
+  // A suggestion list, not a vocabulary: OKF defines three values and
+  // keeps any other as written (SPEC §5.4, decision 0163), so a select
+  // would drop a producer's value the moment the form saved.
+  { key: 'status', kind: 'combo', label: '状態', options: STATUSES },
   { key: 'stale_after', kind: 'date', label: '再確認日' },
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
@@ -258,11 +261,6 @@ function inputMarkup(field, id, key, path, value, col) {
         : `<input type="text" id="${id}" ${at} class="mono" value="${esc(value)}">`;
     case 'number':
       return `<input type="number" id="${id}" ${at} value="${esc(value ?? '')}"${place}>`;
-    case 'enum':
-      return `<select id="${id}" ${at}>`
-        + `<option value=""${value ? '' : ' selected'}>—</option>`
-        + spec.options.map(o => `<option value="${esc(o)}"${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')
-        + `</select>`;
     case 'combo':
       // A list of suggestions, not a vocabulary: the key takes any
       // string, and a <select> would make the page refuse what the

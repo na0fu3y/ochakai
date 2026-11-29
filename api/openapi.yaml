@@ -3163,10 +3163,19 @@ components:
     Status:
       type: string
       description: >
-        The lifecycle value, spelled as OKF SPEC §5.4 spells it: draft is
-        "not yet reviewed, possibly incomplete", stable is "ready for
-        consumption", deprecated is "kept for links and history, no longer
-        current".
+        The lifecycle value, as the document's producer wrote it. OKF SPEC
+        §5.4 defines three: draft is "not yet reviewed, possibly
+        incomplete", stable is "ready for consumption", deprecated is
+        "kept for links and history, no longer current". Any other
+        single-line value is kept and served as written — SPEC §5.4: "A
+        value that is not in this list is not `stable`. Consumers that
+        filter to current knowledge exclude the concept. Consumers SHOULD
+        show the raw value." Matching is exact and case-sensitive:
+        `Stable` is not `stable`, and is not current. ochakai's own
+        surfaces only ever write the three OKF defines (decision 0163).
+        As a filter, any value matches as written; a value no concept
+        could carry (more than one line, over 128 bytes) is a 400.
+
         It says nothing about whether anyone confirmed the concept — SPEC
         §5.3 puts that in `verified`, and ochakai keeps it in the
         verifications ledger, so a draft may be verified and a stable
@@ -3177,7 +3186,11 @@ components:
         ochakai does not write a key its writer left out, so what comes
         back here is the value a reader reads, while the document keeps
         its silence (design doc 0075 §3).
-      enum: [draft, stable, deprecated]
+        The pattern below is the loosest spelling a portable regex can
+        carry, as for Type: the server also refuses every other control
+        character and surrounding space, and counts the cap in bytes.
+      examples: [draft, stable, deprecated]
+      pattern: "^[^\\r\\n]{1,128}$"
     Trust:
       type: string
       description: >
@@ -3829,10 +3842,11 @@ components:
               type: object
               additionalProperties: { type: integer }
               description: >
-                State: live concepts per lifecycle value, every value of the
-                vocabulary present (0 included). A concept whose document
-                names no status counts as OKF's default, `stable`, which is
-                how every other surface reads it.
+                State: live concepts per lifecycle value, every value OKF
+                defines present (0 included), and any other value a
+                document carries counted under its own spelling. A concept
+                whose document names no status counts as OKF's default,
+                `stable`, which is how every other surface reads it.
             trust:
               type: object
               additionalProperties: { type: integer }

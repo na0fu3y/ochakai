@@ -303,9 +303,9 @@ func TestToTypesAndToStatuses(t *testing.T) {
 	}
 }
 
-// The status vocabulary is OKF's own (design doc 0043 §3.2), so the
-// mapping is the identity on every value the spec defines and the whole
-// of what remains is what to do with the two cases it leaves open.
+// A status is the value its producer wrote (SPEC §5.4, decision 0163):
+// the reading is the identity on every one-line value, defined by OKF or
+// not, and only a value that cannot be held as written reads as draft.
 func TestOKFStatusMapping(t *testing.T) {
 	for _, tc := range []struct {
 		raw       string
@@ -316,14 +316,20 @@ func TestOKFStatusMapping(t *testing.T) {
 		{"stable", StatusStable, true},
 		{"deprecated", StatusDeprecated, true},
 		{"", "", true}, // unset: the write path applies its own default
-		// The values ochakai wrote before 0.16 are not read back as
-		// themselves. "verified" was never an OKF lifecycle value, and
-		// "rejected" is a ruling rather than a stage — both arrive as
-		// unrecognized, which SPEC §11 says to accept as a draft rather
-		// than reject the document over.
-		{"verified", StatusDraft, false},
-		{"rejected", StatusDraft, false},
-		{"retired", StatusDraft, false},
+		// A value OKF does not define is kept as written — including the
+		// ones ochakai wrote before 0.16 ("verified", "rejected"), which
+		// are some producer's words now like any other — and is not
+		// stable. Case is part of the value: `Stable` is not `stable`.
+		{"verified", "verified", true},
+		{"rejected", "rejected", true},
+		{"retired", "retired", true},
+		{"Stable", "Stable", true},
+		{"レビュー中", "レビュー中", true},
+		// Nothing that is more than one line, or carries a control
+		// character, or exceeds 128 bytes can be held as written.
+		{"in\nreview", StatusDraft, false},
+		{"tab\there", StatusDraft, false},
+		{strings.Repeat("x", 129), StatusDraft, false},
 	} {
 		got, known := StatusFromOKF(tc.raw)
 		if got != tc.want || known != tc.wantKnown {
@@ -344,6 +350,35 @@ func TestOKFStatusMapping(t *testing.T) {
 		if got, known := StatusFromOKF(string(s)); got != s || !known {
 			t.Errorf("round-trip of %q gave (%q, %v)", s, got, known)
 		}
+	}
+}
+
+// A status OKF does not define reads as itself — never as OKF's stable
+// default, which belongs to absence alone — and is no ruling: only a
+// verification or exactly `deprecated` makes a concept curated.
+func TestUnknownStatusIsNotStableAndNotARuling(t *testing.T) {
+	for _, s := range []Status{"retired", "Stable", "in review"} {
+		if !ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = false", s)
+		}
+		if DefinedStatus(s) {
+			t.Errorf("DefinedStatus(%q) = true", s)
+		}
+		if got := LifecycleOf(s); got != s {
+			t.Errorf("LifecycleOf(%q) = %q", s, got)
+		}
+		k := Knowledge{Status: s}
+		if k.Curated() {
+			t.Errorf("a concept whose status is %q reads as curated", s)
+		}
+	}
+	for _, s := range []Status{"", " stable", "stable ", "a\nb", "a\x7fb"} {
+		if ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = true", s)
+		}
+	}
+	if LifecycleOf("") != StatusStable {
+		t.Error("absence no longer reads as stable")
 	}
 }
 

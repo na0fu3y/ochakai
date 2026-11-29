@@ -6,7 +6,7 @@ import { BASE } from './api.js';
 import { esc } from './escape.js';
 import { dirHash, displayTitle, entryHash, fmtSize, idPath } from './format.js';
 import { descHTML } from './markdown.js';
-import { icon } from './vocab.js';
+import { icon, statusClass } from './vocab.js';
 
 // Image files as small previews on a result card. The metadata
 // rides along on REST hits; the bytes are separate GETs the browser
@@ -30,7 +30,7 @@ export function hitCard(h) {
     <div class="head">
       <span class="type-ico" title="${esc(h.type)}">${icon(h.type)}</span>
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      <span class="badge ${esc(h.status)}">${esc(h.status)}</span>
+      <span class="badge ${statusClass(h.status)}">${esc(h.status)}</span>
       ${tags}
     </div>
     ${h.description ? descHTML(h.description) : ''}

@@ -148,6 +148,17 @@ moves:
   asks a consumer not to show it as attested, not to reject it. No line
   of the fingerprint moves for either: the `requestBody`, the `View` /
   `File` answers and the 409 were already declared.
+  The eighth is on the same reason and does move a line: a status is
+  kept as its producer wrote it
+  ([decision 0163](decisions/0163-a-status-is-the-producers-word.md)).
+  SPEC §5.4 defines three values and says a consumer keeps any other,
+  reads it as not stable and shows it raw, where ochakai read it as
+  `draft` and served that. So the `Status` schema's `enum` gives way to
+  a one-line `pattern` — the fingerprint line that moved — and
+  `status=retired` on `GET /api/v1/search` answers 200 where it used to
+  answer 400; a value no concept could carry is still a 400. ochakai's
+  own surfaces still write only the three values, so a client reading
+  only what ochakai wrote sees no difference.
 - **The rest of `/api/v1` is unstable** — the ruling
   (`POST /api/v1/review/{id}`), the usage totals and outcome reports
   (`/api/v1/usage/{id}`), `stats`, `move` and `reembed`

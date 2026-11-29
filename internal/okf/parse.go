@@ -362,10 +362,17 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	// or not anyone confirmed it. The trust signal rides beside it in
 	// Doc.Verified rather than colliding with it, which is what forced the
 	// old reading of an unconfirmed stable as a draft.
-	status, known := domain.StatusFromOKF(strings.TrimSpace(fm.status))
-	if !known {
-		notes = append(notes, fmt.Sprintf("status %q is not an OKF lifecycle value (%s); read as %s",
-			fm.status, domain.StatusesHint(), status))
+	// A value OKF does not define is kept as written and is not stable
+	// (SPEC §5.4, decision 0163); the note is the warning a validator MAY
+	// give, not a change to what is stored.
+	status, held := domain.StatusFromOKF(strings.TrimSpace(fm.status))
+	switch {
+	case !held:
+		notes = append(notes, fmt.Sprintf("status %q is not one line of at most 128 bytes; read as %s",
+			fm.status, status))
+	case status != "" && !domain.DefinedStatus(status):
+		notes = append(notes, fmt.Sprintf("status %q is not one OKF defines (%s); kept as written, and not stable",
+			string(status), domain.StatusesHint()))
 	}
 	// A stale_after that is not an instant is never fresh (SPEC §5.5):
 	// dropping it would read as no expiry at all. It reads as

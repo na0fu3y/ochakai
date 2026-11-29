@@ -420,7 +420,7 @@ Flags:
   -source resource
     	only concepts citing this resource (exact match against sources[].resource) — what derives from one piece of material
   -status value
-    	filter by status: draft|stable|deprecated (repeatable)
+    	filter by status: draft|stable|deprecated, or any other value, matched as written (repeatable)
   -tag value
     	filter by tag (repeatable)
   -trust value

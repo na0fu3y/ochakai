@@ -16,7 +16,7 @@ import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
-import { STATUSES, icon } from '../vocab.js';
+import { STATUSES, icon, statusClass } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 
 // A resource is whatever the writer put there: an external URL, a
@@ -222,9 +222,10 @@ export async function viewDetail(id, heading = '') {
     <div class="detail-head">
       <span class="type-ico" style="font-size:1.4rem">${icon(entry.type)}</span>
       <h1>${esc(displayTitle(entry))}</h1>
-      <span class="badge status-pick ${esc(entry.status)}" title="ステータスを変更します">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します">
         <span aria-hidden="true">${esc(entry.status)}</span>
         <select class="write-only" id="act-status" aria-label="ステータス">
+          ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
           ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
         </select>
       </span>

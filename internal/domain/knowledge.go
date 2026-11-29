@@ -264,10 +264,16 @@ func FoldType(t Type) string {
 	return strings.ToLower(strings.TrimSpace(Normalize(string(t))))
 }
 
-// Status is an entry's lifecycle value, spelled as OKF SPEC §5.4 spells
-// it: draft is "not yet reviewed, possibly incomplete", stable is "ready
-// for consumption", deprecated is "kept for links and history, no longer
-// current".
+// Status is an entry's lifecycle value, as its producer wrote it. OKF
+// SPEC §5.4 defines three — draft is "not yet reviewed, possibly
+// incomplete", stable is "ready for consumption", deprecated is "kept for
+// links and history, no longer current" — and says what happens to the
+// rest: "A value that is not in this list is not `stable`. Consumers that
+// filter to current knowledge exclude the concept. Consumers SHOULD show
+// the raw value." So any one-line string is a status, stored and served
+// as written (decision 0163), and only an absent status or exactly
+// `stable` reads as current. Matching is exact: SPEC spells the values,
+// and `Stable` is not one of them.
 //
 // It says nothing about whether anyone confirmed the entry. Under SPEC
 // §5.3 that is what the verified key says, and ochakai keeps it in the
@@ -284,11 +290,34 @@ const (
 	StatusDeprecated Status = "deprecated"
 )
 
-// Statuses lists all statuses in lifecycle order — the single source for
-// every user-facing enumeration (CLI help, completions, docs guards).
+// Statuses lists the values OKF defines, in lifecycle order — the single
+// source for every user-facing enumeration (CLI help, completions, docs
+// guards). It is what ochakai's own surfaces write and suggest, not the
+// set a status is drawn from: a producer's other values are kept.
 var Statuses = []Status{StatusDraft, StatusStable, StatusDeprecated}
 
+// maxStatusLen is the bound a type carries too (ValidType): ordinary
+// defensive practice rather than anything SPEC derives.
+const maxStatusLen = 128
+
+// ValidStatus reports whether s can be held as a status: one non-empty
+// line within 128 bytes, with no control character and no surrounding
+// space. Any such string is a status — SPEC §5.4 keeps a value it does
+// not define rather than refusing it — and the rule is what keeps the
+// value spoken in a query parameter, a CLI flag and a frontmatter line
+// the same value in all three.
 func ValidStatus(s Status) bool {
+	v := string(s)
+	if v == "" || len(v) > maxStatusLen || strings.TrimSpace(v) != v {
+		return false
+	}
+	return strings.IndexFunc(v, func(r rune) bool {
+		return r < 0x20 || r == 0x7f
+	}) < 0
+}
+
+// DefinedStatus reports whether s is one of the values OKF defines.
+func DefinedStatus(s Status) bool {
 	return slices.Contains(Statuses, s)
 }
 
@@ -383,15 +412,17 @@ func LifecycleOf(s Status) Status {
 	return s
 }
 
-// StatusFromOKF maps a frontmatter status onto ochakai's vocabulary,
-// which since design doc 0043 §3.2 is OKF's vocabulary — so the mapping
-// is the identity on every value the spec defines, and the whole of what
-// remains here is what to do with the two cases the spec leaves open.
+// StatusFromOKF reads a frontmatter status, already trimmed. It is the
+// identity on every value ochakai can hold (ValidStatus): the three OKF
+// defines, and any other one-line string, which SPEC §5.4 says a consumer
+// keeps and reads as not stable (decision 0163). SPEC §11 forbids
+// rejecting a concept over an unknown field value, so nothing here
+// refuses the document.
 //
-// An unrecognized value is a draft, never a rejection of the document
-// (SPEC §11 forbids rejecting a concept over an unknown field value). ok
-// reports whether the value was recognized, so an importer can mention
-// what it did rather than silently reinterpreting.
+// ok is false only for a value that cannot be held as written — a block
+// scalar spanning lines, a control character, more than 128 bytes. It is
+// not stable either way, so it reads as draft, and ok lets an importer
+// say so rather than silently reinterpreting.
 //
 // An absent status stays unset ("") rather than becoming a value. OKF
 // reads absence as stable (§5.4), and that default is applied where the
