@@ -65,17 +65,43 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 - Attested Computation の `executor` は `resource` があれば有効である。
   `receipt` は要求しない。
 - `status_note` は ochakai が書き、読み戻す唯一の独自キーである。
-- **リンクは本文から導出する。** 本文中の markdown リンク(バンドル絶対
-  `/path.md` と、そのファイルのディレクトリからの相対 `x.md`・`./x.md`・
-  `../x.md` — SPEC §6 の解決規則)が関係である。`http(s)://` とコードの中は
-  抽出しない。関係の型は持たない(SPEC がリンクテキストを関係名と定めて
-  いない)。存在しない concept へのリンクは許し、後で作られれば繋がる。
+- **リンクは文書から導出する**(SPEC §6.4 のバンドルグラフ)。辺は二種類
+  ある。一つは本文の markdown リンクで、インラインのリンク
+  (`<a b.md>` の山括弧と `"title"` を含む)と参照形式の `[text][ref]`・
+  `[text][]`・`[text]`(`[ref]: target` の定義を通して)を読む(SPEC
+  §6.1)。もう一つは concept に解決する**パス項目**で、リンクの `text` は
+  その項目名(`resource`・`sources[].resource`・`computation`・
+  `executor.resource`・`attester.resource`・`superseded_by`)である。
+  どちらも `linked_from` と `links_to` に出る。target はバンドル絶対
+  `/path.md` か、そのファイルのディレクトリからの相対 `x.md`・`./x.md`・
+  `../x.md`(SPEC §6 の解決規則)で、`.md` に解決するものだけが concept
+  への辺である。`http(s)://`・コードの中・脚注 `[^1]`・空白を含む
+  `sources[].resource`(スコープ記述)は辺にしない。関係の型は持たない
+  (SPEC がリンクテキストを関係名と定めていない)。存在しない concept への
+  リンクは許し、後で作られれば繋がる。
+- **target とパス項目の値は URI 参照である**(SPEC §6)。解決の前に
+  percent-decode する — `my%20concept.md` は concept `my concept` を指す。
+  デコードできない `%` は書かれたとおり読む。ochakai が書く target
+  (生成する `index.md`・`log.md`、move が書き換えたリンクとパス項目)は
+  空白・`#`・`?`・`%`・括弧など URI と markdown が予約する ASCII を
+  percent-encode し、ASCII でない文字(日本語の id など)はそのまま書く。
+  リンクテキストの `[` `]` `\` はエスケープする。
 - **パス項目**(`resource`・`sources[].resource`・`computation`・
   `executor.resource`・`attester.resource`・`superseded_by` — SPEC §6.2)も
-  同じ規則で解決する。move はこれらを本文のリンクと同じく書き換える。
-  `superseded_by`(SPEC §5.4、非推奨の concept から後継へのパス)は列を
-  持たず、文書のキーとして保ち、`fm.` で引ける。
+  同じ規則で解決する。move はこれらを本文のリンク(参照の定義を含む)と
+  同じく書き換え、書き換えた値以外の綴り(タイトル・山括弧・ラベル)は
+  そのまま残す。`superseded_by`(SPEC §5.4、非推奨の concept から後継への
+  パス)は列を持たず、文書のキーとして保ち、`fm.` で引ける。
+- **null・空文字列・空リストは、キーが無いのと同じである**(SPEC §11.2)。
+  `tags: ["", sales]` の空の要素は、note を出さずに落とす。`sources` と
+  `parameters` の空の要素も同じである。
+- **`parameters[].required` は真偽値である**(既定は `false`、SPEC §10.2)。
+  文字列の `"true"`・`"false"` は書かれた意味で読み、それ以外の値は既定の
+  `false` で読む — どちらも note を出す。必須の引数が黙って任意になると、
+  契約が知らぬ間に緩むからである。
 - **リストの位置に値が一つなら、要素一つのリストである**(SPEC §11.2)。
+  `sources` と `parameters` にマッピングが一つだけ書かれていれば、要素
+  一つのリストとして読む。
   `tags: sales, orders` は一つのタグ `sales, orders` で、カンマで割らない —
   SPEC がそう禁じている。カンマを含むときは note を出す。
 - **鍵として比較される文字列は NFC に正規化する** — id、リンクの target、
@@ -131,6 +157,16 @@ UTC の真夜中である。offset の無い datetime は取らない。これ�
 瞬間でしか持っていない `stale_after` の列だけは RFC 3339 で綴り、真夜中を
 日付に畳まない。ochakai が書き手として出す文書(`examples/` など)は
 RFC 3339 で書く。
+
+**読めない `stale_after` は新鮮ではない**(SPEC §5.5)。どちらの形でも
+ない値(`next quarter` など)を落とすと期限の無い concept として読まれる
+ので、落とさない。取り込みと書き込みは note を出して受け取り、文書の
+バイト列には書き手のテキストが残る。列はそれを**いま期限切れ**として持つ —
+`sort=stale_after` のフィードに入り、どの日付よりも先に並び、キューの
+件数にも数える。読み出しの `stale_after` は誰も書いていない日付ではなく
+語 `malformed` で、Web UI はそれを「日時として読めない」と示す。直すのは
+文書の値である(決定
+[0161](../decisions/0161-an-unreadable-stale-after-reads-as-malformed.md))。
 
 ## 予約ファイルは導出面である
 

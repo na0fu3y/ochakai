@@ -845,14 +845,14 @@ func normalizeKeys(k *domain.Knowledge) {
 	k.Type = domain.Type(strings.TrimSpace(domain.Normalize(string(k.Type))))
 }
 
-// deriveLinks replaces whatever links the payload carried with the ones
-// the body actually contains. The body is the sole source of edges
-// (design doc 0024): a writer links by writing a markdown link, and the
-// links column is a derived index that backlinks and get_context read.
-// Called on every write path, so no route can store links the body does
-// not back.
+// deriveLinks replaces whatever links the payload carried with the edges
+// the document actually makes (SPEC §6.4): the markdown links in its body
+// (design doc 0024) and the concepts its path fields name. A writer links
+// by writing a link or a path, and the links column is a derived index
+// that backlinks and get_context read. Called on every write path, so no
+// route can store links the document does not back.
 func deriveLinks(k *domain.Knowledge) {
-	k.Links = domain.LinksFromBody(k.ID, k.Body)
+	k.Links = domain.DeriveLinks(k)
 }
 
 func validate(k *domain.Knowledge) error {

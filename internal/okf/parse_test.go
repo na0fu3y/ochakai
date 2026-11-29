@@ -426,14 +426,33 @@ func TestParseStaleAfter(t *testing.T) {
 		t.Errorf("stale_after not spelled as an instant in the canonical form:\n%s", canon)
 	}
 
-	// A malformed date is dropped with a note — the document still imports
-	// (SPEC §11).
+	// A value that is not an instant is never fresh (SPEC §5.5): it reads
+	// as malformed, with a note, and the document still imports (SPEC
+	// §11) with the writer's text kept in its bytes.
 	k, notes, err = Parse([]byte("---\ntype: Insight\nstale_after: soon\n---\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k.StaleAfter != "" || len(notes) != 1 {
+	if k.StaleAfter != domain.StaleAfterMalformed || len(notes) != 1 {
 		t.Errorf("stale_after = %q, notes = %v", k.StaleAfter, notes)
+	}
+	if !strings.Contains(k.Doc, "stale_after: soon\n") {
+		t.Errorf("the writer's stale_after is not in the stored document:\n%s", k.Doc)
+	}
+	// What ochakai composes from it reads back the same, so a document
+	// that says malformed agrees with the index derived from it.
+	canon, err = Canonical(&k.Knowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, _, err := Parse(canon)
+	if err != nil || back.StaleAfter != domain.StaleAfterMalformed {
+		t.Errorf("canonical round trip: %q, %v\n%s", back.StaleAfter, err, canon)
+	}
+	// Empty is absent (SPEC §11.2), not malformed.
+	k, notes, err = Parse([]byte("---\ntype: Insight\nstale_after: \"\"\n---\n"))
+	if err != nil || k.StaleAfter != "" || len(notes) != 0 {
+		t.Errorf("empty stale_after = %q, %v, %v", k.StaleAfter, notes, err)
 	}
 }
 

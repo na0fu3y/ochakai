@@ -117,7 +117,7 @@ _ochakai() {
         '*--tag[filter by tag]:tag:' \
         '*--prefix[only concepts under this path]:prefix:' \
         '--source[only concepts citing this resource]:source:' \
-        '--links-to[only concepts whose body links at this concept]:links-to:' \
+        '--links-to[only concepts that link at this concept]:links-to:' \
         '*--created-by[only concepts created by this principal]:created-by:' \
         '*--trust[filter by who confirmed the concept (OKF SPEC §5.3)]:trust:(@TRUSTS@)' \
         '*--fm[filter by an OKF frontmatter key=value]:fm:' \
@@ -132,7 +132,7 @@ _ochakai() {
         '*--tag[filter by tag]:tag:' \
         '*--prefix[only concepts under this path]:prefix:' \
         '--source[only concepts citing this resource]:source:' \
-        '--links-to[only concepts whose body links at this concept]:links-to:' \
+        '--links-to[only concepts that link at this concept]:links-to:' \
         '*--created-by[only concepts created by this principal]:created-by:' \
         '*--trust[filter by who confirmed the concept (OKF SPEC §5.3)]:trust:(@TRUSTS@)' \
         '*--fm[filter by an OKF frontmatter key=value]:fm:' \
@@ -367,7 +367,7 @@ complete -c ochakai -n '__fish_seen_subcommand_from eval' -l exit-code -d 'exit 
 complete -c ochakai -n '__fish_seen_subcommand_from eval' -l project -x -d 'project the queries are billed to'
 complete -c ochakai -n '__fish_seen_subcommand_from eval' -l limit -x -d 'replay at most this many kept questions'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l source -x -d 'only concepts citing this resource'
-complete -c ochakai -n '__fish_seen_subcommand_from search list' -l links-to -x -d 'only concepts whose body links at this concept'
+complete -c ochakai -n '__fish_seen_subcommand_from search list' -l links-to -x -d 'only concepts that link at this concept'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l created-by -x -d 'only concepts created by this principal'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l trust -x -a '@TRUSTS@' -d 'filter by who confirmed the concept (OKF SPEC §5.3)'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l fm -x -d 'filter by an OKF frontmatter key=value'

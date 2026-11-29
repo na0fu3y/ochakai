@@ -190,10 +190,16 @@ export async function viewDetail(id, heading = '') {
   // reads a bare date as the UTC midnight opening it, which is what the
   // server compares too. Comparing the strings instead would have put a
   // datetime and a date in the wrong order on the day they share.
+  //
+  // "malformed" is what the server reads a stale_after that is not an
+  // instant as (SPEC §5.5: never fresh, shown as malformed). It is due
+  // now, and what to fix is the document's own value.
   const staleAt = entry.stale_after ? Date.parse(entry.stale_after) : NaN;
-  const staleNote = !Number.isNaN(staleAt) && staleAt <= Date.now()
-    ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
-    : '';
+  const staleNote = entry.stale_after === 'malformed'
+    ? '<div class="status-note">stale_after が日時として読めないため、期限切れとして扱っています。内容を確かめ、文書の stale_after を直してください。</div>'
+    : !Number.isNaN(staleAt) && staleAt <= Date.now()
+      ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
+      : '';
 
   const tags = (entry.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
   const atts = entry.files || [];

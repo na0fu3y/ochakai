@@ -293,7 +293,7 @@ func addSearchFilters(fs *flag.FlagSet) *searchFilters {
 	fs.Var(&f.prefixes, "prefix", "only concepts under this `path`, e.g. teams/growth — matched on segment boundaries, so it does not reach teams/growth-archive (repeatable, OR-ed)")
 	f.source = fs.String("source", "", "only concepts citing this `resource` (exact match against sources[].resource) — what derives from one piece of material")
 	fs.Var(&f.createdBy, "created-by", "only concepts this instance recorded as created by this `principal` — human:<email> or process:<name>, as the ledger spells it (repeatable, OR-ed)")
-	f.linksTo = fs.String("links-to", "", "only concepts whose body links at this `id` — what points at one concept (its backlinks)")
+	f.linksTo = fs.String("links-to", "", "only concepts that link at this `id`, in the body or by a path field — what points at one concept (its backlinks)")
 	fs.Var(&f.trust, "trust", "filter by who confirmed the concept: "+trustList()+" (repeatable, OR-ed) — independent of --status, which is the lifecycle value")
 	fs.Var(&f.fm, "fm", fmUsage)
 	return f

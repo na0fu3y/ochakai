@@ -412,7 +412,7 @@ Flags:
   -json
     	print the raw JSON response
   -links-to id
-    	only concepts whose body links at this id — what points at one concept (its backlinks)
+    	only concepts that link at this id, in the body or by a path field — what points at one concept (its backlinks)
   -prefix path
     	only concepts under this path, e.g. teams/growth — matched on segment boundaries, so it does not reach teams/growth-archive (repeatable, OR-ed)
   -source resource

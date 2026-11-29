@@ -21,6 +21,42 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **A `stale_after` that is not an instant is stale, and reads as
+  `malformed`** (OKF SPEC §5.5: never fresh). It used to be dropped with
+  a note, which read as no expiry at all. It is now accepted with a
+  note, the writer's text stays in the document, and the concept leads
+  the `sort=stale_after` feed and counts in its queue; `stale_after` on
+  a read is the word `malformed` rather than a date nobody wrote
+  (decision 0161). Fix the document's value to clear it. Concepts
+  already stored are read again from their documents at start-up.
+- **Path fields are edges** (SPEC §6.4). A `resource`,
+  `sources[].resource`, `computation`, `executor.resource`,
+  `attester.resource` or `superseded_by` that resolves to a concept now
+  puts the concept that names it in `linked_from` and `links_to`, with
+  the field's name as the link's `text`.
+- **Reference-style links are links** (SPEC §6.1): `[text][ref]`,
+  `[text][]` and `[text]` with a `[ref]: target` definition, as well as
+  `[text](<a target>)` and `[text](target "title")`. A move rewrites
+  reference definitions too.
+- **Targets are URI references** (SPEC §6). Link targets and path field
+  values are percent-decoded before they are resolved — `my%20concept.md`
+  is the concept `my concept` — and the targets ochakai writes (the
+  generated `index.md` and `log.md`, and what a move rewrites) encode a
+  space, `#`, `?`, `%`, parentheses and the other reserved ASCII. Letters
+  outside ASCII are written as they are. Link text in the generated
+  files escapes brackets.
+- **Absent and oddly shaped values** (SPEC §11.2): an empty entry in
+  `tags`, `sources` or `parameters` is dropped without a note; one
+  mapping where `sources` or `parameters` expects a list is a list of
+  one; and `parameters[].required` written as the string `"true"` or
+  `"false"` reads as what it says, with a note, rather than silently as
+  `false`.
+- The links column of every concept is derived again at start-up
+  (migration 0058), so the edges above apply to what is already stored.
+  No content hash, timestamp or revision moves.
+
 ## [0.32.0] - 2026-11-29
 
 ### Changed

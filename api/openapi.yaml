@@ -253,7 +253,8 @@ paths:
         - name: links_to
           in: query
           description: >
-            Only concepts whose body links at this id — the reverse edge
+            Only concepts that link at this id — in the body, or by a
+            path field such as superseded_by (OKF SPEC §6.4) — the reverse edge
             of links (design doc 0074 §2): the insight that explains a
             metric links to the metric, not the other way round. This is
             what `/api/v1/backlinks/{id}` was, folded into the face that
@@ -3256,15 +3257,20 @@ components:
     Link:
       type: object
       description: >
-        An edge to another concept, derived from a markdown link in the body.
-        Links are untyped: OKF SPEC §5 leaves the kind of relationship to the
-        surrounding prose.
+        An edge to another concept (OKF SPEC §6.4): a markdown link in the
+        body — inline or reference-style, its target percent-decoded — or a
+        path field (resource, sources[].resource, computation,
+        executor.resource, attester.resource, superseded_by) that resolves
+        to a concept. Links are untyped: OKF leaves the kind of relationship
+        to the surrounding prose.
       properties:
         target: { type: string, description: The target concept's id (its bundle path). }
         text:
           type: string
           description: >
-            The anchor text the body used. Absent when the link carried none,
+            The anchor text the body used, or for a path field the field's
+            name as SPEC §6.2 spells it (`superseded_by`,
+            `sources[].resource`). Absent when a body link carried none,
             in which case the target's last segment reads as the name.
       required: [target]
     Summary:
@@ -3334,6 +3340,12 @@ components:
             one surface that reads it is sort=stale_after, the feed of
             concepts whose declared moment has passed (design doc 0139
             §3.3).
+
+            A document whose stale_after is neither spelling reads back as
+            the word `malformed`, not as a date nobody wrote: OKF says a
+            value that does not parse is never fresh (SPEC §5.5), so the
+            concept counts as past its moment from the start and leads the
+            sort=stale_after feed. The writer's text stays in the document.
         trust:
           allOf: [{ $ref: "#/components/schemas/Trust" }]
           description: >
@@ -3467,7 +3479,8 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Backlink" }
           description: >
-            The concepts whose bodies link at this one — the one thing a
+            The concepts that link at this one — by their bodies or their
+            path fields (OKF SPEC §6.4) — the one thing a
             concept's own document cannot say, because the insight that
             explains a metric points at the metric, not the other way
             round (design doc 0106). Rows in address order, capped at
@@ -4111,7 +4124,7 @@ components:
       type: object
       description: >
         One row of a read's `linked_from`: a concept whose body links at
-        the one being read — the fields a caller needs to decide whether
+        the one being read, or one of whose path fields names it — the fields a caller needs to decide whether
         to spend a fetch on it, the description carrying the weight
         (design doc 0106). No score: the answer is a set, not a ranking,
         which is the links_to filter's own rule.

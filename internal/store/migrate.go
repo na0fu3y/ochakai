@@ -135,6 +135,9 @@ func (s *Store) migrateSchema(ctx context.Context) error {
 	if err := s.backfillFrontmatter(ctx); err != nil {
 		return fmt.Errorf("backfill frontmatter: %w", err)
 	}
+	if err := s.backfillEdges(ctx); err != nil {
+		return fmt.Errorf("backfill edges: %w", err)
+	}
 
 	// Migration 0053 wrote the older answer; only a base this call made
 	// from nothing is newer than that.
@@ -267,7 +270,7 @@ func (s *Store) backfillLinkForms(ctx context.Context) error {
 			body := rewriteOchakaiURIs(k.Body)
 			k.Doc = string(okf.ReplaceBody([]byte(k.Doc), body))
 			k.Body = body
-			k.Links = domain.LinksFromBody(k.ID, body)
+			k.Links = domain.DeriveLinks(k)
 			doc, hash, err := storedDoc(k)
 			if err != nil {
 				s.log.Warn("cannot rewrite an entry's link forms", "id", k.ID, "err", err)
@@ -345,6 +348,63 @@ func (s *Store) backfillFrontmatter(ctx context.Context) error {
 			}
 		}
 		if _, err := s.pool.Exec(ctx, `DELETE FROM frontmatter_backfill WHERE id = ANY($1)`, ids); err != nil {
+			return err
+		}
+	}
+}
+
+// backfillEdges derives every concept's links column again, and its
+// stale_after column from its stored document, for the concepts
+// migration 0058 listed: the bundle graph gained the path-field edges,
+// reference-style links and percent-decoded targets of OKF v0.3 (SPEC
+// §6), and a stale_after that is not an instant stopped being dropped
+// (§5.5).
+//
+// No timestamp moves and no hash changes: what the concept says is what
+// it always said, and only the index derived from it is read again.
+func (s *Store) backfillEdges(ctx context.Context) error {
+	for {
+		rows, err := s.pool.Query(ctx,
+			`SELECT `+knowledgeSelectDoc+` FROM object
+			 WHERE id IN (SELECT id FROM edge_backfill) ORDER BY id LIMIT $1`,
+			backfillBatch)
+		if err != nil {
+			if isUndefinedTable(err) {
+				return nil // migration 0058 has not run yet on this database
+			}
+			return err
+		}
+		batch, err := pgx.CollectRows(rows, scanKnowledgeDoc)
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		ids := make([]string, len(batch))
+		for i := range batch {
+			k := &batch[i]
+			ids[i] = k.ID
+			if d, _, err := okf.Parse([]byte(k.Doc)); err == nil {
+				k.StaleAfter = d.StaleAfter
+			}
+			staleAfter, err := staleAfterArg(k.StaleAfter)
+			if err != nil {
+				s.log.Warn("cannot read an entry's stale_after", "id", k.ID, "err", err)
+				continue
+			}
+			k.Links = domain.DeriveLinks(k)
+			j, err := marshalJSONFields(k)
+			if err != nil {
+				return err
+			}
+			if _, err := s.pool.Exec(ctx,
+				`UPDATE object SET links=$2, stale_after=$3 WHERE id=$1`,
+				k.ID, j.links, staleAfter); err != nil {
+				return err
+			}
+		}
+		if _, err := s.pool.Exec(ctx, `DELETE FROM edge_backfill WHERE id = ANY($1)`, ids); err != nil {
 			return err
 		}
 	}

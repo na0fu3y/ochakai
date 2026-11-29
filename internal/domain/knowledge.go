@@ -491,8 +491,18 @@ func FormatInstant(t time.Time) string {
 	return t.UTC().Format(instantLayout)
 }
 
-// ValidStaleAfter reports whether s can be a stale_after.
-func ValidStaleAfter(s string) bool { return ValidInstant(s) }
+// ValidStaleAfter reports whether s can be a stale_after: unset, an
+// instant, or StaleAfterMalformed.
+func ValidStaleAfter(s string) bool { return s == StaleAfterMalformed || ValidInstant(s) }
+
+// StaleAfterMalformed is the stale_after of a document whose stale_after
+// does not parse as an instant. SPEC §5.5 says a consumer MUST NOT treat
+// such a value as fresh and SHOULD show it as malformed, so it is neither
+// dropped (which would read as never stale) nor replaced by a date nobody
+// wrote: it reads as this word, and as already past — the concept is due
+// for a re-check from the moment it arrives, and sorts first in the
+// stale_after feed. The producer's own text stays in the document.
+const StaleAfterMalformed = "malformed"
 
 // Usage event kinds recorded per knowledge entry (design doc 0069).
 // The first two are recorded passively by reads; worked/failed are

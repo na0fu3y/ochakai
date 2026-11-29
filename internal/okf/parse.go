@@ -286,6 +286,11 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 		switch v := yamlScalar(v).(type) {
 		case []any:
 			for i, t := range v {
+				// An empty entry is an absent one (SPEC §11.2), not a tag
+				// and not worth a note.
+				if absent(t) {
+					continue
+				}
 				if _, wasString := t.(string); wasString {
 					tags = append(tags, t.(string))
 					continue
@@ -362,9 +367,14 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 		notes = append(notes, fmt.Sprintf("status %q is not an OKF lifecycle value (%s); read as %s",
 			fm.status, domain.StatusesHint(), status))
 	}
-	if !domain.ValidStaleAfter(fm.staleAfter) {
-		notes = append(notes, fmt.Sprintf("stale_after %q is not %s; dropped", fm.staleAfter, domain.InstantsHint))
-		fm.staleAfter = ""
+	// A stale_after that is not an instant is never fresh (SPEC §5.5):
+	// dropping it would read as no expiry at all. It reads as
+	// domain.StaleAfterMalformed — due now, and shown as malformed — and
+	// the producer's text stays in the stored document.
+	if fm.staleAfter = strings.TrimSpace(fm.staleAfter); !domain.ValidInstant(fm.staleAfter) {
+		notes = append(notes, fmt.Sprintf("stale_after %q is not %s; read as %s, which is stale now (SPEC §5.5)",
+			fm.staleAfter, domain.InstantsHint, domain.StaleAfterMalformed))
+		fm.staleAfter = domain.StaleAfterMalformed
 	}
 
 	sources, n := sourcesFrom(raw["sources"])
@@ -476,17 +486,42 @@ var sourceKeys = map[string]bool{
 	"usage_count": true, "last_modified": true, "usage_window": true,
 }
 
+// listOf reads a list-valued family (SPEC §11.2): a list is itself, one
+// mapping where a list belongs is a list of one, and an empty string is
+// an absent key. ok is false for anything else.
+func listOf(v any) ([]any, bool) {
+	switch v := yamlScalar(v).(type) {
+	case []any:
+		return v, true
+	case map[string]any:
+		return []any{v}, true
+	case string:
+		return nil, strings.TrimSpace(v) == ""
+	}
+	return nil, false
+}
+
+// absent reports whether a list entry is one SPEC §11.2 reads as not
+// there at all: null, or an empty string.
+func absent(v any) bool {
+	s, isString := v.(string)
+	return v == nil || isString && s == ""
+}
+
 func sourcesFrom(v any) ([]domain.Source, []string) {
 	if v == nil {
 		return nil, nil
 	}
-	list, ok := yamlScalar(v).([]any)
+	list, ok := listOf(v)
 	if !ok {
 		return nil, []string{"sources is not a list; dropped"}
 	}
 	var out []domain.Source
 	var notes []string
 	for i, item := range list {
+		if absent(item) {
+			continue
+		}
 		m, ok := item.(map[string]any)
 		if !ok {
 			notes = append(notes, fmt.Sprintf("sources[%d] is not a mapping; dropped", i))
@@ -532,13 +567,16 @@ func parametersFrom(v any) ([]domain.Parameter, []string) {
 	if v == nil {
 		return nil, nil
 	}
-	list, ok := yamlScalar(v).([]any)
+	list, ok := listOf(v)
 	if !ok {
 		return nil, []string{"parameters is not a list; dropped"}
 	}
 	var out []domain.Parameter
 	var notes []string
 	for i, item := range list {
+		if absent(item) {
+			continue
+		}
 		m, ok := item.(map[string]any)
 		if !ok {
 			notes = append(notes, fmt.Sprintf("parameters[%d] is not a mapping; dropped", i))
@@ -549,11 +587,39 @@ func parametersFrom(v any) ([]domain.Parameter, []string) {
 			notes = append(notes, fmt.Sprintf("parameters[%d] needs both a name and a type; dropped", i))
 			continue
 		}
-		p.Required, _ = m["required"].(bool)
+		var n string
+		p.Required, n = requiredFrom(m["required"], i)
+		if n != "" {
+			notes = append(notes, n)
+		}
 		p.Extra = extraKeys(m, parameterKeys)
 		out = append(out, p)
 	}
 	return out, notes
+}
+
+// requiredFrom reads parameters[i].required, which defaults to false
+// (SPEC §10.2). A YAML boolean is the value; the words true and false
+// written as strings read as what they say, and anything else as the
+// default — each of those with a note, because a required parameter read
+// as optional is a contract quietly loosened.
+func requiredFrom(v any, i int) (bool, string) {
+	switch r := v.(type) {
+	case nil:
+		return false, ""
+	case bool:
+		return r, ""
+	case string:
+		switch strings.ToLower(strings.TrimSpace(r)) {
+		case "true":
+			return true, fmt.Sprintf("parameters[%d].required is the string %q, not a boolean; read as true", i, r)
+		case "false":
+			return false, fmt.Sprintf("parameters[%d].required is the string %q, not a boolean; read as false", i, r)
+		case "":
+			return false, ""
+		}
+	}
+	return false, fmt.Sprintf("parameters[%d].required %v is not a boolean; read as false, the default (SPEC §10.2)", i, v)
 }
 
 func executorFrom(v any) (*domain.Executor, []string) {

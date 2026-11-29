@@ -260,12 +260,12 @@ func (s *Store) rewritePrefixReferences(ctx context.Context, tx pgx.Tx, oldPrefi
 		   AND (EXISTS (SELECT 1 FROM jsonb_array_elements(links) l WHERE l->>'target' = ANY($1))
 		        OR attrs->>'model' = ANY($1)
 		        OR id = ANY($2)
-		        OR (frontmatter ?| $3 AND strpos(doc, $4) > 0))
+		        OR (frontmatter ?| $3 AND (strpos(doc, $4) > 0 OR strpos(doc, $5) > 0)))
 		 ORDER BY id FOR UPDATE`, olds, news,
 		// A path in the frontmatter into the directory (OKF SPEC §6.2)
 		// spells the directory's name; rewriteReferences says why this is
 		// a candidate set and not the answer.
-		domain.PathFieldKeys, path.Base(oldPrefix))
+		domain.PathFieldKeys, path.Base(oldPrefix), domain.EncodeTarget(path.Base(oldPrefix)))
 	if err != nil {
 		return nil, err
 	}
