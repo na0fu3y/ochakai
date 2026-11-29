@@ -4,7 +4,7 @@
 
 import { BASE } from './api.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, entryHash, fmtSize, idPath } from './format.js';
+import { dirHash, displayTitle, entryHash, fmtSize, idPath, plainSnippet } from './format.js';
 import { descHTML } from './markdown.js';
 import { icon, statusClass } from './vocab.js';
 
@@ -34,7 +34,7 @@ export function hitCard(h) {
       ${tags}
     </div>
     ${h.description ? descHTML(h.description) : ''}
-    ${h.snippet ? `<div class="desc snippet">${esc(h.snippet)}</div>` : ''}
+    ${h.snippet ? `<div class="desc snippet">${esc(plainSnippet(h.snippet))}</div>` : ''}
     ${sql}
     ${cardThumbs(h)}
   </article>`;

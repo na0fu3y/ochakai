@@ -269,3 +269,21 @@ export function previewHead(text) {
   }
   return cut ? head + '\n…' : head;
 }
+
+// A search snippet is a window cut from the document's markdown, so it
+// arrives mid-syntax: link brackets, ** around a phrase, a fence and its
+// language, a table's pipes, a heading's #. Drawn as text, those read as
+// the page showing its own source. The marks come off and the words stay;
+// the result is still escaped where it is drawn.
+export function plainSnippet(s) {
+  return String(s || '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/```[\w-]*/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/`/g, '')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/(^|\s)#{1,6}\s+/g, '$1')
+    .replace(/\s*\|\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PREVIEW_CHARS, PREVIEW_LINES, actorStr, conceptURL, crumbTrail, daysSince, dirHash, displayTitle, editedSinceVerified, entryHash, fmtAge, fmtDateTime, fmtSize, headingHash, isVerified, lastVerification, parseActorText, parseKPath, previewHead, provenanceLine, receivedLine, trustOf } from '../static/js/format.js';
+import { PREVIEW_CHARS, PREVIEW_LINES, actorStr, conceptURL, crumbTrail, daysSince, dirHash, displayTitle, editedSinceVerified, entryHash, fmtAge, fmtDateTime, fmtSize, headingHash, isVerified, lastVerification, parseActorText, parseKPath, plainSnippet, previewHead, provenanceLine, receivedLine, trustOf } from '../static/js/format.js';
 import { esc } from '../static/js/escape.js';
 
 test('an id keeps its slashes and encodes everything else', () => {
@@ -266,4 +266,15 @@ test('previewHead keeps the first lines and marks a cut', () => {
   const cut = previewHead(oneLine);
   assert.equal(cut.length, PREVIEW_CHARS + 2);
   assert.ok(cut.endsWith('\n…'));
+});
+
+test('a snippet loses the markdown it was cut from and keeps its words', () => {
+  // Real snippets from examples/demo, as the search API returns them.
+  assert.equal(plainSnippet('…売れない在庫に寝ている原価を減らすための行動である。 # Computation ```sql SELECT p.id…'),
+    '…売れない在庫に寝ている原価を減らすための行動である。 Computation SELECT p.id…');
+  assert.equal(plainSnippet('書き下した。 **未検証である。** 決まっていない'), '書き下した。 未検証である。 決まっていない');
+  assert.equal(plainSnippet('返す。 | 答えられない問い | 何が無いか |…'), '返す。 答えられない問い 何が無いか …');
+  assert.equal(plainSnippet('[月次売上](/computations/monthly-revenue.md) と `min_units`'), '月次売上 と min_units');
+  // A snippet with nothing to strip comes back as it was.
+  assert.equal(plainSnippet('直近24か月の売上を暦月ごとに出す'), '直近24か月の売上を暦月ごとに出す');
 });
