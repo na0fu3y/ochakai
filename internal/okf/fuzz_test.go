@@ -51,9 +51,10 @@ func FuzzParse(f *testing.F) {
 		if !domain.ValidStaleAfter(k.StaleAfter) {
 			t.Errorf("accepted stale_after %q", k.StaleAfter)
 		}
-		// The status is either one ochakai knows or deliberately unset —
-		// "" means "the document named none", which the write path reads
-		// as draft-on-create/unchanged-on-update (design doc 0036 §3.4).
+		// The status is either one the write path can hold — any one-line
+		// value, OKF-defined or not (decision 0163) — or deliberately
+		// unset: "" means "the document named none", which reads as OKF's
+		// stable default (SPEC §5.4).
 		if k.Status != "" && !domain.ValidStatus(k.Status) {
 			t.Errorf("accepted status %q", k.Status)
 		}
@@ -91,7 +92,7 @@ func FuzzParse(f *testing.F) {
 // their zero values here, so the property does not yet say anything
 // about them. Worth extending when someone next touches them.
 func FuzzDocumentRoundTrip(f *testing.F) {
-	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31", "Body text.")
+	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31T00:00:00Z", "Body text.") // a status OKF does not define: kept as written (decision 0163)
 	f.Add("Attested Computation", "", "", "", "draft", "", "")
 	f.Add("Attested Computation", "T", "D", "one", "rejected", "", "- a list\n- of things")
 	f.Add("カスタム型", "タイトル", "説明", "タグ", "deprecated", "", "本文です。")
@@ -152,10 +153,9 @@ func FuzzDocumentRoundTrip(f *testing.F) {
 		// nowhere else — frontmatter values go through YAML, which escapes
 		// the carriage return in a quoted scalar, so they arrive verbatim.
 		want.Body = strings.TrimSpace(strings.ReplaceAll(k.Body, "\r\n", "\n"))
-		// Status has no lossy step left. It is OKF's own vocabulary now,
-		// so export and import are the identity on it — the fold that
-		// turned a rejection into a deprecation went with the status
-		// (design doc 0043 §§3.2-3.3).
+		// Status has no lossy step left: it is held as its producer wrote
+		// it, so export and import are the identity on every value the
+		// write path accepts (decision 0163).
 		got.ID, want.ID = "", ""
 		got.Links, want.Links = nil, nil
 		if !got.SameContent(&want) {

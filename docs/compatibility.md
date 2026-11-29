@@ -131,6 +131,45 @@ moves:
   answers `tags: ["sales, orders"]` where it used to answer two. Neither
   moves a line of the fingerprint, and ochakai never writes either
   shape itself: its own index.md parses and its own `tags` is a list.
+  The sixth and seventh are the same OKF v0.3 reading, in the opposite
+  direction: requests that used to answer 400 now succeed
+  ([decision 0162](decisions/0162-a-md-without-type-is-a-file.md)). A
+  PUT of a `.md` with no frontmatter or no `type` stores a markdown file
+  at that address and answers 201 or 200 with a `File`, where it was the
+  400 0100 introduced — SPEC §3.2 now says such a file is not a concept
+  and does not affect conformance, so the export carrying it conforms,
+  and a `GET`, `DELETE` or `?history` of that address answers for the
+  file. The one such request whose failure changes shape is a typeless
+  body at an address a concept holds: it is a 409 `already_exists`
+  rather than a 400, and so is a concept written where such a file
+  sits — neither kind replaces the other. A frontmatter that does not
+  parse stays a 400. And an Attested Computation without `runtime` is
+  written with an `Ochakai-Note` instead of refused, because SPEC §10.2
+  asks a consumer not to show it as attested, not to reject it. No line
+  of the fingerprint moves for either: the `requestBody`, the `View` /
+  `File` answers and the 409 were already declared.
+  The eighth is on the same reason and does move a line: a status is
+  kept as its producer wrote it
+  ([decision 0163](decisions/0163-a-status-is-the-producers-word.md)).
+  SPEC §5.4 defines three values and says a consumer keeps any other,
+  reads it as not stable and shows it raw, where ochakai read it as
+  `draft` and served that. So the `Status` schema's `enum` gives way to
+  a one-line `pattern` — the fingerprint line that moved — and
+  `status=retired` on `GET /api/v1/search` answers 200 where it used to
+  answer 400; a value no concept could carry is still a 400. ochakai's
+  own surfaces still write only the three values, so a client reading
+  only what ochakai wrote sees no difference.
+  The ninth is
+  [decision 0164](decisions/0164-ochakai-prefixes-its-own-keys.md)
+  (0.33.0): ochakai's own frontmatter keys take the `x-ochakai-` prefix
+  SPEC §4.1 asks of a producer — `created_by`, `status_note`,
+  `received`, and `via` / `producer` inside `generated` and `verified`
+  — and the old names are no longer read as ochakai's. A document read
+  at a concept's address names the keys differently, a PUT carrying an
+  unprefixed `status_note` keeps it as a producer key instead of
+  setting the status note, and an export written by an earlier release
+  no longer comes back `unchanged`. No fingerprint line moves; the
+  migration renames the instance's own stored documents.
 - **The rest of `/api/v1` is unstable** — the ruling
   (`POST /api/v1/review/{id}`), the usage totals and outcome reports
   (`/api/v1/usage/{id}`), `stats`, `move` and `reembed`
@@ -208,7 +247,9 @@ and a path without a leading `/` resolves from the directory of the file
 that holds it (SPEC §6). What moved with this pin is in the changelog:
 the bundle-root `index.md` keeps the frontmatter a producer wrote
 (SPEC §8.1), a single `tags` string is one tag (SPEC §11.2), and
-`superseded_by` is a path field (SPEC §5.4).
+`superseded_by` is a path field (SPEC §5.4). Following §4.1's naming
+rule for producer keys came after it: since 0.33.0 every key ochakai
+writes that OKF does not define starts with `x-ochakai-`.
 
 **Moving this line is a change with a release note**, the same as any
 other entry above. It is prose rather than a check: verifying it means

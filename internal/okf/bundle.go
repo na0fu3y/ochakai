@@ -32,8 +32,11 @@ import (
 //
 // Everything else the bundle carried comes back in loose, at the path it
 // arrived at: a file no entry references, and a markdown document with
-// no type — which SPEC §11 makes not-a-concept, and which is therefore a
-// markdown file rather than a broken entry. What enters the bundle
+// no frontmatter or no type — which SPEC §3.2 makes not-a-concept, and
+// which is therefore a markdown file rather than a broken entry (each
+// `.md` among them is what NotAConceptWarning is printed for). The one
+// exception to "the path it arrived at" is a `.md` whose frontmatter
+// does not parse, which lands at `.markdown`. What enters the bundle
 // leaves it (design doc 0046 §3.2), so the skip report is down to the
 // paths that cannot be stored at all: a segment that starts with a dot,
 // a name OKF reserves for a generated file, an empty file, one past the
@@ -79,14 +82,20 @@ func FromBundle(files map[string][]byte) (entries []Doc, atts []AttributedFile, 
 			nonMarkdown = append(nonMarkdown, p)
 			continue
 		}
+		// A markdown file that is not a concept is still a file the
+		// bundle carried (design doc 0046 §3.2). SPEC §3.2 makes the
+		// type key what a concept has, so a document without one — a
+		// README.md, a SKILL.md — is not a broken concept but a file, and
+		// it keeps its own path.
+		if NotAConcept(files[p]) {
+			nonMarkdown = append(nonMarkdown, p)
+			continue
+		}
 		d, docNotes, err := fromBundleFile(clean, files[p])
 		if err != nil {
-			// A markdown file that is not a concept is still a file the
-			// bundle carried (design doc 0046 §3.2). SPEC §11 makes the
-			// type key what a concept has, so a document without one is
-			// not a broken concept — and one that does not parse as
-			// frontmatter at all is a markdown file, which is a thing a
-			// producer's bundle is full of.
+			// Frontmatter that does not parse, or a type ochakai cannot
+			// hold: not a concept either, and kept as a file below — at a
+			// renamed path, because at its own it would be refused.
 			nonMarkdown = append(nonMarkdown, p)
 			continue
 		}
@@ -115,18 +124,21 @@ func FromBundle(files map[string][]byte) (entries []Doc, atts []AttributedFile, 
 			skipped = append(skipped, p+": "+err.Error())
 			continue
 		}
-		// A markdown file that is not a concept cannot keep its `.md`
-		// spelling: that address is a concept's, and a bundle carrying a
-		// typeless `.md` is the non-conformant one SPEC §11 describes
-		// (design doc 0100). Renaming rather than refusing, because what
-		// this path restores is somebody's bundle and losing bytes on the
-		// way back in is the worse answer — so the file arrives, at a
-		// spelling that no longer claims to be a concept, and the note says
-		// so (the same shape design doc 0079 gave a hand-written index.md).
-		if stored := unclaimMarkdown(clean, files); stored != clean {
+		// A `.md` that is not a concept by §3.2 keeps its own path: it
+		// does not affect conformance, and what enters the bundle leaves
+		// it (decision 0162). The one that cannot is a `.md` whose
+		// frontmatter does not parse, or names a type ochakai cannot hold:
+		// the write path refuses it at `.md`, because a frontmatter that
+		// does not parse is what §11.1 makes non-conformant. Renaming
+		// rather than refusing, because what this path restores is
+		// somebody's bundle and losing bytes on the way back in is the
+		// worse answer — so the file arrives, at a spelling that does not
+		// claim to be a concept, and the note says so (the same shape
+		// design doc 0079 gave a hand-written index.md).
+		if stored := unclaimMarkdown(clean, files); stored != clean && !NotAConcept(files[p]) {
 			notes = append(notes, fmt.Sprintf(
-				"%s: a `.md` file carries no `type`, so it is not a concept (SPEC §3.1, §11) "+
-					"and cannot hold a concept's address; imported as %s", p, stored))
+				"%s: a `.md` file whose frontmatter does not parse, or names a type ochakai cannot hold, "+
+					"is not a concept ochakai can store at that address (SPEC §4, §11.1); imported as %s", p, stored))
 			clean = stored
 		}
 		loose = append(loose, BundleFile{Path: clean, Data: files[p]})
@@ -137,12 +149,19 @@ func FromBundle(files map[string][]byte) (entries []Doc, atts []AttributedFile, 
 	return entries, atts, loose, skipped, notes
 }
 
-// unclaimMarkdown is the path a non-concept markdown file is stored at:
-// its own, with `.md` traded for `.markdown` so it stops sitting at an
-// address SPEC §3.1 reserves for concept documents (design doc 0100 §3).
-// The suffix is appended again on the rare collision rather than
-// overwriting the file already there — the migration that renamed the
-// stored ones settles the same question the same way.
+// NotAConceptWarning is what an import says about a `.md` it keeps as a
+// file because it is not a concept (SPEC §3.2 rule 2: "Validators SHOULD
+// warn about it"). A warning rather than a note: the file is kept
+// exactly as written, and the spec says it does not affect conformance,
+// so --strict does not fail on it (decision 0162).
+const NotAConceptWarning = "no frontmatter `type`, so not a concept (OKF SPEC §3.2); kept as a file at its own path"
+
+// unclaimMarkdown is the path a `.md` that cannot be stored at its own
+// address is stored at: its own, with `.md` traded for `.markdown`. Only
+// a document whose frontmatter does not parse, or names a type ochakai
+// cannot hold, comes here — a `.md` with no frontmatter or no type keeps
+// its path (decision 0162). The suffix is appended again on the rare
+// collision rather than overwriting the file already there.
 func unclaimMarkdown(clean string, files map[string][]byte) string {
 	taken := func(p string) bool {
 		for q := range files {
@@ -164,7 +183,7 @@ func unclaimMarkdown(clean string, files map[string][]byte) string {
 
 // BundleFile is one object of the bundle that belongs to no entry: a
 // producer's seed data in a shared directory, a diagram nothing links
-// yet, a markdown file that carries no type. It is written at the path
+// yet, a README.md that carries no type. It is written at the path
 // it arrived at (design doc 0046 §§3.2, 3.5), and whether an entry ever
 // claims it is a question that entry's body answers (§3.3).
 type BundleFile struct {

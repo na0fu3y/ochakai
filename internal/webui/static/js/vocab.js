@@ -38,3 +38,12 @@ export function groupByType(concepts) {
 // entry, and whether anyone turned it down, are ledgers rather than
 // statuses and have their own actions (design doc 0043 §§3.2-3.3).
 export const STATUSES = ['draft', 'stable', 'deprecated'];
+
+// The CSS class a status is drawn with. A status is any one-line string
+// its producer wrote (decision 0163), and the page shows that raw value,
+// but only the three OKF defines get their own colors: anything else is
+// "other" — not stable, per SPEC §5.4 — rather than a class name a
+// producer chose (`write-only` would hide the badge).
+export function statusClass(status) {
+  return STATUSES.includes(status) ? status : 'other';
+}

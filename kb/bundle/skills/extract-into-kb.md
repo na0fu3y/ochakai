@@ -10,10 +10,10 @@ sources:
     title: 抽出後の draft が流れ込む先のループ
 generated:
     by: process:claude-code
-    via: human:anonymous
-    producer: claude-code/1.0
+    x-ochakai-via: human:anonymous
+    x-ochakai-producer: claude-code/1.0
     at: "2026-08-10T02:37:12Z"
-created_by: process:claude-code via human:anonymous using claude-code/1.0
+x-ochakai-created-by: process:claude-code via human:anonymous using claude-code/1.0
 ---
 
 コーパス(CONTRIBUTING、フック、直近のセッションで学んだこと)から

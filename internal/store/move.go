@@ -187,7 +187,7 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 	rows, err := tx.Query(ctx,
 		`SELECT `+knowledgeSelectDoc+` FROM object
 		 WHERE deleted_at IS NULL AND (links @> $1 OR attrs->>'model' = $2 OR id = $3
-		       OR (frontmatter ?| $4 AND strpos(doc, $5) > 0))
+		       OR (frontmatter ?| $4 AND (strpos(doc, $5) > 0 OR strpos(doc, $6) > 0)))
 		 ORDER BY id FOR UPDATE`,
 		// The same containment the reverse lookup asks with, marshalled
 		// rather than formatted: %q spells a Go literal, and the two
@@ -199,7 +199,9 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 		// index, so the candidates are the documents that carry such a
 		// key and spell the moved name somewhere; which of them really
 		// point at the move is decided below, per value.
-		domain.PathFieldKeys, path.Base(oldID))
+		// Spelled as written or percent-encoded (SPEC §6), the name is
+		// one of the two.
+		domain.PathFieldKeys, path.Base(oldID), domain.EncodeTarget(path.Base(oldID)))
 	if err != nil {
 		return err
 	}
@@ -366,7 +368,6 @@ func repairReferences(r *domain.Knowledge, from string, absolutize bool, moves [
 	}
 	if body = rewriteBody(body); body != r.Body {
 		r.Body = body
-		r.Links = domain.LinksFromBody(r.ID, body)
 		doc = okf.ReplaceBody(doc, body)
 		changed = true
 	}
@@ -407,6 +408,11 @@ func repairReferences(r *domain.Knowledge, from string, absolutize bool, moves [
 		}
 	}
 	r.Doc = string(doc)
+	if changed {
+		// The edges are derived from the body and the path fields
+		// together (SPEC §6.4), and either may have just been repaired.
+		r.Links = domain.DeriveLinks(r)
+	}
 	return changed, nil
 }
 

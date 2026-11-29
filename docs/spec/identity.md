@@ -114,6 +114,9 @@ actor の綴りは `human:<id>` と `process:<id>` の二つである。
   同じヘッダに載せる(`whoami` が申告値を出す)。MCP は呼び出しごとに
   読み、initialize の `clientInfo` には頼らない。Web UI には出さない。
 - 委譲の後に解決するので、最終的に記録される名前に付く。
+- OKF 文書では、`generated` と `verified` の各要素の中で `by` の隣に
+  `x-ochakai-producer` として書く。委譲元は同じく `x-ochakai-via` である
+  (JSON の欄名は `producer`・`via` のまま)。
 - allowlist は持たない — 名乗るのは呼び出し元自身のビルドで、呼び出し元は
   同じ actor の中に認証済みで記録されている。
 - 記録先は actor が `via` を持つ場所すべて。検索ミスなどの刈られる

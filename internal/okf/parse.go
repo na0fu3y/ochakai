@@ -14,7 +14,7 @@ import (
 // Parse is the inverse of Document: it reads an OKF concept document
 // (YAML frontmatter + markdown body) into a knowledge entry, so
 // `ochakai get` output round-trips through `ochakai put`. Server-owned
-// keys (generated, verified, created_by, rejected_*, and their v0.1
+// keys (generated, verified, x-ochakai-created-by, and the v0.1
 // spellings) never reach a ledger — provenance comes from authentication,
 // never from the payload (design doc 0009) — but they are not thrown away
 // either: what the document said about itself is kept as a claim under
@@ -120,7 +120,7 @@ func yamlScalar(v any) any {
 // misspelled, so there is nothing to read it as.
 //
 // It exists because SPEC §4.1 gives title, description, resource, status,
-// status_note, stale_after, runtime and computation no YAML type, and
+// stale_after, runtime and computation no YAML type, and
 // §11 lets a consumer refuse a document only for unparseable frontmatter
 // or a missing type. `title: 2026` and `status: 3` are documents ochakai
 // must take (design doc 0079); this is what it takes them as.
@@ -189,7 +189,7 @@ func Frontmatter(doc []byte) map[string]any {
 // v0.2 defines (domain.EnvelopeKeys: the base fields, sources and
 // usage_window, the lifecycle pair, and the Attested Computation contract)
 // \u2014 map to Knowledge fields. Server-owned keys (generated, verified,
-// created_by, rejected_*, and the v0.1 spellings timestamp / verified_by /
+// x-ochakai-created-by, and the v0.1 spellings timestamp / verified_by /
 // verified_at) map to no field \u2014 provenance comes from authentication
 // (design doc 0009) \u2014 and move under ClaimKey, where they are the
 // document's claim rather than this instance's observation
@@ -275,7 +275,7 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	}{
 		{"type", &fm.typ}, {"resource", &fm.resource},
 		{"title", &fm.title}, {"description", &fm.description},
-		{"status", &fm.status}, {"status_note", &fm.statusNote},
+		{"status", &fm.status}, {StatusNoteKey, &fm.statusNote},
 		{"stale_after", &fm.staleAfter},
 		{"runtime", &fm.runtime}, {"computation", &fm.computation},
 	} {
@@ -286,6 +286,11 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 		switch v := yamlScalar(v).(type) {
 		case []any:
 			for i, t := range v {
+				// An empty entry is an absent one (SPEC §11.2), not a tag
+				// and not worth a note.
+				if absent(t) {
+					continue
+				}
 				if _, wasString := t.(string); wasString {
 					tags = append(tags, t.(string))
 					continue
@@ -329,16 +334,20 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	}
 	for key, v := range raw {
 		switch key {
-		case "type", "resource", "title", "description", "tags", "status", "status_note", "stale_after",
+		case "type", "resource", "title", "description", "tags", "status", StatusNoteKey, "stale_after",
 			"sources", "usage_window", "runtime", "parameters", "computation", "executor", "attester":
 			// envelope, extracted above and below
-		case "generated", "verified", "created_by", "rejected_by", "rejected_at", "rejected_note",
-			"timestamp", "verified_by", "verified_at":
-			// server-owned, never from the payload — the last three are the
-			// v0.1 spellings, still read (and still ignored) so bundles
-			// written before v0.2 import unchanged (SPEC §13.1)
 		default:
-			setAttr(key, v)
+			// Server-owned keys (serverOwnedKeys) never come from the
+			// payload — the v0.1 spellings among them are still read, and
+			// still ignored, so bundles written before v0.2 import
+			// unchanged (SPEC Appendix B). The unprefixed names ochakai
+			// used to write (created_by, status_note, received,
+			// rejected_*) are not among them: they are this document's
+			// own extension keys (decision 0164).
+			if !serverOwnedKeys[key] {
+				setAttr(key, v)
+			}
 		}
 	}
 	// The frontmatter type is the type, verbatim (design doc 0023).
@@ -357,14 +366,26 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	// or not anyone confirmed it. The trust signal rides beside it in
 	// Doc.Verified rather than colliding with it, which is what forced the
 	// old reading of an unconfirmed stable as a draft.
-	status, known := domain.StatusFromOKF(strings.TrimSpace(fm.status))
-	if !known {
-		notes = append(notes, fmt.Sprintf("status %q is not an OKF lifecycle value (%s); read as %s",
-			fm.status, domain.StatusesHint(), status))
+	// A value OKF does not define is kept as written and is not stable
+	// (SPEC §5.4, decision 0163); the note is the warning a validator MAY
+	// give, not a change to what is stored.
+	status, held := domain.StatusFromOKF(strings.TrimSpace(fm.status))
+	switch {
+	case !held:
+		notes = append(notes, fmt.Sprintf("status %q is not one line of at most 128 bytes; read as %s",
+			fm.status, status))
+	case status != "" && !domain.DefinedStatus(status):
+		notes = append(notes, fmt.Sprintf("status %q is not one OKF defines (%s); kept as written, and not stable",
+			string(status), domain.StatusesHint()))
 	}
-	if !domain.ValidStaleAfter(fm.staleAfter) {
-		notes = append(notes, fmt.Sprintf("stale_after %q is not %s; dropped", fm.staleAfter, domain.InstantsHint))
-		fm.staleAfter = ""
+	// A stale_after that is not an instant is never fresh (SPEC §5.5):
+	// dropping it would read as no expiry at all. It reads as
+	// domain.StaleAfterMalformed — due now, and shown as malformed — and
+	// the producer's text stays in the stored document.
+	if fm.staleAfter = strings.TrimSpace(fm.staleAfter); !domain.ValidInstant(fm.staleAfter) {
+		notes = append(notes, fmt.Sprintf("stale_after %q is not %s; read as %s, which is stale now (SPEC §5.5)",
+			fm.staleAfter, domain.InstantsHint, domain.StaleAfterMalformed))
+		fm.staleAfter = domain.StaleAfterMalformed
 	}
 
 	sources, n := sourcesFrom(raw["sources"])
@@ -377,12 +398,15 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	notes = append(notes, n...)
 	att, n := attesterFrom(raw["attester"])
 	notes = append(notes, n...)
-	// SPEC §10.2 requires runtime on an Attested Computation, but the
-	// conformance rule tells consumers to take the document anyway. The
-	// write path is where a missing runtime is an error (design doc 0036
-	// §3.4); here it is worth saying and nothing more.
+	// SPEC §10.2 requires runtime on an Attested Computation, and what it
+	// asks of a consumer when one is missing is that nothing about the
+	// concept be shown as attested — not that the document be refused,
+	// which §11 rules out for a shape issue (decision 0162). ochakai shows
+	// nothing as attested in the first place, so the concept is kept and
+	// the gap is said, the way every other shape issue is.
 	if domain.EqualType(typ, domain.TypeComputations) && fm.runtime == "" {
-		notes = append(notes, "an Attested Computation without a runtime cannot be executed by a consumer (SPEC §10.2)")
+		notes = append(notes, "an Attested Computation without a runtime is not attestable: "+
+			"no consumer can tell how to run it or what its parameters mean (SPEC §10.2); kept as written")
 	}
 
 	// What was received, with the keys this instance owns moved under
@@ -476,17 +500,42 @@ var sourceKeys = map[string]bool{
 	"usage_count": true, "last_modified": true, "usage_window": true,
 }
 
+// listOf reads a list-valued family (SPEC §11.2): a list is itself, one
+// mapping where a list belongs is a list of one, and an empty string is
+// an absent key. ok is false for anything else.
+func listOf(v any) ([]any, bool) {
+	switch v := yamlScalar(v).(type) {
+	case []any:
+		return v, true
+	case map[string]any:
+		return []any{v}, true
+	case string:
+		return nil, strings.TrimSpace(v) == ""
+	}
+	return nil, false
+}
+
+// absent reports whether a list entry is one SPEC §11.2 reads as not
+// there at all: null, or an empty string.
+func absent(v any) bool {
+	s, isString := v.(string)
+	return v == nil || isString && s == ""
+}
+
 func sourcesFrom(v any) ([]domain.Source, []string) {
 	if v == nil {
 		return nil, nil
 	}
-	list, ok := yamlScalar(v).([]any)
+	list, ok := listOf(v)
 	if !ok {
 		return nil, []string{"sources is not a list; dropped"}
 	}
 	var out []domain.Source
 	var notes []string
 	for i, item := range list {
+		if absent(item) {
+			continue
+		}
 		m, ok := item.(map[string]any)
 		if !ok {
 			notes = append(notes, fmt.Sprintf("sources[%d] is not a mapping; dropped", i))
@@ -532,13 +581,16 @@ func parametersFrom(v any) ([]domain.Parameter, []string) {
 	if v == nil {
 		return nil, nil
 	}
-	list, ok := yamlScalar(v).([]any)
+	list, ok := listOf(v)
 	if !ok {
 		return nil, []string{"parameters is not a list; dropped"}
 	}
 	var out []domain.Parameter
 	var notes []string
 	for i, item := range list {
+		if absent(item) {
+			continue
+		}
 		m, ok := item.(map[string]any)
 		if !ok {
 			notes = append(notes, fmt.Sprintf("parameters[%d] is not a mapping; dropped", i))
@@ -549,11 +601,39 @@ func parametersFrom(v any) ([]domain.Parameter, []string) {
 			notes = append(notes, fmt.Sprintf("parameters[%d] needs both a name and a type; dropped", i))
 			continue
 		}
-		p.Required, _ = m["required"].(bool)
+		var n string
+		p.Required, n = requiredFrom(m["required"], i)
+		if n != "" {
+			notes = append(notes, n)
+		}
 		p.Extra = extraKeys(m, parameterKeys)
 		out = append(out, p)
 	}
 	return out, notes
+}
+
+// requiredFrom reads parameters[i].required, which defaults to false
+// (SPEC §10.2). A YAML boolean is the value; the words true and false
+// written as strings read as what they say, and anything else as the
+// default — each of those with a note, because a required parameter read
+// as optional is a contract quietly loosened.
+func requiredFrom(v any, i int) (bool, string) {
+	switch r := v.(type) {
+	case nil:
+		return false, ""
+	case bool:
+		return r, ""
+	case string:
+		switch strings.ToLower(strings.TrimSpace(r)) {
+		case "true":
+			return true, fmt.Sprintf("parameters[%d].required is the string %q, not a boolean; read as true", i, r)
+		case "false":
+			return false, fmt.Sprintf("parameters[%d].required is the string %q, not a boolean; read as false", i, r)
+		case "":
+			return false, ""
+		}
+	}
+	return false, fmt.Sprintf("parameters[%d].required %v is not a boolean; read as false, the default (SPEC §10.2)", i, v)
 }
 
 func executorFrom(v any) (*domain.Executor, []string) {
@@ -648,9 +728,47 @@ func extraKeys(m map[string]any, known map[string]bool) domain.Extra {
 	return extra
 }
 
-// CarriesType reports whether a document's frontmatter names a type,
-// which is what makes it a concept (SPEC §11 requires the key). A
-// markdown file without one is not a malformed concept — it is a file
+// NotAConcept reports whether a `.md` document is one OKF SPEC §3.2
+// rule 2 says is not a concept: it has no frontmatter at all, or a
+// frontmatter that parses as a mapping and names no `type` — absent,
+// null, an empty string or an empty list, which §11.2 reads as absent.
+// Such a file "does not affect conformance" (§3.2, §11.1): a README.md,
+// an AGENTS.md or a SKILL.md sits in a bundle as itself, so ochakai
+// stores it as a file at its own `.md` path and hands the same bytes
+// back (decision 0162).
+//
+// Everything else answers false, and is a concept or a refusal rather
+// than a file: a non-empty `type` makes a concept (rule 1), and a
+// frontmatter block that does not parse — unterminated, not YAML, not a
+// mapping — is the shape §11.1 makes non-conformant, which a write is
+// refused for and an import renames rather than stores at `.md`.
+func NotAConcept(doc []byte) bool {
+	s := string(NormalizeText(doc))
+	if !strings.HasPrefix(s, "---\n") {
+		return true
+	}
+	fm, _, ok := splitFrontmatter(s)
+	if !ok {
+		return false
+	}
+	raw, err := frontmatterMap([]byte(fm))
+	if err != nil {
+		return false
+	}
+	switch v := yamlScalar(raw["type"]).(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(v) == ""
+	case []any:
+		return len(v) == 0
+	}
+	return false
+}
+
+// CarriesType reports whether a document's frontmatter names a type
+// ochakai can hold, which is what makes it a concept (SPEC §3.2 rule 1).
+// A markdown file without one is not a malformed concept — it is a file
 // that happens to be markdown, and a bundle that carried one gets it
 // back (design doc 0046 §3.2).
 //

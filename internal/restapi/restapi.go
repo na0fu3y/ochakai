@@ -590,12 +590,17 @@ func Handler(svc *service.Service) http.Handler {
 					}
 					return
 				}
-				// A markdown path holds a concept or nothing (design
-				// doc 0100 §2). The fall-through to the file branches
-				// below, which used to stand here, served the typeless
-				// `.md` — an object the write face no longer stores.
-				writeError(w, err)
-				return
+				// A markdown path holds a concept, or a markdown file
+				// that is not one — a README.md, OKF SPEC §3.2 — which
+				// the file branches below serve byte for byte (decision
+				// 0162). On a server with nowhere to keep file bytes
+				// there is no such file, and the question was about a
+				// concept: its 404 is the answer, never the 501 that
+				// says this deployment holds no files.
+				if !errors.Is(err, store.ErrNotFound) || svc.Store == nil || !svc.Store.HasBlobStore() {
+					writeError(w, err)
+					return
+				}
 			}
 			// application/json on a file's own address answers metadata,
 			// not bytes: the only way to read a file's sha256 without
@@ -738,17 +743,16 @@ func Handler(svc *service.Service) http.Handler {
 				writeError(w, err)
 				return
 			}
-			// A markdown path is a concept's address, and a write there
-			// is a write to the concept — the same document, the same
-			// preconditions, the same answer. Anything else is a file.
-			//
-			// The address decides, not the bytes. SPEC §3.1 says every
-			// non-reserved `.md` in a bundle is a concept document and
-			// §11 makes frontmatter with a non-empty `type` the condition
-			// of conformance, so a `.md` carrying no type is refused
-			// rather than kept as a file at that address — which is what
-			// used to happen, and what put a non-conformant `.md` in
-			// every export that carried one (design doc 0100).
+			// A markdown path holds a concept or a markdown file that is
+			// not one, and which of the two a write makes is the bytes'
+			// answer (OKF SPEC §3.2, decision 0162): frontmatter with a
+			// `type` is a concept — the same document, the same
+			// preconditions, the same answer — and a `.md` with no
+			// frontmatter or no `type` is a file at that same path, a
+			// README.md that leaves the bundle as it entered. Neither
+			// replaces the other: a typeless body where a concept is, or
+			// a concept where such a file is, is a 409. Anything else is
+			// a file.
 			id, isMarkdown := strings.CutSuffix(path, ".md")
 			if r.Method == http.MethodDelete {
 				// A delete has no plan to report — what it would do is
@@ -777,13 +781,25 @@ func Handler(svc *service.Service) http.Handler {
 					writeError(w, err)
 					return
 				}
-				// A path that is not a concept's address names a file,
-				// which takes no precondition (design doc 0064 §20.4).
-				// The narrow gap that section wrote down — a typeless
-				// `.md` reaching DeleteFile through the concept branch
-				// with its precondition unread — is closed by the address
-				// rule above: nothing but a concept lives at a `.md`
-				// (design doc 0100 §6).
+				// A `.md` holds a concept or a markdown file, never both
+				// (the path is the row's key), so which one this delete
+				// removes is read off what is there before anything else
+				// is decided (decision 0162). Asking first is what keeps
+				// the gap design doc 0064 §20.4 wrote down closed — a
+				// typeless `.md` reaching DeleteFile through the concept
+				// branch with its precondition unread: a file is known to
+				// be a file here, and refuses the precondition below.
+				if isMarkdown {
+					switch ferr := markdownFileAt(r.Context(), svc, path); {
+					case ferr == nil:
+						isMarkdown = false
+					case !errors.Is(ferr, store.ErrNotFound):
+						writeError(w, ferr)
+						return
+					}
+				}
+				// A path that is not a concept's names a file, which
+				// takes no precondition (design doc 0064 §20.4).
 				if !isMarkdown {
 					if err := refusePreconditions(r); err != nil {
 						writeError(w, err)
@@ -827,10 +843,8 @@ func Handler(svc *service.Service) http.Handler {
 					}
 					err = svc.Delete(r.Context(), id, actor, ifMatch, r.URL.Query().Get("note"))
 				default:
-					// Not a concept's address, so the object here is a
-					// file and DeleteFile is the whole of the answer. The
-					// fall-through this replaces existed for the typeless
-					// `.md`, which no longer exists (design doc 0100).
+					// A file — at its own path, or a markdown file at a
+					// `.md` — and DeleteFile is the whole of the answer.
 					err = svc.DeleteFile(r.Context(), path, actor)
 				}
 				if err != nil {
@@ -844,8 +858,9 @@ func Handler(svc *service.Service) http.Handler {
 			// is what a concept is (design doc 0043 §3.5). JSON there is
 			// the one wrong guess worth naming: there is no typed write
 			// surface beside the format, and stored as bytes it would
-			// carry no `type` and be kept as a *file* called `x.md` —
-			// the silent wrong outcome. Only at a `.md` path: JSON at
+			// carry no frontmatter and be kept as a markdown *file*
+			// called `x.md` — the silent wrong outcome. Only at a `.md`
+			// path: JSON at
 			// any other path is a caller storing a JSON file, which is
 			// an object of the bundle like any other.
 			if mt := r.Header.Get("Content-Type"); isMarkdown && strings.HasPrefix(mt, "application/json") {
@@ -858,13 +873,19 @@ func Handler(svc *service.Service) http.Handler {
 			if !ok {
 				return
 			}
-			if isMarkdown {
+			if isMarkdown && !okf.NotAConcept(body) {
 				putEntry(w, r, svc, id, body, actor, dry)
 				return
 			}
 			// Everything from here writes a file, which takes no
-			// precondition (design doc 0064 §20.4).
+			// precondition (design doc 0064 §20.4). At a `.md` the caller
+			// who sent one most likely meant the concept and left out its
+			// `type`, so the refusal says that rather than talk about files.
 			if err := refusePreconditions(r); err != nil {
+				if isMarkdown {
+					err = service.Invalidf("this document has no frontmatter `type`, so it is not a concept (OKF SPEC §3.2) "+
+						"and would be stored as a file at %s, which takes no precondition — add the `type` to write the concept", path)
+				}
 				writeError(w, err)
 				return
 			}
@@ -1558,6 +1579,20 @@ func asChanges(rows []store.LogRow) []change {
 	return out
 }
 
+// markdownFileAt answers nil when a file — a markdown file that is not a
+// concept (OKF SPEC §3.2, decision 0162) — holds the `.md` path, and
+// store.ErrNotFound when none does. A `.md` holds a concept or such a
+// file, never both, so asking is how a verb that cannot read the bytes
+// (a delete, a history) learns which one it is about. A probe only: the
+// scope is applied by whichever service call the answer leads to.
+func markdownFileAt(ctx context.Context, svc *service.Service, path string) error {
+	if svc.Store == nil {
+		return store.ErrNotFound
+	}
+	_, err := svc.Store.GetFileMeta(ctx, path)
+	return err
+}
+
 // writeObjectHistory answers ?history: the ledger rows of the one object
 // at this path, as JSON whatever the Accept says. A concept's carry the
 // document it was at each change, so a diff between two revisions is a
@@ -1578,17 +1613,26 @@ func writeObjectHistory(w http.ResponseWriter, r *http.Request, svc *service.Ser
 	}
 	// A concept's revisions carry the document it was; a file's carry
 	// none, because a file has none, so its rows are the shape a
-	// directory's history has. Which of the two this is is read off the
-	// path, because the address decides what may live there (design doc
-	// 0100 §2).
+	// directory's history has. A `.md` holds either — a concept, or a
+	// markdown file that is not one (decision 0162) — so a file there
+	// answers as a file, and so does a `.md` no concept ever held.
 	if id, isMarkdown := strings.CutSuffix(path, ".md"); isMarkdown {
-		revs, err := svc.Revisions(r.Context(), id, limit)
-		if err != nil {
-			writeError(w, err)
+		ferr := markdownFileAt(r.Context(), svc, path)
+		if ferr != nil && !errors.Is(ferr, store.ErrNotFound) {
+			writeError(w, ferr)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"revisions": revs})
-		return
+		if ferr != nil {
+			revs, err := svc.Revisions(r.Context(), id, limit)
+			if err == nil {
+				writeJSON(w, http.StatusOK, map[string]any{"revisions": revs})
+				return
+			}
+			if !errors.Is(err, store.ErrNotFound) {
+				writeError(w, err)
+				return
+			}
+		}
 	}
 	rows, err := svc.ObjectHistory(r.Context(), path, limit)
 	if err != nil {
@@ -1899,21 +1943,21 @@ func unmodified(r *http.Request, version string) (bool, error) {
 func putEntry(w http.ResponseWriter, r *http.Request, svc *service.Service,
 	id string, body []byte, actor domain.Actor, dry bool,
 ) {
-	// Bytes that are not a concept, at an address that holds nothing else:
-	// the two ways to fail that are one refusal, because the caller meant
-	// one of two things and the answer has to name both. Until design doc
-	// 0100 the second of them stored a file called `x.md` in silence, and
-	// every export carried a `.md` with no frontmatter — the definition of
-	// a bundle that does not conform (SPEC §11.1, §11.2).
+	// The bytes reaching here are not a `.md` OKF lets a bundle carry as a
+	// plain file (no frontmatter, or no `type` — those were stored as a
+	// file before this, decision 0162), so they are a concept or they are
+	// refused: a frontmatter that does not parse is the one shape SPEC
+	// §11.1 makes non-conformant, and a type that is not one line is one
+	// ochakai cannot hold.
 	d, notes, err := okf.Parse(body)
 	switch {
 	case err != nil:
-		refuseNonConcept(w, err.Error())
+		refuseDocument(w, err.Error())
 		return
 	case strings.TrimSpace(string(d.Type)) == "":
 		// validate() would answer `invalid type ""`, which describes the
 		// field rather than the choice in front of the caller.
-		refuseNonConcept(w, "a concept's frontmatter names a `type` (OKF SPEC §11)")
+		refuseDocument(w, "a concept's frontmatter names a `type` (OKF SPEC §3.2)")
 		return
 	}
 	// The path is the address; the document carries the metadata — type
@@ -2034,15 +2078,16 @@ const planHeader = "Ochakai-Plan"
 
 // writeView responds with a read of one concept: the canonical document,
 // the projection, and what this instance observed (design doc 0043 §3.5).
-// refuseNonConcept answers a write of bytes that are not a concept at an
-// address only a concept may hold (design doc 0100 §2). It names the
-// other way out, because the caller who meant to store a markdown file
-// is the one this refusal is new to — and the path they need is one
-// character away from the one they used.
-func refuseNonConcept(w http.ResponseWriter, why string) {
+// refuseDocument answers a write at a `.md` of bytes that open with a
+// frontmatter block ochakai cannot store: one that does not parse (SPEC
+// §4, §11.1), or one naming a type it cannot hold. It names the other way
+// out — a `.md` with no frontmatter, or no `type`, is stored as a file at
+// that same path (OKF SPEC §3.2, decision 0162).
+func refuseDocument(w http.ResponseWriter, why string) {
 	writeErrorBody(w, http.StatusBadRequest, domain.CodeInvalid,
-		"a `.md` path is a concept's address (OKF SPEC §3.1): "+why+
-			" — write these bytes at a path that does not end in `.md` to store them as a file")
+		"this `.md` opens with frontmatter that is not a concept ochakai can store: "+why+
+			" — fix the frontmatter to write a concept, or leave the frontmatter (or its `type`) out "+
+			"to store the bytes as a markdown file at this path (OKF SPEC §3.2)")
 }
 
 func writeView(w http.ResponseWriter, k *domain.Knowledge) {

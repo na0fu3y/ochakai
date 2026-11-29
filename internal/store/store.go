@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/na0fu3y/ochakai/internal/blob"
@@ -415,7 +416,7 @@ func knowledgeDestWithDoc(k *domain.Knowledge) (dests []any, finish func() error
 }
 
 func knowledgeDestFor(k *domain.Knowledge, withDoc bool) (dests []any, finish func() error) {
-	var staleAfter *time.Time
+	var staleAfter pgtype.Timestamptz
 	var links, attrs []byte
 	var sources, usageWindow, parameters, executor, attester []byte
 	var verifications []byte
@@ -430,8 +431,14 @@ func knowledgeDestFor(k *domain.Knowledge, withDoc bool) (dests []any, finish fu
 	dests = append(dests, &k.ContentHash, &verifications)
 	finish = func() error {
 		defer func() { k.Trust = domain.TrustOf(k.Verifications, k.ContentChangedAt) }()
-		if staleAfter != nil {
-			k.StaleAfter = domain.FormatInstant(*staleAfter)
+		switch {
+		case !staleAfter.Valid:
+		case staleAfter.InfinityModifier == pgtype.NegativeInfinity:
+			// What staleAfterArg stores for a value that is not an
+			// instant (SPEC §5.5).
+			k.StaleAfter = domain.StaleAfterMalformed
+		default:
+			k.StaleAfter = domain.FormatInstant(staleAfter.Time)
 		}
 		// The nullable OKF columns decode only when present: an absent
 		// usage_window is a nil pointer, not a zero-valued one, because
@@ -520,18 +527,24 @@ func documentSays(doc []byte, k *domain.Knowledge) bool {
 }
 
 // staleAfterArg turns the entry's stale_after into an instant argument:
-// NULL when unset. The value is validated at the service boundary, so a
-// malformed one here is a bug, not user input — it fails the write rather
-// than being silently dropped.
-func staleAfterArg(s string) (*time.Time, error) {
+// NULL when unset, and -infinity for domain.StaleAfterMalformed — a
+// moment every now() is past, so the concept is in the stale_after feed
+// and sorts first in it, which is what SPEC §5.5 asks of a value nobody
+// can read (never fresh). The value is validated at the service
+// boundary, so anything else here is a bug, not user input — it fails
+// the write rather than being silently dropped.
+func staleAfterArg(s string) (any, error) {
 	if s == "" {
 		return nil, nil
+	}
+	if s == domain.StaleAfterMalformed {
+		return pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true}, nil
 	}
 	t, ok := domain.ParseInstant(s)
 	if !ok {
 		return nil, fmt.Errorf("stale_after %q is not %s", s, domain.InstantsHint)
 	}
-	return &t, nil
+	return t, nil
 }
 
 func scanKnowledge(row pgx.CollectableRow) (domain.Knowledge, error) {

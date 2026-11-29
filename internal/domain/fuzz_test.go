@@ -125,9 +125,9 @@ func FuzzLinksFromBody(f *testing.F) {
 	})
 }
 
-// TestOKFStatusRoundTrip states that the status vocabulary is OKF's own,
-// so export and import are the identity on it (design doc 0043 §3.2). A
-// status added to Statuses that OKF does not define fails here.
+// TestOKFStatusRoundTrip states that export and import are the identity
+// on the values ochakai's own surfaces write (design doc 0043 §3.2);
+// TestOKFStatusMapping covers the values a producer may write besides.
 func TestOKFStatusRoundTrip(t *testing.T) {
 	for _, s := range Statuses {
 		got, known := StatusFromOKF(string(s))

@@ -57,6 +57,12 @@ func utcCursorKey(a *After) (*After, error) {
 	if a == nil || len(a.Keys) != 1 || a.Keys[0] == nil {
 		return a, nil
 	}
+	if *a.Keys[0] == domain.StaleAfterMalformed {
+		// The position of a stale_after nobody can read, which the
+		// column holds as -infinity (staleAfterArg).
+		v := "-infinity"
+		return &After{Keys: []*string{&v}, ID: a.ID}, nil
+	}
 	t, ok := domain.ParseInstant(*a.Keys[0])
 	if !ok {
 		return nil, fmt.Errorf("cursor holds %q, which is not %s", *a.Keys[0], domain.InstantsHint)

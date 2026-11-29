@@ -288,12 +288,12 @@ type searchFilters struct {
 func addSearchFilters(fs *flag.FlagSet) *searchFilters {
 	f := &searchFilters{}
 	fs.Var(&f.types, "type", "filter by type: "+typeList()+", or any custom type (repeatable)")
-	fs.Var(&f.statuses, "status", "filter by status: "+statusList()+" (repeatable)")
+	fs.Var(&f.statuses, "status", "filter by status: "+statusList()+", or any other value, matched as written (repeatable)")
 	fs.Var(&f.tags, "tag", "filter by tag (repeatable)")
 	fs.Var(&f.prefixes, "prefix", "only concepts under this `path`, e.g. teams/growth — matched on segment boundaries, so it does not reach teams/growth-archive (repeatable, OR-ed)")
 	f.source = fs.String("source", "", "only concepts citing this `resource` (exact match against sources[].resource) — what derives from one piece of material")
 	fs.Var(&f.createdBy, "created-by", "only concepts this instance recorded as created by this `principal` — human:<email> or process:<name>, as the ledger spells it (repeatable, OR-ed)")
-	f.linksTo = fs.String("links-to", "", "only concepts whose body links at this `id` — what points at one concept (its backlinks)")
+	f.linksTo = fs.String("links-to", "", "only concepts that link at this `id`, in the body or by a path field — what points at one concept (its backlinks)")
 	fs.Var(&f.trust, "trust", "filter by who confirmed the concept: "+trustList()+" (repeatable, OR-ed) — independent of --status, which is the lifecycle value")
 	fs.Var(&f.fm, "fm", fmUsage)
 	return f
@@ -679,6 +679,14 @@ func cmdStats(ctx context.Context, args []string) error {
 	for _, s := range domain.Statuses {
 		fmt.Printf("%s\t%d\n", s, st.Concepts.Status[string(s)])
 	}
+	// A status OKF does not define is kept as written (decision 0163), and
+	// the server counts it under its own spelling; those follow the three,
+	// sorted, so the lines still add up to the total.
+	for _, s := range slices.Sorted(maps.Keys(st.Concepts.Status)) {
+		if !domain.DefinedStatus(domain.Status(s)) {
+			fmt.Printf("%s\t%d\n", s, st.Concepts.Status[s])
+		}
+	}
 	for _, t := range domain.Trusts {
 		fmt.Printf("%s\t%d\n", t, st.Concepts.Trust[string(t)])
 	}
@@ -919,8 +927,17 @@ func cmdGet(ctx context.Context, args []string) error {
 	first, second := bundleAddresses(arg)
 	if id, ok := strings.CutSuffix(first, ".md"); ok {
 		err = getConcept(ctx, c, id, *asJSON, *download)
-		if second != "" && isNotFound(err) {
-			if fallback := getFile(ctx, c, second, *asJSON, *download); !isNotFound(fallback) {
+		if !isNotFound(err) {
+			return err
+		}
+		// A `.md` holds a concept or a markdown file that is not one — a
+		// README.md (OKF SPEC §3.2, decision 0162) — so the file at the
+		// same address is asked about before the other spelling is.
+		for _, p := range []string{first, second} {
+			if p == "" {
+				continue
+			}
+			if fallback := getFile(ctx, c, p, *asJSON, *download); !isNotFound(fallback) {
 				return fallback
 			}
 		}
@@ -1175,21 +1192,20 @@ func cmdPut(ctx context.Context, args []string) error {
 }
 
 // isConceptInput answers the question the server answers for itself:
-// whether this write is a concept's. The server reads it off the address
-// — a `.md` path holds an OKF document with a `type` and nothing else
-// (design doc 0100 §2) — and falls back to the bytes where the address
-// is silent, which is what a bare path is: `queries/revenue` is a
-// concept's id and also a perfectly good file path. So the CLI asks the
-// same two questions in the same order rather than inventing a rule of
-// its own; that is what "a thin client over REST" means here (design doc
-// 0067 §2), and it is why one `put` doing two things is not the defect
-// design doc 0068 §1 names: the two are one act at one address, told
-// apart by what is being written.
+// whether this write is a concept's. The bytes decide: a document whose
+// frontmatter names a `type` is a concept, and a `.md` with no
+// frontmatter or no `type` is not one (OKF SPEC §3.2) — the server
+// stores it as a file at that same path (decision 0162). A bare path
+// says nothing either way: `queries/revenue` is a concept's id and also
+// a perfectly good file path. So the CLI asks the same question the
+// server does rather than inventing a rule of its own; that is what "a
+// thin client over REST" means here (design doc 0067 §2), and it is why
+// one `put` doing two things is not the defect design doc 0068 §1 names:
+// the two are one act at one address, told apart by what is being
+// written.
 //
-// A typeless document at a `.md` path is deliberately sent as a concept
-// and refused by the server. The CLI does not answer for it: a rule the
-// server enforces and the client pre-empts is the shape design doc 0064
-// §20.4 found backwards, and the server's sentence names both ways out.
+// A `.md` whose frontmatter does not parse is sent as a concept, and the
+// parse below says why it is not one.
 //
 // JSON is the exception, and it is the CLI's own: it is an input form
 // this command accepts, never a form the bundle stores, so it is read as
@@ -1197,10 +1213,14 @@ func cmdPut(ctx context.Context, args []string) error {
 // `ochakai put schemas/orders.json -f orders.json` would store a JSON
 // *file* as a concept and refuse it for having no type.
 func isConceptInput(data []byte, path string) bool {
-	if strings.HasSuffix(path, ".md") || okf.CarriesType(data) {
+	isJSON := bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("{"))
+	if strings.HasSuffix(path, ".md") {
+		return isJSON || !okf.NotAConcept(data)
+	}
+	if okf.CarriesType(data) {
 		return true
 	}
-	return bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("{")) && conceptAddress(path)
+	return isJSON && conceptAddress(path)
 }
 
 // conceptAddress reports whether path can be a concept's: its own
@@ -1224,16 +1244,28 @@ func putFile(ctx context.Context, c *apiclient.Client, path string, data []byte,
 		return errors.New("no path: pass the file's bundle path as the argument (e.g. `ochakai put insights/reading-revenue/weekly.png -f weekly.png`)")
 	}
 	if onlyIfNew || ifMatch != "" {
+		if strings.HasSuffix(path, ".md") {
+			return errors.New("--only-if-new and --if-match are preconditions on a concept's version, and this input carries no `type`, " +
+				"so it is not a concept (OKF SPEC §3.2) but a file, which is content-addressed and has none")
+		}
 		return errors.New("--only-if-new and --if-match are preconditions on a concept's version; a file is content-addressed and has none")
 	}
 	// Markdown that reached here carried no `type`, so the server will
-	// store it as a file (OKF SPEC §11). Saying so beats letting a writer
+	// store it as a file (OKF SPEC §3.2). Saying so beats letting a writer
 	// discover it in `ochakai browse` (design doc 0075 §3.3).
 	if bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("---")) {
 		reportNotes([]string{"the frontmatter carries no `type`, so this is stored as a file rather than as a concept"})
 	}
 	f, err := c.PutBundleFile(ctx, path, data)
 	if err != nil {
+		// A `.md` holds a concept or a markdown file, never both, and the
+		// server does not turn one into the other (decision 0162). The
+		// refusal is a 409 when a concept is there.
+		var apiErr *apiclient.APIError
+		if strings.HasSuffix(path, ".md") && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict {
+			return fmt.Errorf("%w\n\t%s holds a concept, and this input carries no `type`, so it is not one (OKF SPEC §3.2): "+
+				"add the `type` to replace the concept, or delete and purge the concept to keep these bytes there as a file", err, path)
+		}
 		// The write was refused, and the refusal is about files —
 		// typically that this instance stores none. If the argument was
 		// a concept's address, that is very likely not the write the
@@ -1677,7 +1709,7 @@ func eachConcurrently(ctx context.Context, n int, fn func(ctx context.Context, i
 func cmdImport(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"import",
-		"Usage: ochakai import [flags] <dir | file.tar.gz | ->\n\nImport an OKF bundle (a directory of markdown + YAML frontmatter, or\na tar.gz of one; \"-\" reads the tar.gz from stdin). The inverse of\n`ochakai export`: each path names its concept (the path minus .md is\nthe id), the frontmatter type key names the type (required — a\nmarkdown file without one is not a concept, and is kept as a file at\na renamed path, since `.md` is a concept's address and a note says\nwhere it landed),\nan index.md is sent so the server keeps what it says each\nsubdirectory is for (the listing itself is generated), log.md is\nskipped, keys the format does\nnot define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical\nto what is stored are left untouched and reported as unchanged;\na document the server refuses as a concept — e.g. an Attested\nComputation with no runtime — is not stored, and is reported by path\nand reason; the bundle you imported from still has it, and the files\nit pointed at are written anyway).\nFiles referenced by a concept's body markdown links become\nattributed to it, wherever they sit in the bundle (their location is\npreserved for re-export); unreferenced data files inside a concept's\ndirectory (<id>/<name>) attribute to that concept the same way. Everything else the\nbundle carried is written at the path it arrived at — what enters\nleaves, so nothing is dropped for belonging to no concept. The packed shape is\nthe structure: an archive wrapped in a single directory imports\nunder that directory — the bundle keeps its own namespace. Works\nwith any OKF bundle, not just ochakai's own.\nA file that cannot be stored at all — empty, oversized, at a path\nochakai cannot address, or sent to a deployment that holds no files —\nis skipped; a value read differently than\nit was written is a note and the concept still imports. A document\nthat says who generated or confirmed it is one of those: the keys\nare kept as the document's own claim, under `received`, and never\nbecome this instance's provenance — so a bundle from another\ninstance imports with a note per concept, while one exported from\nhere imports silently. Both are\nreported and neither fails the command, because a consumer takes the\ndocument rather than rejecting it. --strict is the opposite posture,\nfor a sync nobody watches: a bundle that is not read exactly as\nwritten fails, and the counts land in the summary line either way.\n--dry-run is the same run with nothing written: each object is sent\nas a plan the server answers without storing it, so the notes, the\nrefusals and the created / updated / unchanged counts are the ones\nthe import would produce.",
+		"Usage: ochakai import [flags] <dir | file.tar.gz | ->\n\nImport an OKF bundle (a directory of markdown + YAML frontmatter, or\na tar.gz of one; \"-\" reads the tar.gz from stdin). The inverse of\n`ochakai export`: each path names its concept (the path minus .md is\nthe id), the frontmatter type key names the type (required — a\nmarkdown file without one — a README.md, a SKILL.md — is not a\nconcept and is kept as a file at its own path, with a warning that\n--strict does not fail on, since OKF says such a file does not affect\nconformance; one whose frontmatter does not parse is kept at a\nrenamed `.markdown` path, with a note),\nan index.md is sent so the server keeps what it says each\nsubdirectory is for (the listing itself is generated), log.md is\nskipped, keys the format does\nnot define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical\nto what is stored are left untouched and reported as unchanged;\na document the server refuses as a concept — e.g. one whose type is\nnot a single line — is not stored, and is reported by path\nand reason; the bundle you imported from still has it, and the files\nit pointed at are written anyway).\nFiles referenced by a concept's body markdown links become\nattributed to it, wherever they sit in the bundle (their location is\npreserved for re-export); unreferenced data files inside a concept's\ndirectory (<id>/<name>) attribute to that concept the same way. Everything else the\nbundle carried is written at the path it arrived at — what enters\nleaves, so nothing is dropped for belonging to no concept. The packed shape is\nthe structure: an archive wrapped in a single directory imports\nunder that directory — the bundle keeps its own namespace. Works\nwith any OKF bundle, not just ochakai's own.\nA file that cannot be stored at all — empty, oversized, at a path\nochakai cannot address, or sent to a deployment that holds no files —\nis skipped; a value read differently than\nit was written is a note and the concept still imports. A document\nthat says who generated or confirmed it is one of those: the keys\nare kept as the document's own claim, under `x-ochakai-received`, and\nnever become this instance's provenance — so a bundle from another\ninstance imports with a note per concept, while one exported from\nhere imports silently. Both are\nreported and neither fails the command, because a consumer takes the\ndocument rather than rejecting it. --strict is the opposite posture,\nfor a sync nobody watches: a bundle that is not read exactly as\nwritten fails, and the counts land in the summary line either way.\n--dry-run is the same run with nothing written: each object is sent\nas a plan the server answers without storing it, so the notes, the\nrefusals and the created / updated / unchanged counts are the ones\nthe import would produce.",
 		"  ochakai import ./knowledge\n  ochakai import ga4-bundle.tar.gz --dry-run\n  ochakai import ./knowledge --dry-run --strict   # gate a CI sync on the import's own verdict\n  ochakai export - | OCHAKAI_URL=https://other ochakai import -\n")
 	dryRun := fs.Bool("dry-run", false, "report what the import would do, and write nothing: every object is sent with the server's dry-run parameter, so the counts, the notes and the refusals are the ones the import itself would meet")
 	strict := fs.Bool("strict", false, "refuse a bundle that is not read exactly as written: any note or skip fails the command instead of being reported. With --dry-run the same verdict is reached with nothing written, which is what makes it a CI gate")
@@ -1702,6 +1734,17 @@ func cmdImport(ctx context.Context, args []string) error {
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, "note:", n)
 	}
+	// A `.md` that is not a concept (OKF SPEC §3.2 rule 2) — a README.md,
+	// a SKILL.md — is written as a file at its own path. The spec asks a
+	// validator to warn about one and says it does not affect
+	// conformance, so the line is a warning and not a note: nothing was
+	// read differently than written, which is what --strict fails on
+	// (decision 0162).
+	for _, f := range loose {
+		if strings.HasSuffix(f.Path, ".md") {
+			fmt.Fprintln(os.Stderr, "warn:", f.Path+": "+okf.NotAConceptWarning)
+		}
+	}
 	// Everything the parser reinterpreted is known before the first write,
 	// so --strict refuses here and the knowledge base is left untouched.
 	// The alternative — writing 65 concepts and failing on the 66th — is
@@ -1716,9 +1759,8 @@ func cmdImport(ctx context.Context, args []string) error {
 	if *dryRun {
 		return dryRunImport(ctx, c, entries, atts, loose, indexes, skipped, noted, *strict)
 	}
-	// A 400 is the server's judgment on one document (e.g. an Attested
-	// Computation with no runtime, which the write path refuses) — a
-	// verdict on one file, not a broken pipeline, so the bundle keeps
+	// A 400 is the server's judgment on one document (e.g. a type that is
+	// not one line, which the write path cannot hold) — a verdict on one file, not a broken pipeline, so the bundle keeps
 	// going instead of aborting halfway (design doc 0019).
 	//
 	// The document does not enter the knowledge base, and this is the one
@@ -1748,7 +1790,7 @@ func cmdImport(ctx context.Context, args []string) error {
 		fmt.Fprintln(os.Stderr, "skip:", skipped[len(skipped)-1])
 	}
 	// An import rules on nothing. A document that carries a verified key
-	// says so as a claim, kept beside the concept under `received`
+	// says so as a claim, kept beside the concept under `x-ochakai-received`
 	// (design doc 0046 §2.2); it does not move the trust tier, because
 	// **a merge is not a verify** — Git's review is not ochakai's ruling
 	// surface, and a verification comes down from
@@ -1786,7 +1828,7 @@ func cmdImport(ctx context.Context, args []string) error {
 			return fmt.Errorf("%s: %w", k.URI(), err)
 		}
 		// The parse above already moved the document's own trust family
-		// under `received`, so the server never saw the keys and cannot
+		// under `x-ochakai-received`, so the server never saw the keys and cannot
 		// report them. What it can answer is whether the claim stayed —
 		// this instance's own export form coming home is dropped instead
 		// (design doc 0046 §2.2), which is what keeps the Git review loop

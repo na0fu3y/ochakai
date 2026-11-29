@@ -16,7 +16,7 @@ import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
-import { STATUSES, icon } from '../vocab.js';
+import { STATUSES, icon, statusClass } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 
 // A resource is whatever the writer put there: an external URL, a
@@ -137,6 +137,16 @@ export async function viewDetail(id, heading = '') {
     // doc 0043 §3.5). The summary is flattened onto entry so the header
     // reads one object; the document is the entry itself.
     const v = await api(conceptURL(id));
+    // A `.md` can hold a markdown file that is not a concept — no
+    // `type`, OKF SPEC §3.2 — and its JSON read is the file's metadata,
+    // with no document (decision 0162). Point at the bytes rather than
+    // draw a concept page around nothing.
+    if (!v.summary) {
+      const href = BASE + conceptURL(id);
+      view.innerHTML = `<div class="empty">${esc(id)}.md はナレッジではなく、type の無い markdown ファイルです。` +
+        ` <a href="${href}" target="_blank" rel="noopener">ファイルを開く</a></div>`;
+      return;
+    }
     entry = Object.assign({ id: v.id, files: v.files || [] }, v.summary);
     observed = v.observed || {};
     document_ = v.document || '';
@@ -190,10 +200,16 @@ export async function viewDetail(id, heading = '') {
   // reads a bare date as the UTC midnight opening it, which is what the
   // server compares too. Comparing the strings instead would have put a
   // datetime and a date in the wrong order on the day they share.
+  //
+  // "malformed" is what the server reads a stale_after that is not an
+  // instant as (SPEC §5.5: never fresh, shown as malformed). It is due
+  // now, and what to fix is the document's own value.
   const staleAt = entry.stale_after ? Date.parse(entry.stale_after) : NaN;
-  const staleNote = !Number.isNaN(staleAt) && staleAt <= Date.now()
-    ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
-    : '';
+  const staleNote = entry.stale_after === 'malformed'
+    ? '<div class="status-note">stale_after が日時として読めないため、期限切れとして扱っています。内容を確かめ、文書の stale_after を直してください。</div>'
+    : !Number.isNaN(staleAt) && staleAt <= Date.now()
+      ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
+      : '';
 
   const tags = (entry.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
   const atts = entry.files || [];
@@ -206,9 +222,10 @@ export async function viewDetail(id, heading = '') {
     <div class="detail-head">
       <span class="type-ico" style="font-size:1.4rem">${icon(entry.type)}</span>
       <h1>${esc(displayTitle(entry))}</h1>
-      <span class="badge status-pick ${esc(entry.status)}" title="ステータスを変更します">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します">
         <span aria-hidden="true">${esc(entry.status)}</span>
         <select class="write-only" id="act-status" aria-label="ステータス">
+          ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
           ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
         </select>
       </span>
@@ -267,7 +284,7 @@ export async function viewDetail(id, heading = '') {
   // (design doc 0009 §3.2), so a document asserting a human confirmed it
   // arrives, correctly, as unverified.
   frontmatter().then(({ values = {} } = {}) => {
-    const line = receivedLine(values.received);
+    const line = receivedLine(values['x-ochakai-received']);
     const el = $('#received-line');
     if (!line || !el) return;
     el.textContent = '取り込み時の申告: ' + line;

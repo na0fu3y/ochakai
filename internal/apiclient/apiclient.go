@@ -385,10 +385,19 @@ func limitQuery(limit int) url.Values {
 	return url.Values{"limit": {strconv.Itoa(limit)}}
 }
 
+// Get reads the concept at id. A `.md` address can hold a markdown file
+// that is not a concept instead (OKF SPEC §3.2, decision 0162), and the
+// JSON read of a file is its metadata, which carries no document — so
+// that answer is the concept's 404, and a caller that wants the file
+// asks File.
 func (c *Client) Get(ctx context.Context, id string) (*domain.View, error) {
 	var k domain.View
 	if err := c.doJSON(ctx, http.MethodGet, entryPath(id), nil, nil, &k); err != nil {
 		return nil, err
+	}
+	if k.Document == "" {
+		return nil, &APIError{StatusCode: http.StatusNotFound, Code: domain.CodeNotFound,
+			Message: id + ".md holds a file, not a concept"}
 	}
 	return &k, nil
 }

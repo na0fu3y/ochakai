@@ -600,7 +600,7 @@ func TestImportReportsAKeptClaim(t *testing.T) {
 		mux.HandleFunc("PUT /api/v1/bundle/{path...}", func(w http.ResponseWriter, r *http.Request) {
 			body, _ := io.ReadAll(r.Body)
 			if !keep {
-				body = []byte(strings.Split(string(body), "received:")[0] + "---\n\nbody\n")
+				body = []byte(strings.Split(string(body), "x-ochakai-received:")[0] + "---\n\nbody\n")
 			}
 			_ = json.NewEncoder(w).Encode(domain.View{Document: string(body)})
 		})
@@ -743,12 +743,12 @@ func TestImportDryRunAsksTheServerAndWritesNothing(t *testing.T) {
 		}
 		k := d.Knowledge
 		k.ID = strings.TrimSuffix(r.PathValue("path"), ".md")
-		// The import moved the trust family under `received` before
+		// The import moved the trust family under `x-ochakai-received` before
 		// sending, so the server sees no keys of its own to report on and
 		// raises no note itself: what it answers is the document it would
 		// have stored, and a claim still on it is the note (design doc
 		// 0046 §2.2). Both modes answer the same way.
-		if !strings.Contains(string(body), "received:") {
+		if !strings.Contains(string(body), "x-ochakai-received:") {
 			t.Errorf("the import sent a trust family the server owns:\n%s", body)
 		}
 		if r.URL.Query().Get("dry_run") == "true" {
@@ -1140,6 +1140,46 @@ func TestPutSendsTheDocumentItWasGiven(t *testing.T) {
 	}
 }
 
+// A `.md` with no frontmatter `type` — a README.md, a SKILL.md — is not a
+// concept (OKF SPEC §3.2) and is written as a file at its own path, byte
+// for byte. The spec asks a validator to warn and says it does not affect
+// conformance, so the import warns and --strict passes (decision 0162).
+func TestImportKeepsANonConceptMarkdownAtItsPath(t *testing.T) {
+	dir := t.TempDir()
+	readme := "# The bundle\n\nNo frontmatter, so not a concept.\n"
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte(readme), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "revenue.md"), []byte("---\ntype: Metric\n---\n\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stored := map[string]string{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("PUT /api/v1/bundle/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		path := r.PathValue("path")
+		stored[path] = string(body)
+		w.WriteHeader(http.StatusCreated)
+		if path == "revenue.md" {
+			_ = json.NewEncoder(w).Encode(domain.View{ID: "revenue", Document: string(body)})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(domain.File{Path: path, Size: int64(len(body))})
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	_, errOut := captureOutput(t, func() error {
+		return cmdImport(context.Background(), []string{dir, "--strict", "--url", srv.URL})
+	})
+	if stored["README.md"] != readme {
+		t.Errorf("README.md was stored as %q; stored = %v", stored["README.md"], stored)
+	}
+	if !strings.Contains(errOut, "warn: README.md: "+okf.NotAConceptWarning) {
+		t.Errorf("no warning about README.md:\n%s", errOut)
+	}
+}
+
 // A document the write path refuses does not enter the knowledge base,
 // and design doc 0079 §1 says why that stays the answer: the source
 // bundle is untouched, so the refusal is reported rather than worked
@@ -1175,14 +1215,16 @@ func TestImportReportsARefusedConceptAndKeepsItsFiles(t *testing.T) {
 	mux.HandleFunc("PUT /api/v1/bundle/{path...}", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		path := r.PathValue("path")
-		// The write path refuses an Attested Computation with no runtime
-		// (SPEC §10.2, design doc 0036 §3.4) — at every Content-Type,
-		// because the bytes decide what an object is and nothing about a
-		// refusal is negotiable (design doc 0079 §1).
+		// The stub refuses the document the way the write path refuses
+		// one it cannot hold — at every Content-Type, because the bytes
+		// decide what an object is and nothing about a refusal is
+		// negotiable (design doc 0079 §1). (A missing runtime was the
+		// real refusal here until it became a note, decision 0162; the
+		// fixture keeps it, which is the one note in the summary.)
 		if strings.HasSuffix(path, "quarterly.md") {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = json.NewEncoder(w).Encode(map[string]string{
-				"error": "an Attested Computation needs a runtime (e.g. bigquery, postgres, dbt, python)"})
+				"error": "the stub refuses this concept"})
 			return
 		}
 		stored = append(stored, path)
@@ -1203,7 +1245,7 @@ func TestImportReportsARefusedConceptAndKeepsItsFiles(t *testing.T) {
 	}
 	for _, want := range []string{
 		"refused as a concept and not stored",
-		"needs a runtime",
+		"the stub refuses this concept",
 		"still in the bundle you imported from",
 	} {
 		if !strings.Contains(errOut, want) {
@@ -1604,7 +1646,13 @@ func TestGetAddressesBothKindsOfObject(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "not found"})
 			return
 		}
-		if id, ok := strings.CutSuffix(p, ".md"); ok {
+		// A README.md is a markdown file that is not a concept (decision
+		// 0162): its JSON read is the file's metadata, with no document.
+		if strings.HasSuffix(p, "README.md") && strings.Contains(r.Header.Get("Accept"), "application/json") {
+			_ = json.NewEncoder(w).Encode(domain.File{Path: p, Name: "README.md"})
+			return
+		}
+		if id, ok := strings.CutSuffix(p, ".md"); ok && !strings.HasSuffix(p, "README.md") {
 			_ = json.NewEncoder(w).Encode(domain.View{
 				ID: id, Document: "---\ntype: Metric\n---\n\nbody\n",
 			})
@@ -1633,7 +1681,10 @@ func TestGetAddressesBothKindsOfObject(t *testing.T) {
 		wantStdout: "---\ntype: Metric\n---\n\nbody\n",
 	}, {
 		name: "a file with no extension", arg: "tables/orders/Makefile", there: "tables/orders/Makefile",
-		want: []string{"tables/orders/Makefile.md", "tables/orders/Makefile"}, wantStdout: script,
+		want: []string{"tables/orders/Makefile.md", "tables/orders/Makefile.md", "tables/orders/Makefile"}, wantStdout: script,
+	}, {
+		name: "a markdown file that is not a concept", arg: "tables/orders/README.md", there: "tables/orders/README.md",
+		want: []string{"tables/orders/README.md", "tables/orders/README.md"}, wantStdout: script,
 	}} {
 		t.Run(tc.name, func(t *testing.T) {
 			asked, live = nil, map[string]bool{tc.there: true}

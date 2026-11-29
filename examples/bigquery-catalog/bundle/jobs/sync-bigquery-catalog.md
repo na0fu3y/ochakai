@@ -136,7 +136,7 @@ projection: {"text": "sha256:…", "shape": "sha256:…"}
 `text` is a digest of the document as the projection wrote it, leaving
 out `status` (verifying a draft rewrites that one line and keeps every
 other byte, decision 0157), the stamp itself, and the keys the instance
-adds on a read (`generated`, `verified`, `created_by`). If the standing
+adds on a read (`generated`, `verified`, `x-ochakai-created-by`). If the standing
 document still digests to `text`, nobody has written in it. `shape` is
 the digest of the same document without the day's observations — row
 count, query counts, last modification — and is what "the table

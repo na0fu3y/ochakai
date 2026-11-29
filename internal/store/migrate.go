@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -134,6 +136,12 @@ func (s *Store) migrateSchema(ctx context.Context) error {
 	}
 	if err := s.backfillFrontmatter(ctx); err != nil {
 		return fmt.Errorf("backfill frontmatter: %w", err)
+	}
+	if err := s.backfillEdges(ctx); err != nil {
+		return fmt.Errorf("backfill edges: %w", err)
+	}
+	if err := s.backfillPrefixedKeys(ctx); err != nil {
+		return fmt.Errorf("backfill prefixed keys: %w", err)
 	}
 
 	// Migration 0053 wrote the older answer; only a base this call made
@@ -267,7 +275,7 @@ func (s *Store) backfillLinkForms(ctx context.Context) error {
 			body := rewriteOchakaiURIs(k.Body)
 			k.Doc = string(okf.ReplaceBody([]byte(k.Doc), body))
 			k.Body = body
-			k.Links = domain.LinksFromBody(k.ID, body)
+			k.Links = domain.DeriveLinks(k)
 			doc, hash, err := storedDoc(k)
 			if err != nil {
 				s.log.Warn("cannot rewrite an entry's link forms", "id", k.ID, "err", err)
@@ -346,6 +354,193 @@ func (s *Store) backfillFrontmatter(ctx context.Context) error {
 		}
 		if _, err := s.pool.Exec(ctx, `DELETE FROM frontmatter_backfill WHERE id = ANY($1)`, ids); err != nil {
 			return err
+		}
+	}
+}
+
+// backfillEdges derives every concept's links column again, and its
+// stale_after column from its stored document, for the concepts
+// migration 0058 listed: the bundle graph gained the path-field edges,
+// reference-style links and percent-decoded targets of OKF v0.3 (SPEC
+// §6), and a stale_after that is not an instant stopped being dropped
+// (§5.5).
+//
+// No timestamp moves and no hash changes: what the concept says is what
+// it always said, and only the index derived from it is read again.
+func (s *Store) backfillEdges(ctx context.Context) error {
+	for {
+		rows, err := s.pool.Query(ctx,
+			`SELECT `+knowledgeSelectDoc+` FROM object
+			 WHERE id IN (SELECT id FROM edge_backfill) ORDER BY id LIMIT $1`,
+			backfillBatch)
+		if err != nil {
+			if isUndefinedTable(err) {
+				return nil // migration 0058 has not run yet on this database
+			}
+			return err
+		}
+		batch, err := pgx.CollectRows(rows, scanKnowledgeDoc)
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			return nil
+		}
+		ids := make([]string, len(batch))
+		for i := range batch {
+			k := &batch[i]
+			ids[i] = k.ID
+			if d, _, err := okf.Parse([]byte(k.Doc)); err == nil {
+				k.StaleAfter = d.StaleAfter
+			}
+			staleAfter, err := staleAfterArg(k.StaleAfter)
+			if err != nil {
+				s.log.Warn("cannot read an entry's stale_after", "id", k.ID, "err", err)
+				continue
+			}
+			k.Links = domain.DeriveLinks(k)
+			j, err := marshalJSONFields(k)
+			if err != nil {
+				return err
+			}
+			if _, err := s.pool.Exec(ctx,
+				`UPDATE object SET links=$2, stale_after=$3 WHERE id=$1`,
+				k.ID, j.links, staleAfter); err != nil {
+				return err
+			}
+		}
+		if _, err := s.pool.Exec(ctx, `DELETE FROM edge_backfill WHERE id = ANY($1)`, ids); err != nil {
+			return err
+		}
+	}
+}
+
+// backfillPrefixedKeys moves this base's own documents onto the key
+// names ochakai writes now (decision 0164), for the rows migration 0060
+// listed: the stored documents and the revisions.
+//
+// Go rather than SQL because the key is renamed where it stands in the
+// writer's bytes (okf.RenameRetiredKeys), and what is derived from the
+// document follows it in the same statement: the content hash, the
+// frontmatter index, and the claim beside it in attrs. The hash moving
+// is the version moving — an If-Match held from before names bytes that
+// are no longer stored — and that is what the version is for. Nothing
+// else moves: no revision is written and no timestamp changes, since
+// renaming ochakai's own key is not a change to what the concept says.
+func (s *Store) backfillPrefixedKeys(ctx context.Context) error {
+	if err := s.backfillPrefixedObjectKeys(ctx); err != nil {
+		return err
+	}
+	return s.backfillPrefixedRevisionKeys(ctx)
+}
+
+func (s *Store) backfillPrefixedObjectKeys(ctx context.Context) error {
+	for {
+		rows, err := s.pool.Query(ctx,
+			`SELECT id, doc FROM object
+			 WHERE id IN (SELECT id FROM prefixed_key_backfill) ORDER BY id LIMIT $1`,
+			backfillBatch)
+		if err != nil {
+			if isUndefinedTable(err) {
+				return nil // migration 0060 has not run yet on this database
+			}
+			return err
+		}
+		type row struct{ id, doc string }
+		batch, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
+			var out row
+			err := r.Scan(&out.id, &out.doc)
+			return out, err
+		})
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			// What is left names rows that are gone since 0060 listed
+			// them; clear it so the list empties.
+			_, err := s.pool.Exec(ctx, `DELETE FROM prefixed_key_backfill`)
+			return err
+		}
+		ids := make([]string, len(batch))
+		for i, b := range batch {
+			ids[i] = b.id
+			out, changed := okf.RenameRetiredKeys([]byte(b.doc))
+			if !changed {
+				continue
+			}
+			doc := string(out)
+			fm, err := storedFrontmatter(doc)
+			if err != nil {
+				s.log.Warn("cannot index an entry's frontmatter", "id", b.id, "err", err)
+				continue
+			}
+			sum := sha256.Sum256(out)
+			// The claim travels in attrs as well as in the bytes (ClaimKey),
+			// so it is renamed there too — but only when the document's own
+			// claim block was, which is the case exactly when the renamed
+			// document now carries one.
+			claimMoved := okf.ClaimOf(out) != nil
+			if _, err := s.pool.Exec(ctx,
+				`UPDATE object SET doc = $2, frontmatter = $3, content_hash = $4,
+				   attrs = CASE WHEN $5::boolean AND attrs ? 'received' AND NOT attrs ? $6::text
+				                THEN (attrs - 'received') || jsonb_build_object($6::text, attrs -> 'received')
+				                ELSE attrs END
+				 WHERE id = $1`,
+				b.id, doc, fm, hex.EncodeToString(sum[:]), claimMoved, okf.ClaimKey); err != nil {
+				return err
+			}
+		}
+		if _, err := s.pool.Exec(ctx, `DELETE FROM prefixed_key_backfill WHERE id = ANY($1)`, ids); err != nil {
+			return err
+		}
+	}
+}
+
+func (s *Store) backfillPrefixedRevisionKeys(ctx context.Context) error {
+	for {
+		rows, err := s.pool.Query(ctx,
+			`SELECT r.path, r.rev, r.doc FROM knowledge_revision r
+			 JOIN prefixed_key_revision_backfill b ON b.path = r.path AND b.rev = r.rev
+			 ORDER BY r.path, r.rev LIMIT $1`,
+			backfillBatch)
+		if err != nil {
+			if isUndefinedTable(err) {
+				return nil
+			}
+			return err
+		}
+		type row struct {
+			path string
+			rev  int
+			doc  string
+		}
+		batch, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
+			var out row
+			err := r.Scan(&out.path, &out.rev, &out.doc)
+			return out, err
+		})
+		if err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			// Rows whose revision is gone (purged since 0060 listed them)
+			// are not joined above; clear them so the list empties.
+			_, err := s.pool.Exec(ctx, `DELETE FROM prefixed_key_revision_backfill`)
+			return err
+		}
+		for _, b := range batch {
+			if out, changed := okf.RenameRetiredKeys([]byte(b.doc)); changed {
+				if _, err := s.pool.Exec(ctx,
+					`UPDATE knowledge_revision SET doc = $3 WHERE path = $1 AND rev = $2`,
+					b.path, b.rev, string(out)); err != nil {
+					return err
+				}
+			}
+			if _, err := s.pool.Exec(ctx,
+				`DELETE FROM prefixed_key_revision_backfill WHERE path = $1 AND rev = $2`,
+				b.path, b.rev); err != nil {
+				return err
+			}
 		}
 	}
 }

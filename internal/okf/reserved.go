@@ -91,7 +91,10 @@ func indexDocument(dir, scope, meta string, sections []IndexSection, notes ...st
 			if l.Description != "" {
 				desc = " - " + l.Description
 			}
-			fmt.Fprintf(&b, "* [%s](%s)%s\n", l.Text, l.Target, desc)
+			// The target is a URI reference (SPEC §6), so a name with a
+			// space or a reserved character in it is percent-encoded, and
+			// the text is escaped so a bracket in a title cannot end it.
+			fmt.Fprintf(&b, "* [%s](%s)%s\n", domain.EscapeLinkText(l.Text), domain.EncodeTarget(l.Target), desc)
 		}
 		b.WriteString("\n")
 	}
@@ -274,7 +277,8 @@ func LogDocument(title, dir string, lines []LogLine) []byte {
 			text = l.Path
 		}
 		fmt.Fprintf(&b, "* **%s**: [%s](%s) — %s",
-			strings.ToUpper(l.Change[:1])+l.Change[1:], text, relativeTo(dir, l.Path), l.By.String())
+			strings.ToUpper(l.Change[:1])+l.Change[1:], domain.EscapeLinkText(text),
+			domain.EncodeTarget(relativeTo(dir, l.Path)), l.By.String())
 		if l.Note != "" {
 			fmt.Fprintf(&b, ": %s", strings.Join(strings.Fields(l.Note), " "))
 		}

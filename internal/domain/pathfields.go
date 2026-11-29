@@ -1,8 +1,9 @@
 package domain
 
 import (
-	"path"
+	"slices"
 	"strings"
+	"unicode"
 )
 
 // PathFieldKeys are the top-level frontmatter keys whose values name a
@@ -62,31 +63,84 @@ func MovePathValue(id, value string, moves []PathMove, absolutize bool) (string,
 	if target == "" || schemeRe.MatchString(target) {
 		return value, false
 	}
-	var p string
-	if abs, ok := strings.CutPrefix(target, "/"); ok {
-		p = path.Clean(abs)
-	} else {
-		dir := path.Dir(id)
-		if dir == "." {
-			dir = ""
-		}
-		p = path.Join(dir, target)
-	}
-	if p == "." || p == "" || strings.HasPrefix(p, "..") {
+	// A value is a URI reference (SPEC §6): it is compared decoded, and
+	// what a move writes back is encoded the way a target must be.
+	p, ok := resolvePath(id, DecodeTarget(target))
+	if !ok {
 		return value, false
 	}
+	p = Normalize(p)
 	for _, m := range moves {
 		switch {
 		case strings.HasSuffix(m.Old, "/") && strings.HasPrefix(p, m.Old):
-			return "/" + m.New + strings.TrimPrefix(p, m.Old) + frag, true
+			return "/" + EncodeTarget(m.New+strings.TrimPrefix(p, m.Old)) + frag, true
 		case p == m.Old:
-			return "/" + m.New + frag, true
+			return "/" + EncodeTarget(m.New) + frag, true
 		}
 	}
 	if absolutize && looksLikeRelativePath(target) {
-		return "/" + p + frag, true
+		return "/" + EncodeTarget(p) + frag, true
 	}
 	return value, false
+}
+
+// PathFieldLinks is the other half of the bundle graph (SPEC §6.4): an
+// edge from the concept at k.ID to each concept one of its path fields
+// names — resource, sources[].resource, computation, executor.resource,
+// attester.resource and superseded_by. A value addresses a concept when
+// it resolves (SPEC §6) to a .md path in the bundle; a URL, a file and a
+// path outside the bundle do not, and neither does a scope descriptor in
+// sources[].resource ("all queries in BigQuery project X"), which is
+// told apart by the whitespace a URI reference may not hold unencoded.
+//
+// The edge's text is the field it came from, spelled the way SPEC §6.2
+// spells it: there is no anchor text to carry, and the key is what says
+// which relationship the edge is — superseded_by reads as itself.
+func PathFieldLinks(k *Knowledge) []Link {
+	var links []Link
+	add := func(key, value string) {
+		value = strings.TrimSpace(value)
+		if value == "" || strings.ContainsFunc(value, unicode.IsSpace) {
+			return
+		}
+		target := Normalize(resolveTarget(k.ID, value))
+		if target == "" || target == k.ID {
+			return
+		}
+		l := Link{Target: target, Text: key}
+		if !slices.Contains(links, l) {
+			links = append(links, l)
+		}
+	}
+	add("resource", k.Resource)
+	for _, s := range k.Sources {
+		add("sources[].resource", s.Resource)
+	}
+	add("computation", k.Computation)
+	if k.Executor != nil {
+		add("executor.resource", k.Executor.Resource)
+	}
+	if k.Attester != nil {
+		add("attester.resource", k.Attester.Resource)
+	}
+	if v, ok := k.Attrs[SupersededByKey].(string); ok {
+		add(SupersededByKey, v)
+	}
+	return links
+}
+
+// DeriveLinks is every edge the bundle graph has out of k (SPEC §6.4):
+// the links its body makes, then the concepts its path fields name. It
+// is what the links column holds, and so what linked_from and links_to
+// answer from.
+func DeriveLinks(k *Knowledge) []Link {
+	links := LinksFromBody(k.ID, k.Body)
+	for _, l := range PathFieldLinks(k) {
+		if !slices.Contains(links, l) {
+			links = append(links, l)
+		}
+	}
+	return links
 }
 
 // looksLikeRelativePath tells a relative path from the other things a

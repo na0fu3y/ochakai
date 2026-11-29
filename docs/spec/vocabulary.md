@@ -14,8 +14,10 @@
 - 1 行・128 バイト以内。`/` も使える(`acme/Table` は正当な OKF である)。
 - 型は「何であるか」で、住所ではない。パスから型を推測しない
   ([addressing.md](addressing.md))。
-- 書き込みが型を見て検証するのは一つだけ — **Attested Computation は
-  `runtime` が要る**(SPEC §10.2)。型ごとのスキーマは持たない。
+- 型ごとのスキーマは持たない。**Attested Computation の `runtime`** は
+  SPEC §10.2 が必須とするが、無いものも受け取り、attestable でないことを
+  note で言う(SPEC §10.2・§11.2 が求めるのは attested と見せないことで、
+  拒否ではない — [okf.md](okf.md))。
 
 **製品が教える語彙**(`--type` のヘルプ、MCP のスキーマ、Web UI の選択肢に
 出るもの)は次の 9 つで、並びは「定義 → 実行 → 解釈と規範 → カタログ →
@@ -60,9 +62,18 @@ concept に揃える。
 
 VOCAB が数える語のうち、書き手と読み手が綴るもの:
 
-- **status**(内容の段階。書き手が書く): `draft` / `stable` / `deprecated`。
+- **status**(内容の段階。書き手が書く): OKF が定めるのは `draft` /
+  `stable` / `deprecated` の三つで、ochakai の面が書くのもこの三つだけである。
   書かれていなければ `stable` と読む(MCP から書いた文書は `draft` として
-  書かれる)。
+  書かれる)。**それ以外の一行の値は書かれたとおり保ち、返す**(SPEC §5.4、
+  [0163](../decisions/0163-a-status-is-the-producers-word.md))。大小も値の
+  うちで、`Stable` は `stable` ではない。「いまの知識」と読めるのは、書かれて
+  いない status と、ちょうど `stable` だけである。`draft` に結びつく振る舞い
+  (draft のキュー、検証で stable にすること、エージェントの下書き)はちょうど
+  `draft` にだけ、`deprecated` に結びつく振る舞い(裁定済みとして置き換えを
+  拒むこと)はちょうど `deprecated` にだけ働き、未知の値はどちらでもない。
+  `status=` の絞り込みはどの値も書かれたとおり完全一致で引き、二行以上・
+  128 バイト超・制御文字を含むなど、concept が持ちえない値だけを 400 にする。
 - **trust**(台帳から導く。書けない): `unverified` / `machine-confirmed` /
   `human-reviewed`([loop.md](loop.md))。
 - **sort**(一覧の並び): `usage` / `verified_at` / `failed` / `stale_after`。

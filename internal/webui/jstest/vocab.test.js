@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { groupByType } from '../static/js/vocab.js';
+import { groupByType, statusClass } from '../static/js/vocab.js';
 
 const c = (id, type) => ({ id, type });
 const shape = groups => groups.map(g => [g.type, g.concepts.map(x => x.id)]);
@@ -27,4 +27,14 @@ test('types match case-insensitively; recommended ones take their recommended sp
 test('one type is one group, and nothing is no groups', () => {
   assert.equal(groupByType([c('a', 'Skill'), c('b', 'skill')]).length, 1);
   assert.deepEqual(groupByType([]), []);
+});
+
+test('a status OKF does not define is drawn as other, never as its own class', () => {
+  // The raw value is what the page shows (SPEC §5.4); the class is ours.
+  assert.equal(statusClass('draft'), 'draft');
+  assert.equal(statusClass('stable'), 'stable');
+  assert.equal(statusClass('deprecated'), 'deprecated');
+  assert.equal(statusClass('Stable'), 'other');
+  assert.equal(statusClass('write-only'), 'other');
+  assert.equal(statusClass('proposed retired'), 'other');
 });

@@ -1,26 +1,40 @@
 package domain
 
 import (
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Links are derived from the body, never authored as a field (design doc
-// 0024). OKF SPEC §5 defines cross-linking as plain markdown links and
+// 0024). OKF SPEC §6.1 defines cross-linking as plain markdown links and
 // says the kind of relationship is carried by the surrounding prose, not
 // by the link — so ochakai stores what the body says and nothing more.
+// The path fields are the other half of the bundle graph (SPEC §6.4):
+// PathFieldLinks reads them, and DeriveLinks is the two together.
 //
-// Two forms are recognized, and they are the two SPEC §6 defines:
+// A target takes the two in-bundle forms SPEC §6 defines:
 //
-//	[text](/metrics/revenue.md)     bundle-absolute, the spec's recommended form
+//	[text](/metrics/revenue.md)     from the bundle root
 //	[text](./revenue.md)            relative to the entry's own directory
 //
-// ochakai:// used to be a third, taught as first-class. It went with
-// design doc 0046 §3.6: a body travels in the bundle, and no other
-// consumer can resolve a scheme ochakai invented — an exported bundle
-// full of them is a bundle whose links only work here. (The scheme
+// and the link takes the forms CommonMark gives it (SPEC §6.1: "Only
+// `[text](target)` links (and reference-style links) are links"):
+//
+//	[text](target)  [text](<a target>)  [text](target "title")
+//	[text][ref]  [text][]  [text]       with a [ref]: target definition
+//
+// A target is a URI reference (SPEC §6), so it is percent-decoded before
+// it is resolved: my%20concept.md addresses the concept "my concept".
+//
+// ochakai:// used to be a third target form, taught as first-class. It
+// went with design doc 0046 §3.6: a body travels in the bundle, and no
+// other consumer can resolve a scheme ochakai invented — an exported
+// bundle full of them is a bundle whose links only work here. (The scheme
 // survives where it is not a portability question: MCP requires a URI
 // for a resource, and that URI never leaves this server.)
 //
@@ -29,16 +43,27 @@ import (
 // left alone.
 
 var (
-	// mdLinkRe matches an inline markdown link, capturing text and target.
-	// A leading "!" (image) is excluded by the caller — images are
-	// file references, never entry links.
-	mdLinkRe = regexp.MustCompile(`(!?)\[([^\]]*)\]\(([^)\s]+)\)`)
 	// fenceRe matches the opening or closing line of a fenced code block.
 	fenceRe = regexp.MustCompile("^\\s{0,3}(```|~~~)")
-	// inlineCodeRe matches a backtick code span, which is stripped before
+	// inlineCodeRe matches a backtick code span, which is masked before
 	// links are read so a documented example never becomes an edge.
 	inlineCodeRe = regexp.MustCompile("`+[^`]*`+")
+	// linkDefRe matches a one-line link reference definition, capturing
+	// the label and the destination (angle brackets included). A label
+	// starting with "^" is a footnote (SPEC §4.2), not a link, and the
+	// caller drops it. A definition whose title continues on the next
+	// line is not recognized — a gap the same size as the one indented
+	// code leaves, and in the same direction (see proseLines).
+	linkDefRe = regexp.MustCompile(`^ {0,3}\[((?:[^\]\\]|\\.)+)\]:[ \t]*(<[^<>\n]*>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*$`)
 )
+
+// bodyLink is one link the body makes, as the scanner read it: an inline
+// link, or a reference-style one already resolved through its definition.
+type bodyLink struct {
+	image  bool
+	text   string
+	target string // the destination as written, without angle brackets
+}
 
 // LinksFromBody extracts the entry's outbound links from its markdown
 // body. id is the entry's own id, used to resolve relative targets and to
@@ -48,27 +73,221 @@ var (
 func LinksFromBody(id, body string) []Link {
 	var links []Link
 	seen := map[Link]bool{}
-	add := func(target, text string) {
-		target = Normalize(resolveTarget(id, target))
+	for _, l := range bodyLinks(body) {
+		if l.image { // an image is a file reference
+			continue
+		}
+		target := Normalize(resolveTarget(id, l.target))
 		if target == "" || target == id {
-			return
+			continue
 		}
-		l := Link{Target: target, Text: strings.TrimSpace(text)}
-		if seen[l] {
-			return
+		link := Link{Target: target, Text: strings.TrimSpace(l.text)}
+		if seen[link] {
+			continue
 		}
-		seen[l] = true
-		links = append(links, l)
-	}
-	for _, line := range proseLines(body) {
-		for _, m := range mdLinkRe.FindAllStringSubmatch(line, -1) {
-			if m[1] == "!" { // image: a file reference
-				continue
-			}
-			add(m[3], m[2])
-		}
+		seen[link] = true
+		links = append(links, link)
 	}
 	return links
+}
+
+// bodyLinks reads every link and image in the body's prose, in order.
+// Reference definitions are collected first, because a reference may sit
+// above the definition it uses.
+func bodyLinks(body string) []bodyLink {
+	lines := proseLines(body)
+	defs := map[string]string{}
+	isDef := make([]bool, len(lines))
+	for i, line := range lines {
+		label, _, target, ok := linkDefinition(line)
+		if !ok {
+			continue
+		}
+		isDef[i] = true
+		if _, dup := defs[label]; !dup { // the first definition wins
+			defs[label] = target
+		}
+	}
+	var out []bodyLink
+	for i, line := range lines {
+		if isDef[i] {
+			continue
+		}
+		scanLinks(line, 0, len(line), defs, func(l bodyLink, _, _ int) { out = append(out, l) })
+	}
+	return out
+}
+
+// linkDefinition reads line as a link reference definition: the
+// normalized label, the destination's byte span in line (inside any angle
+// brackets), and the destination itself.
+func linkDefinition(line string) (label string, span [2]int, target string, ok bool) {
+	m := linkDefRe.FindStringSubmatchIndex(line)
+	if m == nil || strings.HasPrefix(line[m[2]:m[3]], "^") {
+		return "", span, "", false
+	}
+	lo, hi := m[4], m[5]
+	if line[lo] == '<' {
+		lo, hi = lo+1, hi-1
+	}
+	return normLabel(line[m[2]:m[3]]), [2]int{lo, hi}, line[lo:hi], true
+}
+
+// normLabel is CommonMark's label matching: case-insensitive, with runs
+// of whitespace collapsed.
+func normLabel(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}
+
+// scanLinks finds the links in line[lo:hi] and calls emit for each, with
+// the byte span of its destination when the line spells one (an inline
+// link), or -1, -1 when it came through a definition. line has had its
+// code spans masked. A link's own text is scanned too, which is where an
+// image inside a link — a badge — sits.
+func scanLinks(line string, lo, hi int, defs map[string]string, emit func(l bodyLink, dlo, dhi int)) {
+	for i := lo; i < hi; {
+		switch line[i] {
+		case '\\':
+			i += 2
+			continue
+		case '[':
+		default:
+			i++
+			continue
+		}
+		end := matchBracket(line, i, hi)
+		if end < 0 {
+			i++
+			continue
+		}
+		image := i > lo && line[i-1] == '!'
+		text := line[i+1 : end]
+		if strings.HasPrefix(text, "^") { // a footnote reference
+			i = end + 1
+			continue
+		}
+		next := end + 1
+		if next < hi && line[next] == '(' {
+			if dlo, dhi, after, ok := inlineDestination(line, next, hi); ok {
+				emit(bodyLink{image: image, text: text, target: line[dlo:dhi]}, dlo, dhi)
+				scanLinks(line, i+1, end, defs, emit)
+				i = after
+				continue
+			}
+		}
+		if next < hi && line[next] == '[' {
+			if close := matchBracket(line, next, hi); close >= 0 {
+				label := line[next+1 : close]
+				if strings.TrimSpace(label) == "" { // collapsed: [text][]
+					label = text
+				}
+				if target, ok := defs[normLabel(label)]; ok {
+					emit(bodyLink{image: image, text: text, target: target}, -1, -1)
+					scanLinks(line, i+1, end, defs, emit)
+					i = close + 1
+					continue
+				}
+			}
+		}
+		if target, ok := defs[normLabel(text)]; ok && strings.TrimSpace(text) != "" { // shortcut: [text]
+			emit(bodyLink{image: image, text: text, target: target}, -1, -1)
+			scanLinks(line, i+1, end, defs, emit)
+			i = end + 1
+			continue
+		}
+		i++
+	}
+}
+
+// matchBracket returns the index of the "]" closing the "[" at line[i],
+// counting nested brackets and skipping backslash escapes, or -1.
+func matchBracket(line string, i, hi int) int {
+	depth := 0
+	for j := i; j < hi; j++ {
+		switch line[j] {
+		case '\\':
+			j++
+		case '[':
+			depth++
+		case ']':
+			depth--
+			if depth == 0 {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
+// inlineDestination reads the "(destination "title")" that opens at
+// line[open], returning the destination's span (inside any angle
+// brackets) and the index just past the closing ")".
+func inlineDestination(line string, open, hi int) (dlo, dhi, after int, ok bool) {
+	k := skipBlanks(line, open+1, hi)
+	if k < hi && line[k] == '<' {
+		dlo = k + 1
+		for k = dlo; k < hi && line[k] != '>'; k++ {
+			switch line[k] {
+			case '\\':
+				k++
+			case '<':
+				return 0, 0, 0, false
+			}
+		}
+		if k >= hi {
+			return 0, 0, 0, false
+		}
+		dhi, k = k, k+1
+	} else {
+		dlo = k
+		depth := 0
+	scan:
+		for ; k < hi; k++ {
+			switch c := line[k]; {
+			case c == '\\':
+				k++
+			case c == ' ' || c == '\t' || c < 0x20:
+				break scan
+			case c == '(':
+				depth++
+			case c == ')':
+				if depth == 0 {
+					break scan
+				}
+				depth--
+			}
+		}
+		if depth != 0 || k > hi {
+			return 0, 0, 0, false
+		}
+		dhi = k
+	}
+	if k = skipBlanks(line, k, hi); k < hi && k > dhi && strings.IndexByte(`"'(`, line[k]) >= 0 {
+		closer := line[k]
+		if closer == '(' {
+			closer = ')'
+		}
+		for k++; k < hi && line[k] != closer; k++ {
+			if line[k] == '\\' {
+				k++
+			}
+		}
+		if k >= hi {
+			return 0, 0, 0, false
+		}
+		k = skipBlanks(line, k+1, hi)
+	}
+	if k >= hi || line[k] != ')' {
+		return 0, 0, 0, false
+	}
+	return dlo, dhi, k + 1, true
+}
+
+func skipBlanks(line string, k, hi int) int {
+	for k < hi && (line[k] == ' ' || line[k] == '\t') {
+		k++
+	}
+	return k
 }
 
 // resolveTarget turns one link target into an entry id, or "" when the
@@ -76,9 +295,7 @@ func LinksFromBody(id, body string) []Link {
 // anchor). id is the referring entry, whose directory relative targets
 // resolve against.
 func resolveTarget(id, target string) string {
-	if i := strings.IndexAny(target, "#?"); i >= 0 {
-		target = target[:i]
-	}
+	target, _ = splitFragment(target)
 	if target == "" {
 		return ""
 	}
@@ -88,30 +305,122 @@ func resolveTarget(id, target string) string {
 	if schemeRe.MatchString(target) {
 		return ""
 	}
-	rest, ok := strings.CutSuffix(target, ".md")
+	rest, ok := strings.CutSuffix(DecodeTarget(target), ".md")
 	if !ok {
 		return "" // a non-markdown file is a file, not an entry (design doc 0008)
 	}
-	if strings.HasPrefix(rest, "/") {
-		return strings.Trim(rest, "/")
-	}
-	// Relative to the referring entry's directory. path.Join cleans "..",
-	// and a target that climbs above the bundle root is not an entry.
-	dir := path.Dir(id)
-	if dir == "." {
-		dir = ""
-	}
-	joined := path.Join(dir, rest)
-	if joined == "." || strings.HasPrefix(joined, "..") {
+	p, ok := resolvePath(id, rest)
+	if !ok || strings.ContainsFunc(p, unicode.IsControl) {
 		return ""
 	}
-	return joined
+	return p
+}
+
+// resolvePath resolves a decoded path against the directory of the
+// entry at id (SPEC §6): from the bundle root when it starts with "/",
+// from the entry's directory otherwise. A path that climbs above the
+// bundle root is external, and ok is false.
+func resolvePath(id, p string) (string, bool) {
+	if abs, ok := strings.CutPrefix(p, "/"); ok {
+		p = path.Clean(strings.TrimLeft(abs, "/"))
+	} else {
+		dir := path.Dir(id)
+		if dir == "." {
+			dir = ""
+		}
+		p = path.Join(dir, p)
+	}
+	if p == "." || p == "" || p == ".." || strings.HasPrefix(p, "../") {
+		return "", false
+	}
+	return p, true
 }
 
 var schemeRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
 
+// DecodeTarget reads a link target or path field value as the path it
+// names: CommonMark's backslash escapes removed, then percent-decoded
+// (SPEC §6: a target is a URI reference). A value whose percent signs do
+// not decode is read as written — a bundle that put a bare "%" in a path
+// meant a "%".
+func DecodeTarget(s string) string {
+	if strings.IndexByte(s, '\\') >= 0 {
+		var b strings.Builder
+		for i := 0; i < len(s); i++ {
+			if s[i] == '\\' && i+1 < len(s) && isASCIIPunct(s[i+1]) {
+				i++
+			}
+			b.WriteByte(s[i])
+		}
+		s = b.String()
+	}
+	if strings.IndexByte(s, '%') < 0 {
+		return s
+	}
+	if d, err := url.PathUnescape(s); err == nil {
+		return d
+	}
+	return s
+}
+
+func isASCIIPunct(c byte) bool {
+	return strings.IndexByte("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", c) >= 0
+}
+
+// EncodeTarget writes a bundle path as a link target or path field
+// value: a URI reference (SPEC §6), so a space or any other character a
+// URI reserves is percent-encoded — my concept.md becomes
+// my%20concept.md. "/" stays the separator.
+//
+// Letters outside ASCII are left as they are. CommonMark and every
+// renderer a bundle is read in take them in a destination, a Japanese id
+// written as /指標/売上.md is the one a person can read, and the decode
+// on the way back in is the same either way. Parentheses are encoded
+// although a URI allows them, because a markdown destination needs them
+// balanced.
+func EncodeTarget(p string) string {
+	var b strings.Builder
+	for _, r := range p {
+		switch {
+		case r < 0x80 && keepInTarget(byte(r)):
+			b.WriteRune(r)
+		case r >= 0x80 && !unicode.IsSpace(r) && !unicode.IsControl(r) && r != utf8.RuneError:
+			b.WriteRune(r)
+		default:
+			var buf [4]byte
+			n := utf8.EncodeRune(buf[:], r)
+			for _, c := range buf[:n] {
+				b.WriteByte('%')
+				b.WriteByte("0123456789ABCDEF"[c>>4])
+				b.WriteByte("0123456789ABCDEF"[c&15])
+			}
+		}
+	}
+	return b.String()
+}
+
+// keepInTarget is the ASCII a target spells as itself: RFC 3986's
+// unreserved characters, the sub-delimiters other than the parentheses,
+// ":", "@" and the "/" between segments.
+func keepInTarget(c byte) bool {
+	switch {
+	case 'a' <= c && c <= 'z', 'A' <= c && c <= 'Z', '0' <= c && c <= '9':
+		return true
+	}
+	return strings.IndexByte("-._~!$&'*+,;=:@/", c) >= 0
+}
+
+// EscapeLinkText writes s so it can stand between the brackets of a
+// markdown link: the characters that would end or nest the text are
+// backslash-escaped, and a line break, which would end the link, is a
+// space.
+func EscapeLinkText(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	return strings.NewReplacer(`\`, `\\`, `[`, `\[`, `]`, `\]`).Replace(s)
+}
+
 // proseLines returns the body's lines with fenced code blocks dropped and
-// inline code spans blanked, so links that appear only as documentation
+// inline code spans masked, so links that appear only as documentation
 // examples are not read as edges (design doc 0024 §3.4).
 //
 // Fences and code spans only: an indented code block (four spaces) reads
@@ -135,27 +444,35 @@ func proseLines(body string) []string {
 			fence = m[1]
 			continue
 		}
-		out = append(out, inlineCodeRe.ReplaceAllString(line, " "))
+		out = append(out, maskCode(line))
 	}
 	return out
+}
+
+// maskCode blanks the line's code spans byte for byte, so offsets into
+// the result are offsets into the line.
+func maskCode(line string) string {
+	return inlineCodeRe.ReplaceAllStringFunc(line, func(s string) string { return strings.Repeat(" ", len(s)) })
 }
 
 // RewriteBodyLinks rewrites links that resolve to oldID so they point at
 // newID, and returns the body unchanged when nothing referred to oldID.
 // id is the entry whose body this is, needed to resolve relative targets.
 //
-// A rewritten target becomes bundle-absolute ("/newID.md"). A relative
-// target cannot simply have its id swapped — where it resolves to depends on the referring
+// A rewritten target becomes bundle-absolute ("/newID.md"),
+// percent-encoded where newID needs it. A relative target cannot simply
+// have its id swapped — where it resolves to depends on the referring
 // entry's own location, which a move may have just changed — so
 // normalizing to absolute is the one predictable outcome (design doc
-// 0024 §3.5).
+// 0024 §3.5). A reference-style link is repaired in its definition,
+// which is where its target is spelled.
 func RewriteBodyLinks(id, body, oldID, newID string) string {
 	return rewriteBody(body, func(target string) string {
 		target, frag := splitFragment(target)
-		if resolveTarget(id, target) != oldID {
+		if Normalize(resolveTarget(id, target)) != oldID {
 			return target + frag
 		}
-		return "/" + newID + ".md" + frag
+		return "/" + EncodeTarget(ConceptPath(newID)) + frag
 	})
 }
 
@@ -183,7 +500,7 @@ func AbsolutizeBodyLinks(id, body string) string {
 		if resolved == "" {
 			return target
 		}
-		return "/" + resolved + ".md" + frag
+		return "/" + EncodeTarget(ConceptPath(resolved)) + frag
 	})
 }
 
@@ -225,38 +542,28 @@ func rewriteBody(body string, rewriteTarget func(string) string) string {
 	return b.String()
 }
 
-// rewriteLine applies rewriteTarget to every link target on one prose
-// line, leaving inline code spans untouched.
+// rewriteLine applies rewriteTarget to every destination spelled on one
+// prose line — an inline link's, or a reference definition's — leaving
+// inline code spans untouched. A reference-style link spells no
+// destination of its own; its definition is rewritten instead.
 func rewriteLine(line string, rewriteTarget func(string) string) string {
-	code := inlineCodeRe.FindAllStringIndex(line, -1)
-	inCode := func(lo, hi int) bool {
-		for _, c := range code {
-			if lo >= c[0] && hi <= c[1] {
-				return true
+	masked := maskCode(line)
+	var spans [][2]int
+	if _, span, _, ok := linkDefinition(masked); ok {
+		spans = append(spans, span)
+	} else {
+		scanLinks(masked, 0, len(masked), nil, func(_ bodyLink, lo, hi int) {
+			if lo >= 0 {
+				spans = append(spans, [2]int{lo, hi})
 			}
-		}
-		return false
+		})
 	}
-	// Collected in two passes, then applied right-to-left so earlier match
-	// offsets stay valid.
-	type edit struct {
-		lo, hi int
-		text   string
-	}
-	var edits []edit
-	for _, m := range mdLinkRe.FindAllStringSubmatchIndex(line, -1) {
-		if line[m[2]:m[3]] == "!" || inCode(m[0], m[1]) {
-			continue
+	// Applied right-to-left so earlier offsets stay valid.
+	slices.SortFunc(spans, func(a, b [2]int) int { return a[0] - b[0] })
+	for _, s := range slices.Backward(spans) {
+		if t := rewriteTarget(line[s[0]:s[1]]); t != line[s[0]:s[1]] {
+			line = line[:s[0]] + t + line[s[1]:]
 		}
-		lo, hi := m[6], m[7]
-		if t := rewriteTarget(line[lo:hi]); t != line[lo:hi] {
-			edits = append(edits, edit{lo, hi, t})
-		}
-	}
-	slices.SortFunc(edits, func(a, b edit) int { return a.lo - b.lo })
-	for _, e := range slices.Backward(edits) {
-
-		line = line[:e.lo] + e.text + line[e.hi:]
 	}
 	return line
 }
@@ -281,15 +588,13 @@ func rewriteLine(line string, rewriteTarget func(string) string) string {
 func FilesFromBody(id, body string) []string {
 	var files []string
 	seen := map[string]bool{}
-	for _, line := range proseLines(body) {
-		for _, m := range mdLinkRe.FindAllStringSubmatch(line, -1) {
-			p := resolveFileTarget(id, m[3])
-			if p == "" || seen[p] {
-				continue
-			}
-			seen[p] = true
-			files = append(files, p)
+	for _, l := range bodyLinks(body) {
+		p := resolveFileTarget(id, l.target)
+		if p == "" || seen[p] {
+			continue
 		}
+		seen[p] = true
+		files = append(files, p)
 	}
 	return files
 }
@@ -298,22 +603,17 @@ func FilesFromBody(id, body string) []string {
 // or "" when the target is not one: an external URL, an anchor, or a
 // markdown document (which addresses a concept, and is LinksFromBody's).
 func resolveFileTarget(id, target string) string {
-	if i := strings.IndexAny(target, "#?"); i >= 0 {
-		target = target[:i]
-	}
-	if target == "" || schemeRe.MatchString(target) || strings.HasSuffix(target, ".md") {
+	target, _ = splitFragment(target)
+	if target == "" || schemeRe.MatchString(target) {
 		return ""
 	}
-	if strings.HasPrefix(target, "/") {
-		return Normalize(strings.Trim(target, "/"))
-	}
-	dir := path.Dir(id)
-	if dir == "." {
-		dir = ""
-	}
-	joined := path.Join(dir, target)
-	if joined == "." || strings.HasPrefix(joined, "..") {
+	target = DecodeTarget(target)
+	if strings.HasSuffix(target, ".md") {
 		return ""
 	}
-	return Normalize(joined)
+	p, ok := resolvePath(id, target)
+	if !ok || strings.ContainsFunc(p, unicode.IsControl) {
+		return ""
+	}
+	return Normalize(p)
 }

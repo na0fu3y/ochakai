@@ -255,7 +255,7 @@ func TestRESTIntegration(t *testing.T) {
 	req, err := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/bundle/"+typ+"/log.md", strings.NewReader("x"))
 	// A `.md` PUT is a concept write and names the media type the spec
 	// declares for one; the refusal below is about the address, and comes
-	// before anything reads the body (design docs 0064 §15, 0100). A PUT
+	// before anything reads the body (design doc 0064 §15). A PUT
 	// of index.md is not refused: it keeps subdirectory descriptions
 	// (decision 0154).
 	if err != nil {
@@ -1414,7 +1414,7 @@ func TestRESTIntegrationDocumentWrites(t *testing.T) {
 	}
 	served, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(served), "generated:") || !strings.Contains(string(served), "created_by:") {
+	if !strings.Contains(string(served), "generated:") || !strings.Contains(string(served), "x-ochakai-created-by:") {
 		t.Fatalf("the served document carries no server-owned provenance:\n%s", served)
 	}
 	edited := strings.Replace(string(served), "title: 売上", "title: 売上(改)", 1)
@@ -1433,7 +1433,7 @@ func TestRESTIntegrationDocumentWrites(t *testing.T) {
 	// The view's document is the stored one: the server-owned keys the
 	// text/markdown read carries are not in it, so it needs no stripping
 	// before the next edit (design docs 0043 §3.5, 0046 §2.2).
-	if strings.Contains(back.Document, "generated:") || strings.Contains(back.Document, "created_by:") {
+	if strings.Contains(back.Document, "generated:") || strings.Contains(back.Document, "x-ochakai-created-by:") {
 		t.Errorf("the view's document carries server-owned keys:\n%s", back.Document)
 	}
 
@@ -1513,7 +1513,7 @@ func TestRESTIntegrationDocumentSurvivesTheRoundTrip(t *testing.T) {
 	}
 	served, _ := io.ReadAll(mdResp.Body)
 	mdResp.Body.Close()
-	for _, want := range []string{"# 定義は財務の合意による", "type: metric", "generated:", "created_by:"} {
+	for _, want := range []string{"# 定義は財務の合意による", "type: metric", "generated:", "x-ochakai-created-by:"} {
 		if !strings.Contains(string(served), want) {
 			t.Errorf("the served document is missing %q:\n%s", want, served)
 		}
@@ -1544,7 +1544,7 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	const written = "---\ntype: Metric\ntitle: 売上\n" +
 		"generated:\n  by: human:sato@example.co.jp\n  at: 2026-07-01T00:00:00Z\n" +
 		"verified:\n  - by: human:ceo@example.co.jp\n    at: 2026-07-02T00:00:00Z\n" +
-		"created_by: human:sato@example.co.jp\n---\n\n受注合計。\n"
+		"x-ochakai-created-by: human:sato@example.co.jp\n---\n\n受注合計。\n"
 
 	resp := putDoc(t, srv.URL, id, []byte(written), true)
 	var created domain.View
@@ -1563,11 +1563,11 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	}
 	// The claim is in the stored bytes, where a later release can still
 	// find it, and out of the keys this instance owns.
-	if !strings.Contains(created.Document, "received:") ||
+	if !strings.Contains(created.Document, "x-ochakai-received:") ||
 		!strings.Contains(created.Document, "human:ceo@example.co.jp") {
 		t.Errorf("the claim was not kept:\n%s", created.Document)
 	}
-	if strings.Contains(created.Document, "\ncreated_by:") ||
+	if strings.Contains(created.Document, "\nx-ochakai-created-by:") ||
 		strings.Contains(created.Document, "\nverified:") {
 		t.Errorf("a claim was left where this instance's own keys go:\n%s", created.Document)
 	}
@@ -1602,7 +1602,7 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	}
 	served, _ := io.ReadAll(mdResp.Body)
 	mdResp.Body.Close()
-	for _, want := range []string{"received:", "generated:", "created_by:"} {
+	for _, want := range []string{"x-ochakai-received:", "generated:", "x-ochakai-created-by:"} {
 		if !strings.Contains(string(served), want) {
 			t.Errorf("the export form is missing %q:\n%s", want, served)
 		}
@@ -1717,10 +1717,9 @@ func TestRESTIntegrationAnyFileIsAcceptedAndServedInert(t *testing.T) {
 
 // The bundle address serves and takes every object in it (design doc
 // 0046 §3.5): a concept at its own path, a file at its own path, and a
-// markdown file that is not a concept — which keeps its bytes and, since
-// design doc 0100, not a concept's address: `.md` is where SPEC §3.1
-// says a concept document lives, and §11 makes the `type` key the
-// condition of that.
+// markdown file that is not a concept — which keeps its bytes and its own
+// `.md` path, because OKF SPEC §3.2 says such a file is not a concept and
+// does not affect conformance (decision 0162).
 func TestRESTIntegrationBundleAddressWritesEveryObject(t *testing.T) {
 	lockLiveAttachments(t)
 	srv, s := newIntegrationServer(t)
@@ -1746,8 +1745,7 @@ func TestRESTIntegrationBundleAddressWritesEveryObject(t *testing.T) {
 		// body under that media type and application/octet-stream, and a
 		// request that names neither is off-contract even though the
 		// handler is lenient and would accept it (design doc 0064 §15).
-		// Which of the two applies is the address's answer (design doc
-		// 0100 §2).
+		// A markdown file that is not a concept is markdown too.
 		if strings.HasSuffix(path, ".md") {
 			req.Header.Set("Content-Type", "text/markdown")
 		}
@@ -1810,29 +1808,20 @@ func TestRESTIntegrationBundleAddressWritesEveryObject(t *testing.T) {
 		t.Errorf("the entry does not carry the file its body shows: %+v", read.Files)
 	}
 
-	// A markdown document with no type is a file, not a bad concept —
-	// and a file may not sit at a concept's address. Both halves are one
-	// rule, so both are read here: the `.md` spelling is refused, and the
-	// same bytes at a spelling that claims nothing are stored.
+	// A markdown document with no type is a file, not a bad concept, and
+	// it keeps its own `.md` path (OKF SPEC §3.2, decision 0162): stored
+	// there, served from there byte for byte, carried in the export there.
 	notes := []byte("# 会議メモ\n\ntype なし。\n")
 	resp = put(t, typ+"/notes.md", notes)
-	refusal, _ := io.ReadAll(resp.Body)
+	var file domain.File
+	if err := json.NewDecoder(resp.Body).Decode(&file); err != nil {
+		t.Fatal(err)
+	}
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("a typeless document at a concept's address = %d, want 400 (design doc 0100)", resp.StatusCode)
+	if resp.StatusCode != http.StatusCreated || file.Path != typ+"/notes.md" {
+		t.Fatalf("a typeless document at a `.md` = %d %+v, want 201 and a file at that path", resp.StatusCode, file)
 	}
-	// The sentence names both ways out, because the caller meant one of
-	// them and the server cannot tell which.
-	if !bytes.Contains(refusal, []byte(".md")) || !bytes.Contains(refusal, []byte("file")) {
-		t.Errorf("the refusal reads %s, want it to name the `.md` address and the way to store "+
-			"these bytes as a file", refusal)
-	}
-	resp = put(t, typ+"/notes.markdown", notes)
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusCreated {
-		t.Fatalf("writing the same bytes at a path that is not a concept's = %d, want 201", resp.StatusCode)
-	}
-	resp, err = http.Get(bundle + typ + "/notes.markdown")
+	resp, err = http.Get(bundle + typ + "/notes.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1841,22 +1830,35 @@ func TestRESTIntegrationBundleAddressWritesEveryObject(t *testing.T) {
 	if string(got) != string(notes) {
 		t.Errorf("the typeless markdown file came back as %q", got)
 	}
-	// It is not a concept, and the way to see that is what lists it —
-	// nothing does. There is no second surface left to ask: the concept
-	// address /api/v1/knowledge/{id} is gone (design doc 0046 §3.5), so
-	// "the concept surface 404s for it" is no longer a question anybody
-	// can put. index.md lists the concepts at a level, and this file is
-	// not among them.
+	// It is not a concept: the listing has it under files, and not among
+	// the concepts.
 	var listing service.BrowseResult
 	getJSON(t, srv.URL+"/api/v1/bundle/"+typ+"/index.md", &listing)
 	for _, e := range listing.Concepts {
-		if e.ID == typ+"/notes" || e.ID == typ+"/notes.markdown" {
+		if e.ID == typ+"/notes" {
 			t.Errorf("a typeless markdown file is listed as a concept: %+v", e)
 		}
 	}
+	listed := false
+	for _, f := range listing.Files {
+		listed = listed || f.Path == typ+"/notes.md"
+	}
+	if !listed {
+		t.Errorf("the markdown file is not listed under files: %+v", listing.Files)
+	}
+	// And the export carries it at the path it was written at.
+	resp, err = getArchive(t, bundle, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archived := readTarGz(t, resp.Body)
+	resp.Body.Close()
+	if string(archived[typ+"/notes.md"]) != string(notes) {
+		t.Errorf("the export carries %q at %s/notes.md", archived[typ+"/notes.md"], typ)
+	}
 
 	// Delete reaches both kinds.
-	for _, path := range []string{typ + "/notes.markdown", id + "/chart.png"} {
+	for _, path := range []string{typ + "/notes.md", id + "/chart.png"} {
 		req, _ := http.NewRequest(http.MethodDelete, bundle+path, nil)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -2173,6 +2175,30 @@ func getArchive(t *testing.T, url, query string) (*http.Response, error) {
 	}
 	req.Header.Set("Accept", "application/gzip")
 	return http.DefaultClient.Do(req)
+}
+
+// readTarGz reads a gzipped tar into a path → bytes map.
+func readTarGz(t *testing.T, r io.Reader) map[string][]byte {
+	t.Helper()
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]byte{}
+	for tr := tar.NewReader(gz); ; {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return out
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(tr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[hdr.Name] = data
+	}
 }
 
 // What enters the bundle leaves it (design doc 0046 §3.2), including a
@@ -2691,98 +2717,150 @@ func TestRESTIntegrationArchivingFilesWithoutABucketIs501(t *testing.T) {
 	}
 }
 
-// A `.md` address holds a concept or nothing (design doc 0100). Every
-// verb is read here, because the rule is one sentence and the old
-// behaviour was spread across four: a typeless document used to be
-// stored as a file at that address, served from it, deleted through it,
-// and carried into every export — where SPEC §11.1 and §11.2 make a
-// non-reserved `.md` without a `type` the definition of a bundle that
-// does not conform.
+// A `.md` holds a concept, or a markdown file that is not one — no
+// frontmatter, or no `type` in it (OKF SPEC §3.2, decision 0162). Every
+// verb is read here, because the rule is one sentence and it reaches all
+// of them: a typeless document is stored as a file at that address,
+// served from it byte for byte, listed in its history, deleted through
+// it — and neither kind of object ever replaces the other in silence:
+// a typeless body where a concept is, and a concept where such a file
+// is, are both a 409.
 //
-// The 404s matter as much as the 400s. They used to be the file half's
-// answer, which on an instance holding no files at all was a 501 — "this
-// deployment does not do files" in reply to a question about a concept.
-func TestRESTIntegrationMarkdownAddressesHoldConcepts(t *testing.T) {
+// What stays refused is a frontmatter that does not parse, the one shape
+// SPEC §11.1 makes non-conformant, and a 404 on a server with no file
+// store stays a 404 rather than the 501 about files.
+func TestRESTIntegrationMarkdownAddressesHoldConceptsOrFiles(t *testing.T) {
 	lockLiveAttachments(t)
 	srv, s := newIntegrationServer(t)
 	s.UseBlobStore(memBlobStore{})
 
 	typ := testdb.Unique(t, "restmdaddr")
 	at := srv.URL + "/api/v1/bundle/" + typ + "/notes.md"
-
-	// A document with no type, at a concept's address.
-	req, err := http.NewRequest(http.MethodPut, at,
-		bytes.NewReader([]byte("# just a note\n\nno frontmatter, so no type, so not a concept\n")))
-	if err != nil {
-		t.Fatal(err)
+	// answer is what the checks read of a response, whose body is already
+	// read and closed.
+	type answer struct {
+		StatusCode int
+		Header     http.Header
 	}
-	req.Header.Set("Content-Type", "text/markdown")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var refused struct {
-		Code  string `json:"code"`
-		Error string `json:"error"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&refused); err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest || refused.Code != domain.CodeInvalid {
-		t.Fatalf("PUT a typeless document at a concept's address = %d %q, want 400 invalid",
-			resp.StatusCode, refused.Code)
-	}
-
-	// Bytes that are not markdown at all, at the same address: refused by
-	// the service rather than the document parser, which is why it is
-	// worth asking separately — every face writes a file through that one
-	// gate (design doc 0100 §2).
-	req, err = http.NewRequest(http.MethodPut, at,
-		bytes.NewReader(append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 16)...)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/octet-stream")
-	if resp, err = http.DefaultClient.Do(req); err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Fatalf("PUT file bytes at a concept's address = %d, want 400", resp.StatusCode)
-	}
-
-	// Nothing was stored, by any of the three reads, and the answer is
-	// about the object rather than about the deployment.
-	for _, url := range []string{at, at + "?history"} {
-		resp, err := http.Get(url)
+	do := func(t *testing.T, method, url string, body []byte, hdr map[string]string) (answer, []byte) {
+		t.Helper()
+		req, err := http.NewRequest(method, url, bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
+		if body != nil {
+			req.Header.Set("Content-Type", "text/markdown")
+		}
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusNotFound {
+		return answer{resp.StatusCode, resp.Header}, got
+	}
+
+	// A document with no type, at a `.md`: a file, at that address.
+	readme := []byte("# just a note\n\nno frontmatter, so no type, so not a concept\n")
+	if resp, body := do(t, http.MethodPut, at, readme, nil); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("PUT a typeless document at a `.md` = %d %s, want 201", resp.StatusCode, body)
+	}
+	// The dry run of the same bytes plans the same file write.
+	if resp, _ := do(t, http.MethodPut, at+"?dry_run=true", readme, nil); resp.StatusCode != http.StatusOK ||
+		resp.Header.Get("Ochakai-Plan") != domain.PlanUnchanged {
+		t.Errorf("dry run of the same bytes = %d %q, want 200 unchanged", resp.StatusCode, resp.Header.Get("Ochakai-Plan"))
+	}
+	// A precondition is a concept's, and these bytes are not one.
+	if resp, body := do(t, http.MethodPut, at, readme, map[string]string{"If-Match": `"x"`}); resp.StatusCode != http.StatusBadRequest ||
+		!bytes.Contains(body, []byte("type")) {
+		t.Errorf("PUT a typeless document with If-Match = %d %s, want a 400 naming the missing type", resp.StatusCode, body)
+	}
+	// Served back byte for byte; its JSON read is a file's metadata.
+	if resp, body := do(t, http.MethodGet, at, nil, nil); resp.StatusCode != http.StatusOK || string(body) != string(readme) {
+		t.Errorf("GET the markdown file = %d %q", resp.StatusCode, body)
+	}
+	var meta domain.File
+	getJSON(t, at, &meta)
+	if meta.Path != typ+"/notes.md" || meta.Size != int64(len(readme)) {
+		t.Errorf("the JSON read of a markdown file = %+v", meta)
+	}
+	// Its history is a file's.
+	var hist struct {
+		Changes []struct {
+			Path   string `json:"path"`
+			Change string `json:"change"`
+		} `json:"changes"`
+	}
+	getJSON(t, at+"?history", &hist)
+	if len(hist.Changes) != 1 || hist.Changes[0].Change != "create" {
+		t.Errorf("the history of a markdown file = %+v", hist.Changes)
+	}
+
+	// A concept does not replace it — not by a write, and not by a plan.
+	concept := []byte("---\ntype: Metric\n---\n\nbody\n")
+	if resp, _ := do(t, http.MethodPut, at, concept, nil); resp.StatusCode != http.StatusConflict {
+		t.Errorf("PUT a concept where a markdown file is = %d, want 409", resp.StatusCode)
+	}
+	if resp, _ := do(t, http.MethodPut, at+"?dry_run=true", concept, nil); resp.StatusCode != http.StatusConflict {
+		t.Errorf("dry run of a concept where a markdown file is = %d, want 409", resp.StatusCode)
+	}
+
+	// Deleted through its address, with no precondition and no ruling.
+	if resp, _ := do(t, http.MethodDelete, at, nil, map[string]string{"If-Match": `"x"`}); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("DELETE a markdown file with If-Match = %d, want 400", resp.StatusCode)
+	}
+	if resp, body := do(t, http.MethodDelete, at, nil, nil); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("DELETE the markdown file = %d %s, want 204", resp.StatusCode, body)
+	}
+	if resp, _ := do(t, http.MethodGet, at, nil, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("GET after the delete = %d, want 404", resp.StatusCode)
+	}
+
+	// The other way round: a concept at the address, and a typeless body
+	// does not turn it into a file.
+	id := typ + "/revenue"
+	removeEntries(t, srv, id)
+	conceptAt := srv.URL + "/api/v1/bundle/" + id + ".md"
+	if resp, body := do(t, http.MethodPut, conceptAt, concept, nil); resp.StatusCode != http.StatusCreated {
+		t.Fatalf("PUT a concept = %d %s", resp.StatusCode, body)
+	}
+	for _, url := range []string{conceptAt, conceptAt + "?dry_run=true"} {
+		if resp, body := do(t, http.MethodPut, url, readme, nil); resp.StatusCode != http.StatusConflict {
+			t.Errorf("PUT %s a typeless document where a concept is = %d %s, want 409", url, resp.StatusCode, body)
+		}
+	}
+	// Not even once the concept is deleted: its tombstone still holds the
+	// address until a purge.
+	if resp, _ := do(t, http.MethodDelete, conceptAt, nil, nil); resp.StatusCode != http.StatusNoContent {
+		t.Fatalf("DELETE the concept = %d", resp.StatusCode)
+	}
+	if resp, _ := do(t, http.MethodPut, conceptAt, readme, nil); resp.StatusCode != http.StatusConflict {
+		t.Errorf("PUT a typeless document over a tombstone = %d, want 409", resp.StatusCode)
+	}
+
+	// Frontmatter that does not parse is neither: refused.
+	broken := srv.URL + "/api/v1/bundle/" + typ + "/broken.md"
+	if resp, body := do(t, http.MethodPut, broken, []byte("---\ntype: [unclosed\n---\n"), nil); resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("PUT unparseable frontmatter = %d %s, want 400", resp.StatusCode, body)
+	}
+
+	// Nothing at a `.md`, by every read, is a 404 — and on an instance
+	// with nowhere to put file bytes still a 404, never the 501 that says
+	// this deployment holds no files.
+	missing := srv.URL + "/api/v1/bundle/" + typ + "/missing.md"
+	for _, url := range []string{missing, missing + "?history"} {
+		if resp, _ := do(t, http.MethodGet, url, nil, nil); resp.StatusCode != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", url, resp.StatusCode)
 		}
 	}
-	req, _ = http.NewRequest(http.MethodDelete, at, nil)
-	if resp, err = http.DefaultClient.Do(req); err != nil {
-		t.Fatal(err)
+	if resp, _ := do(t, http.MethodDelete, missing, nil, nil); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("DELETE a `.md` with nothing at it = %d, want 404", resp.StatusCode)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusNotFound {
-		t.Errorf("DELETE a concept's address with nothing at it = %d, want 404", resp.StatusCode)
-	}
-
-	// The same read on an instance with nowhere to put file bytes. The
-	// question is about a concept, so the answer is 404 — never the 501
-	// that says this deployment holds no files.
 	blobless, _ := newIntegrationServer(t)
-	resp, err = http.Get(blobless.URL + "/api/v1/bundle/" + typ + "/notes.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusNotFound {
+	if resp, _ := do(t, http.MethodGet, blobless.URL+"/api/v1/bundle/"+typ+"/missing.md", nil, nil); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("GET a missing concept on an instance without a bucket = %d, want 404", resp.StatusCode)
 	}
 }
@@ -3045,7 +3123,7 @@ func TestRESTIntegrationDryRunAnswersWithoutWriting(t *testing.T) {
 	const written = "---\ntype: Metric\ntitle: 売上\n" +
 		"generated:\n  by: human:sato@example.co.jp\n  at: 2026-07-01T00:00:00Z\n" +
 		"verified:\n  - by: human:ceo@example.co.jp\n    at: 2026-07-02T00:00:00Z\n" +
-		"created_by: human:sato@example.co.jp\n---\n\n受注合計。\n"
+		"x-ochakai-created-by: human:sato@example.co.jp\n---\n\n受注合計。\n"
 
 	// The plan for a free id is "created", the note is already there, and
 	// the concept is not.
@@ -3068,7 +3146,7 @@ func TestRESTIntegrationDryRunAnswersWithoutWriting(t *testing.T) {
 		!strings.Contains(notes[0], "received") {
 		t.Errorf("Ochakai-Note = %q, want the claim note the write would report", notes)
 	}
-	if !strings.Contains(planned.Document, "received:") {
+	if !strings.Contains(planned.Document, "x-ochakai-received:") {
 		t.Errorf("the planned document does not carry the claim:\n%s", planned.Document)
 	}
 	getResp, err := http.Get(srv.URL + "/api/v1/bundle/" + id + ".md")
@@ -3161,9 +3239,10 @@ func TestRESTIntegrationDryRunRefusesWhatTheWriteRefuses(t *testing.T) {
 	id := testdb.Unique(t, "restdrybad") + "/broken"
 	removeEntries(t, srv, id)
 
-	// An Attested Computation without a runtime is what the write path
-	// rejects (design doc 0036 §3.4).
-	const bad = "---\ntype: Attested Computation\ntitle: Broken\n---\n\nbody\n"
+	// A type that is not one line is a type the write path cannot hold.
+	// (An Attested Computation without a runtime stood here until it
+	// became a note, decision 0162.)
+	const bad = "---\ntype: \"Attested\\nComputation\"\ntitle: Broken\n---\n\nbody\n"
 	dry := dryRunDoc(t, srv.URL, id, []byte(bad))
 	dry.Body.Close()
 	real := putDoc(t, srv.URL, id, []byte(bad), false)
@@ -3174,6 +3253,39 @@ func TestRESTIntegrationDryRunRefusesWhatTheWriteRefuses(t *testing.T) {
 	}
 	if dry.StatusCode != http.StatusBadRequest {
 		t.Errorf("dry run = %d, want 400", dry.StatusCode)
+	}
+}
+
+// An Attested Computation without a runtime is kept, with a note saying it
+// is not attestable: SPEC §10.2 asks a consumer to show nothing about it
+// as attested, and §11 refuses no document for its shape (decision 0162).
+// The plan and the write agree, and the document reads back as written.
+func TestRESTIntegrationComputationWithoutRuntimeIsKept(t *testing.T) {
+	srv, _ := newIntegrationServer(t)
+
+	id := testdb.Unique(t, "restnoruntime") + "/quarterly"
+	removeEntries(t, srv, id)
+	const doc = "---\ntype: Attested Computation\ntitle: Quarterly\n---\n\n# Computation\n\n```sql\nSELECT 1\n```\n"
+
+	dry := dryRunDoc(t, srv.URL, id, []byte(doc))
+	dry.Body.Close()
+	if dry.StatusCode != http.StatusOK || dry.Header.Get("Ochakai-Plan") != domain.PlanCreated {
+		t.Errorf("dry run = %d %q, want 200 created", dry.StatusCode, dry.Header.Get("Ochakai-Plan"))
+	}
+	resp := putDoc(t, srv.URL, id, []byte(doc), false)
+	var view domain.View
+	if err := json.NewDecoder(resp.Body).Decode(&view); err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("PUT an Attested Computation without a runtime = %d, want 201", resp.StatusCode)
+	}
+	if notes := strings.Join(resp.Header.Values("Ochakai-Note"), "\n"); !strings.Contains(notes, "not attestable") {
+		t.Errorf("the write says nothing about the missing runtime: Ochakai-Note = %q", notes)
+	}
+	if view.Document != doc {
+		t.Errorf("the document came back as %q", view.Document)
 	}
 }
 

@@ -186,33 +186,3 @@ func TestFilePath(t *testing.T) {
 		t.Errorf("foreign path = %q", p)
 	}
 }
-
-func TestBodyLinkTargets(t *testing.T) {
-	body := "a ![x](one.png) b [y](two/three.png \"title\") c ![z](https://e.com/a.png) d [w](#frag)"
-	got := bodyLinkTargets(body)
-	want := []string{"one.png", "two/three.png", "https://e.com/a.png", "#frag"}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("targets = %v, want %v", got, want)
-	}
-}
-
-func TestResolveTarget(t *testing.T) {
-	for _, tc := range []struct {
-		docDir, target, want string
-		ok                   bool
-	}{
-		{"insights", "revenue-reading/weekly.png", "insights/revenue-reading/weekly.png", true},
-		{"insights", "/diagrams/er.png", "diagrams/er.png", true},
-		{".", "img/chart.png", "img/chart.png", true},
-		{"insights", "../shared.png", "shared.png", true}, // stays inside the bundle
-		{"insights", "../../escape.png", "", false},
-		{"insights", "https://example.com/x.png", "", false},
-		{"insights", "data:image/png;base64,xxx", "", false},
-		{"insights", "#section", "", false},
-	} {
-		got, ok := resolveTarget(tc.docDir, tc.target)
-		if ok != tc.ok || got != tc.want {
-			t.Errorf("resolveTarget(%q, %q) = %q, %v; want %q, %v", tc.docDir, tc.target, got, ok, tc.want, tc.ok)
-		}
-	}
-}

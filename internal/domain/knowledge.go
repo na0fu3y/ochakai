@@ -264,10 +264,16 @@ func FoldType(t Type) string {
 	return strings.ToLower(strings.TrimSpace(Normalize(string(t))))
 }
 
-// Status is an entry's lifecycle value, spelled as OKF SPEC §5.4 spells
-// it: draft is "not yet reviewed, possibly incomplete", stable is "ready
-// for consumption", deprecated is "kept for links and history, no longer
-// current".
+// Status is an entry's lifecycle value, as its producer wrote it. OKF
+// SPEC §5.4 defines three — draft is "not yet reviewed, possibly
+// incomplete", stable is "ready for consumption", deprecated is "kept for
+// links and history, no longer current" — and says what happens to the
+// rest: "A value that is not in this list is not `stable`. Consumers that
+// filter to current knowledge exclude the concept. Consumers SHOULD show
+// the raw value." So any one-line string is a status, stored and served
+// as written (decision 0163), and only an absent status or exactly
+// `stable` reads as current. Matching is exact: SPEC spells the values,
+// and `Stable` is not one of them.
 //
 // It says nothing about whether anyone confirmed the entry. Under SPEC
 // §5.3 that is what the verified key says, and ochakai keeps it in the
@@ -284,11 +290,34 @@ const (
 	StatusDeprecated Status = "deprecated"
 )
 
-// Statuses lists all statuses in lifecycle order — the single source for
-// every user-facing enumeration (CLI help, completions, docs guards).
+// Statuses lists the values OKF defines, in lifecycle order — the single
+// source for every user-facing enumeration (CLI help, completions, docs
+// guards). It is what ochakai's own surfaces write and suggest, not the
+// set a status is drawn from: a producer's other values are kept.
 var Statuses = []Status{StatusDraft, StatusStable, StatusDeprecated}
 
+// maxStatusLen is the bound a type carries too (ValidType): ordinary
+// defensive practice rather than anything SPEC derives.
+const maxStatusLen = 128
+
+// ValidStatus reports whether s can be held as a status: one non-empty
+// line within 128 bytes, with no control character and no surrounding
+// space. Any such string is a status — SPEC §5.4 keeps a value it does
+// not define rather than refusing it — and the rule is what keeps the
+// value spoken in a query parameter, a CLI flag and a frontmatter line
+// the same value in all three.
 func ValidStatus(s Status) bool {
+	v := string(s)
+	if v == "" || len(v) > maxStatusLen || strings.TrimSpace(v) != v {
+		return false
+	}
+	return strings.IndexFunc(v, func(r rune) bool {
+		return r < 0x20 || r == 0x7f
+	}) < 0
+}
+
+// DefinedStatus reports whether s is one of the values OKF defines.
+func DefinedStatus(s Status) bool {
 	return slices.Contains(Statuses, s)
 }
 
@@ -383,15 +412,17 @@ func LifecycleOf(s Status) Status {
 	return s
 }
 
-// StatusFromOKF maps a frontmatter status onto ochakai's vocabulary,
-// which since design doc 0043 §3.2 is OKF's vocabulary — so the mapping
-// is the identity on every value the spec defines, and the whole of what
-// remains here is what to do with the two cases the spec leaves open.
+// StatusFromOKF reads a frontmatter status, already trimmed. It is the
+// identity on every value ochakai can hold (ValidStatus): the three OKF
+// defines, and any other one-line string, which SPEC §5.4 says a consumer
+// keeps and reads as not stable (decision 0163). SPEC §11 forbids
+// rejecting a concept over an unknown field value, so nothing here
+// refuses the document.
 //
-// An unrecognized value is a draft, never a rejection of the document
-// (SPEC §11 forbids rejecting a concept over an unknown field value). ok
-// reports whether the value was recognized, so an importer can mention
-// what it did rather than silently reinterpreting.
+// ok is false only for a value that cannot be held as written — a block
+// scalar spanning lines, a control character, more than 128 bytes. It is
+// not stable either way, so it reads as draft, and ok lets an importer
+// say so rather than silently reinterpreting.
 //
 // An absent status stays unset ("") rather than becoming a value. OKF
 // reads absence as stable (§5.4), and that default is applied where the
@@ -491,8 +522,18 @@ func FormatInstant(t time.Time) string {
 	return t.UTC().Format(instantLayout)
 }
 
-// ValidStaleAfter reports whether s can be a stale_after.
-func ValidStaleAfter(s string) bool { return ValidInstant(s) }
+// ValidStaleAfter reports whether s can be a stale_after: unset, an
+// instant, or StaleAfterMalformed.
+func ValidStaleAfter(s string) bool { return s == StaleAfterMalformed || ValidInstant(s) }
+
+// StaleAfterMalformed is the stale_after of a document whose stale_after
+// does not parse as an instant. SPEC §5.5 says a consumer MUST NOT treat
+// such a value as fresh and SHOULD show it as malformed, so it is neither
+// dropped (which would read as never stale) nor replaced by a date nobody
+// wrote: it reads as this word, and as already past — the concept is due
+// for a re-check from the moment it arrives, and sorts first in the
+// stale_after feed. The producer's own text stays in the document.
+const StaleAfterMalformed = "malformed"
 
 // Usage event kinds recorded per knowledge entry (design doc 0069).
 // The first two are recorded passively by reads; worked/failed are
@@ -1056,13 +1097,13 @@ type Knowledge struct {
 // spelling a bundle uses. Attrs carries producer extension keys (SPEC
 // §4.1) and nothing else, so a payload naming one of these inside attrs is
 // rejected rather than stored where nothing will read it (design doc 0036
-// §3.5). Server-owned provenance (generated, verified, created_by,
-// rejected_*) is not here: those keys are ignored on the way in, and the
-// bundle writer keeps its own longer list.
+// §3.5). Server-owned provenance (generated, verified,
+// x-ochakai-created-by) is not here: those keys are ignored on the way
+// in, and the bundle writer keeps its own longer list.
 var EnvelopeKeys = []string{
 	"type", "title", "description", "resource", "tags",
 	"sources", "usage_window",
-	"status", "status_note", "stale_after",
+	"status", StatusNoteKey, "stale_after",
 	"runtime", "parameters", "computation", "executor", "attester",
 }
 
@@ -1072,8 +1113,15 @@ var EnvelopeKeys = []string{
 // frontmatter filter may ask for them.
 var OKFAttrKeys = []string{SupersededByKey}
 
+// StatusNoteKey is the frontmatter key a concept's status note is written
+// under. It is ochakai's own, so it carries the x-<producer>- prefix SPEC
+// §4.1 asks of a producer's keys; the JSON field stays status_note. A
+// document's unprefixed `status_note` is its producer's extension key,
+// kept where it was written and not read as the note (decision 0164).
+const StatusNoteKey = "x-ochakai-status-note"
+
 // OchakaiEnvelopeKeys names the envelope key that is ochakai's own rather
-// than OKF's: the SPEC defines no `status_note`. It is read into a column
+// than OKF's: the SPEC defines no status note. It is read into a column
 // and written back into bundles, so it stays an envelope key — but the
 // frontmatter filter's vocabulary is OKF's (design doc 0136 §5.2), and
 // when ochakai is the producer its own extension keys are refused the same
@@ -1086,7 +1134,7 @@ var OKFAttrKeys = []string{SupersededByKey}
 // design doc 0075) — `sources[].id` is a different key — so `id` is a
 // producer's extension key here like any other, kept in attrs and handed
 // back exactly as written.
-var OchakaiEnvelopeKeys = []string{"status_note"}
+var OchakaiEnvelopeKeys = []string{StatusNoteKey}
 
 // FilterOwnedKeys names, for each OKF key ochakai reads through a column
 // of its own, the filter that owns the question — the one a frontmatter

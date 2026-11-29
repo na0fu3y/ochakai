@@ -5,10 +5,12 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/embed"
+	"github.com/na0fu3y/ochakai/internal/okf"
 	"github.com/na0fu3y/ochakai/internal/store"
 )
 
@@ -155,15 +157,20 @@ func (s *Service) settleFile(p string, data []byte) (path, mediaType string, err
 	if !domain.ValidBundlePath(p) {
 		return "", "", Invalidf("invalid bundle path %q (path segments separated by \"/\"; segments must not start with \".\", and index.md and log.md are generated rather than stored)", p)
 	}
-	// A `.md` path is a concept's address and holds nothing else: SPEC
-	// §3.1 says every non-reserved `.md` in a bundle is a concept
-	// document, and §11 makes frontmatter with a `type` the condition of
-	// conformance, so a file stored at one would leave every export
-	// carrying it non-conformant (design doc 0100). Refused here rather
-	// than at the REST face because every face writes through this one
-	// (0064 §23.3 closed status and trust the same way).
-	if _, isMarkdown := domain.ConceptID(p); isMarkdown {
-		return "", "", Invalidf("%q is a concept's address: a `.md` path holds an OKF document with a `type` (SPEC §3.1, §11), so a file cannot be stored there — name it something other than `.md` (design doc 0100)", p)
+	// A `.md` holds a concept, or a markdown file that is not one: SPEC
+	// §3.2 says a `.md` with no frontmatter or no `type` is not a concept
+	// and does not affect conformance, so a README.md is stored as itself
+	// and exported as itself (decision 0162). What a file at `.md` may
+	// not be is a concept in disguise — bytes with a `type` are written
+	// as the concept they are — or a frontmatter that does not parse,
+	// the one shape §11.1 makes non-conformant. Checked here rather than
+	// at the REST face because every face writes through this one (0064
+	// §23.3 closed status and trust the same way).
+	if _, isMarkdown := domain.ConceptID(p); isMarkdown && !okf.NotAConcept(data) {
+		if okf.CarriesType(data) {
+			return "", "", Invalidf("%q: these bytes are an OKF concept (their frontmatter names a `type`), so they are written as the concept at this address, not stored as a file", p)
+		}
+		return "", "", Invalidf("%q: a `.md` whose frontmatter does not parse as a YAML mapping, or names a type ochakai cannot hold, is neither a concept ochakai can store nor a markdown file OKF lets a bundle carry (SPEC §3.2, §11.1) — fix the frontmatter, or remove it to store the bytes as a file", p)
 	}
 	if len(data) == 0 {
 		return "", "", Invalidf("the file is empty")
@@ -182,16 +189,19 @@ func (s *Service) settleFile(p string, data []byte) (path, mediaType string, err
 // same three-way answer about what the write would do (design doc 0061).
 //
 // A plan and a write refuse the same paths, which is the whole of what
-// a dry run promises: settleFile is the one gate, and since a `.md` is a
-// concept's address and holds nothing else (design doc 0100), the case
-// this used to probe the concept ledger for — a markdown file that lost
-// its type key passing a dry run and failing the import — cannot arise.
+// a dry run promises: settleFile is the one gate, and a `.md` that a
+// concept — live or deleted — already holds is refused here as the
+// write's store refuses it (decision 0162: the server never turns a
+// concept into a file or back).
 func (s *Service) PlanFile(ctx context.Context, p string, data []byte, actor domain.Actor) (att *domain.File, created, changed bool, err error) {
 	p, mediaType, err := s.settleFile(p, data)
 	if err != nil {
 		return nil, false, false, err
 	}
 	if err := s.mayWrite(ctx, p); err != nil {
+		return nil, false, false, err
+	}
+	if err := s.refuseConceptAt(ctx, p); err != nil {
 		return nil, false, false, err
 	}
 	sum := sha256.Sum256(data)
@@ -214,6 +224,53 @@ func (s *Service) PlanFile(ctx context.Context, p string, data []byte, actor dom
 		CreatedBy: domain.Actor{Kind: actor.Kind, Name: actor.Name},
 		CreatedAt: store.NowStored(),
 	}, true, true, nil
+}
+
+// refuseConceptAt answers ErrAlreadyExists when p is a `.md` a concept
+// holds — live, or deleted and still owning the address until a purge.
+// A markdown file is not written over a concept: the caller who dropped
+// the `type` from a concept's document meant to edit the concept, and
+// turning it into a file would discard it in silence (decision 0162).
+// The store's write refuses the same row; this is the plan's half.
+func (s *Service) refuseConceptAt(ctx context.Context, p string) error {
+	id, isMarkdown := domain.ConceptID(p)
+	if !isMarkdown {
+		return nil
+	}
+	_, err := s.Store.Get(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		_, err = s.Store.GetTombstone(ctx, id)
+	}
+	switch {
+	case err == nil:
+		return fmt.Errorf("%w: %s is a concept's address — a concept holds it, and a document without a `type` "+
+			"does not replace one: add the `type`, or delete and purge the concept first", store.ErrAlreadyExists, p)
+	case errors.Is(err, store.ErrNotFound):
+		return nil
+	}
+	return err
+}
+
+// fileAt answers ErrAlreadyExists when a markdown file holds the address
+// a concept write is aimed at — the other half of refuseConceptAt, for
+// the plan. The write's store refuses it by the path's primary key.
+func (s *Service) fileAt(ctx context.Context, id string) error {
+	_, err := s.Store.GetFileMeta(ctx, domain.ConceptPath(id))
+	switch {
+	case err == nil:
+		return fileHoldsConcept(id)
+	case errors.Is(err, store.ErrNotFound):
+		return nil
+	}
+	return err
+}
+
+// fileHoldsConcept is the refusal of a concept write at an address a
+// markdown file holds (decision 0162).
+func fileHoldsConcept(id string) error {
+	return fmt.Errorf("%w: %s holds a markdown file that is not a concept (it has no `type`, OKF SPEC §3.2); "+
+		"a concept does not replace it — delete the file first, or write the concept at another path",
+		store.ErrAlreadyExists, domain.ConceptPath(id))
 }
 
 // GetFile returns the file at a bundle path with its bytes.

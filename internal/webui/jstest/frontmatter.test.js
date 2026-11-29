@@ -23,7 +23,7 @@ test('every key OKF asks a writer for has a field, and no key it does not', () =
   // What this instance observes is not a field: provenance comes from
   // the caller's identity, and the write path ignores these (design doc
   // 0009). Offering them would be offering a box nothing reads.
-  for (const k of ['generated', 'verified', 'created_by', 'rejected_by', 'okf_version']) {
+  for (const k of ['generated', 'verified', 'x-ochakai-created-by', 'x-ochakai-received', 'okf_version']) {
     assert.ok(!keys.includes(k), `${k} is editable, and it is not the writer's`);
   }
 });
@@ -138,8 +138,15 @@ test('a type is a suggestion list, not a menu', () => {
   const html = fieldsMarkup({ type: 'Runbook' });
   assert.match(html, /<input type="text"[^>]*list="fm-list-type"[^>]*value="Runbook"/);
   assert.match(html, /<datalist id="fm-list-type">/);
-  // status is the opposite case: SPEC §5.4 gives it three values.
-  assert.match(html, /<select[^>]*data-fm-key="status"/);
+});
+
+test('a status is a suggestion list too, and keeps a value OKF does not define', () => {
+  // SPEC §5.4 defines three values and keeps any other as written
+  // (decision 0163); a <select> would drop `proposed` on save.
+  const html = fieldsMarkup({ type: 'Metric', status: 'proposed' });
+  assert.match(html, /<input type="text"[^>]*list="fm-list-status"[^>]*value="proposed"/);
+  assert.match(html, /<datalist id="fm-list-status">/);
+  assert.doesNotMatch(html, /<select[^>]*data-fm-key="status"/);
 });
 
 // Every string in a document's frontmatter, with the key it sits at.

@@ -14,8 +14,8 @@ func TestValidFileName(t *testing.T) {
 		"":                       false,
 		"a/b.png":                false, // one segment only
 		".hidden.png":            false, // leading dot (hidden-path rule)
-		"notes.md":               false, // could masquerade as a concept document
-		"INDEX.MD":               false,
+		"notes.md":               true,  // a markdown file with no type is a file (decision 0162)
+		"INDEX.MD":               false, // reserved by OKF, whatever the case
 		strings.Repeat("a", 200): false,
 	} {
 		if got := ValidFileName(name); got != want {
@@ -73,8 +73,8 @@ func TestValidateFile(t *testing.T) {
 	if err := ValidateFile("ok.png", MaxFileSize+1); err == nil {
 		t.Error("oversized file accepted")
 	}
-	if err := ValidateFile("bad.md", 100); err == nil {
-		t.Error(".md file accepted")
+	if err := ValidateFile("index.md", 100); err == nil {
+		t.Error("a reserved name accepted")
 	}
 }
 

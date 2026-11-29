@@ -299,7 +299,7 @@ try {
   // examples/demo is a bundle, so every concept in it arrived as one:
   // the document claims who generated it and who confirmed it, and an
   // import rules on nothing (design doc 0009 §3.2) — so the claim is kept
-  // beside the concept as `received` (0046 §2.2) and the trust tier stays
+  // beside the concept as `x-ochakai-received` (0046 §2.2) and the trust tier stays
   // unverified. Both halves are asserted, because a line that drew the
   // claim *as* the ledger would be the bug worth catching.
   //
