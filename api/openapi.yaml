@@ -3151,23 +3151,27 @@ components:
         Reference) are recommendations,
         not a closed set, and no server behavior hangs off any of them
         (design doc 0071 §2). Any
-        single-line value works as a type; OKF registers no taxonomy, so
-        the spelling is the meaning and it round-trips unchanged. Matching
-        is case-insensitive; the spelling you write is the one stored.
+        value works as a type; OKF registers no taxonomy, so the spelling
+        is the meaning and it round-trips unchanged. OKF v0.3 §4.1 sets
+        no line, length or character limit, so neither does ochakai: a
+        quoted value keeps its surrounding space, a block scalar keeps its
+        lines, and a long value is kept whole (decision 0167). What is not
+        a type is one that is empty or only whitespace — SPEC §3.2 makes a
+        non-empty type what a concept has, so such a document is a file —
+        and one holding a NUL, which no stored text can carry.
+
+        Matching is case-insensitive and ignores surrounding space; the
+        spelling you write is the one stored. As a filter, any value a
+        concept could carry matches — percent-encode a newline like any
+        other byte; an empty value, one of only whitespace, or one
+        containing a NUL is a 400.
 
         "/" is allowed: SPEC §4.1 says type values are not registered
         centrally and a consumer "MUST tolerate unknown types
         gracefully", and §11 does not let an unknown type reject a
         bundle — so a namespaced type like `acme/Table` is legal OKF and
-        is stored as written (design doc 0064). The 128-byte cap is
-        ochakai's own defensive bound, not something SPEC derives. The
-        pattern below is the loosest spelling a portable regex can
-        carry: the server is stricter — it refuses every control
-        character, not only CR and LF, and counts the cap in bytes, so
-        multibyte values shorter than 128 characters can still be
-        refused.
+        is stored as written (design doc 0064).
       examples: [Metric, Attested Computation, Skill, Insight, Policy, Glossary Term, BigQuery Dataset, BigQuery Table, Reference, Data Contract]
-      pattern: "^[^\\r\\n]{1,128}$"
     Status:
       type: string
       description: >

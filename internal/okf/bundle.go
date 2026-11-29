@@ -127,8 +127,10 @@ func FromBundle(files map[string][]byte) (entries []Doc, atts []AttributedFile, 
 		// A `.md` that is not a concept by §3.2 keeps its own path: it
 		// does not affect conformance, and what enters the bundle leaves
 		// it (decision 0162). The one that cannot is a `.md` whose
-		// frontmatter does not parse, or names a type ochakai cannot hold:
-		// the write path refuses it at `.md`, because a frontmatter that
+		// frontmatter does not parse, or names a type ochakai cannot hold
+		// — since decision 0167 only one that is not text, a NUL spelled
+		// as an escape, or one that is not a scalar at all: the write
+		// path refuses it at `.md`, because a frontmatter that
 		// does not parse is what §11.1 makes non-conformant. Renaming
 		// rather than refusing, because what this path restores is
 		// somebody's bundle and losing bytes on the way back in is the
@@ -235,7 +237,7 @@ func fromBundleFile(clean string, content []byte) (*Doc, []string, error) {
 	// one, and OKF requires the key — a file without it is not a concept
 	// (design doc 0017, no guessing).
 	if d.Type == "" {
-		return nil, nil, fmt.Errorf("no type: frontmatter type %q is unusable (the type key is required; any single-line value works)", rawType)
+		return nil, nil, fmt.Errorf("no type: frontmatter type %q is unusable (the type key is required; any text without a NUL works)", rawType)
 	}
 	d.ID = strings.TrimSuffix(clean, ".md")
 	if !domain.ValidID(d.ID) {

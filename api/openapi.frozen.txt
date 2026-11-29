@@ -324,7 +324,7 @@ components/schemas/Summary.type required=true ref=Type
 components/schemas/Summary.updated_at required=true type=string format="date-time"
 components/schemas/Summary.verified_at required=false type=string format="date-time"
 components/schemas/Trust type=string enum=["unverified" "machine-confirmed" "human-reviewed"]
-components/schemas/Type type=string pattern="^[^\\r\\n]{1,128}$"
+components/schemas/Type type=string
 components/schemas/Usage type=object
 components/schemas/Usage.failed required=true type=integer
 components/schemas/Usage.fetches required=true type=integer

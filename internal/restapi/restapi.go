@@ -1974,8 +1974,8 @@ func putEntry(w http.ResponseWriter, r *http.Request, svc *service.Service,
 	// plain file (no frontmatter, or no `type` — those were stored as a
 	// file before this, decision 0162), so they are a concept or they are
 	// refused: a frontmatter that does not parse is the one shape SPEC
-	// §11.1 makes non-conformant, and a type that is not one line is one
-	// ochakai cannot hold.
+	// §11.1 makes non-conformant, and a type that is not text (a NUL
+	// spelled as an escape) is one ochakai cannot hold (decision 0167).
 	d, notes, err := okf.Parse(body)
 	switch {
 	case err != nil:

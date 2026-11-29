@@ -175,6 +175,22 @@ moves:
   setting the status note, and an export written by an earlier release
   no longer comes back `unchanged`. No fingerprint line moves; the
   migration renames the instance's own stored documents.
+  The tenth is the eighth's reading applied to the type, and moves a
+  line too: OKF v0.3 §4.1 sets no line, length or character limit on
+  a type, and neither does ochakai
+  ([decision 0167](decisions/0167-a-type-has-no-limit-okf-does-not-set.md)).
+  The `Type` schema's one-line, 128-character `pattern` goes — the
+  fingerprint line that moved — so a PUT whose type spans lines or runs
+  past 128 bytes stores a concept where it was a 400 (and an import
+  stores such a `.md` as a concept rather than renaming it to
+  `.markdown`), a quoted type keeps its surrounding space, and
+  `type=` on `GET /api/v1/search` takes any value a concept could
+  carry. Two requests that used to succeed now answer 400: a `type=`
+  filter that is empty or only whitespace, which matched nothing, and
+  one holding a NUL, which reached the database as a value it cannot
+  take. ochakai's own surfaces write the
+  types somebody typed, so a client reading only what ochakai wrote sees
+  no difference unless somebody wrote such a type.
 - **The rest of `/api/v1` is unstable** — the ruling
   (`POST /api/v1/review/{id}`), the usage totals and outcome reports
   (`/api/v1/usage/{id}`), `stats`, `move` and `reembed`

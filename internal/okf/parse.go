@@ -32,7 +32,7 @@ func Parse(doc []byte) (d *Doc, notes []string, err error) {
 		return nil, nil, err
 	}
 	if d.Type == "" {
-		return nil, nil, fmt.Errorf(`unusable type %q (one line, no "/", up to 128 bytes; recommended: %s)`, rawType, domain.TypesHint())
+		return nil, nil, fmt.Errorf(`unusable type %q (a concept names its kind in non-empty text without a NUL; recommended: %s)`, rawType, domain.TypesHint())
 	}
 	return d, notes, nil
 }
@@ -350,8 +350,14 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 			}
 		}
 	}
-	// The frontmatter type is the type, verbatim (design doc 0023).
-	typ := domain.Type(strings.TrimSpace(fm.typ))
+	// The frontmatter type is the type, verbatim (design doc 0023): what
+	// YAML yields, untrimmed — a plain scalar comes back trimmed because
+	// YAML trims it, a quoted one keeps its spaces, a block scalar its
+	// lines. OKF sets no line, length or character limit on a type, so
+	// nothing here does (decision 0167). Only a type that names no kind
+	// (whitespace alone, SPEC §3.2) or cannot be text (a NUL spelled as an
+	// escape) is no type.
+	typ := domain.Type(fm.typ)
 	if !domain.ValidType(typ) {
 		typ = ""
 	}

@@ -198,6 +198,41 @@ func TestFromBundleNFCPaths(t *testing.T) {
 // its own path: SPEC §3.2 says a typeless `.md` is not a concept and does
 // not affect conformance (decision 0162). Only a `.md` whose frontmatter
 // does not parse still arrives at `.markdown`, with a note.
+// A type spanning lines, or past 128 bytes, used to be one ochakai could
+// not hold, so an import renamed its `.md` to `.markdown` and kept it as
+// a file. OKF sets no such limit (decision 0167): both are concepts now.
+// What still cannot be a concept is a type that is not text — a NUL
+// spelled as an escape — and that one keeps the rename; a type that is
+// only whitespace names no kind, so the file is not a concept and keeps
+// its own path (SPEC §3.2).
+func TestFromBundleAnyTypeOKFPermits(t *testing.T) {
+	long := strings.Repeat("x", 300)
+	files := map[string][]byte{
+		"lines.md": []byte("---\ntype: |\n  Data\n  Contract\n---\n"),
+		"long.md":  []byte("---\ntype: " + long + "\n---\n"),
+		"nul.md":   []byte("---\ntype: \"a\\0b\"\n---\n"),
+		"blank.md": []byte("---\ntype: \"   \"\n---\n"),
+	}
+	entries, _, loose, skipped, notes := FromBundle(files)
+	got := map[string]domain.Type{}
+	for _, e := range entries {
+		got[e.ID] = e.Type
+	}
+	if want := map[string]domain.Type{"lines": "Data\nContract\n", "long": domain.Type(long)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("entries = %q, want %q", got, want)
+	}
+	var kept []string
+	for _, f := range loose {
+		kept = append(kept, f.Path)
+	}
+	if want := []string{"blank.md", "nul.markdown"}; !reflect.DeepEqual(kept, want) {
+		t.Errorf("kept = %v, want %v", kept, want)
+	}
+	if len(skipped) != 0 || len(notes) != 1 || !strings.HasPrefix(notes[0], "nul.md:") {
+		t.Errorf("skipped = %v notes = %v, want one note, about nul.md", skipped, notes)
+	}
+}
+
 func TestFromBundleForeign(t *testing.T) {
 	files := map[string][]byte{
 		"index.md":         []byte("# my bundle\n"),

@@ -356,8 +356,8 @@ subdirectory is for (the listing itself is generated), log.md is
 skipped, keys the format does
 not define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical
 to what is stored are left untouched and reported as unchanged;
-a document the server refuses as a concept — e.g. one whose type is
-not a single line — is not stored, and is reported by path
+a document the server refuses as a concept — e.g. one whose status
+holds a NUL — is not stored, and is reported by path
 and reason; the bundle you imported from still has it, and the files
 it pointed at are written anyway).
 Files referenced by a concept's body markdown links become
@@ -636,7 +636,7 @@ has the version you read, and fails instead of overwriting someone
 else's edit.
 
 Pick the type by what the concept holds. These are the recommended
-vocabulary; any single-line value works as a type, and one of your own
+vocabulary; any other value works as a type, and one of your own
 is first-class:
 
 - Metric: what a number means and what it is called — its definition and

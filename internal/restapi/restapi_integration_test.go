@@ -3244,10 +3244,11 @@ func TestRESTIntegrationDryRunRefusesWhatTheWriteRefuses(t *testing.T) {
 	id := testdb.Unique(t, "restdrybad") + "/broken"
 	removeEntries(t, srv, id)
 
-	// A type that is not one line is a type the write path cannot hold.
+	// A type holding a NUL is the one type the write path cannot hold.
 	// (An Attested Computation without a runtime stood here until it
-	// became a note, decision 0162.)
-	const bad = "---\ntype: \"Attested\\nComputation\"\ntitle: Broken\n---\n\nbody\n"
+	// became a note, decision 0162, and a type spanning lines until
+	// decision 0167.)
+	const bad = "---\ntype: \"Attested\\0Computation\"\ntitle: Broken\n---\n\nbody\n"
 	dry := dryRunDoc(t, srv.URL, id, []byte(bad))
 	dry.Body.Close()
 	real := putDoc(t, srv.URL, id, []byte(bad), false)

@@ -160,6 +160,38 @@ last entry.
   - Migrations `0059` and `0062` drop the column's check and restore the
     producer's value for concepts an earlier import indexed as `draft`
     or trimmed (`updated_at` and ETags do not move; no re-embedding).
+- **BREAKING: a type is kept exactly as written, with no line or length
+  limit.** OKF v0.3 §4.1 asks only for a short string that names the
+  kind of concept and sets no line, length or character limit; ochakai
+  held a type to one line of at most 128 bytes with no control
+  character, and trimmed it
+  ([decision 0167](docs/decisions/0167-a-type-has-no-limit-okf-does-not-set.md)).
+  A type is now the string YAML yields — a quoted value keeps its
+  surrounding space, a block scalar its lines — and is matched with case
+  and surrounding space folded, line breaks kept. A type that is empty or
+  only whitespace is no type (SPEC §3.2), so the document is a file; one
+  holding a NUL is the only type ochakai cannot hold. What a client sees:
+  - The frozen `Type` schema loses its `pattern` — a line of
+    `api/openapi.frozen.txt` moves, on the OKF-conformance reason
+    (docs/compatibility.md). A PUT whose type spans lines or runs past
+    128 bytes stores the concept instead of answering 400, and
+    `ochakai import` stores such a `.md` as a concept instead of renaming
+    it to `.markdown`; only a type holding a NUL (or frontmatter that
+    does not parse) is still renamed.
+  - `type=` on `GET /api/v1/search` (and `--type`, MCP `types`, the
+    agent's filter) takes any such value — percent-encode a newline — and
+    answers 400 for one that is empty, only whitespace, or holds a NUL,
+    where an empty value used to match nothing.
+  - `ochakai browse` and the `linked from:` lines of `ochakai get` print
+    a type with a line break, a tab or surrounding space Go-quoted. The
+    web UI cuts a long type to one line with the whole of it in the
+    tooltip, edits a multi-line one in a text area without trimming, and
+    folds case and surrounding space wherever it compares types, as the
+    server does.
+  - Migration `0063` restores the type of concepts whose stored document
+    kept surrounding space the index had trimmed (`updated_at` and ETags
+    do not move; no re-embedding). A document an earlier import renamed
+    to `.markdown` stays a file until the bundle is imported again.
 - **BREAKING: ochakai's own frontmatter keys start with `x-ochakai-`**,
   as OKF v0.3 §4.1 asks of a producer's keys (decision 0164):
   `created_by` → `x-ochakai-created-by`, `status_note` →

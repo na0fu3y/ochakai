@@ -46,7 +46,8 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 - **frontmatter がパースできない `.md`**(閉じていない、YAML でない、
   mapping でない)は concept にもファイルにもならず 400 である — SPEC §11.1 が
   非適合とするのはこれだけで、export が非適合のバンドルを出さないためである。
-  取り込みでは `.markdown` に改名して置き、note を出す。
+  取り込みでは `.markdown` に改名して置き、note を出す。NUL を含む `type`
+  (ochakai が持てない唯一の type)の `.md` も同じに扱う。
 - 以前の版(0100 の移行)が `.markdown` に改めた保存済みのファイルは、
   そのまま `.markdown` である。移行は元の名前を記録しておらず、もともと
   `.markdown` だったファイルと区別できないので、戻さない。
@@ -82,7 +83,9 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   スカラーなら、書かれたテキストとして読み、note を出す。スカラーの位置に
   マッピングやリストが来たら落とし、note を出す。**concept として書くときの
   ハードエラーは、SPEC §11.1 が非適合とするパースできない frontmatter と、
-  ochakai が持てない `type`(一行でないなど)と、NUL(U+0000)だけ**である。
+  ochakai が持てない `type`(NUL を含むもの — 行・長さ・文字の制限は無い、
+  決定 [0167](../decisions/0167-a-type-has-no-limit-okf-does-not-set.md))と、
+  NUL(U+0000)だけ**である。
   NUL はテキストではない — OKF の文書は UTF-8 の Markdown で、ochakai が
   文書と frontmatter の索引を置く PostgreSQL の text と jsonb は U+0000 を
   持てない。本文の生の NUL バイトも、frontmatter の YAML エスケープ `\0` が

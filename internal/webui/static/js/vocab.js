@@ -6,7 +6,11 @@
 // filter matching — the stored spelling is whatever the writer used.
 export const TYPE_ICONS = { 'Metric': '📊', 'Attested Computation': '🧮', 'Skill': '🛠️', 'Insight': '💡', 'Policy': '⚖️', 'Glossary Term': '📖', 'BigQuery Dataset': '🗂️', 'BigQuery Table': '🗃️', 'Reference': '🔖' };
 export const ICON_BY_LOWER = new Map(Object.entries(TYPE_ICONS).map(([k, v]) => [k.toLowerCase(), v]));
-export const icon = t => ICON_BY_LOWER.get(String(t ?? '').trim().toLowerCase()) || '📄';
+// foldType is the server's comparison key for a type (domain.FoldType):
+// case and surrounding space do not tell two types apart, though the
+// stored type keeps both as written (decision 0167).
+export const foldType = t => String(t ?? '').trim().toLowerCase();
+export const icon = t => ICON_BY_LOWER.get(foldType(t)) || '📄';
 export const KNOWN_TYPES = Object.keys(TYPE_ICONS);
 
 // groupByType splits a directory's concepts into one group per type, for
@@ -23,7 +27,7 @@ export function groupByType(concepts) {
   const groups = new Map();
   for (const c of concepts) {
     const label = String(c.type ?? '').trim();
-    const key = label.toLowerCase();
+    const key = foldType(label);
     if (!groups.has(key)) {
       const rank = known.get(key);
       groups.set(key, { type: rank === undefined ? label : KNOWN_TYPES[rank], rank: rank ?? KNOWN_TYPES.length, concepts: [] });

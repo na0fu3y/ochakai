@@ -99,22 +99,20 @@ func FuzzDocumentRoundTrip(f *testing.F) {
 	f.Add("Attested Computation", "T", "D", "one", "rejected", "", "- a list\n- of things")
 	f.Add("カスタム型", "タイトル", "説明", "タグ", "deprecated", "", "本文です。")
 	f.Add("Insight", "  padded  ", "", "a,,b", "", "not-a-date", "  \n  ")
-	f.Add("Metric ", "", "", "", "draft", "", "")                   // trailing space: trimmed before storage, so not a round trip of one
+	f.Add("Metric ", "", "", "", "draft", "", "")                   // trailing space: kept as written (decision 0167)
 	f.Add("Metric", "\nleading", "trailing\n", "", "draft", "", "") // newlines at either end: dropped before #183, kept now
 	f.Add("Metric", "", "", " indented\nsecond", "draft", "", "")   // a tag whose first line is indented: the shape that broke the export
 	f.Add("Metric", "", "", "", "draft", "", "first\r\nsecond")     // CRLF body: normalized to LF on read (0036 §3.12)
 
 	f.Fuzz(func(t *testing.T, typ, title, desc, tags, status, staleAfter, body string) {
 		k := &domain.Knowledge{
-			// Every write path trims and NFC-normalizes the type (service's
+			// Every write path NFC-normalizes the type (service's
 			// normalizeKeys), so this is the only form that can reach
 			// storage — and therefore the only one an export can contain.
-			// Without it the property is about entries that cannot exist:
-			// "Metric " is a valid type by ValidType, but Parse trims it
-			// and no write would have stored the trailing space either.
-			// The casing is *not* normalized (design doc 0046 §3.9), so
+			// Nothing else is: not the casing (design doc 0046 §3.9), and
+			// not surrounding space or line breaks (decision 0167), so
 			// whatever the fuzzer produces has to survive as written.
-			Type:  domain.Type(strings.TrimSpace(domain.Normalize(typ))),
+			Type:  domain.Type(domain.Normalize(typ)),
 			Title: title, Description: desc,
 			Status: domain.Status(status), StaleAfter: staleAfter, Body: body,
 		}

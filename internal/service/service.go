@@ -837,9 +837,11 @@ func (s *Service) Move(ctx context.Context, id, newID string, actor domain.Actor
 // and the type — into NFC (design doc 0022); content fields are kept as
 // written. The type joined them in 0023: it is free text now, so a
 // foreign bundle can carry a non-ASCII type, and search filters compare
-// against it. Filters fold case themselves (domain.FoldType), but not
-// width or accent composition — so the type is indexed NFC and trimmed,
-// leaving lower() enough to fold the column.
+// against it. Filters fold case and surrounding space themselves
+// (domain.FoldType), but not width or accent composition — so the type is
+// indexed NFC, leaving btrim() and lower() enough to fold the column. It
+// is not trimmed: a type is kept as written, a quoted one's surrounding
+// space and a block scalar's lines included (decision 0167).
 //
 // The casing is not touched. A recommended type used to settle on its
 // canonical spelling here, which meant the stored concept no longer said
@@ -853,7 +855,7 @@ func (s *Service) Move(ctx context.Context, id, newID string, actor domain.Actor
 // each target on the way (design doc 0024).
 func normalizeKeys(k *domain.Knowledge) {
 	k.ID = domain.Normalize(k.ID)
-	k.Type = domain.Type(strings.TrimSpace(domain.Normalize(string(k.Type))))
+	k.Type = domain.Type(domain.Normalize(string(k.Type)))
 }
 
 // deriveLinks replaces whatever links the payload carried with the edges
@@ -868,7 +870,7 @@ func deriveLinks(k *domain.Knowledge) {
 
 func validate(k *domain.Knowledge) error {
 	if !domain.ValidType(k.Type) {
-		return Invalidf(`invalid type %q (one line, up to 128 bytes; recommended: %s)`, k.Type, domain.TypesHint())
+		return Invalidf(`invalid type %q (a concept names its kind in non-empty text without a NUL; recommended: %s)`, k.Type, domain.TypesHint())
 	}
 	if !domain.ValidID(k.ID) {
 		return Invalidf(`invalid id %q (path segments separated by "/", e.g. sales/orders; segments must not start with "." and the last must not be "index" or "log")`, k.ID)

@@ -57,3 +57,44 @@ func TestStatusFieldKeepsOneRecordPerLine(t *testing.T) {
 		t.Errorf("a two-line status broke the stats lines:\n%s", out)
 	}
 }
+
+// A type is the producer's string as written too (decision 0167), and
+// `browse` prints one per concept line: a block scalar's type must not
+// split its line into two records.
+func TestTypeFieldKeepsOneRecordPerLine(t *testing.T) {
+	for in, want := range map[string]string{
+		"BigQuery Table":   "BigQuery Table",
+		"acme/Table":       "acme/Table",
+		"Data\nContract\n": `"Data\nContract\n"`,
+		" Runbook ":        `" Runbook "`,
+	} {
+		if got := typeField(in); got != want {
+			t.Errorf("typeField(%q) = %s, want %s", in, got, want)
+		}
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"concepts":[{"id":"x/c","type":"Data\nContract\n","status":"draft","title":"C"}]}`)
+	}))
+	defer srv.Close()
+	orig := os.Stdout
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = pw
+	err = cmdBrowse(context.Background(), []string{"--url", srv.URL, "x"})
+	pw.Close()
+	os.Stdout = orig
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(pr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if lines := strings.Split(strings.TrimSuffix(string(out), "\n"), "\n"); len(lines) != 1 ||
+		!strings.Contains(lines[0], "\t\"Data\\nContract\\n\"\tdraft\t") {
+		t.Errorf("a two-line type broke the browse line:\n%s", out)
+	}
+}

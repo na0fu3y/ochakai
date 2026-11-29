@@ -88,14 +88,17 @@ func (f Filter) buildWhere(prefix string) (string, []any) {
 	var args []any
 	if len(f.Types) > 0 {
 		// Types match case-insensitively (design doc 0023 §3.3): the stored
-		// spelling is whatever the writer used, so both sides fold. There is
-		// no index on type, so lower() costs nothing here.
+		// spelling is whatever the writer used, so both sides fold. The
+		// stored type keeps its surrounding space and line breaks (decision
+		// 0167), so the column is trimmed of exactly what FoldType trims
+		// (domain.TypeSpace) before it is lowered. There is no index on
+		// type, so neither costs anything here.
 		folded := make([]string, len(f.Types))
 		for i, t := range f.Types {
 			folded[i] = domain.FoldType(t)
 		}
-		args = append(args, folded)
-		conds = append(conds, fmt.Sprintf("lower(%stype) = ANY($%d)", prefix, len(args)))
+		args = append(args, domain.TypeSpace, folded)
+		conds = append(conds, fmt.Sprintf("lower(btrim(%stype, $%d)) = ANY($%d)", prefix, len(args)-1, len(args)))
 	}
 	if len(f.Statuses) > 0 {
 		args = append(args, f.Statuses)
