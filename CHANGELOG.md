@@ -30,9 +30,9 @@ last entry.
   one-line description, and verifying from it put human-reviewed on text
   nobody had opened. Open the card to rule on it.
 - **The web UI shows the trust tier on every listed concept that has
-  one** — search results, the feeds, a directory's concepts, 参照元 —
-  as the same ✓ mark the concept's page draws. A stable concept nobody
-  confirmed used to read exactly like a human-reviewed one in a list.
+  one** — search results, the feeds and 参照元 — as the same ✓ mark
+  the concept's page draws. A stable concept nobody confirmed used to
+  read exactly like a human-reviewed one in a list.
   In the リンク tab the linked words are the link, with the path beside
   them.
 - **A `stale_after` that is not an instant is stale, and reads as
