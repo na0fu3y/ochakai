@@ -119,12 +119,17 @@ func (s *Store) MovePrefix(ctx context.Context, oldPrefix, newPrefix string, act
 		//
 		// starts_with, not LIKE, for the reason the one-concept move
 		// gives: an id may contain "_", which LIKE reads as a wildcard.
+		movedFiles, err := moveFiles(ctx, tx, oldPrefix, newPrefix)
+		if err != nil {
+			return err
+		}
 		for _, q := range []string{
-			`UPDATE object SET path = $2 || substr(path, length($1) + 1)
-			 WHERE id IS NULL AND starts_with(path, $1 || '/')`,
 			// A concept anywhere in the bundle may name a file that lives
 			// in this directory, so the naming is repaired bundle-wide
-			// rather than under the prefix.
+			// rather than under the prefix. moveFiles renamed the files
+			// that were there; this renames the rest of what the column
+			// holds under the prefix — the `.md` paths of the concepts
+			// that moved too, and names of files that were never put.
 			`UPDATE object SET files = (
 			     SELECT COALESCE(jsonb_agg(
 			         CASE WHEN starts_with(x, $1 || '/') THEN $2 || substr(x, length($1) + 1) ELSE x END), '[]'::jsonb)
@@ -146,7 +151,7 @@ func (s *Store) MovePrefix(ctx context.Context, oldPrefix, newPrefix string, act
 		if err := moveDirectoryDescriptions(ctx, tx, oldPrefix, newPrefix); err != nil {
 			return err
 		}
-		final, err := s.rewritePrefixReferences(ctx, tx, oldPrefix, newPrefix, pairs, movedNew, actor, now, within)
+		final, err := s.rewritePrefixReferences(ctx, tx, oldPrefix, newPrefix, pairs, movedNew, movedFiles, actor, now, within)
 		if err != nil {
 			return err
 		}
@@ -236,11 +241,12 @@ func rekeyConcept(ctx context.Context, tx pgx.Tx, oldID, newID string, actor dom
 // would stack a revision per internal link and leave a history nobody can
 // read.
 func (s *Store) rewritePrefixReferences(ctx context.Context, tx pgx.Tx, oldPrefix, newPrefix string, pairs [][2]string,
-	movedNew map[string]bool, actor domain.Actor, now time.Time, within []string,
+	movedNew map[string]bool, files map[string]string, actor domain.Actor, now time.Time, within []string,
 ) (map[string]*domain.Knowledge, error) {
-	// A directory of nothing but files has no reference to repair, and no
-	// "move" revision to write from this read either.
-	if len(pairs) == 0 {
+	// A directory with nothing in it that anybody could point at has no
+	// reference to repair, and no "move" revision to write either. A
+	// directory of nothing but files still has the links to them.
+	if len(pairs) == 0 && len(files) == 0 {
 		return nil, nil
 	}
 	olds := make([]string, len(pairs))
@@ -260,12 +266,16 @@ func (s *Store) rewritePrefixReferences(ctx context.Context, tx pgx.Tx, oldPrefi
 		   AND (EXISTS (SELECT 1 FROM jsonb_array_elements(links) l WHERE l->>'target' = ANY($1))
 		        OR attrs->>'model' = ANY($1)
 		        OR id = ANY($2)
-		        OR (frontmatter ?| $3 AND (strpos(doc, $4) > 0 OR strpos(doc, $5) > 0)))
+		        OR (frontmatter ?| $3 AND (strpos(doc, $4) > 0 OR strpos(doc, $5) > 0))
+		        OR files ?| $6::text[])
 		 ORDER BY id FOR UPDATE`, olds, news,
 		// A path in the frontmatter into the directory (OKF SPEC §6.2)
 		// spells the directory's name; rewriteReferences says why this is
 		// a candidate set and not the answer.
-		domain.PathFieldKeys, path.Base(oldPrefix), domain.EncodeTarget(path.Base(oldPrefix)))
+		domain.PathFieldKeys, path.Base(oldPrefix), domain.EncodeTarget(path.Base(oldPrefix)),
+		// A body naming a file that moved, read from the files column
+		// moveFiles has already renamed.
+		referrerFilePaths(files))
 	if err != nil {
 		return nil, err
 	}
@@ -309,7 +319,7 @@ func (s *Store) rewritePrefixReferences(ctx context.Context, tx pgx.Tx, oldPrefi
 				for _, p := range pairs {
 					body = domain.RewriteBodyLinks(from, body, p[0], p[1])
 				}
-				return body
+				return domain.RewriteBodyFileLinks(from, body, files)
 			}, models)
 		if err != nil {
 			return nil, err
@@ -357,13 +367,14 @@ func (s *Store) rewritePrefixReferences(ctx context.Context, tx pgx.Tx, oldPrefi
 			`UPDATE object SET links=$2, attrs=$3, body=$4, updated_at=$5,
 			 updated_by_kind=$6, updated_by_name=$7, updated_by_via=$8, updated_by_producer=$9,
 			 doc=$10, content_hash=$11, content_changed_at=`+changedAfterVerified("$12")+`, frontmatter=$13,
-			 resource=$14, sources=$15, computation=$16, executor=$17, attester=$18
+			 resource=$14, sources=$15, computation=$16, executor=$17, attester=$18, files=$19
 			 WHERE id=$1 AND deleted_at IS NULL
 			 RETURNING content_changed_at`,
 			r.ID, j.links, j.attrs, r.Body, r.UpdatedAt, actor.Kind, actor.Name, actor.Via, actor.Producer,
-			doc, hash, r.ContentChangedAt, fm, r.Resource, j.sources, r.Computation, j.executor, j.attester).Scan(&r.ContentChangedAt)
+			doc, hash, r.ContentChangedAt, fm, r.Resource, j.sources, r.Computation, j.executor, j.attester,
+			bodyFiles(r)).Scan(&r.ContentChangedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("repairing references into %s: %s changed under the move", olds[0], r.ID)
+			return nil, fmt.Errorf("repairing references into %s: %s changed under the move", oldPrefix, r.ID)
 		}
 		if err != nil {
 			return nil, err

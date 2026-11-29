@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -20,8 +21,8 @@ import (
 // Move renames an entry to a new id. The id is the address (design doc
 // 0017), so everything keyed by it follows in one transaction — the row,
 // its revisions, attachments, usage, events, and embeddings — and live
-// entries that reference the old id (link targets in both bare and
-// both of SPEC §6's forms, and attrs.model) are rewritten so no reference
+// entries that reference the old id or a file that moved with it (link
+// targets in both of SPEC §6's forms, and attrs.model) are rewritten so no reference
 // breaks. Attachment bytes never move: blobs are content-addressed
 // (design doc 0011). The destination must be a fresh id — a row there,
 // even soft-deleted, already owns that address and its revision history.
@@ -91,27 +92,22 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 		if err != nil {
 			return err
 		}
+		// The entry's namespace moves with it (design doc 0046 §3.3):
+		// the address is part of what a file is, and leaving the files
+		// behind would leave them under a directory whose concept is
+		// gone. Only the files — a concept under there has an id, an
+		// address and a history of its own, and moves when somebody
+		// moves it.
+		//
+		// starts_with, not LIKE, for the reason browsing gives: an id may
+		// contain "_", which LIKE reads as a wildcard. Moving
+		// "sales_2024" would have dragged every file under "salesX2024/"
+		// along with it.
+		files, err := moveFiles(ctx, tx, oldID, newID)
+		if err != nil {
+			return err
+		}
 		for _, q := range []string{
-			// The entry's namespace moves with it (design doc 0046 §3.3):
-			// the address is part of what a file is, and leaving the
-			// files behind would leave them under a directory whose
-			// concept is gone. Only the files — a concept under there has
-			// an id, an address and a history of its own, and moves when
-			// somebody moves it.
-			//
-			// starts_with, not LIKE, for the reason browsing gives: an id
-			// may contain "_", which LIKE reads as a wildcard. Moving
-			// "sales_2024" would have dragged every file under
-			// "salesX2024/" along with it.
-			`UPDATE object SET path = $2 || substr(path, length($1) + 1)
-			 WHERE id IS NULL AND starts_with(path, $1 || '/')`,
-			// The naming follows the files it names.
-			`UPDATE object SET files = (
-			     SELECT COALESCE(jsonb_agg(
-			         CASE WHEN starts_with(x, $1 || '/') THEN $2 || substr(x, length($1) + 1) ELSE x END), '[]'::jsonb)
-			       FROM jsonb_array_elements_text(files) x)
-			 WHERE id IS NOT NULL
-			   AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(files) x WHERE starts_with(x, $1 || '/'))`,
 			`UPDATE knowledge_revision SET id=$2, path=$2 || '.md' WHERE id=$1`,
 			// A file's history is keyed by its path, so it moves when the
 			// file does — otherwise the log of the directory it arrived
@@ -146,7 +142,7 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 			}
 		}
 		k.ID = newID
-		if err := s.rewriteReferences(ctx, tx, oldID, k, actor, within); err != nil {
+		if err := s.rewriteReferences(ctx, tx, oldID, k, files, actor, within); err != nil {
 			return err
 		}
 		return s.addRevision(ctx, tx, k, "move", actor, "")
@@ -155,6 +151,62 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 		return nil, err
 	}
 	return k, nil
+}
+
+// moveFiles re-addresses every file under oldPrefix/ to the same place
+// under newPrefix/, renames them in the files column of every concept
+// that names them, and returns the old path of each file that moved
+// mapped to its new one — the map a body rewrite follows
+// (domain.RewriteBodyFileLinks).
+//
+// The column is rewritten by the exact paths that moved rather than by
+// prefix, because a `.md` path under a moved concept's namespace may be
+// a concept, which a one-concept move leaves where it is, or a markdown
+// file (decision 0162), which goes with the namespace. Only the rows
+// that moved say which.
+func moveFiles(ctx context.Context, tx pgx.Tx, oldPrefix, newPrefix string) (map[string]string, error) {
+	rows, err := tx.Query(ctx,
+		`UPDATE object SET path = $2 || substr(path, length($1) + 1)
+		 WHERE id IS NULL AND starts_with(path, $1 || '/')
+		 RETURNING path`, oldPrefix, newPrefix)
+	if err != nil {
+		return nil, err
+	}
+	news, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	if len(news) == 0 {
+		return nil, nil
+	}
+	moved := make(map[string]string, len(news))
+	olds := make([]string, len(news))
+	for i, n := range news {
+		olds[i] = oldPrefix + strings.TrimPrefix(n, newPrefix)
+		moved[olds[i]] = n
+	}
+	// The naming follows the files it names — on every row, a tombstone
+	// included, so a revived concept is not left naming where a file was.
+	if _, err := tx.Exec(ctx,
+		`UPDATE object o SET files = (
+		     SELECT jsonb_agg(COALESCE(m.new, e.x) ORDER BY e.n)
+		       FROM jsonb_array_elements_text(o.files) WITH ORDINALITY AS e(x, n)
+		       LEFT JOIN unnest($1::text[], $2::text[]) AS m(old, new) ON m.old = e.x)
+		 WHERE o.id IS NOT NULL AND o.files ?| $1::text[]`, olds, news); err != nil {
+		return nil, err
+	}
+	return moved, nil
+}
+
+// referrerFilePaths is the new paths of the files a move carried, which
+// is what the files column of a concept naming one of them reads once
+// moveFiles has run — the candidate half rewriteReferences asks with.
+func referrerFilePaths(files map[string]string) []string {
+	out := make([]string, 0, len(files))
+	for _, n := range files {
+		out = append(out, n)
+	}
+	return out
 }
 
 // rewriteReferences updates live entries that reference oldID — the
@@ -173,9 +225,13 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 // re-derived from the repaired body.
 //
 // Candidates come from the links column, which still holds the pre-move
-// derivation and so is an accurate index of who refers to oldID.
+// derivation and so is an accurate index of who refers to oldID, and
+// from the files column, which moveFiles has already brought onto the
+// new paths of the files that moved (files, old path to new): a link to
+// one of those is repaired the same way, markdown files included
+// (decision 0165).
 func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, moved *domain.Knowledge,
-	actor domain.Actor, within []string,
+	files map[string]string, actor domain.Actor, within []string,
 ) error {
 	newID := moved.ID
 	// FOR UPDATE, because each referrer is read here and written whole
@@ -187,7 +243,8 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 	rows, err := tx.Query(ctx,
 		`SELECT `+knowledgeSelectDoc+` FROM object
 		 WHERE deleted_at IS NULL AND (links @> $1 OR attrs->>'model' = $2 OR id = $3
-		       OR (frontmatter ?| $4 AND (strpos(doc, $5) > 0 OR strpos(doc, $6) > 0)))
+		       OR (frontmatter ?| $4 AND (strpos(doc, $5) > 0 OR strpos(doc, $6) > 0))
+		       OR files ?| $7::text[])
 		 ORDER BY id FOR UPDATE`,
 		// The same containment the reverse lookup asks with, marshalled
 		// rather than formatted: %q spells a Go literal, and the two
@@ -201,7 +258,8 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 		// point at the move is decided below, per value.
 		// Spelled as written or percent-encoded (SPEC §6), the name is
 		// one of the two.
-		domain.PathFieldKeys, path.Base(oldID), domain.EncodeTarget(path.Base(oldID)))
+		domain.PathFieldKeys, path.Base(oldID), domain.EncodeTarget(path.Base(oldID)),
+		referrerFilePaths(files))
 	if err != nil {
 		return err
 	}
@@ -230,7 +288,9 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 			from = oldID
 		}
 		ok, err := repairReferences(r, from, self && movedDirs, moves,
-			func(body string) string { return domain.RewriteBodyLinks(from, body, oldID, newID) },
+			func(body string) string {
+				return domain.RewriteBodyFileLinks(from, domain.RewriteBodyLinks(from, body, oldID, newID), files)
+			},
 			map[string]string{oldID: newID})
 		if err != nil {
 			return err
@@ -310,11 +370,12 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 			`UPDATE object SET links=$2, attrs=$3, body=$4, updated_at=$5,
 			 updated_by_kind=$6, updated_by_name=$7, updated_by_via=$8, updated_by_producer=$9,
 			 doc=$10, content_hash=$11, content_changed_at=`+changedAfterVerified("$12")+`, frontmatter=$13,
-			 resource=$14, sources=$15, computation=$16, executor=$17, attester=$18
+			 resource=$14, sources=$15, computation=$16, executor=$17, attester=$18, files=$19
 			 WHERE id=$1 AND deleted_at IS NULL
 			 RETURNING content_changed_at`,
 			r.ID, j.links, j.attrs, r.Body, r.UpdatedAt, actor.Kind, actor.Name, actor.Via, actor.Producer, doc, hash,
-			r.ContentChangedAt, fm, r.Resource, j.sources, r.Computation, j.executor, j.attester).Scan(&r.ContentChangedAt)
+			r.ContentChangedAt, fm, r.Resource, j.sources, r.Computation, j.executor, j.attester,
+			bodyFiles(r)).Scan(&r.ContentChangedAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("rewriting references to %s: %s changed under the move", oldID, r.ID)
 		}

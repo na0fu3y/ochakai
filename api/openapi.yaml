@@ -1869,7 +1869,8 @@ paths:
         The id is the address (design doc 0075 §2), so a move carries
         everything keyed by it along in one transaction — revisions,
         usage, files, embeddings — and rewrites inbound references (link
-        targets in both of SPEC §6's forms, the paths SPEC §6.2 names in
+        targets in both of SPEC §6's forms, whether they name the concept
+        or a file the move carried, a markdown file included, the paths SPEC §6.2 names in
         `resource`, `sources[].resource`, `computation`,
         `executor.resource` and `attester.resource`, and the producer key
         `model` where a document carries one) so nothing breaks (design
@@ -3402,7 +3403,10 @@ components:
             recomputed on every write. OKF SPEC §6's two forms are read:
             bundle-absolute (/metrics/revenue.md) and relative
             (./revenue.md). http(s) URLs and non-.md files are not (the
-            latter are files).
+            latter are files). A .md target is listed whatever sits at
+            it: when a markdown file without a type is there rather than
+            a concept, the link refers to no concept (SPEC §6.1) and the
+            file is among the concept's `files` (decision 0165).
         content_hash:
           type: string
           description: >
@@ -3498,7 +3502,10 @@ components:
           description: >
             File metadata (no bytes — fetch them via
             /api/v1/bundle/{path}, which is also where they are written).
-            Absent when the concept has none.
+            The files the body links or embeds — a markdown file at a .md
+            path included (decision 0165) — and the files directly under
+            the concept's `<id>/` namespace. Absent when the concept has
+            none.
         linked_from:
           type: array
           items: { $ref: "#/components/schemas/Backlink" }

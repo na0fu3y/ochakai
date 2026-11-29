@@ -92,6 +92,28 @@ last entry.
   the migration recorded no original name, so they cannot be told from
   files that were always `.markdown`. Rename one back by writing it at
   its `.md` path and deleting the `.markdown`.
+- **A link to such a file is a link to a file** (OKF SPEC §6.1,
+  [decision 0165](docs/decisions/0165-a-md-link-names-what-is-there.md)).
+  A body's `[guide](README.md)` where a typeless markdown file sits now
+  puts that file among the concept's `files`, wherever the file lives —
+  before, only one directly under the concept's `<id>/` namespace was.
+  The target stays in `links`, as a link to an absent concept always
+  has, and connects if a concept is put there later. The web UI opens
+  such a link as the file instead of marking it a missing concept.
+  Concepts already stored have their files column derived again at
+  start-up (migration 0061); no content hash, timestamp or revision
+  moves.
+- **A move rewrites body links to the files it carries**, a markdown
+  file included: an image or link naming a file in a moved concept's
+  namespace, or in a moved directory, now names where it went, from
+  the moved concept's own body and from every other concept's, each
+  repair an `update` revision as with links to the concept. It used to
+  rewrite only links to concepts, leaving such a body pointing at the
+  old path. A moved concept that changes directory also makes its own
+  relative links to files absolute, as it already did for links to
+  concepts. Because more referrers are rewritten, a scoped caller's
+  move is refused (403) when a concept linking one of the moved files
+  sits outside the caller's write scope.
 - **An Attested Computation without `runtime` is accepted**, with a note
   that it is not attestable (SPEC §10.2). It used to be the one 400
   ochakai gave for a document's shape; v0.3 asks a consumer to show it

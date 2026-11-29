@@ -363,7 +363,9 @@ func (s *Store) backfillFrontmatter(ctx context.Context) error {
 // migration 0058 listed: the bundle graph gained the path-field edges,
 // reference-style links and percent-decoded targets of OKF v0.3 (SPEC
 // §6), and a stale_after that is not an instant stopped being dropped
-// (§5.5).
+// (§5.5). Migration 0061 listed them again for the files column, which
+// now holds a body's `.md` targets too, so a markdown file a body links
+// is attributed to it (decision 0165).
 //
 // No timestamp moves and no hash changes: what the concept says is what
 // it always said, and only the index derived from it is read again.
@@ -404,8 +406,8 @@ func (s *Store) backfillEdges(ctx context.Context) error {
 				return err
 			}
 			if _, err := s.pool.Exec(ctx,
-				`UPDATE object SET links=$2, stale_after=$3 WHERE id=$1`,
-				k.ID, j.links, staleAfter); err != nil {
+				`UPDATE object SET links=$2, stale_after=$3, files=$4 WHERE id=$1`,
+				k.ID, j.links, staleAfter, bodyFiles(k)); err != nil {
 				return err
 			}
 		}

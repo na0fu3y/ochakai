@@ -6,9 +6,11 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
 ## オブジェクトとしてのファイル
 
 - ファイルは**自分のパスに座るバンドルのオブジェクト**で、concept の属性では
-  ない。`.md` 以外の拡張子を持つ(`.md` の住所には concept しか座れない)。
-- **どの concept のものかは導出する**: その concept の本文がリンクで指す
-  ファイルと、`<id>/` 名前空間の直下にあるファイル。添付という操作は無く、
+  ない。`.md` の住所には concept か、`type` の無い markdown ファイル
+  (README.md など)のどちらか一つが座る([okf.md](okf.md))。
+- **どの concept のものかは導出する**: その concept の本文がリンクや画像で
+  指すファイル(`.md` のファイルを含む)と、`<id>/` 名前空間の直下にある
+  ファイル。添付という操作は無く、
   置くのは `PUT`、外すのは `DELETE` である。どの concept からも指されない
   ファイルも、置いたパスにそのまま残り、export に出る。
 - 上限は一つ 5 MiB。空のファイルは受けない。
@@ -66,4 +68,5 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
 [0099](../design/0099-a-purge-reaches-the-bytes.md)・
 [0131](../design/0131-a-deployment-says-what-it-cannot-do.md)・
 [0140](../design/0140-one-address-reads-as-well-as-writes.md)、
-決定 [0156](../decisions/0156-files-live-in-postgres-without-a-bucket.md)。
+決定 [0156](../decisions/0156-files-live-in-postgres-without-a-bucket.md)・
+[0165](../decisions/0165-a-md-link-names-what-is-there.md)。

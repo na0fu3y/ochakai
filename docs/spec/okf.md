@@ -64,7 +64,11 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 - 「このファイルはどの concept のものか」は**本文からの導出**である — その
   concept の本文が指すバンドル内のファイルと、`<id>/` 名前空間の直下にある
   concept でないオブジェクト。添付という操作は無く、置くのは `PUT`、外すのは
-  `DELETE` である。
+  `DELETE` である。**本文が指す `.md` のパスに `type` の無い markdown ファイルが
+  あれば、それもその concept のファイルである**(SPEC §6.1: concept でない
+  ファイルへのリンクは有効で、concept を指さない)。`.md` のリンクが concept と
+  ファイルのどちらを指すかはパスに何が居るかで決まり、本文だけでは決まらない
+  ので、読むときに決める(決定 [0165](../decisions/0165-a-md-link-names-what-is-there.md))。
 
 ## 文書の形
 
@@ -110,7 +114,10 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   への辺である。`http(s)://`・コードの中・脚注 `[^1]`・空白を含む
   `sources[].resource`(スコープ記述)は辺にしない。関係の型は持たない
   (SPEC がリンクテキストを関係名と定めていない)。存在しない concept への
-  リンクは許し、後で作られれば繋がる。
+  リンクは許し、後で作られれば繋がる。`.md` のパスにファイルが居るリンクも
+  同じで、concept の `links` には書かれたとおり残り(ファイルが消えてそこに
+  concept が置かれれば繋がる)、そのファイルは concept の `files` に出る。
+  ファイルは concept ではないので、`linked_from` を持たない。
 - **target とパス項目の値は URI 参照である**(SPEC §6)。解決の前に
   percent-decode する — `my%20concept.md` は concept `my concept` を指す。
   デコードできない `%` は書かれたとおり読む。ochakai が書く target
@@ -122,7 +129,8 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   `executor.resource`・`attester.resource`・`superseded_by` — SPEC §6.2)も
   同じ規則で解決する。move はこれらを本文のリンク(参照の定義を含む)と
   同じく書き換え、書き換えた値以外の綴り(タイトル・山括弧・ラベル)は
-  そのまま残す。`superseded_by`(SPEC §5.4、非推奨の concept から後継への
+  そのまま残す。本文のリンクと画像は、動いた concept を指すものも、move が
+  運んだファイル(`.md` のファイルを含む)を指すものも書き換える。`superseded_by`(SPEC §5.4、非推奨の concept から後継への
   パス)は列を持たず、文書のキーとして保ち、`fm.` で引ける。
 - **null・空文字列・空リストは、キーが無いのと同じである**(SPEC §11.2)。
   `tags: ["", sales]` の空の要素は、note を出さずに落とす。`sources` と
@@ -335,4 +343,5 @@ frontmatter は索引され、`fm.<key>=<value>` で引ける(完全一致と包
 [0135](../design/0135-a-rejection-is-a-deletion.md)・
 [0136](../design/0136-a-concept-is-addressed-not-labelled.md)・
 [0139](../design/0139-ochakai-does-not-choose-a-spelling.md)、決定
-[0162](../decisions/0162-a-md-without-type-is-a-file.md)。
+[0162](../decisions/0162-a-md-without-type-is-a-file.md)・
+[0165](../decisions/0165-a-md-link-names-what-is-there.md)。

@@ -40,7 +40,9 @@ import (
 //
 // http(s) URLs are not links between entries (design doc 0024 §4), and
 // non-.md file references are files (design doc 0008), so both are
-// left alone.
+// left alone. A .md target is read as an entry here and as a path by
+// FilesFromBody too, because which it is depends on what sits at the
+// path (OKF SPEC §6.1, decision 0165).
 
 var (
 	// fenceRe matches the opening or closing line of a fenced code block.
@@ -476,7 +478,7 @@ func RewriteBodyLinks(id, body, oldID, newID string) string {
 	})
 }
 
-// AbsolutizeBodyLinks rewrites the body's relative links into
+// AbsolutizeBodyLinks rewrites the body's relative links and images into
 // bundle-absolute form, resolved as if the body still lived at id.
 //
 // This is what a move owes the entry that moved. Links are derived from
@@ -487,6 +489,9 @@ func RewriteBodyLinks(id, body, oldID, newID string) string {
 // changed, so nothing looks wrong — the edge just points somewhere else,
 // or nowhere, the next time the entry is written.
 //
+// Every in-bundle target is rewritten, a file's as well as a concept's:
+// "../seeds/orders.csv" breaks the same way "./gross.md" does, and a
+// path field is absolutized whatever it names (MovePathValue).
 // Absolute is the one form a move cannot reinterpret, which is the same
 // reasoning 0024 §3.5 applies to the links that point at a moved entry.
 // Targets that already carry a fragment keep it.
@@ -494,13 +499,38 @@ func AbsolutizeBodyLinks(id, body string) string {
 	return rewriteBody(body, func(target string) string {
 		path, frag := splitFragment(target)
 		if path == "" || strings.HasPrefix(path, "/") || schemeRe.MatchString(path) {
-			return target // already absolute, or not an entry link at all
+			return target // already absolute, or not an in-bundle target at all
 		}
-		resolved := resolveTarget(id, path)
+		resolved := resolveFileTarget(id, path)
 		if resolved == "" {
 			return target
 		}
-		return "/" + EncodeTarget(ConceptPath(resolved)) + frag
+		return "/" + EncodeTarget(resolved) + frag
+	})
+}
+
+// RewriteBodyFileLinks rewrites the links and images that resolve to a
+// file a move carried, so they name where it went. moved maps the old
+// bundle path of each file that moved to its new one; id is the entry
+// whose body this is, which relative targets resolve against.
+//
+// The map holds the files that really moved, not the directories they
+// moved under, because a `.md` path under a moved concept's namespace may
+// be a concept that stays where it is (design doc 0075 §5) or a markdown
+// file that went with the namespace (decision 0162), and only what was
+// there says which. A rewritten target is bundle-absolute, as
+// RewriteBodyLinks writes one.
+func RewriteBodyFileLinks(id, body string, moved map[string]string) string {
+	if len(moved) == 0 {
+		return body
+	}
+	return rewriteBody(body, func(target string) string {
+		path, frag := splitFragment(target)
+		to, ok := moved[resolveFileTarget(id, path)]
+		if !ok {
+			return target
+		}
+		return "/" + EncodeTarget(to) + frag
 	})
 }
 
@@ -568,10 +598,20 @@ func rewriteLine(line string, rewriteTarget func(string) string) string {
 	return line
 }
 
-// FilesFromBody extracts the bundle paths of the non-concept objects an
-// entry's body points at: the images it embeds and the links it makes to
-// files rather than to other concepts. id is the entry's own id, which
-// relative targets resolve against.
+// FilesFromBody extracts the bundle paths at which an entry's body may be
+// pointing at a file: the images it embeds and every in-bundle link
+// target, as a path. id is the entry's own id, which relative targets
+// resolve against.
+//
+// A `.md` target is among them. Whether it names a concept or a file is
+// a question about what sits at the path (OKF SPEC §6.1: a link to a file
+// that is not a concept is valid, and refers to no concept), and since
+// decision 0162 a markdown file without a type is a file at its own
+// `.md` path. The body cannot say which, and the answer changes whenever
+// either is put or deleted, so the target is recorded both here and by
+// LinksFromBody, and the read decides: a file object at the path is
+// attributed to the entry (decision 0165). The entry's own document is
+// left out — nothing but the entry can sit at its path.
 //
 // This is one half of how a file is attributed to an entry (design doc
 // 0046 §3.3) — the other half is living under the entry's own `<id>/`
@@ -580,14 +620,14 @@ func rewriteLine(line string, rewriteTarget func(string) string) string {
 // no place to record it: what says a diagram belongs to a metric is that
 // the metric's document shows it.
 //
-// LinksFromBody is the same walk over the same prose, keeping what this
-// one drops. The two are separate functions rather than one returning
-// both because their results mean different things — an edge between
-// concepts is knowledge, and a file reference is an ingredient — and
-// they are indexed and asked about separately.
+// LinksFromBody is the same walk over the same prose. The two are
+// separate functions rather than one returning both because their
+// results mean different things — an edge between concepts is
+// knowledge, and a file reference is an ingredient — and they are
+// indexed and asked about separately.
 func FilesFromBody(id, body string) []string {
 	var files []string
-	seen := map[string]bool{}
+	seen := map[string]bool{ConceptPath(id): true}
 	for _, l := range bodyLinks(body) {
 		p := resolveFileTarget(id, l.target)
 		if p == "" || seen[p] {
@@ -599,19 +639,16 @@ func FilesFromBody(id, body string) []string {
 	return files
 }
 
-// resolveFileTarget turns one link target into the bundle path of a file,
-// or "" when the target is not one: an external URL, an anchor, or a
-// markdown document (which addresses a concept, and is LinksFromBody's).
+// resolveFileTarget turns one link target into the bundle path it names,
+// or "" when it names none: an external URL, an anchor, or a path that
+// climbs out of the bundle. A `.md` path is returned like any other;
+// what sits there decides whether it is a file (FilesFromBody).
 func resolveFileTarget(id, target string) string {
 	target, _ = splitFragment(target)
 	if target == "" || schemeRe.MatchString(target) {
 		return ""
 	}
-	target = DecodeTarget(target)
-	if strings.HasSuffix(target, ".md") {
-		return ""
-	}
-	p, ok := resolvePath(id, target)
+	p, ok := resolvePath(id, DecodeTarget(target))
 	if !ok || strings.ContainsFunc(p, unicode.IsControl) {
 		return ""
 	}
