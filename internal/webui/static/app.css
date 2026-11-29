@@ -762,6 +762,13 @@ input[type=checkbox].check { width: auto; height: 1.15rem; margin: .5rem 0 0; }
 /* A directory page holding more than one type: one heading per type. */
 .type-group { display: flex; align-items: baseline; gap: .4rem; font-size: 1rem; margin: 1.2rem 0 .5rem; }
 .type-group .count { margin-left: .2rem; }
+/* A type is the producer's string as written (decision 0167): it may be
+   long or span lines. Where one is shown as a label, its start shows on
+   one line and stops at a width, with the whole value in the tooltip. */
+.type-name {
+  display: inline-block; max-width: 16em; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; vertical-align: bottom;
+}
 /* The home page's shortcuts. Each entry is a flex item so a line breaks
    between entries rather than inside one — as a run of text separated by
    middots, a narrow window put the separator at the head of a line and

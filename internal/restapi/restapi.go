@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -1437,8 +1438,34 @@ func Handler(svc *service.Service) http.Handler {
 	logged := requestLog(svc.Log, func(r *http.Request) string {
 		_, pattern := mux.Handler(r)
 		return pattern
-	}, stdlibDefaultsAsJSON(mux))
+	}, refuseNULInRequest(stdlibDefaultsAsJSON(mux)))
 	return AnnounceReadOnly(svc, logged)
+}
+
+// refuseNULInRequest answers a 400 for a path or a query parameter that
+// holds a NUL (U+0000), before any handler reads it. Every value there
+// is text on its way to the database — an id, a search, a filter, a
+// ruling's note — and none can carry U+0000 (domain.NULAt), so the
+// handlers met it as a 500 the database raised, one route at a time.
+// Asked once here, the whole address surface gives the same answer; a
+// JSON body is asked in readJSON, and a document in the service.
+func refuseNULInRequest(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.ContainsRune(r.URL.Path, 0) {
+			writeError(w, service.Invalidf("%s", domain.NULRefusal("the path")))
+			return
+		}
+		q := r.URL.Query()
+		for _, key := range slices.Sorted(maps.Keys(q)) {
+			if strings.ContainsRune(key, 0) || slices.ContainsFunc(q[key], func(v string) bool {
+				return strings.ContainsRune(v, 0)
+			}) {
+				writeError(w, service.Invalidf("%s", domain.NULRefusal("query parameter "+strconv.Quote(key))))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // stdlibDefaultsAsJSON rewrites the two responses net/http's ServeMux
@@ -1947,8 +1974,8 @@ func putEntry(w http.ResponseWriter, r *http.Request, svc *service.Service,
 	// plain file (no frontmatter, or no `type` — those were stored as a
 	// file before this, decision 0162), so they are a concept or they are
 	// refused: a frontmatter that does not parse is the one shape SPEC
-	// §11.1 makes non-conformant, and a type that is not one line is one
-	// ochakai cannot hold.
+	// §11.1 makes non-conformant, and a type that is not text (a NUL
+	// spelled as an escape) is one ochakai cannot hold (decision 0167).
 	d, notes, err := okf.Parse(body)
 	switch {
 	case err != nil:
@@ -2178,6 +2205,12 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	// answer that means the body ended there.
 	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
 		writeError(w, service.Invalidf("request body must be a single JSON value"))
+		return false
+	}
+	// "\u0000" is valid JSON and decodes to a NUL, which no value a body
+	// carries can be stored as (refuseNULInRequest says why).
+	if p, ok := domain.NULAt(v); ok {
+		writeError(w, service.Invalidf("%s", domain.NULRefusal("`"+p+"`")))
 		return false
 	}
 	return true

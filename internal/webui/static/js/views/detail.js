@@ -215,7 +215,7 @@ export async function viewDetail(id, heading = '') {
   const atts = entry.files || [];
 
   view.innerHTML = `
-    <nav class="crumbs mono">${crumbTrail(entry.id.split('/').slice(0, -1))} <span class="badge">${esc(entry.type)}</span>
+    <nav class="crumbs mono">${crumbTrail(entry.id.split('/').slice(0, -1))} <span class="badge type-name" title="${esc(entry.type)}">${esc(entry.type)}</span>
       <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
               data-copy-done="ochakai:// のアドレスをコピーしました。"
               title="このナレッジのアドレスをコピーします" aria-label="このナレッジのアドレスをコピー">ochakai://</button></nav>

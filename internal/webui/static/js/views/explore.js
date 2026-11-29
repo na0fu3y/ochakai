@@ -28,7 +28,7 @@ export function viewExplore() {
       <span class="type-ico">${icon(t)}</span>${t}</label>`).join('');
   const extraTypes = [...explore.types].filter(t => !KNOWN_TYPES.includes(t)).map(t => `
     <label class="chip"><input type="checkbox" data-type="${esc(t)}" aria-label="型 ${esc(t)}" checked>
-      <span class="type-ico">${icon(t)}</span>${esc(t)}</label>`).join('');
+      <span class="type-ico">${icon(t)}</span><span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
   const statusChips = STATUSES.map(s => `
     <label class="chip"><input type="checkbox" data-status="${s}" aria-label="ステータス ${s}" ${explore.statuses.has(s) ? 'checked' : ''}>${s}</label>`).join('')
     // The verification ledger, asked independently of the lifecycle value

@@ -151,6 +151,16 @@ func checkedFilter(f store.Filter) (store.Filter, error) {
 	// askable, matched exactly, lines and surrounding space included
 	// (decision 0166); only one no concept could carry — empty, not
 	// UTF-8, a NUL — is named.
+	// type is not closed either (SPEC §4.1), and any value a concept could
+	// carry is askable, matched with case and surrounding space folded
+	// (domain.FoldType) and lines kept (decision 0167). One that names no
+	// kind or is not text cannot match anything, and used to reach the
+	// database as a NUL it could not take; it is named instead.
+	for _, t := range f.Types {
+		if !domain.ValidType(t) {
+			return f, Invalidf("type %q is not a value a concept can carry: it must be text, not only whitespace, without a NUL (recommended: %s; any other value matches, case-insensitively)", string(t), domain.TypesHint())
+		}
+	}
 	for _, s := range f.Statuses {
 		if !domain.ValidStatus(s) {
 			return f, Invalidf("status %q is not a value a concept can carry: it must be non-empty UTF-8 text without a NUL (OKF defines %s; any other value matches as written)", string(s), domain.StatusesHint())

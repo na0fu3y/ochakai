@@ -174,7 +174,8 @@ func TestRESTIntegrationFileOverwriteKeepsTheCreator(t *testing.T) {
 // doc 0064 §2 closed for unknown keys, closed for unknown values of the
 // key whose misspelling used to read as an empty knowledge base. status
 // is not closed (SPEC §5.4, decisions 0163, 0166): what it refuses is a
-// value no concept could carry — empty, or holding a NUL.
+// value no concept could carry — empty, or holding a NUL — and so is
+// type (SPEC §4.1, decision 0167), where only whitespace is empty too.
 func TestRESTIntegrationTrustOutsideTheVocabularyAndMalformedStatusAre400(t *testing.T) {
 	// Not checkedServer: these requests violate the contract's own
 	// request enum on purpose, and the validator would report
@@ -188,6 +189,8 @@ func TestRESTIntegrationTrustOutsideTheVocabularyAndMalformedStatusAre400(t *tes
 		"/api/v1/search?q=revenue&trust=Human-Reviewed": "must be one of",
 		"/api/v1/search?q=revenue&status=in%00review":   "NUL",
 		"/api/v1/search?q=revenue&status=":              "non-empty",
+		"/api/v1/search?q=revenue&type=Met%00ric":       "NUL",
+		"/api/v1/search?q=revenue&type=%20%0A":          "whitespace",
 	} {
 		resp, err := http.Get(srv.URL + q)
 		if err != nil {
@@ -270,6 +273,60 @@ func TestRESTIntegrationAStatusIsKeptAsWritten(t *testing.T) {
 	}
 	if got := ids("&status=draft"); len(got) != 0 {
 		t.Errorf("status=draft matched %v: an unknown value is no longer read as draft", got)
+	}
+}
+
+// OKF sets no line, length or character limit on a type either, so
+// neither does ochakai (decision 0167): a block scalar keeps its lines, a
+// quoted value its surrounding space, and a 300-byte one its every byte —
+// through PUT, the document read back, the JSON view and the type=
+// filter, which finds each by its percent-encoded spelling with case and
+// surrounding space folded.
+func TestRESTIntegrationAnyTypeOKFPermitsRoundTrips(t *testing.T) {
+	srv, _ := newIntegrationServer(t)
+	base := testdb.Unique(t, "anytype")
+	long := base + " " + strings.Repeat("x", 300)
+	for _, tc := range []struct {
+		name, line string // line is the frontmatter as written
+		want       string
+		asked      string // a spelling type= must find it by
+	}{
+		{"lines", "type: |\n  " + base + "\n  Contract\n", base + "\nContract\n", strings.ToUpper(base) + "\ncontract"},
+		{"spaces", "type: \"  " + base + " Runbook \"\n", "  " + base + " Runbook ", base + " runbook"},
+		{"long", "type: " + long + "\n", long, " " + long + "\n"},
+	} {
+		id := base + "/" + tc.name
+		removeEntries(t, srv, id)
+		doc := "---\n" + tc.line + "---\n\nBody.\n"
+		resp := putDoc(t, srv.URL, id, []byte(doc), true)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusCreated {
+			t.Fatalf("PUT %s = %d, want 201", id, resp.StatusCode)
+		}
+		if got := getText(t, srv.URL+"/api/v1/bundle/"+id+".md"); !strings.Contains(got, tc.line) {
+			t.Errorf("%s: the document lost its type line %q:\n%s", tc.name, tc.line, got)
+		}
+		var v domain.View
+		getJSON(t, srv.URL+"/api/v1/bundle/"+id+".md", &v)
+		if string(v.Summary.Type) != tc.want {
+			t.Errorf("%s: JSON type = %q, want %q", tc.name, v.Summary.Type, tc.want)
+		}
+		var hits struct {
+			Hits []domain.SearchHit `json:"hits"`
+		}
+		getJSON(t, srv.URL+"/api/v1/search?prefix="+url.QueryEscape(base)+"&type="+url.QueryEscape(tc.asked), &hits)
+		if len(hits.Hits) != 1 || hits.Hits[0].ID != id {
+			t.Errorf("%s: type=%q matched %v, want [%s]", tc.name, tc.asked, hits.Hits, id)
+		}
+	}
+	// A line break is part of the value: the type on one line is a
+	// different type from the one spanning two.
+	var hits struct {
+		Hits []domain.SearchHit `json:"hits"`
+	}
+	getJSON(t, srv.URL+"/api/v1/search?prefix="+url.QueryEscape(base)+"&type="+url.QueryEscape(base+" Contract"), &hits)
+	if len(hits.Hits) != 0 {
+		t.Errorf("type=%q matched %v: a line break is part of the type", base+" Contract", hits.Hits)
 	}
 }
 

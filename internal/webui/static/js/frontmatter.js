@@ -15,7 +15,7 @@
 // key.
 
 import { esc } from './escape.js';
-import { KNOWN_TYPES, STATUSES } from './vocab.js';
+import { KNOWN_TYPES, STATUSES, foldType } from './vocab.js';
 
 // The runtimes SPEC §10.2 names as examples. A suggestion list rather
 // than a vocabulary: the key takes any string, and ochakai stores what
@@ -34,7 +34,9 @@ const RUNTIMES = ['bigquery', 'postgres', 'dbt', 'python', 'looker'];
 // generated. A producer's own key is not here either — it has no field,
 // and it is not lost: the document keeps it, and the form says so.
 export const FIELDS = [
-  { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, required: true },
+  // Verbatim, like the status: a type is the producer's string exactly,
+  // surrounding space and lines included (decision 0167).
+  { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, required: true, verbatim: true },
   { key: 'title', kind: 'text', label: 'タイトル' },
   { key: 'description', kind: 'prose', label: '説明', hint: '一文で。検索結果と一覧に出ます。' },
   {
@@ -192,7 +194,7 @@ export function visibleFields(values) {
   const v = values || {};
   return FIELDS.filter(f => {
     if (v[f.key] !== undefined) return true;
-    if (f.types) return f.types.includes(v.type);
+    if (f.types) return f.types.some(t => foldType(t) === foldType(v.type));
     return !f.onlyIfPresent;
   });
 }
@@ -271,8 +273,8 @@ function inputMarkup(field, id, key, path, value, col) {
     case 'combo':
       // A list of suggestions, not a vocabulary: the key takes any
       // string, and a <select> would make the page refuse what the
-      // format allows. A value spanning lines — a status may (decision
-      // 0166) — gets a text area instead, because a one-line input drops
+      // format allows. A value spanning lines — a status or a type may
+      // (decisions 0166, 0167) — gets a text area instead, because a one-line input drops
       // its line breaks, and the form does not rewrite what somebody
       // else wrote.
       if (typeof value === 'string' && /[\r\n]/.test(value)) {

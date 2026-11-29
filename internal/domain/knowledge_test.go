@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 )
 
 func TestValidID(t *testing.T) {
@@ -221,14 +222,20 @@ func TestValidType(t *testing.T) {
 		// taxonomy and requires a consumer to tolerate unknown types,
 		// and §11 forbids rejecting a bundle over one (design doc 0064).
 		"acme/Table", "a/b",
+		// OKF sets no line, length or character limit on a type, so
+		// neither does ochakai (decision 0167): a block scalar's lines and
+		// final break, a quoted value's surrounding space, a tab, and a
+		// value past 128 bytes are all types.
+		"a\nb", "a\rb", "Metric\n", " Metric ", "a\tb", "a\x7fb",
+		Type(strings.Repeat("x", 129)), Type(strings.Repeat("型", 300)),
 	} {
 		if !ValidType(typ) {
 			t.Errorf("ValidType(%q) = false, want true", typ)
 		}
 	}
-	// Rejected: empty, more than one line, control characters, and over
-	// 128 bytes.
-	for _, typ := range []Type{"", "   ", "a\nb", "a\rb", "a\x00b", Type(strings.Repeat("x", 129))} {
+	// Rejected: what names no kind — empty, or whitespace only, which
+	// SPEC §3.2 does not count as a type — and what is not text.
+	for _, typ := range []Type{"", "   ", "\n\t", "\u3000", "a\x00b", "\xff\xfe"} {
 		if ValidType(typ) {
 			t.Errorf("ValidType(%q) = true, want false", typ)
 		}
@@ -286,6 +293,22 @@ func TestFoldType(t *testing.T) {
 	// decomposed filter still lands on the stored row (design doc 0022).
 	if FoldType("\u30bf\u3099") != FoldType("\u30c0") { // decomposed vs composed
 		t.Error("FoldType must normalize to NFC")
+	}
+}
+
+// TypeSpace is what the store's btrim removes before it folds a stored
+// type, and it has to be exactly what FoldType's TrimSpace removes, or a
+// type written with a trailing line break (a block scalar's) would answer
+// a filter on one surface and not on another (decision 0167).
+func TestTypeSpaceIsWhatTrimSpaceRemoves(t *testing.T) {
+	set := map[rune]bool{}
+	for _, r := range TypeSpace {
+		set[r] = true
+	}
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if unicode.IsSpace(r) != set[r] {
+			t.Fatalf("U+%04X: IsSpace = %v, in TypeSpace = %v", r, unicode.IsSpace(r), set[r])
+		}
 	}
 }
 

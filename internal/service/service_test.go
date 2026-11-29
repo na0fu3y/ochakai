@@ -435,12 +435,14 @@ func TestValidateRejectsBadInput(t *testing.T) {
 		t.Errorf("titleless concept rejected: %v", err)
 	}
 	for name, mutate := range map[string]func(*domain.Knowledge){
-		// "/" is legal in a type since design doc 0064 (OKF SPEC §4.1);
-		// what is left is one line, non-empty, up to 128 bytes.
-		"bad type": func(k *domain.Knowledge) { k.Type = "two\nlines" },
-		"bad id":   func(k *domain.Knowledge) { k.ID = "UPPER//bad" },
-		"index id": func(k *domain.Knowledge) { k.ID = "sales/index" },
-		"log id":   func(k *domain.Knowledge) { k.ID = "sales/log" },
+		// "/" is legal in a type since design doc 0064 (OKF SPEC §4.1),
+		// and lines and length since decision 0167; what is left is a
+		// type that names no kind, and one that is not text.
+		"blank type": func(k *domain.Knowledge) { k.Type = " \n\t" },
+		"NUL type":   func(k *domain.Knowledge) { k.Type = "Met\x00ric" },
+		"bad id":     func(k *domain.Knowledge) { k.ID = "UPPER//bad" },
+		"index id":   func(k *domain.Knowledge) { k.ID = "sales/index" },
+		"log id":     func(k *domain.Knowledge) { k.ID = "sales/log" },
 		// Any status a producer can write is held as written (decisions
 		// 0163, 0166); what is refused is one no concept could carry.
 		"bad status": func(k *domain.Knowledge) { k.Status = "in\x00review" },
@@ -465,6 +467,16 @@ func TestValidateRejectsBadInput(t *testing.T) {
 		}
 	}
 
+	// A type OKF permits is not a bad type: a block scalar's lines, a
+	// quoted value's surrounding space and a long value are all kept.
+	for _, typ := range []domain.Type{"Data\nContract\n", "  Runbook  ", domain.Type(strings.Repeat("x", 300))} {
+		k := base()
+		k.Type = typ
+		if err := validate(k); err != nil {
+			t.Errorf("type %q refused: %v", typ, err)
+		}
+	}
+
 	// Refusing is half the job: the message has to name the values OKF
 	// defines, so the writer knows what ochakai reads as what.
 	bad := base()
@@ -484,10 +496,16 @@ func TestNormalizeKeys(t *testing.T) {
 	nfd := "サンプル" // NFD spelling of サンプル
 	k := &domain.Knowledge{
 		ID:    "insights/" + nfd,
+		Type:  domain.Type(" " + nfd + "\n"),
 		Title: nfd,
 		Body:  "[用語](/terms/" + nfd + ".md) を参照。",
 	}
 	normalizeKeys(k)
+	// The type is a key, so NFC, but it is kept as written otherwise: its
+	// surrounding space and line break stay (decision 0167).
+	if k.Type != " サンプル\n" {
+		t.Errorf("Type = %q, want NFC and untrimmed", k.Type)
+	}
 	deriveLinks(k)
 	if k.ID != "insights/サンプル" {
 		t.Errorf("ID = %q, want NFC", k.ID)
@@ -737,6 +755,30 @@ func TestCheckedFilterTakesAnyStatusAConceptCouldCarry(t *testing.T) {
 	}
 	if _, err := checkedFilter(store.Filter{Trust: []domain.Trust{"verified"}}); err == nil {
 		t.Error("trust=verified accepted: trust is still a closed vocabulary")
+	}
+}
+
+// type is not closed either (SPEC §4.1, decision 0167): any value a
+// concept could carry is askable and passes through as written for the
+// store to fold — lines and length included. One that names no kind or
+// is not text is refused rather than matched against nothing.
+func TestCheckedFilterTakesAnyTypeAConceptCouldCarry(t *testing.T) {
+	for _, typ := range []domain.Type{domain.TypeMetrics, "bigquery table", "acme/Table",
+		"Data\nContract\n", " Runbook ", domain.Type(strings.Repeat("型", 100))} {
+		f, err := checkedFilter(store.Filter{Types: []domain.Type{typ}})
+		if err != nil {
+			t.Errorf("type %q refused: %v", typ, err)
+			continue
+		}
+		if !reflect.DeepEqual(f.Types, []domain.Type{typ}) {
+			t.Errorf("type %q became %q", typ, f.Types)
+		}
+	}
+	for _, typ := range []domain.Type{"", "  \n", "a\x00b", "\xff"} {
+		_, err := checkedFilter(store.Filter{Types: []domain.Type{typ}})
+		if _, ok := errors.AsType[*InvalidInputError](err); !ok {
+			t.Errorf("type %q error = %v, want an InvalidInputError", typ, err)
+		}
 	}
 }
 

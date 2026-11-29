@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { groupByType, statusClass } from '../static/js/vocab.js';
+import { foldType, groupByType, icon, statusClass } from '../static/js/vocab.js';
 
 const c = (id, type) => ({ id, type });
 const shape = groups => groups.map(g => [g.type, g.concepts.map(x => x.id)]);
@@ -27,6 +27,16 @@ test('types match case-insensitively; recommended ones take their recommended sp
 test('one type is one group, and nothing is no groups', () => {
   assert.equal(groupByType([c('a', 'Skill'), c('b', 'skill')]).length, 1);
   assert.deepEqual(groupByType([]), []);
+});
+
+test('a type keeps its lines and spaces, and is grouped and iconed as the server folds it', () => {
+  // A type is the producer's string as written (decision 0167); the
+  // server matches it with case and surrounding space folded, and so
+  // does the page — a block scalar's final break is not a second type.
+  const got = groupByType([c('a', 'Metric\n'), c('b', ' metric '), c('x', 'Data\nContract\n'), c('y', 'data\ncontract')]);
+  assert.deepEqual(shape(got), [['Metric', ['a', 'b']], ['Data\nContract', ['x', 'y']]]);
+  assert.equal(icon(' Attested Computation\n'), icon('Attested Computation'));
+  assert.equal(foldType(' Data\nContract\n'), 'data\ncontract');
 });
 
 test('a status OKF does not define is drawn as other, never as its own class', () => {

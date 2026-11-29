@@ -165,6 +165,12 @@ func tool[In, Out any](svc *service.Service,
 		if err != nil {
 			return nil, nil, err
 		}
+		// An argument holding a NUL is refused here, once for every tool,
+		// as REST refuses one in a path, a query or a body: none of them
+		// is text the database can carry (domain.NULAt).
+		if p, ok := domain.NULAt(in); ok {
+			return nil, nil, service.Invalidf("%s", domain.NULRefusal("`"+p+"`"))
+		}
 		res, out, err := fn(ctx, actor, in)
 		if err != nil {
 			return nil, nil, err
@@ -431,7 +437,7 @@ func newServer(svc *service.Service, version string) *mcp.Server {
 			"entry rather than a wall.\n" +
 			"Links are never a field: a markdown link to another concept's path in body — " +
 			"[revenue](/metrics/revenue.md) — becomes a link both ways.\n" +
-			"Pick the type by what the concept holds; any other single-line type works too " +
+			"Pick the type by what the concept holds; any other type works too " +
 			"(ochakai put -h says more about each):\n" + domain.TypesBrief(),
 	}, tool(svc, func(ctx context.Context, actor domain.Actor, in writeIn) (*mcp.CallToolResult, knowledgeOut, error) {
 		write, notes, claimed, err := in.toKnowledge()
@@ -783,7 +789,7 @@ func view(k *domain.Knowledge, notes []string, plan string) (knowledgeOut, error
 
 type writeIn struct {
 	ID       string `json:"id" jsonschema:"where the concept lives: its full path, / separated (e.g. metrics/revenue, 用語/売上). The last segment must not be \"index\" or \"log\""`
-	Document string `json:"document" jsonschema:"the concept as an OKF document: YAML frontmatter, then markdown.\nFrontmatter: type (required, one line; the description lists the recommended ones), title (the id's last segment names it without one), description, tags, resource (the underlying asset's URI), status (draft | stable | deprecated; omitted is written as draft), x-ochakai-status-note, stale_after (RFC 3339, or a YYYY-MM-DD date), sources (list of {resource, id, title, ...} — the material this derives from), usage_window ({from, to}). An Attested Computation also takes runtime (required), parameters, computation, executor, attester.\nProducer-defined keys sit beside these and are kept as written. Provenance keys (generated, verified, x-ochakai-created-by) are never read as truth — send a document back as it came and they are kept as its claim, not as a ruling"`
+	Document string `json:"document" jsonschema:"the concept as an OKF document: YAML frontmatter, then markdown.\nFrontmatter: type (required; the description lists the recommended ones), title (the id's last segment names it without one), description, tags, resource (the underlying asset's URI), status (draft | stable | deprecated; omitted is written as draft), x-ochakai-status-note, stale_after (RFC 3339, or a YYYY-MM-DD date), sources (list of {resource, id, title, ...} — the material this derives from), usage_window ({from, to}). An Attested Computation also takes runtime (required), parameters, computation, executor, attester.\nProducer-defined keys sit beside these and are kept as written. Provenance keys (generated, verified, x-ochakai-created-by) are never read as truth — send a document back as it came and they are kept as its claim, not as a ruling"`
 }
 
 // toKnowledge parses the document. Notes — values read differently than

@@ -85,7 +85,8 @@ func TestParseRejectsGarbage(t *testing.T) {
 		"---\ntitle: x\n---\n",                  // no type at all
 		"---\ntype: \ntitle: x\n---\n",          // empty
 		"---\ntype: [a]\ntitle: x\n---\n",       // type is not a string
-		"---\ntype: \"a\\nb\"\ntitle: x\n---\n", // more than one line
+		"---\ntype: \"a\\0b\"\ntitle: x\n---\n", // a NUL: not text (decision 0167)
+		"---\ntype: \"  \"\ntitle: x\n---\n",    // whitespace only names no kind (SPEC §3.2)
 	} {
 		if _, _, err := Parse([]byte(doc)); err == nil {
 			t.Errorf("Parse(%q) succeeded, want error", doc)
@@ -135,6 +136,43 @@ func TestParseFreeTypes(t *testing.T) {
 	}
 	if strings.Contains(string(doc), "okf_type") {
 		t.Errorf("no preservation attr should exist any more:\n%s", doc)
+	}
+}
+
+// A type is what YAML yields (OKF v0.3 §4.1, decision 0167): OKF sets no
+// line, length or character limit, so a block scalar keeps its lines and
+// final break, a quoted value its surrounding space, and a long value
+// every byte — and each comes back out of an export as it went in. The
+// note list stays empty: nothing was read differently than it was
+// written.
+func TestParseKeepsAnyTypeAsWritten(t *testing.T) {
+	long := strings.Repeat("型", 100) // 300 bytes
+	for _, tc := range []struct{ yaml, want string }{
+		{"type: |\n  Data\n  Contract\n", "Data\nContract\n"},
+		{"type: \"  Runbook \"\n", "  Runbook "},
+		{"type: \"a\\tb\"\n", "a\tb"},
+		{"type: " + long + "\n", long},
+		{"type:   Metric   \n", "Metric"}, // a plain scalar: YAML trims it, not ochakai
+	} {
+		k, notes, err := Parse([]byte("---\n" + tc.yaml + "title: x\n---\n"))
+		if err != nil {
+			t.Errorf("%q: %v", tc.yaml, err)
+			continue
+		}
+		if string(k.Type) != tc.want || len(notes) != 0 {
+			t.Errorf("%q: type = %q notes = %v, want %q and no notes", tc.yaml, k.Type, notes, tc.want)
+		}
+		doc, err := Document(&k.Knowledge)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, _, err := Parse(doc)
+		if err != nil || back.Type != k.Type {
+			t.Errorf("%q: round trip = %v, %v; want %q\n%s", tc.yaml, back, err, k.Type, doc)
+		}
+		if !CarriesType([]byte("---\n" + tc.yaml + "---\n")) {
+			t.Errorf("%q: CarriesType = false, want a concept", tc.yaml)
+		}
 	}
 }
 

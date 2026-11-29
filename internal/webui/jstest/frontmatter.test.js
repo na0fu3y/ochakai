@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FIELDS, fieldsMarkup, frontmatterRefs, listItemMarkup, otherKeys, rowMarkup, valueOf } from '../static/js/frontmatter.js';
+import { FIELDS, fieldsMarkup, frontmatterRefs, listItemMarkup, otherKeys, rowMarkup, valueOf, visibleFields } from '../static/js/frontmatter.js';
 
 const field = key => FIELDS.find(f => f.key === key);
 
@@ -161,6 +161,18 @@ test('a status is kept as typed, lines and surrounding space included', () => {
   assert.equal(valueOf(field('status'), ''), undefined);
   // Other fields still trim.
   assert.equal(valueOf(field('title'), ' Revenue '), 'Revenue');
+});
+
+test('a type is kept as typed too, and still decides which fields are drawn', () => {
+  // A type has no line or length limit either (decision 0167): a
+  // multi-line one gets a text area, nothing is trimmed, and the
+  // Attested Computation contract appears for any spelling the server
+  // reads as that type.
+  const html = fieldsMarkup({ type: 'Data\nContract' });
+  assert.match(html, /<textarea[^>]*data-fm-key="type"[^>]*>Data\nContract<\/textarea>/);
+  assert.equal(valueOf(field('type'), ' Runbook '), ' Runbook ');
+  assert.equal(valueOf(field('type'), ''), undefined);
+  assert.ok(visibleFields({ type: ' attested computation\n' }).some(f => f.key === 'runtime'));
 });
 
 // Every string in a document's frontmatter, with the key it sits at.

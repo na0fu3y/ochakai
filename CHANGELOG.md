@@ -160,6 +160,38 @@ last entry.
   - Migrations `0059` and `0062` drop the column's check and restore the
     producer's value for concepts an earlier import indexed as `draft`
     or trimmed (`updated_at` and ETags do not move; no re-embedding).
+- **BREAKING: a type is kept exactly as written, with no line or length
+  limit.** OKF v0.3 §4.1 asks only for a short string that names the
+  kind of concept and sets no line, length or character limit; ochakai
+  held a type to one line of at most 128 bytes with no control
+  character, and trimmed it
+  ([decision 0167](docs/decisions/0167-a-type-has-no-limit-okf-does-not-set.md)).
+  A type is now the string YAML yields — a quoted value keeps its
+  surrounding space, a block scalar its lines — and is matched with case
+  and surrounding space folded, line breaks kept. A type that is empty or
+  only whitespace is no type (SPEC §3.2), so the document is a file; one
+  holding a NUL is the only type ochakai cannot hold. What a client sees:
+  - The frozen `Type` schema loses its `pattern` — a line of
+    `api/openapi.frozen.txt` moves, on the OKF-conformance reason
+    (docs/compatibility.md). A PUT whose type spans lines or runs past
+    128 bytes stores the concept instead of answering 400, and
+    `ochakai import` stores such a `.md` as a concept instead of renaming
+    it to `.markdown`; only a type holding a NUL (or frontmatter that
+    does not parse) is still renamed.
+  - `type=` on `GET /api/v1/search` (and `--type`, MCP `types`, the
+    agent's filter) takes any such value — percent-encode a newline — and
+    answers 400 for one that is empty, only whitespace, or holds a NUL,
+    where an empty value used to match nothing.
+  - `ochakai browse` and the `linked from:` lines of `ochakai get` print
+    a type with a line break, a tab or surrounding space Go-quoted. The
+    web UI cuts a long type to one line with the whole of it in the
+    tooltip, edits a multi-line one in a text area without trimming, and
+    folds case and surrounding space wherever it compares types, as the
+    server does.
+  - Migration `0063` restores the type of concepts whose stored document
+    kept surrounding space the index had trimmed (`updated_at` and ETags
+    do not move; no re-embedding). A document an earlier import renamed
+    to `.markdown` stays a file until the bundle is imported again.
 - **BREAKING: ochakai's own frontmatter keys start with `x-ochakai-`**,
   as OKF v0.3 §4.1 asks of a producer's keys (decision 0164):
   `created_by` → `x-ochakai-created-by`, `status_note` →
@@ -185,6 +217,38 @@ last entry.
   - A client or script that writes `status_note:` into a document, or
     reads `received`, `created_by`, `via` or `producer` out of one,
     switches to the `x-ochakai-` names.
+
+### Fixed
+
+- **A move leaves a path field naming a concept under the moved
+  concept's namespace alone** (OKF SPEC §6.2). Moving `a` to `b` used to
+  rewrite every `resource`, `sources[].resource`, `computation`,
+  `executor.resource`, `attester.resource` or `superseded_by` under
+  `a/` to `b/` — in other concepts and in the moved one — including
+  `/a/child.md` where `a/child` is a concept, which a one-concept move
+  does not carry; the value then named nothing. A path field now
+  follows exactly what moved, the concept and the files in its
+  namespace, the way body links already did; a path under `a/` where
+  no file is stored is left as written. A directory move is
+  unchanged: everything under it moves. A concept under the namespace
+  that names a moved file relatively (`computation: q.sql`) is now
+  found and repaired too; before, it was missed and kept naming the
+  old place. Values are compared percent-decoded.
+- **A NUL (U+0000) is a 400 `invalid`, not a 500.** PostgreSQL's text
+  and jsonb cannot hold one, so a document whose frontmatter spelled one
+  with the YAML escape `\0` (`title: "a\0b"`, a tag, a source, an
+  extension key or value) or whose body carried a raw NUL byte failed in
+  the database and answered `internal error`; so did a NUL in a path, a
+  query parameter (`q`, `fm.*`, `tag`, `note`, …), a JSON body (an
+  outcome's or a ruling's note) or an MCP tool argument. Each is now
+  refused before anything is written, naming where the NUL was, and
+  `ochakai import` reports such a document as a skip. A file's bytes are
+  not text and may still hold NUL.
+- **File bytes kept in PostgreSQL that nothing names are reclaimed.** A
+  file write whose transaction failed after its upload left its bytes in
+  the database with no ledger row, where the blob sweep — which reads
+  hashes off that ledger — never found them. The sweep that runs after
+  a purge or a file delete now removes them too.
 
 ## [0.32.0] - 2026-11-29
 

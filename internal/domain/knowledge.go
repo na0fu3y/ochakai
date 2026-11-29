@@ -16,8 +16,8 @@ import (
 	"golang.org/x/text/width"
 )
 
-// Type is the kind of a knowledge entry. Any single-line string is a valid
-// type (design doc 0005): the built-in types below are recommendations,
+// Type is the kind of a knowledge entry. Any string that names a kind is a
+// valid type (design doc 0005, decision 0167): the built-in types below are recommendations,
 // never a closed set — users' own document types are first-class. The
 // values are the OKF type vocabulary verbatim, so import and export are
 // identity on the type key (design doc 0023); the list is a vocabulary,
@@ -214,30 +214,27 @@ func BuiltinType(t Type) bool {
 	return false
 }
 
-// ValidType reports whether t can be a knowledge type: one non-empty
-// line, within 128 bytes. Types are the OKF vocabulary verbatim (design
-// doc 0071) — "BigQuery Table", not a slug — and OKF registers no
+// ValidType reports whether t can be a knowledge type. OKF v0.3 §4.1
+// asks only for "a short string that identifies the kind of concept",
+// tells consumers to accept a type they do not know, and sets no line,
+// length or character limit — so neither does ochakai: a type spanning
+// lines, one with surrounding space, one past any length a portable
+// regex could carry, and one with "/" in it (design doc 0064) are all
+// kept as written (decision 0167). Types are the OKF vocabulary verbatim
+// (design doc 0071) — "BigQuery Table", not a slug — and OKF registers no
 // taxonomy, so the spelling is the meaning.
 //
-// "/" used to be banned here so a type never read as an address. That was
-// ochakai's own rule with no SPEC behind it, and SPEC §4.1 ("Type values
-// are not registered centrally… consumers MUST tolerate unknown types
-// gracefully") and §11 ("Unknown type values" is not grounds to reject a
-// bundle) are against it: `type: acme/Table` is legal OKF, and ochakai
-// answered 400 to it and demoted it to a loose bundle file on import.
-// A type is never a path — it is spoken in filters, frontmatter and tool
-// arguments — so nothing needed the ban (design doc 0064).
-//
-// The length cap stays. It is ordinary defensive practice rather than
-// anything SPEC derives, and no realistic bundle trips it.
+// What is left out is what names no kind and what cannot be text. A type
+// that is empty or only whitespace identifies nothing, and SPEC §3.2
+// makes a non-empty type the mark of a concept, so such a document is
+// not one (okf.NotAConcept says the same thing about a file); matching
+// trims a type's surrounding space (FoldType), so a blank type would
+// compare equal to no type at all. Bytes that are not UTF-8, and NUL,
+// which PostgreSQL's text cannot carry and a YAML document can only spell
+// as an escape, are not text.
 func ValidType(t Type) bool {
-	s := strings.TrimSpace(string(t))
-	if s == "" || len(s) > 128 {
-		return false
-	}
-	return strings.IndexFunc(s, func(r rune) bool {
-		return r == '\n' || r == '\r' || (r < 0x20) || r == 0x7f
-	}) < 0
+	s := string(t)
+	return strings.TrimSpace(s) != "" && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
 }
 
 // EqualType reports whether two types name the same kind. Types are
@@ -255,6 +252,12 @@ func EqualType(a, b Type) bool {
 // Free types fold too: §3.3 widens the tolerance to every entry point and
 // every comparison, not just the recommended eight.
 //
+// The trim is the comparison's, not the stored value's: a type is kept
+// exactly as written, a quoted one's surrounding space and a block
+// scalar's final line break included (decision 0167), and " Metric " and
+// "Metric" still name one kind. The store trims the column with the same
+// characters (TypeSpace) before it folds it.
+//
 // The store folds the column with SQL lower(), which agrees with this for
 // ASCII and for the ordinary cased letters types are written in. The two
 // can disagree on exotic Unicode case pairs (final sigma, dotted I under a
@@ -263,6 +266,32 @@ func EqualType(a, b Type) bool {
 func FoldType(t Type) string {
 	return strings.ToLower(strings.TrimSpace(Normalize(string(t))))
 }
+
+// TypeSpace is every character strings.TrimSpace removes, spelled out so
+// the store's btrim can remove the same ones from a stored type before
+// comparing it with FoldType's key: the two trims have to agree, or a
+// type written with a trailing line break would answer to one surface's
+// filter and not another's.
+var TypeSpace = func() string {
+	// unicode.IsSpace is membership in White_Space, so walking that
+	// table finds every one without asking about each of a million runes.
+	var b strings.Builder
+	for _, r16 := range unicode.White_Space.R16 {
+		for r := rune(r16.Lo); r <= rune(r16.Hi); r += rune(r16.Stride) {
+			if unicode.IsSpace(r) {
+				b.WriteRune(r)
+			}
+		}
+	}
+	for _, r32 := range unicode.White_Space.R32 {
+		for r := rune(r32.Lo); r <= rune(r32.Hi); r += rune(r32.Stride) {
+			if unicode.IsSpace(r) {
+				b.WriteRune(r)
+			}
+		}
+	}
+	return b.String()
+}()
 
 // Status is an entry's lifecycle value, as its producer wrote it. OKF
 // SPEC §5.4 defines three — draft is "not yet reviewed, possibly

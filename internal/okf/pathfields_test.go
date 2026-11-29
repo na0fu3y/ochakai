@@ -8,7 +8,12 @@ import (
 )
 
 func movedTo(id string) func(string) (string, bool) {
-	moves := domain.ConceptMoves("computations/revenue", "finance/revenue")
+	// The files the move found in the concept's namespace.
+	files := map[string]string{}
+	for _, f := range []string{"table.md", "it's.md", "run.py"} {
+		files["computations/revenue/"+f] = "finance/revenue/" + f
+	}
+	moves := domain.ConceptMoves("computations/revenue", "finance/revenue", files)
 	return func(v string) (string, bool) { return domain.MovePathValue(id, v, moves, false) }
 }
 
