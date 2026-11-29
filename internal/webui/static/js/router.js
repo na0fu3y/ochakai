@@ -143,7 +143,10 @@ export function route() {
       explore.q = '';
       explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
     } else if (rest.length === 0) {
+      // Plain #/search is the search: the 検索 tab and every feed's
+      // 検索に戻る land here, and leave whichever feed was open.
       explore.source = '';
+      explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
     }
     viewExplore();
   } else {

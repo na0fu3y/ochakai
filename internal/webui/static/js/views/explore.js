@@ -42,23 +42,27 @@ export function viewExplore() {
   // Filters collapse into a disclosure on narrow screens; keep it open on
   // wide ones (the summary is hidden there, so it could never be reopened).
   const wide = matchMedia('(min-width: 761px)').matches;
+  // A feed is a queue to work down, not a place to start writing: beside
+  // its banner the create button grew to the banner's height and became
+  // the largest control on a page whose job is re-checking.
+  const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
 
   view.innerHTML = `
   <section>
     <div class="searchbox">
       ${explore.ageFeed
-        ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジが上に来るので、古くなった検証済みクエリを見つけ直すのに使います。検索に戻るには「検証の古さ」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジが上に来るので、古くなった検証済みクエリを見つけ直すのに使います。<a href="#/search">検索に戻る</a></div>`
         : explore.failedFeed
-        ? `<div class="feed-banner"><strong>再検証のフィード</strong>です。失敗の報告(<code>report_outcome failed</code>)にまだ応えていないナレッジを、報告の多い順に並べています。中身を確かめて検証し直すと、このフィードから外れます。検索に戻るには「再検証」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>再検証のフィード</strong>です。使った人が「結果が違った」と報告し、まだ誰も検証し直していないナレッジを、報告の多い順に並べています。中身を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
         : explore.source
         ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を引用しているナレッジです。この資料から派生したものを、すべて表示しています。<a href="#/search">検索に戻る</a>。</div>`
         : explore.expiredFeed
-        ? `<div class="feed-banner"><strong>期限切れのフィード</strong>です。書き手が宣言した <code>stale_after</code> を過ぎたナレッジを、超過の大きい順に並べています。<strong>このキューは検証しても解消しません。</strong>期限はサーバーが測った値ではなく書き手の宣言なので、内容を確かめたうえでナレッジを編集し、新しい期限を宣言する(または外す)必要があります。検索に戻るには「期限切れ」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>期限切れのフィード</strong>です。書き手が宣言した <code>stale_after</code> を過ぎたナレッジを、超過の大きい順に並べています。<strong>このキューは検証しても解消しません。</strong>期限はサーバーが測った値ではなく書き手の宣言なので、内容を確かめたうえでナレッジを編集し、新しい期限を宣言する(または外す)必要があります。<a href="#/search">検索に戻る</a></div>`
         : explore.editedFeed
-        ? `<div class="feed-banner"><strong>編集後未検証のフィード</strong>です。検証は<strong>いまの内容</strong>に立ちます — 検証のあとに編集や移動が入ったナレッジは unverified に戻り、先頭からここに並びます(検証時刻の古い順)。内容を確かめて検証し直すと外れます。一度も検証されていないナレッジは検証時刻が空のまま末尾に続きます。検索に戻るには「編集後未検証」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>編集後未検証のフィード</strong>です。検証は<strong>いまの内容</strong>に立ちます — 検証のあとに編集や移動が入ったナレッジは unverified に戻り、先頭からここに並びます(検証時刻の古い順)。内容を確かめて検証し直すと外れます。一度も検証されていないナレッジは検証時刻が空のまま末尾に続きます。<a href="#/search">検索に戻る</a></div>`
         : `<input type="text" id="q" placeholder="メトリクス・検証済みクエリ・知見・用語・テーブルを検索…"
                   value="${esc(explore.q)}" autocomplete="off">`}
-      <a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>
+      ${feedOpen ? '' : '<a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>'}
     </div>
     <details id="filter-details" class="filterbar" ${wide ? 'open' : ''}>
       <summary>絞り込み</summary>

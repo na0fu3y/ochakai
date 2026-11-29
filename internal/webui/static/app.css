@@ -338,6 +338,9 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .searchbox { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1rem; }
 .searchbox input { font-size: 1rem; padding: .55rem .8rem; flex: 1 1 14rem; width: auto; }
 .searchbox .feed-banner { flex: 1 1 30rem; margin-bottom: 0; }
+/* The banner's text is already the link colour, so its one link is
+   underlined to be seen as one. */
+.feed-banner a { text-decoration: underline; }
 
 /* ---- cards ---- */
 .card {
