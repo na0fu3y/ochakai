@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { checkTargets } from '../static/js/links.js';
+import { checkTargets, targetPath } from '../static/js/links.js';
 
 const notFound = () => Object.assign(new Error('not found'), { code: 'not_found' });
 
@@ -65,4 +65,36 @@ test('a pool of none would answer without asking, so there is no such pool', asy
   const { dead } = await checkTargets(['a'], id => { asked++; throw notFound(); }, 0);
   assert.equal(asked, 1);
   assert.deepEqual([...dead], ['a']);
+});
+
+test('a target is read as the path it names, the way the server reads it', () => {
+  // OKF SPEC §6: a target is a URI reference, so the files tab and the
+  // body's links match a percent-encoded value against the decoded path
+  // a file lives at (domain.DecodeTarget on the server).
+  const cases = [
+    ['data/my%20file.csv', 'data/my file.csv'],
+    ['/data/my%20file.csv', '/data/my file.csv'],
+    ['data/my file.csv', 'data/my file.csv'],
+    ['%E5%A3%B2%E4%B8%8A.csv', '売上.csv'],
+    ['売上.csv', '売上.csv'],
+    // A fragment or a query is not part of the path, and is cut before
+    // decoding, so an encoded %23 stays in the name.
+    ['data/report.csv#sheet=2', 'data/report.csv'],
+    ['data/report.csv?v=3', 'data/report.csv'],
+    ['data/a%23b.csv', 'data/a#b.csv'],
+    ['#only-an-anchor', ''],
+    // CommonMark's backslash escapes come off before the decode.
+    ['data/a\\(1\\).csv', 'data/a(1).csv'],
+    ['data/a\\\\b.csv', 'data/a\\b.csv'],
+    ['data/a\\b.csv', 'data/a\\b.csv'],
+    // Percent signs that do not decode are read as written: a bundle that
+    // put a bare "%" in a path meant a "%".
+    ['data/100%.csv', 'data/100%.csv'],
+    ['data/%zz.csv', 'data/%zz.csv'],
+    ['  data/my%20file.csv  ', 'data/my file.csv'],
+    ['', ''],
+  ];
+  for (const [ref, want] of cases) {
+    assert.equal(targetPath(ref), want, `targetPath(${JSON.stringify(ref)})`);
+  }
 });

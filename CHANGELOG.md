@@ -57,7 +57,10 @@ last entry.
   generated `index.md` and `log.md`, and what a move rewrites) encode a
   space, `#`, `?`, `%`, parentheses and the other reserved ASCII. Letters
   outside ASCII are written as they are. Link text in the generated
-  files escapes brackets.
+  files escapes brackets. The web UI reads them the same way: the files
+  tab finds `data/my file.csv` from `resource: data/my%20file.csv`, and a
+  body link to a file or a concept resolves by its decoded path, with any
+  `#fragment` or `?query` cut off.
 - **Absent and oddly shaped values** (SPEC §11.2): an empty entry in
   `tags`, `sources` or `parameters` is dropped without a note; one
   mapping where `sources` or `parameters` expects a list is a list of

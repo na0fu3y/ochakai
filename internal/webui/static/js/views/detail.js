@@ -10,7 +10,7 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine, trustOf } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
-import { checkTargets } from '../links.js';
+import { checkTargets, targetPath } from '../links.js';
 import { descHTML, md } from '../markdown.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
@@ -324,12 +324,18 @@ export async function viewDetail(id, heading = '') {
   // references. A frontmatter value says nothing of the kind, so it is
   // matched strictly: `title: recompute.py` is a title, and treating it
   // as a reference would be this page inventing one.
+  //
+  // Either way the reference is a URI reference (OKF SPEC §6), so it is
+  // matched as the path it names — `my%20file.csv` is `my file.csv`, and
+  // a #fragment is not part of the file's name (targetPath).
   const findFile = (ref, loose) => {
-    const p = normalize(ref.startsWith('/') ? ref : (docDir ? docDir + '/' : '') + ref);
+    const path = targetPath(ref);
+    if (!path) return null;
+    const p = normalize(path.startsWith('/') ? path : (docDir ? docDir + '/' : '') + path);
     const canonical = a => entry.id + '/' + a.name;
     const hit = atts.find(a => p === a.path || p === canonical(a));
     if (hit || !loose) return hit || null;
-    return atts.find(a => a.name === ref.split('/').pop()) || null;
+    return atts.find(a => a.name === path.split('/').pop()) || null;
   };
   const resolveFile = ref => {
     const hit = findFile(ref, true);
@@ -341,11 +347,11 @@ export async function viewDetail(id, heading = '') {
   // reference to anything else — a file, an external URL, an
   // anchor, a URI scheme — is not an entry link and stays literal text.
   const resolveEntry = ref => {
-    const target = String(ref).split(/[#?]/)[0];
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(String(ref).trim())) return null; // a scheme: outside the bundle
+    const target = targetPath(ref);
     if (!target) return null;
     let id;
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return null; // a scheme: outside the bundle
-    else if (!target.endsWith('.md')) return null; // a file, not an entry
+    if (!target.endsWith('.md')) return null; // a file, not an entry
     else {
       const rel = target.slice(0, -'.md'.length);
       id = normalize(rel.startsWith('/') ? rel : (docDir ? docDir + '/' : '') + rel);
