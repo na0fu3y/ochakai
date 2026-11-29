@@ -84,6 +84,23 @@ every element it covers.
 - **T3** Is text readable against its background in the screenshot,
   including disabled and hint text?
 
+## Visual voice (does it read as designed, or as defaults)
+
+Added in the first round, from the owner's own word for the page —
+"looks LLM-generated" — and what designers name as the traits behind
+that impression: every element given the same weight, boxes doing the
+work hierarchy should do, decoration standing in for meaning.
+
+- **V1** Is hierarchy carried by type size, weight and space, rather than
+  by a border or card around every item and section?
+- **V2** Does every coloured pill, dot, emoji or icon carry a meaning the
+  reader needs at that spot — not a tag list, type or status repeated as
+  decoration on every row?
+- **V3** Is helper text present only where a reader would otherwise get
+  it wrong — not under every control and beside every link?
+- **V4** Is a list shown as rows a reader can scan down one column (title,
+  path, state), rather than as a stack of cards each laid out on its own?
+
 ## Across the task (only on a task's stops in order)
 
 - **A1** Did each step's target appear on the screen the previous step
