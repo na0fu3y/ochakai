@@ -269,7 +269,7 @@ func TestUpdateIfMatchIntegration(t *testing.T) {
 func TestRefuseIfCuratedIntegration(t *testing.T) {
 	ctx := context.Background()
 	svc := newIntegrationService(t, ctx)
-	actor := domain.Actor{Kind: "agent", Name: "insightflow@example.iam.gserviceaccount.com"}
+	actor := domain.Actor{Kind: domain.ActorProcess, Name: "insightflow@example.iam.gserviceaccount.com"}
 	human := domain.Actor{Kind: "human", Name: "na0"}
 
 	setStatus := func(t *testing.T, k *domain.Knowledge, status domain.Status, by domain.Actor) {
@@ -835,7 +835,7 @@ func TestVerificationTimestampsSurviveTheRoundTripIntegration(t *testing.T) {
 func TestUpdatedByFollowsContentIntegration(t *testing.T) {
 	ctx := context.Background()
 	svc := newIntegrationService(t, ctx)
-	author := domain.Actor{Kind: "agent", Name: "claude-code"}
+	author := domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"}
 	editor := domain.Actor{Kind: "human", Name: "tanaka"}
 	reviewer := domain.Actor{Kind: "human", Name: "na0"}
 

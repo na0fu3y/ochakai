@@ -1206,11 +1206,16 @@ func TestRESTIntegrationUsageBacklinksAndMove(t *testing.T) {
 	}
 	// A listing fills usage from its own aggregate, so the feed carries
 	// the counts and not the notes (0137 §2). A hit that grew a reports
-	// array would be a per-row query nobody asked for.
+	// array would be a per-row query nobody asked for. The listing is
+	// scoped to this test's own subtree: the database is shared with
+	// other packages' tests, and their rows are not this test's to judge.
 	var feed struct {
 		Hits []domain.SearchHit `json:"hits"`
 	}
-	getJSON(t, srv.URL+"/api/v1/search?sort=usage&limit=50", &feed)
+	getJSON(t, srv.URL+"/api/v1/search?sort=usage&limit=50&prefix="+url.QueryEscape(root), &feed)
+	if !slices.ContainsFunc(feed.Hits, func(h domain.SearchHit) bool { return h.ID == metric }) {
+		t.Errorf("usage listing under %s = %+v, want %s in it", root, feed.Hits, metric)
+	}
 	for _, h := range feed.Hits {
 		if h.Usage != nil && len(h.Usage.Reports) > 0 {
 			t.Errorf("listing hit %s carries notes: %+v", h.ID, h.Usage.Reports)

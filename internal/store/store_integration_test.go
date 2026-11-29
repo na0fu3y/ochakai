@@ -188,7 +188,7 @@ func TestIntegration(t *testing.T) {
 	}
 
 	// Usage recording: raw events plus running totals.
-	actor := domain.Actor{Kind: "agent", Name: "claude-code"}
+	actor := domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"}
 	target := []string{k.ID}
 	if err := s.RecordEvents(ctx, domain.EventSearchHit, actor, target); err != nil {
 		t.Fatalf("RecordEvents: %v", err)
@@ -307,12 +307,12 @@ func TestIntegration(t *testing.T) {
 	hot := &domain.Knowledge{
 		Type: domain.TypeInsights, ID: "it-draft-hot", Title: "よく検索される草案",
 		Tags:   []string{feedTag},
-		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 	}
 	cold := &domain.Knowledge{
 		Type: domain.TypeInsights, ID: "it-draft-cold", Title: "検索されない草案",
 		Tags:   []string{feedTag},
-		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 	}
 	for _, d := range []*domain.Knowledge{hot, cold} {
 		if err := s.Create(ctx, d, false); err != nil {
@@ -369,7 +369,7 @@ func TestIntegration(t *testing.T) {
 	newFail := func(id, title string, status domain.Status, verified bool) *domain.Knowledge {
 		k := &domain.Knowledge{
 			Type: domain.TypeComputations, ID: id, Title: title, Tags: []string{failTag},
-			Status: status, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+			Status: status, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 		}
 		if err := s.Create(ctx, k, false); err != nil {
 			t.Fatal(err)
@@ -695,7 +695,7 @@ func TestIntegrationUsageBuffering(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	actor := domain.Actor{Kind: "agent", Name: "claude-code"}
+	actor := domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"}
 	k := &domain.Knowledge{Type: domain.TypeMetrics, ID: "it-buf-metric", Title: "計測",
 		Status: domain.StatusDraft, CreatedBy: actor}
 	if err := s.Create(ctx, k, false); err != nil {
@@ -949,7 +949,7 @@ func TestIntegrationCreateRevivesSoftDeleted(t *testing.T) {
 	// Soft-deleted entry: create revives it with the new content.
 	second := &domain.Knowledge{
 		Type: domain.TypeTerms, ID: "it-revive-me", Title: "second life",
-		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 	}
 	if err := s.Create(ctx, second, false); err != nil {
 		t.Fatalf("create over a soft-deleted entry: %v", err)
