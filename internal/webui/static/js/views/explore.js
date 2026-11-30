@@ -37,7 +37,7 @@ export function viewExplore() {
     // any listing to filter for.
     + `
     <label class="chip" title="誰かが確認したナレッジだけに絞ります(machine-confirmed / human-reviewed)"><input type="checkbox" id="f-verified"
-      aria-label="確認済みのみ" ${explore.verified ? 'checked' : ''}>✓ 確認済み</label>
+      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>✓ 検証済み</label>
 `;
   // Filters collapse into a disclosure on narrow screens; keep it open on
   // wide ones (the summary is hidden there, so it could never be reopened).

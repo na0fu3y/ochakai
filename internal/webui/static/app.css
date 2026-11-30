@@ -526,8 +526,12 @@ table.rules.edit td.who select { width: 10rem; }
 table.rules.edit td.who input[type=text] { width: 12rem; margin-left: .35rem; }
 table.rules.edit tr.invalid > td { background: var(--rejected-bg); }
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .8rem; max-width: 42rem; }
-.stat-tiles .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: .9rem 1rem; }
-.tile .num { font-size: 1.7rem; font-weight: 700; }
+/* Numbers, not boxes: a figure and its label under a hairline. Boxed
+   tiles in a grid gave seven numbers the weight of the queue they sit
+   under. */
+.stat-tiles .tile { border-top: 1px solid var(--border); padding: .45rem 0 .2rem; }
+.tile .num { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.loop-numbers { margin-top: 2rem; }
 .tile .lbl { color: var(--muted); font-size: .82rem; }
 /* The loop's numbers are of two kinds and are read differently: a state
    is how the base stands now, a flow is what happened inside the window
