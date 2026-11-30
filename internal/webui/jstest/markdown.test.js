@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { md, descHTML } from '../static/js/markdown.js';
+import { md, descHTML, joinLines } from '../static/js/markdown.js';
 
 test('headings, paragraphs and emphasis', () => {
   assert.equal(md('# 見出し'), '<h1>見出し</h1>');
@@ -15,7 +15,7 @@ test('headings, paragraphs and emphasis', () => {
 });
 
 test('a paragraph joins its lines, a blank line ends it', () => {
-  assert.equal(md('一行目\n二行目\n\n次の段落'), '<p>一行目 二行目</p><p>次の段落</p>');
+  assert.equal(md('一行目\n二行目\n\n次の段落'), '<p>一行目二行目</p><p>次の段落</p>');
 });
 
 test('lists close when the kind changes and when the text stops', () => {
@@ -107,7 +107,7 @@ test('headings go to six levels', () => {
 test('a block quote is a quote', () => {
   assert.equal(md('> 引用'), '<blockquote><p>引用</p></blockquote>');
   // Consecutive lines are one quoted paragraph, as they are in prose.
-  assert.equal(md('> 一行目\n> 二行目'), '<blockquote><p>一行目 二行目</p></blockquote>');
+  assert.equal(md('> 一行目\n> 二行目'), '<blockquote><p>一行目二行目</p></blockquote>');
   assert.equal(md('> 引用\n\nあと'), '<blockquote><p>引用</p></blockquote><p>あと</p>');
   // The quote's own contents are still markdown, and still escaped.
   assert.match(md('> **強い** <b>'), /<strong>強い<\/strong> &lt;b&gt;/);
@@ -168,4 +168,26 @@ test('the notations this renderer does not know stay as text', () => {
   assert.doesNotMatch(md('- [ ] todo'), /<input/);             // task lists
   assert.doesNotMatch(md('~~gone~~'), /<del>/);                // strikethrough
   assert.doesNotMatch(md('---'), /<hr/);                       // thematic breaks
+});
+
+test('a line break between Japanese characters is no space, elsewhere it is one', () => {
+  // examples/demo's bodies are wrapped at a column, so this is what every
+  // concept page was drawing: 「売上の読み方を 読むこと」.
+  assert.equal(md('売上の読み方を\n読むこと。'), '<p>売上の読み方を読むこと。</p>');
+  assert.equal(md('created_at の月で\n束ねる'), '<p>created_at の月で束ねる</p>');
+  assert.equal(md('ends with\nEnglish'), '<p>ends with English</p>');
+  assert.equal(md('売上は\nrevenue と呼ぶ'), '<p>売上は revenue と呼ぶ</p>');
+  assert.equal(joinLines(['「引用」', 'のあと']), '「引用」のあと');
+  // Markup on either side is looked through to the character it draws.
+  assert.equal(joinLines(['割合である。', '[売上](/metrics/revenue.md)の伸び']), '割合である。[売上](/metrics/revenue.md)の伸び');
+  assert.equal(joinLines(['ので ([完了率](/m.md))、', 'どちら']), 'ので ([完了率](/m.md))、どちら');
+  assert.equal(joinLines(['これは', '**大事**']), 'これは**大事**');
+});
+
+test('a list item wrapped in the source stays one item', () => {
+  assert.equal(md('- 一つ目の項目は\n  二行にわたる\n- 二つ目'),
+    '<ul><li>一つ目の項目は二行にわたる</li><li>二つ目</li></ul>');
+  assert.equal(md('1. **太字。** 文が\n   続く'), '<ol><li><strong>太字。</strong> 文が続く</li></ol>');
+  // Still nested where the source nests.
+  assert.equal(md('- a\n  b\n  - c'), '<ul><li>a b<ul><li>c</li></ul></li></ul>');
 });
