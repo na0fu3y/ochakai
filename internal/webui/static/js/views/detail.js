@@ -128,6 +128,13 @@ export async function viewMissing(id) {
   } catch { /* the page stands without it */ }
 }
 
+// Rejecting is a ruling, like verifying, and on a draft it is the other
+// of the two answers the reader came to give — so there it stands beside
+// 検証する, and on anything else it waits in the menu.
+function rejectButton(cls) {
+  return `<button class="${cls}" id="act-reject" title="理由を残して削除します。理由は履歴に残りますが、同じ id への書き戻しは塞ぎません">却下…</button>`;
+}
+
 export async function viewDetail(id, heading = '') {
   revealInTree(id); // in parallel with the entry fetch; harmless on 404
   view.innerHTML = '<div class="empty">…</div>';
@@ -233,15 +240,17 @@ export async function viewDetail(id, heading = '') {
       ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(lastVerification(observed).at))} の検証より後、${esc(fmtDateTime(edited))} に内容が変わっています。検証はいまの内容には立たないので trust は unverified に戻っています(設計ドキュメント 0138)— 読み直して問題なければ再検証してください">検証後に編集</span>` : ''}
       ${tags}
       <span class="actions write-only">
+        <button class="btn small${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
+          ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
+          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証する' : '検証する'}</button>
+        ${entry.status === 'draft' ? rejectButton('btn small danger') : ''}
         <a class="btn small" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
           <summary class="btn small" title="その他の操作" aria-label="その他の操作">⋯</summary>
           <div class="menu-body">
-            <button id="act-verify" title="${isVerified(entry)
-              ? '検証を追記します。再検証のフィードはこれで解消します'
-              : 'あなたによる検証として記録します'}">${isVerified(entry) ? '再検証' : '検証'}</button>
-            <button class="danger" id="act-reject" title="理由を残して削除します。理由は履歴に残りますが、同じ id への書き戻しは塞ぎません">却下…</button>
+            ${entry.status === 'draft' ? '' : rejectButton('danger')}
             <button id="act-move" title="別のパスへ移します(参照は自動で書き換わります)">移動…</button>
+            <hr>
             <button class="danger" id="act-delete">削除…</button>
           </div>
         </details>
@@ -822,7 +831,7 @@ export async function viewDetail(id, heading = '') {
   // Status is a picker, not a row of transition buttons: any transition
   // the API allows is offered (provenance over authorization, design doc
   // 0002). It is the lifecycle value alone — confirming and rejecting are
-  // rulings with their own actions in the ⋯ menu. Deprecating asks for a
+  // rulings with their own buttons beside it. Deprecating asks for a
   // reason; a cancelled prompt puts the picker back.
   const statusPick = $('#act-status');
   statusPick.addEventListener('change', async () => {
@@ -842,7 +851,6 @@ export async function viewDetail(id, heading = '') {
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
   $('#act-verify')?.addEventListener('click', async () => {
-    closeMenu();
     try {
       // The version this page shows, so the ruling stands on what the
       // person read and not on an edit that landed while it was open.
