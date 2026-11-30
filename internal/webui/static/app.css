@@ -136,7 +136,14 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 }
 /* Narrow screens: brand + actions on the first row, nav tabs on their own row. */
 @media (max-width: 800px) {
-  .topbar { flex-wrap: wrap; height: auto; padding-top: .55rem; gap: .5rem .8rem; }
+  /* Not sticky on a phone: wrapped onto two rows it held a fifth of the
+     screen over every page, and a pinned bar that tall covers the very
+     rows a tap scrolls into view. The tabs are a scroll away at the top.
+     The build number goes too, unless it disagrees with the API's — it
+     was cut off mid-hash at this width, and only the disagreement is
+     worth the room. */
+  .topbar { flex-wrap: wrap; height: auto; padding-top: .55rem; gap: .5rem .8rem; position: static; }
+  .ver:not(.differs) { display: none; }
   .topnav { order: 10; flex-basis: 100%; align-self: auto; overflow-x: auto; }
   .topnav a { padding: .1rem .8rem .5rem; }
 }
@@ -366,7 +373,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .card .head a.title:hover { color: var(--accent-strong); }
 .type-ico { font-size: 1rem; }
 .card .meta { color: var(--muted); font-size: .8rem; margin-top: .15rem; overflow-wrap: anywhere; }
-.card .desc { margin-top: .3rem; font-size: .92rem; }
+.card .desc { margin-top: .3rem; font-size: .92rem; overflow-wrap: anywhere; }
 /* The passage that matched, as plain text: it is cut from the body
    mid-sentence, so it is quoted rather than rendered as markdown. */
 .card .snippet { color: var(--muted); font-size: .88rem; }
@@ -480,6 +487,9 @@ body.read-only .badge.status-pick::after { content: none; }
 .status-note.failed-note .provenance { display: inline; margin-left: .3rem; }
 .card .failed-note { margin-top: .45rem; font-size: .86rem; }
 .tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); margin: 1.1rem 0 1rem; overflow-x: auto; }
+/* On a phone the seven tabs wrap instead of scrolling: scrolled, the row
+   stopped at 「ファ」 with nothing to say three more were off the edge. */
+@media (max-width: 640px) { .tabs { flex-wrap: wrap; overflow-x: visible; } }
 .tabs button {
   font: inherit; font-weight: 500; background: none; border: none; cursor: pointer;
   color: var(--muted); padding: .45rem .8rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
