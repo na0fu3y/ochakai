@@ -256,7 +256,7 @@ export async function viewDetail(id, heading = '') {
         </details>
       </span>
     </div>
-    <div class="provenance">${esc(prov)}</div>
+    <div class="provenance" id="prov-line">${esc(prov)}</div>
     <div class="provenance received-claim" id="received-line" hidden></div>
     <div id="move-panel" style="display:none;margin-top:.7rem">
       <div class="toolbar" style="margin-bottom:0">
@@ -296,7 +296,13 @@ export async function viewDetail(id, heading = '') {
     const line = receivedLine(values['x-ochakai-received']);
     const el = $('#received-line');
     if (!line || !el) return;
-    el.textContent = '取り込み時の申告: ' + line;
+    // Two lines that both say "verified", one above the other, left the
+    // reader to guess which one the ✓ stands on. So when there are two,
+    // each says whose record it is, and the claim says outright that it
+    // has not been confirmed here.
+    const own = $('#prov-line');
+    if (own) own.textContent = 'この ochakai の記録: ' + own.textContent;
+    el.textContent = 'バンドルの申告(この ochakai では未確認): ' + line;
     el.title = 'バンドルが自分について申告した内容です(設計ドキュメント 0046 §2.2)。'
       + '取り込みは裁定をしないので、上の trust の段はこれでは動きません — '
       + '数えるのは、この ochakai の上で人が行った検証だけです。';

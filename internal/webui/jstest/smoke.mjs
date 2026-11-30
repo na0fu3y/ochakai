@@ -184,7 +184,7 @@ try {
   await go('#/k/insights/reading-revenue');
   await check('an imported concept shows what its bundle claimed',
     await waitFor(`${textOf('#received-line')}.includes('tanaka@example.co.jp')
-      && ${textOf('#received-line')}.includes('取り込み時の申告')`), shown);
+      && ${textOf('#received-line')}.includes('バンドルの申告')`), shown);
   await check('and the claim did not move the trust tier',
     await waitFor(`${textOf('#view')}.includes('売上の読み方')
       && !document.querySelector('#view .verified-mark')`), shown);
