@@ -61,7 +61,7 @@ export function viewHome() {
     <p style="color:var(--muted);max-width:42rem">ナレッジはフォルダのツリーです。ナレッジの id がそのままパスになる(例: <code>metrics/revenue</code>)ので、サイドバーのツリーが入口になります。まとめて読むものは同じ場所に置き、文書をたどるように読み進めてください。どこを見ればよいか分からないときに検索を使います。</p>
     <div class="searchbox" style="max-width:36rem">
       <input type="text" id="home-q" placeholder="メトリクス・検証済みクエリ・知見・用語・テーブルを検索…" autocomplete="off">
-      <a class="btn" id="home-go" href="#/search">検索</a>
+      <a class="btn" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
     </div>
     <ul class="home-links">
       <li><a href="#/review">レビューキュー</a> — エージェントが書いた draft を検証・却下します</li>
