@@ -29,6 +29,12 @@ last entry.
   review queue's cards no longer carry ✓ 検証 / 却下: a card shows a
   one-line description, and verifying from it put human-reviewed on text
   nobody had opened. Open the card to rule on it.
+- **The web UI shows the trust tier on every listed concept that has
+  one** — search results, the feeds and 参照元 — as the same ✓ mark
+  the concept's page draws. A stable concept nobody confirmed used to
+  read exactly like a human-reviewed one in a list.
+  In the リンク tab the linked words are the link, with the path beside
+  them.
 - **A `stale_after` that is not an instant is stale, and reads as
   `malformed`** (OKF SPEC §5.5: never fresh). It used to be dropped with
   a note, which read as no expiry at all. It is now accepted with a

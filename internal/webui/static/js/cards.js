@@ -4,7 +4,7 @@
 
 import { BASE } from './api.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, entryHash, fmtSize, idPath, plainSnippet } from './format.js';
+import { dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
 import { icon, statusClass } from './vocab.js';
 
@@ -20,6 +20,18 @@ export function cardThumbs(h) {
     `<img src="${src(a)}" alt="${esc(a.name)}" title="${esc(a.name)}" loading="lazy">`).join('')}</div>`;
 }
 
+// The trust tier, on every row that has one to say (P1: what is served
+// says its tier). The same mark the detail page draws, and like it, no
+// mark is the answer for unverified: a row of "unverified" on most of a
+// base would be the noise the mark exists to stand out from. A status
+// alone could not say it — stable is the lifecycle, and a stable concept
+// nobody confirmed read exactly like one somebody had.
+export function tierMark(h) {
+  return isVerified(h)
+    ? `<span class="badge verified-mark" title="検証台帳から OKF が導く trust の段です">✓ ${esc(trustOf(h))}</span>`
+    : '';
+}
+
 // The card leads with what the entry says (title, status, description,
 // SQL); the id, author, and dates live on the detail view — on a result
 // list they were noise (the title link's URL still carries the id).
@@ -31,6 +43,7 @@ export function hitCard(h) {
       <span class="type-ico" title="${esc(h.type)}">${icon(h.type)}</span>
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
       <span class="badge ${statusClass(h.status)}" title="${esc(h.status)}">${esc(h.status)}</span>
+      ${tierMark(h)}
       ${tags}
     </div>
     ${h.description ? descHTML(h.description) : ''}

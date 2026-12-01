@@ -429,8 +429,11 @@ export async function viewDetail(id, heading = '') {
         const file = target ? findFile('/' + target + '.md', false) : null;
         const href = file ? attURL(attAddr(file)) : target ? '#/k/' + idPath(target) : null;
         const text = l.text || target.split('/').pop() || target;
-        return `<tr><td class="k">${esc(text)}</td>
-          <td>${href ? `<a class="mono" href="${href}">${esc(target)}</a>` : `<span class="mono">${esc(target)}</span>`}</td></tr>`;
+        // The words the body linked with are the link, as they are in the
+        // body itself; the path beside them is what it resolves to, read
+        // when two titles are alike rather than clicked.
+        return `<tr><td class="k">${href ? `<a href="${href}">${esc(text)}</a>` : esc(text)}</td>
+          <td><span class="mono link-path">${esc(target)}</span></td></tr>`;
       }).join('');
       return `
         <div class="section-title">リンク先${links.length ? ` (${links.length})` : ''}</div>
