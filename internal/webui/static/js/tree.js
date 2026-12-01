@@ -77,7 +77,7 @@ $('#tree-refresh').addEventListener('click', refreshTree);
 // line the page would be claiming an address it does not have.
 function walkedFromHTML(prefix) {
   if (!prefix) return '';
-  return `<div class="walked-from"><a href="${dirHash('')}" title="バンドルの一番上を開きます">/</a>${
+  return `<div class="walked-from"><a href="${dirHash('')}" title="ルートの索引を開きます">/</a>${
     esc(prefix.replace(/\/$/, ''))} から表示しています</div>`;
 }
 

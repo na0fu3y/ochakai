@@ -65,7 +65,7 @@ function markVersion(server) {
   const el = $('#ver');
   if (page && server && page !== server) {
     el.textContent = `UI ${page} / API ${server}`;
-    el.title = 'ページとサーバーのバージョンが違います。ページを先に上げてください';
+    el.title = 'UI とサーバーのバージョンが違うため、UI を更新してください';
     el.classList.add('differs');
   } else {
     // One of them, or the one that spoke. The label stays on when only

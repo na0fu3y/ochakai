@@ -76,7 +76,7 @@ export function viewAsk() {
     <div class="ask-form">
       <textarea id="ask-text" rows="3" placeholder="例: 先月の売上はどう数えればいい？(⌘/Ctrl + Enter で送る)" aria-label="エージェントへの質問"></textarea>
       <div class="toolbar">
-        <button type="button" id="ask-send" class="btn primary">送る</button>
+        <button type="button" id="ask-send" class="btn primary">送信</button>
         <button type="button" id="ask-new" class="btn">新しい会話</button>
         <span class="grow"></span>
         <span id="ask-auto-state"></span>
@@ -115,14 +115,14 @@ function draw(pending) {
   // answer failed: offer to ask for it again rather than to type.
   const tail = turns.at(-1);
   const retry = !pending && tail && tail.role === 'user' && (tail.sqlResult || tail.sqlFailed)
-    ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn small">答えをもう一度頼む</button></div>' : '';
+    ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn small">再回答を依頼</button></div>' : '';
   $('#ask-turns').innerHTML = out + retry + (pending
     ? `<div class="empty" id="ask-pending">${pending === 'run' ? '提案された SQL を実行しています…' : 'エージェントが読んでいます…'}</div>`
     : (turns.length ? '' : '<div class="empty">まだ何も訊いていません。</div>'));
   clearInterval(ticking);
   if (pending === 'read') tick(Date.now());
   $('#ask-auto-state').innerHTML = auto
-    ? '<span class="hint">この会話では SQL を自動で実行しています</span> <button type="button" id="ask-auto-off" class="btn small">やめる</button>'
+    ? '<span class="hint">この会話では SQL を自動で実行しています</span> <button type="button" id="ask-auto-off" class="btn small">自動実行を停止</button>'
     : '';
   $('#ask-auto-off')?.addEventListener('click', () => { setAuto(false); draw(); });
   const left = MAX_TURNS - turns.length;
@@ -162,15 +162,15 @@ function verdictHTML(t, i) {
   if (!t.turn) return '';
   if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較に使う問いに入れました)' : ''}</div>`;
   if (t.verdict) {
-    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn small" data-diagnose data-i="${i}">原因を調べて直させる</button> <span class="hint">エージェントが、何がこの答えを誤らせたかを調べ、直す draft をレビューに置きます。</span></div>`}`;
+    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn small" data-diagnose data-i="${i}">原因の調査と修正</button> <span class="hint">エージェントが、何がこの答えを誤らせたかを調べ、直す draft をレビューに置きます。</span></div>`}`;
   }
   return `<div class="ask-verdict write-only">
-      <button type="button" class="btn small" data-verdict="good" data-i="${i}" title="この答えは合っている" aria-label="この答えは合っている">👍</button>
-      <button type="button" class="btn small" data-verdict="bad" data-i="${i}" title="この答えは違う" aria-label="この答えは違う">👎</button>
+      <button type="button" class="btn small" data-verdict="good" data-i="${i}" title="この答えは合っていると記録します" aria-label="正しい答え">👍</button>
+      <button type="button" class="btn small" data-verdict="bad" data-i="${i}" title="この答えは違っていると記録します" aria-label="誤った答え">👎</button>
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="一言"></textarea>
         <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> この問いを比較に使う</label>
-        <button type="button" class="btn primary small" data-judge data-i="${i}">記録する</button>
+        <button type="button" class="btn primary small" data-judge data-i="${i}">記録</button>
       </div>
     </div>`;
 }
@@ -200,7 +200,7 @@ async function judge(e) {
     t.kept = !!body.keep;
     t.note = body.note;
     save();
-    toast('記録しました');
+    toast('記録しました。');
     draw();
   } catch (err) {
     e.currentTarget.disabled = false;
@@ -247,7 +247,7 @@ function proposalHTML(sql, open) {
       ${runs ? `<div class="toolbar">
         ${AGENT_PROJECT ? '' : `<label class="check">課金するプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project" style="width:12rem"></label>`}
         ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、以後の SQL も確かめずに実行する</label>'}
-        <button type="button" id="ask-run" class="btn primary">実行して結果を返す</button>
+        <button type="button" id="ask-run" class="btn primary">実行</button>
       </div>` : ''}
       ${held ? `<div class="hint">${esc(held)}</div>` : ''}
     </div>`;
@@ -329,7 +329,7 @@ function resultHTML(t, i) {
 async function runProposal() {
   const query = $('#ask-sql').value.trim();
   const proj = AGENT_PROJECT || $('#ask-project').value.trim();
-  if (!query || !proj) { toast('SQL と課金するプロジェクトが要ります'); return; }
+  if (!query || !proj) { toast('SQL と課金するプロジェクトが要ります。'); return; }
   if (!AGENT_PROJECT) {
     try { localStorage.setItem(PROJECT_KEY, proj); } catch { /* remembered for this run only */ }
   }
@@ -342,7 +342,7 @@ async function runProposal() {
   } catch (e) {
     toast('実行できませんでした: ' + e.message, 8000);
     btn.disabled = false;
-    btn.textContent = '実行して結果を返す';
+    btn.textContent = '実行';
   }
 }
 
@@ -366,7 +366,7 @@ function revisionsHTML(t, i) {
     return `<div class="ask-revision">
         <div class="hint">直す提案: ${link}${done ? '(適用しました — まだ draft で、確かめるのは読んだ人です)' : ''}</div>
         <details data-rev-diff data-i="${i}" data-k="${k}"><summary>差分を見る</summary><div class="rev-diff hint">読み込んでいます…</div></details>
-        ${done ? '' : `<div class="write-only"><button type="button" class="btn small primary" data-apply data-i="${i}" data-k="${k}">適用する</button> <span class="hint">エージェントの書き込みとして、あなたの名で記録されます。</span></div>`}
+        ${done ? '' : `<div class="write-only"><button type="button" class="btn small primary" data-apply data-i="${i}" data-k="${k}">適用</button> <span class="hint">エージェントの書き込みとして、あなたの名で記録されます。</span></div>`}
       </div>`;
   }).join('');
 }
@@ -399,7 +399,7 @@ async function applyRevision(e) {
     await api(`/api/v1/agent/turns/${encodeURIComponent(t.turn)}/revisions/${r.id.split('/').map(encodeURIComponent).join('/')}`, { method: 'POST' });
     t.applied = { ...(t.applied || {}), [r.id]: true };
     save();
-    toast('適用しました');
+    toast('適用しました。');
     draw();
   } catch (err) {
     btn.disabled = false;
@@ -459,7 +459,7 @@ async function answer() {
     const last = turns.at(-1);
     if (!(last && (last.sqlResult || last.sqlFailed))) turns.pop();
     save();
-    toast('エージェントが答えられませんでした(モデルが混み合っているか、応答しませんでした)。少し待ってからもう一度頼んでください: ' + e.message, 8000);
+    toast('エージェントが答えられなかったため、少し待ってから再度お試しください: ' + e.message, 8000);
     draw();
     return false;
   }

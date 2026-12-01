@@ -29,7 +29,7 @@ export function validateRules(list) {
     }
     const raw = r.prefix ?? '';
     if (typeof raw !== 'string') {
-      throw rowError(n, `${n} 番目の prefix が文字列ではありません。バンドル全体は "" です。`);
+      throw rowError(n, `${n} 番目の prefix が文字列ではありません。ナレッジベース全体は "" です。`);
     }
     if (typeof r.principal !== 'string' || !validPrincipal(r.principal.trim())) {
       throw rowError(n, `${n} 番目の principal は human:<名前>・process:<名前>・"*" のいずれかで書いてください。`);
@@ -41,7 +41,7 @@ export function validateRules(list) {
       throw rowError(n, `${n} 番目の may_admin が true / false ではありません。`);
     }
     if (r.may_admin === true && trimPrefix(raw) === '') {
-      throw rowError(n, `${n} 番目: バンドル全体の「付与」は置けません。ポリシー全体を編集できるのは誰かという答えは、そのポリシーの中には置けないためです(OCHAKAI_ADMINS で名指します)。`);
+      throw rowError(n, `${n} 番目: ナレッジベース全体への「付与」は置けません(全体の管理者は運用者が OCHAKAI_ADMINS で決めます)。`);
     }
     const rule = {
       prefix: trimPrefix(raw),
@@ -52,7 +52,7 @@ export function validateRules(list) {
     };
     const key = rule.prefix + '\u0000' + rule.principal;
     if (seen.has(key)) {
-      throw rowError(n, `${rule.principal} への ${rule.prefix || '(バンドル全体)'} の付与が二行あります。`
+      throw rowError(n, `${rule.principal} への ${rule.prefix || '(ナレッジベース全体)'} の付与が二行あります。`
         + '一行にまとめてください(「書込」は「読取」を含みます)。');
     }
     seen.add(key);

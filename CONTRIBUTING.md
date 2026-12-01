@@ -596,6 +596,7 @@ and one tooltip both at once.
 | Prose, banners, hints | ですます |
 | Toasts, `confirm`, `prompt`, error banners | ですます, one sentence |
 | Buttons, tabs, column headings, badges, tile labels | 体言止め, ~8 characters |
+| A dialog's confirming button | 〜する, naming the act (「削除する」「却下する」) |
 | `title` | ですます, one sentence, no 。, under 40 characters |
 | `aria-label` | 体言止め — it is the control's *name*, not a description |
 
@@ -603,6 +604,11 @@ The two attributes are split because they are different things: a
 `title` is a description a reader hovers for, an `aria-label` is the
 accessible name a screen reader announces in place of the control. A
 sentence in the second is not a label at all.
+
+The confirming button is the one exception to 体言止め. It is pressed to
+do something that cannot be taken back, and a verb that names the act —
+「削除する」 beside 「キャンセル」 — is what keeps it from being pressed
+by habit.
 
 A tile label is a noun, not a clause: 「結果報告 / 利用」 rather than
 「使われた concept のうち結果が返ってきたもの」. A tooltip is a sentence,

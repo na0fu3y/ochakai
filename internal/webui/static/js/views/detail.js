@@ -235,7 +235,7 @@ export async function viewDetail(id, heading = '') {
     <div class="detail-head">
       <h1>${esc(displayTitle(entry))}</h1>
       ${isVerified(entry) ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${trustOf(entry)}</span>` : ''}
-      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に内容が変わったため、検証はもう立っていません。読み直して再検証してください">検証後に編集</span>` : ''}
+      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">編集後未検証</span>` : ''}
       <span class="actions write-only">
         <button class="btn small${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
           ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
@@ -310,7 +310,7 @@ export async function viewDetail(id, heading = '') {
     const own = $('#prov-line');
     if (own) own.textContent = 'この ochakai の記録: ' + own.textContent;
     el.textContent = 'バンドルの申告(この ochakai では未確認): ' + line;
-    el.title = '取り込んだバンドルが自分について書いていた内容で、この ochakai の検証には数えません';
+    el.title = '取り込んだバンドルの自己申告で、検証には数えません';
     el.hidden = false;
   });
 
