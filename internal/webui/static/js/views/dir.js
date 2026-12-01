@@ -7,7 +7,7 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, idPath } from '../format.js';
 import { browse, revealInTree } from '../tree.js';
-import { groupByType, icon } from '../vocab.js';
+import { groupByType } from '../vocab.js';
 import { explore } from './explore.js';
 
 // loadDirIndex fetches one browse level and renders it into container
@@ -23,7 +23,7 @@ export async function loadDirIndex(container, prefix, emptyText) {
     const dirs = (res.dirs || []).map(d => dirCard(prefix, d)).join('');
     const groups = groupByType(res.concepts || []);
     const concepts = groups.length > 1
-      ? groups.map(g => `<h3 class="type-group"><span class="type-ico">${icon(g.type)}</span> <span class="type-name" title="${esc(g.type)}">${esc(g.type)}</span> <span class="count">${g.concepts.length} 件</span></h3>`
+      ? groups.map(g => `<h3 class="type-group"><span class="type-name" title="${esc(g.type)}">${esc(g.type)}</span> <span class="count">${g.concepts.length} 件</span></h3>`
         + g.concepts.map(hitCard).join('')).join('')
       : (res.concepts || []).map(hitCard).join('');
     const files = (res.files || []).map(fileCard).join('');
@@ -45,10 +45,10 @@ export function viewDir(rawPrefix) {
   view.innerHTML = `
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1), segs.at(-1))}</nav>
     <div class="toolbar">
-      <div class="section-title" style="margin:0"><span class="type-ico">📁</span> <span class="mono">/${esc(prefix)}</span></div>
+      <div class="section-title" style="margin:0"><span class="mono">/${esc(prefix)}</span></div>
       <span class="grow"></span>
       ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
-        title="${esc(prefix)} の下だけを検索します">🔍 ここを検索</a>` : ''}
+        title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}
       <a class="btn small write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ここにナレッジを作成</a>
     </div>
     <div id="dir-index"><div class="empty">…</div></div>`;

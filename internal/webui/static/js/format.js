@@ -32,7 +32,11 @@ export function fmtDateTime(s) {
 export function actorStr(a) {
   if (!a || !a.name) return '';
   const notes = [a.via ? a.via + ' 経由' : '', a.producer ? a.producer + ' 使用' : ''].filter(Boolean);
-  return (a.kind === 'human' ? '👤 ' : '🤖 ') + a.name +
+  // A person is their name; anything else is spelled the way the ledger
+  // records it, `process:<name>`, which says it is not a person without a
+  // picture to say it — the 👤 and 🤖 that did were the last emoji in a
+  // line every concept page draws.
+  return (a.kind === 'human' ? '' : 'process:') + a.name +
     (notes.length ? '(' + notes.join('・') + ')' : '');
 }
 // The header's provenance line: when this concept was written,

@@ -6,7 +6,7 @@ import { descendSingleRoad } from './descend.js';
 import { $ } from './dom.js';
 import { esc } from './escape.js';
 import { dirHash, displayTitle, idPath } from './format.js';
-import { icon, statusClass } from './vocab.js';
+import { statusClass } from './vocab.js';
 
 // The folder view of the ID hierarchy (design docs 0014, 0016) is the
 // primary navigation: a persistent sidebar where the id's segments are
@@ -104,12 +104,11 @@ export function nodeHTML(prefix, label, count) {
 // the time this runs; the drag handlers check it again at drag time.
 export function levelHTML(res, prefix) {
   const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/',
-    `<span class="type-ico">📁</span><a class="dir-name mono" href="${dirHash(prefix + dir.name)}"
+    `<a class="dir-name mono" href="${dirHash(prefix + dir.name)}"
        title="${esc(prefix + dir.name)}/ の索引を開きます">${esc(dir.name)}/</a>`, dir.count)).join('');
   const concepts = (res.concepts || []).map(e => `
     <a class="tree-entry" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
        title="${esc(e.id)} · ${esc(e.status)}">
-      <span class="type-ico" title="${esc(e.type)}">${icon(e.type)}</span>
       <span class="entry-title">${esc(displayTitle(e))}</span>
       ${e.status === 'stable' ? '' : `<span class="status-dot ${statusClass(e.status)}" title="${esc(e.status)}"></span>`}
     </a>`).join('');
