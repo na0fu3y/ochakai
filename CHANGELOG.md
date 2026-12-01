@@ -21,6 +21,18 @@ last entry.
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-02
+
+### Fixed
+
+- **`go install github.com/na0fu3y/ochakai/cmd/ochakai@latest` installs
+  this release.** v0.33.0 carried a source file named `nul.go`, a name
+  Windows reserves, so the Go module proxy refused to build the module
+  and `@latest` stayed on v0.32.0; `@v0.33.0` cannot be installed. The
+  file is renamed, `go.mod` retracts v0.33.0, and a test now runs the
+  proxy's own check on the tree. The binaries, the image and the bundle of v0.33.0 were not
+  affected.
+
 ## [0.33.0] - 2026-12-02
 
 ### Changed
@@ -8432,7 +8444,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...HEAD
+[0.33.1]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/na0fu3y/ochakai/compare/v0.31.3...v0.32.0
 [0.31.3]: https://github.com/na0fu3y/ochakai/compare/v0.31.2...v0.31.3
