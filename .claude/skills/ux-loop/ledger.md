@@ -63,3 +63,41 @@ notes:
 - An evaluator trusts the outline over the screenshot. A harness defect
   becomes a confident finding, so a finding about a missing name gets
   one look in the browser before it reaches the table.
+
+## 2026-12-01
+
+signal: the owner, after merging round 1 — check again whether it is
+clean, consistent, and good Japanese.
+
+walk: nine stops on the merged build (main + #1026 + #1028), both
+widths. Lists, the review page, bodies and the narrow layout held; what
+still read as generated was the concept page's title row, the emoji
+left in the tree, provenance and palette, and the editor's boxed groups
+and key-suffixed labels.
+
+copy audit (new this round): one evaluator read every visible string
+against CONTRIBUTING.md's rules, findings spot-checked against the code.
+
+| method | proposed | accepted | fixed | needs a real case |
+|---|---|---|---|---|
+| signals | 1 | 1 | 1 | 0 |
+| walk | 3 | 3 | 3 | 0 |
+| mechanical | 0 | 0 | 0 | 0 |
+| copy audit | 25 | 22 | 22 | 0 |
+
+owner's decisions: type names stay English; 検証済みクエリ goes, so 検証済み
+names only the tier; the brand's 🍵 stays.
+
+PRs: #1036 (one word for one thing), #1037 (title row), #1038 (emoji),
+#1039 (editor), stacked on #1028 ← #1026.
+
+notes:
+- A copy audit that reads the strings, not the screens, found most of
+  this round's work; make it a standing step of the judged pass.
+- The fixes from round 1 introduced two of round 2's findings (検証する
+  against the 体言止め rule; 状態 against ステータス). Check new copy
+  against CONTRIBUTING.md before opening a PR, not in the next round.
+- Left for a later round: the review page's ループの数 / いまの姿
+  labels, and a row's 取得 count reading 直近 90 日 under a 30-day period.
+- Stacking PRs that touch the same lines avoided the conflicts round 1
+  left for the owner to hand back.
