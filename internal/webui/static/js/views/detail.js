@@ -16,7 +16,7 @@ import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
-import { STATUSES, icon, statusClass } from '../vocab.js';
+import { STATUSES, statusClass } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 
 // A resource is whatever the writer put there: an external URL, a
@@ -218,27 +218,24 @@ export async function viewDetail(id, heading = '') {
       ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
       : '';
 
-  const tags = (entry.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
+  // Tags are words to find the concept by, not marks of its state, so
+  // they are set as quiet text under the title rather than as pills
+  // beside it: in the title row they were the same green as the tier,
+  // and three of them outweighed the one mark a reader came to check.
+  const tags = (entry.tags || []).length
+    ? `<span class="tag-list" title="タグ">${entry.tags.map(t => `<span class="tag-word">${esc(t)}</span>`).join('')}</span>`
+    : '';
   const atts = entry.files || [];
 
   view.innerHTML = `
-    <nav class="crumbs mono">${crumbTrail(entry.id.split('/').slice(0, -1))} <span class="badge type-name" title="${esc(entry.type)}">${esc(entry.type)}</span>
+    <nav class="crumbs"><span class="mono">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型">${esc(entry.type)}</span>
       <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
               data-copy-done="ochakai:// のアドレスをコピーしました。"
               title="このナレッジのアドレスをコピーします" aria-label="このナレッジのアドレスをコピー">ochakai://</button></nav>
     <div class="detail-head">
-      <span class="type-ico" style="font-size:1.4rem">${icon(entry.type)}</span>
       <h1>${esc(displayTitle(entry))}</h1>
-      <span class="badge status-pick ${statusClass(entry.status)}" title="${esc(entry.status)} — ステータスを変更します">
-        <span aria-hidden="true">${esc(entry.status)}</span>
-        <select class="write-only" id="act-status" aria-label="ステータス">
-          ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
-          ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
-        </select>
-      </span>
       ${isVerified(entry) ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${trustOf(entry)}</span>` : ''}
       ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に内容が変わったため、検証はもう立っていません。読み直して再検証してください">検証後に編集</span>` : ''}
-      ${tags}
       <span class="actions write-only">
         <button class="btn small${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
           ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
@@ -255,6 +252,16 @@ export async function viewDetail(id, heading = '') {
           </div>
         </details>
       </span>
+    </div>
+    <div class="detail-meta">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="${esc(entry.status)} — ステータスを変更します">
+        <span aria-hidden="true">${esc(entry.status)}</span>
+        <select class="write-only" id="act-status" aria-label="ステータス">
+          ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
+          ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </span>
+      ${tags}
     </div>
     <div class="provenance" id="prov-line">${esc(prov)}</div>
     <div class="provenance received-claim" id="received-line" hidden></div>

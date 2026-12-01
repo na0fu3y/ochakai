@@ -95,7 +95,7 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 /* Inline: the ochakai:// address beside a concept's breadcrumb, which
    belongs to the line rather than to a corner. */
 .copy-btn.inline {
-  position: static; opacity: 1; font-size: .72rem; padding: 0 .35rem;
+  position: static; opacity: 1; font-size: .72rem; padding: 0 .35rem; border-color: transparent; background: none;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 @media (hover: none) { .copy-btn { opacity: 1; } }
@@ -472,6 +472,14 @@ body.read-only .badge.status-pick::after { content: none; }
 /* ---- detail ---- */
 .crumbs { color: var(--muted); font-size: .84rem; margin-bottom: .5rem; }
 .crumbs a { color: var(--muted); }
+.crumbs .crumb-type::before { content: '·'; margin-right: .4rem; }
+/* The second line under the title: the lifecycle control and the tags,
+   which say what the concept is filed as rather than how far to trust
+   it. The tier stays beside the title, alone, because it is the one
+   mark a reader opens the page to check. */
+.detail-meta { display: flex; align-items: center; gap: .3rem .8rem; flex-wrap: wrap; margin-top: .45rem; }
+.tag-list { display: inline-flex; flex-wrap: wrap; gap: .1rem .6rem; color: var(--muted); font-size: .84rem; }
+.tag-word::before { content: '#'; opacity: .6; }
 .detail-head { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
 .detail-head h1 { font-size: 1.45rem; margin: 0; }
 .detail-head .actions { margin-left: auto; display: flex; gap: .45rem; flex-wrap: wrap; }
