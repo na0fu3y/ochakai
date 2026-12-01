@@ -107,7 +107,7 @@ ochakai は関与しない。
   [0141](../design/0141-a-miss-is-read-off-the-words.md) §3.1)。スタックトレース
   ではなく、何を走らせて何が合わなかったかを一文で。生の報告は 180 日で
   消えるので、それより古い note は残らない。
-  **`sort=failed` の再検証フィード**(`ochakai list failed --trust
+  **`sort=failed` の失敗の報告のフィード**(`ochakai list failed --trust
   human-reviewed`、REST: `GET /api/v1/search?sort=failed`、MCP:
   `list_concepts` に `sort: "failed"`)は、間違いだと報告された
   回数が多い順に並べる。時間にもとづく `sort=verified_at` を補う、
@@ -147,7 +147,7 @@ jobs:
                   "$OCHAKAI_URL/api/v1/usage/$id" >/dev/null
               else
                 # 再検証を記録し、台帳に追記する
-                # (再検証のフィードから外し、検証の古さを更新する)
+                # (失敗の報告のフィードから外し、検証の古さを更新する)
                 curl -s -X POST -H "Authorization: Bearer $TOKEN" \
                   -H 'Content-Type: application/json' \
                   -d '{"ruling":"verified"}' \

@@ -193,7 +193,7 @@ unverified`)は、検証のあとに編集・移動された concept を並べ�
 立たなくなり、その concept は unverified に戻る(設計ドキュメント
 [0141](design/0141-a-miss-is-read-off-the-words.md) §2.4)。
 整形だけの書き込みでは失効しない。台帳が消えるわけでもない — 詳細
-ページでは「検証後に編集」が ✓ の隣に付き、`ochakai get` の provenance 行が
+ページでは「編集後未検証」が ✓ の隣に付き、`ochakai get` の provenance 行が
 `verified by … on …, then edited on …` と読む。読み直して問題なければ
 再検証すればよく、それで消える。
 
