@@ -106,7 +106,7 @@ export async function viewMissing(id) {
     <div class="status-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。</div>
     <div class="toolbar">
       <button class="btn small" id="missing-search" title="この名前で検索します">🔍「${esc(name)}」を検索</button>
-      <a class="btn small write-only" href="#/new/${idPath(id)}" title="この id でナレッジを作成します">＋ ここに作成</a>
+      <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
     </div>
     <div id="missing-near" style="margin-top:1.2rem"></div>`;
   $('#missing-search').addEventListener('click', () => {
@@ -132,7 +132,7 @@ export async function viewMissing(id) {
 // of the two answers the reader came to give — so there it stands beside
 // 検証する, and on anything else it waits in the menu.
 function rejectButton(cls) {
-  return `<button class="${cls}" id="act-reject" title="理由を残して削除します。理由は履歴に残りますが、同じ id への書き戻しは塞ぎません">却下…</button>`;
+  return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを取り下げます">却下…</button>`;
 }
 
 export async function viewDetail(id, heading = '') {
@@ -150,7 +150,7 @@ export async function viewDetail(id, heading = '') {
     // draw a concept page around nothing.
     if (!v.summary) {
       const href = BASE + conceptURL(id);
-      view.innerHTML = `<div class="empty">${esc(id)}.md はナレッジではなく、type の無い markdown ファイルです。` +
+      view.innerHTML = `<div class="empty">${esc(id)}.md はナレッジではなく、型の無い markdown ファイルです。` +
         ` <a href="${href}" target="_blank" rel="noopener">ファイルを開く</a></div>`;
       return;
     }
@@ -213,7 +213,7 @@ export async function viewDetail(id, heading = '') {
   // now, and what to fix is the document's own value.
   const staleAt = entry.stale_after ? Date.parse(entry.stale_after) : NaN;
   const staleNote = entry.stale_after === 'malformed'
-    ? '<div class="status-note">stale_after が日時として読めないため、期限切れとして扱っています。内容を確かめ、文書の stale_after を直してください。</div>'
+    ? '<div class="status-note">確認期限(<code>stale_after</code>)が日時として読めないため、期限切れとして扱っています。内容を確かめ、確認期限を直してください。</div>'
     : !Number.isNaN(staleAt) && staleAt <= Date.now()
       ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
       : '';
@@ -236,13 +236,13 @@ export async function viewDetail(id, heading = '') {
           ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
         </select>
       </span>
-      ${isVerified(entry) ? `<span class="badge verified-mark" title="検証台帳から OKF が導く trust の段です(SPEC §5.3)">✓ ${trustOf(entry)}</span>` : ''}
-      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(lastVerification(observed).at))} の検証より後、${esc(fmtDateTime(edited))} に内容が変わっています。検証はいまの内容には立たないので trust は unverified に戻っています(設計ドキュメント 0138)— 読み直して問題なければ再検証してください">検証後に編集</span>` : ''}
+      ${isVerified(entry) ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${trustOf(entry)}</span>` : ''}
+      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に内容が変わったため、検証はもう立っていません。読み直して再検証してください">検証後に編集</span>` : ''}
       ${tags}
       <span class="actions write-only">
         <button class="btn small${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
           ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
-          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証する' : '検証する'}</button>
+          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証' : '検証'}</button>
         ${entry.status === 'draft' ? rejectButton('btn small danger') : ''}
         <a class="btn small" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
@@ -266,7 +266,7 @@ export async function viewDetail(id, heading = '') {
         <button class="btn small primary" id="move-go">移動</button>
         <button class="btn small" id="move-cancel">キャンセル</button>
       </div>
-      <p class="provenance" style="margin-top:.3rem">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、リビジョン・利用回数・ファイルもナレッジに付いていきます。</p>
+      <p class="provenance" style="margin-top:.3rem">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、履歴・利用回数・ファイルもナレッジに付いていきます。</p>
     </div>
     ${entry.status_note ? `<div class="status-note">${esc(entry.status_note)}</div>` : ''}
     ${staleNote}
@@ -303,9 +303,7 @@ export async function viewDetail(id, heading = '') {
     const own = $('#prov-line');
     if (own) own.textContent = 'この ochakai の記録: ' + own.textContent;
     el.textContent = 'バンドルの申告(この ochakai では未確認): ' + line;
-    el.title = 'バンドルが自分について申告した内容です(設計ドキュメント 0046 §2.2)。'
-      + '取り込みは裁定をしないので、上の trust の段はこれでは動きません — '
-      + '数えるのは、この ochakai の上で人が行った検証だけです。';
+    el.title = '取り込んだバンドルが自分について書いていた内容で、この ochakai の検証には数えません';
     el.hidden = false;
   });
 
@@ -392,7 +390,7 @@ export async function viewDetail(id, heading = '') {
       ${entry.description ? descHTML(entry.description, 'lead') : ''}
       ${tocHTML(body_.headings)}
       ${docBody ? `<div class="md">${bodyHTML}</div>` : ''}
-      ${!entry.description && !docBody ? '<div class="empty">description も本文もありません。</div>' : ''}`;
+      ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}`;
     },
     // The document, whole and unrendered. It replaced tabs that each
     // redrew a slice of the frontmatter in some other shape — which is
@@ -579,11 +577,11 @@ export async function viewDetail(id, heading = '') {
         }
         toast(files.length > 1 ? `${files.length} 件のファイルを追加しました。` : 'ファイルを追加しました。');
         viewDetail(entry.id);
-      } catch (e) { toast('ファイルの追加に失敗しました: ' + e.message); }
+      } catch (e) { toast('ファイルを追加できませんでした: ' + e.message); }
     });
     body.querySelectorAll('[data-remove-file]').forEach(b => b.addEventListener('click', async () => {
       const path = b.dataset.removeFile;
-      if (!await askConfirm('ファイルを外しますか？', `${b.dataset.name} を外します。変更はリビジョンとして残ります。`, '外す')) return;
+      if (!await askConfirm('ファイルを外しますか？', `${b.dataset.name} を外します。変更は履歴に残ります。`, '外す')) return;
       try {
         await api(attPath(path), { method: 'DELETE' });
         toast('ファイルを外しました。');
@@ -615,7 +613,7 @@ export async function viewDetail(id, heading = '') {
     return `
       <h3 class="report-title">報告された内容(${reports.length} 件)</h3>
       <ul class="reports">${rows}</ul>
-      <p class="provenance">note の付いた報告だけを新しい順に最大 10 件。報告の件数は上の成功・失敗です。生の報告は 180 日で消えるので、それより古いものは残っていません。</p>`;
+      <p class="provenance">コメント付きの報告を、新しい順に最大 10 件表示します。報告は 180 日で消えます。</p>`;
   };
 
   // The incoming half of the links tab, once it has been fetched. It is
@@ -668,7 +666,7 @@ export async function viewDetail(id, heading = '') {
       // is the entry's and a row that overrides it says so in place.
       const window_ = windowText(values.usage_window);
       return () => {
-        if (!rows.length) return '<div class="empty">この文書は出典を挙げていません。</div>';
+        if (!rows.length) return '<div class="empty">このナレッジは出典を挙げていません。</div>';
         const trs = rows.map(r => {
           const meta = [];
           for (const [key, label] of SOURCE_FIELDS) {
@@ -900,7 +898,7 @@ export async function viewDetail(id, heading = '') {
   });
   $('#act-delete').addEventListener('click', async () => {
     closeMenu();
-    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。リビジョンの履歴は残ります。`, '削除する')) return;
+    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する')) return;
     try {
       await api(conceptURL(entry.id), { method: 'DELETE' });
       toast('削除しました。');

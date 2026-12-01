@@ -42,12 +42,12 @@ export const FIELDS = [
   {
     key: 'resource', kind: 'text', label: '実体の場所',
     placeholder: 'bigquery://project/dataset/table',
-    hint: 'この知識が指している物の URI。テーブル、ダッシュボード、外部ページなど。',
+    hint: 'このナレッジが指すものの URI。テーブル、ダッシュボード、外部ページなど。',
   },
   { key: 'tags', kind: 'list', label: 'タグ', placeholder: 'sales' },
   {
-    key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を足す',
-    hint: 'この知識が何から導かれたかです。',
+    key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を追加',
+    hint: 'このナレッジが何から導かれたかです。',
     columns: [
       { name: 'resource', label: '場所', placeholder: 'bigquery://project/dataset/table' },
       { name: 'title', label: '見出し' },
@@ -70,17 +70,17 @@ export const FIELDS = [
   // would drop a producer's value the moment the form saved. Verbatim,
   // too: a status is the producer's string exactly, surrounding space
   // and lines included (decision 0166), so the form does not trim it.
-  { key: 'status', kind: 'combo', label: '状態', options: STATUSES, verbatim: true },
-  { key: 'stale_after', kind: 'date', label: '再確認日' },
+  { key: 'status', kind: 'combo', label: 'ステータス', options: STATUSES, verbatim: true },
+  { key: 'stale_after', kind: 'date', label: '確認期限' },
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
     types: ['Attested Computation'],
     hint: '計算を約束する型では必須です(SPEC §10.2)。ochakai は記録するだけで、実行はしません。',
   },
   {
-    key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを足す',
+    key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを追加',
     types: ['Attested Computation'],
-    hint: 'エージェントが埋める穴です。',
+    hint: '実行するときにエージェントが値を入れる引数です。',
     columns: [
       { name: 'name', label: '名前', placeholder: 'year' },
       { name: 'type', label: '型', placeholder: 'integer' },
@@ -101,7 +101,7 @@ export const FIELDS = [
     ],
   },
   {
-    key: 'attester', kind: 'object', label: '検証のしかた',
+    key: 'attester', kind: 'object', label: '実行結果の照合',
     types: ['Attested Computation'],
     hint: '実行が正しく行われたかを機械的に確かめるコードの場所です。',
     columns: [{ name: 'resource', label: 'コードの場所' }],
@@ -328,7 +328,7 @@ function objectMarkup(field, value) {
 function rowsMarkup(field, value) {
   const rows = Array.isArray(value) ? value : [];
   return `<div class="rows" data-fm-rows="${field.key}">${rows.map((r, i) => rowMarkup(field, i, r)).join('')}</div>`
-    + `<button type="button" class="btn small fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を足す')}</button>`;
+    + `<button type="button" class="btn small fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を追加')}</button>`;
 }
 
 // rowMarkup is one repeated object — one source, one parameter. Exported

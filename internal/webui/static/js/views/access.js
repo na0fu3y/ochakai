@@ -138,7 +138,7 @@ export function renderAccess(rules, version = '') {
   view.innerHTML = `
     <div class="section-title">アクセス</div>
     ${table}
-    <div class="read-only-note">この ochakai は read-only のため、ポリシーは表示のみです。知識の側だけが凍結されて境界は動かせる、という状態を作らないためです。</div>
+    <div class="read-only-note">この ochakai は read-only のため、ポリシーは表示のみです。ナレッジベースだけが凍結されて境界は動かせる、という状態を作らないためです。</div>
     <div class="write-only" id="access-edit">
       <div class="scroll-x">
         <table class="rules edit" id="access-rows">

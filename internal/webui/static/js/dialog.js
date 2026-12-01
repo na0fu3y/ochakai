@@ -77,7 +77,7 @@ export async function askConfirm(title, message, ok) {
 export function askRejectNote(id) {
   return ask({
     title: '却下の理由',
-    message: `${id} は削除され、この理由が裁定として残ります(履歴は残ります)。`,
+    message: `${id} を却下します。理由は履歴に残ります。`,
     ok: '却下する',
     note: true,
     placeholder: '何が正しくないか、どこを読めば分かるか',

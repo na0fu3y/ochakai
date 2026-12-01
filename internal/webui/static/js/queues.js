@@ -28,7 +28,7 @@ export async function refreshQueues() {
     : 0;
   badge.textContent = total;
   badge.hidden = !total;
-  badge.title = total ? `未処理 ${total} 件(draft ${waiting.drafts}・再検証 ${waiting.failed}・期限切れ ${waiting.stale_after}・編集後未検証 ${waiting.edited || 0})` : '';
+  badge.title = total ? `未処理 ${total} 件(draft ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・編集後未検証 ${waiting.edited || 0})` : '';
 }
 
 // The same four numbers as links into the feed each one counts. Zero is
@@ -43,7 +43,7 @@ export function queueStrip(counts = waiting) {
   if (!counts) return '';
   return [
     ['#/review', counts.drafts, 'draft'],
-    ['#/search/reported-wrong', counts.failed, '再検証'],
+    ['#/search/reported-wrong', counts.failed, '失敗の報告'],
     ['#/search/stale', counts.stale_after, '期限切れ'],
     // Confirmed once, then edited or moved: no verification stands for
     // the current content, so the tier reads unverified until somebody

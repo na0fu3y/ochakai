@@ -23,8 +23,16 @@ last entry.
 
 ### Changed
 
+- **The web UI calls one thing by one word.** The feed of concepts
+  somebody reported wrong is 失敗の報告 (it was 再検証, the name of the
+  action that empties it); `stale_after` is 確認期限 in the editor, to
+  match the 期限切れ feed; a concept's address is パス, its record 履歴,
+  its lifecycle ステータス. Attested Computation is クエリ in the search
+  placeholder, so 検証済み names only the trust tier. Tooltips say the
+  consequence in one sentence instead of citing design records, and a
+  failure always reads 〜できませんでした.
 - **The web UI rules where the body is read.** A concept's page shows
-  検証する beside its title (and, on a draft, 却下… beside it) instead of
+  検証 beside its title (and, on a draft, 却下… beside it) instead of
   inside the ⋯ menu, which keeps 移動… and 削除… apart under a rule. The
   review queue's cards no longer carry ✓ 検証 / 却下: a card shows a
   one-line description, and verifying from it put human-reviewed on text

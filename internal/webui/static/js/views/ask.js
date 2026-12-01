@@ -162,7 +162,7 @@ function verdictHTML(t, i) {
   if (!t.turn) return '';
   if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較に使う問いに入れました)' : ''}</div>`;
   if (t.verdict) {
-    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn small" data-diagnose data-i="${i}">原因を調べて直させる</button> <span class="hint">エージェントが、何がこの答えを誤らせたかを調べ、直す下書きをレビューに置きます。</span></div>`}`;
+    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn small" data-diagnose data-i="${i}">原因を調べて直させる</button> <span class="hint">エージェントが、何がこの答えを誤らせたかを調べ、直す draft をレビューに置きます。</span></div>`}`;
   }
   return `<div class="ask-verdict write-only">
       <button type="button" class="btn small" data-verdict="good" data-i="${i}" title="この答えは合っている" aria-label="この答えは合っている">👍</button>
@@ -218,7 +218,7 @@ async function diagnose(e) {
   t.diagnosed = true;
   turns.push({
     role: 'user',
-    text: `この答えは違っていました${t.note ? `: ${t.note}` : '。'}\n何がこの答えを誤らせたかを調べて、直す下書きを書いてください。`,
+    text: `この答えは違っていました${t.note ? `: ${t.note}` : '。'}\n何がこの答えを誤らせたかを調べて、直す draft を書いてください。`,
   });
   save();
   if (!await answer()) { t.diagnosed = false; save(); draw(); }
@@ -412,7 +412,7 @@ async function applyRevision(e) {
 function draftLine(ids) {
   if (!ids || !ids.length) return '';
   const links = ids.map(id => `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
-  return `<div class="hint">書いた下書き(<a href="#/review">レビュー</a>で裁定を待っています): ${links}</div>`;
+  return `<div class="hint">書いた draft(<a href="#/review">レビュー</a>で検証を待っています): ${links}</div>`;
 }
 
 async function send() {

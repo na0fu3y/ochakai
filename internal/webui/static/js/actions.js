@@ -27,7 +27,7 @@ export async function moveEntry(from, to) {
     }
     return true;
   } catch (e) {
-    toast('移動に失敗しました: ' + e.message);
+    toast('移動できませんでした: ' + e.message);
     return false;
   }
 }
@@ -42,7 +42,7 @@ export async function movePrefixEntry(from, to) {
   if (!to || to === from) return false;
   try {
     const { moved } = await api('/api/v1/move', { method: 'POST', body: { from_prefix: from, to_prefix: to } });
-    toast(`${to}/ へ移動しました（${moved} 件）。`);
+    toast(`${to}/ へ移動しました(${moved} 件)。`);
     refreshTree();
     // A concept under the moved directory may be on screen; its address
     // changed, so send the reader to the directory that now holds it
@@ -53,7 +53,7 @@ export async function movePrefixEntry(from, to) {
     }
     return true;
   } catch (e) {
-    toast('移動に失敗しました: ' + e.message);
+    toast('移動できませんでした: ' + e.message);
     return false;
   }
 }
@@ -133,7 +133,7 @@ export async function movePrefixEntry(from, to) {
       // concepts end up (design doc 0135 §6). The server refuses it too;
       // refusing here keeps the gesture from looking like it worked.
       if ((to + '/').startsWith(from + '/')) return;
-      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\n配下のすべて（却下されたもの・削除済みのもの・ファイルを含む）が` +
+      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\n配下のすべて(却下されたもの・削除済みのもの・ファイルを含む)が` +
         `まとめて動きます。途中で止まることはありません。`, '移動する')) {
         movePrefixEntry(from, to);
       }

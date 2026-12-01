@@ -58,14 +58,14 @@ export function viewDir(rawPrefix) {
 export function viewHome() {
   view.innerHTML = `
     <div class="section-title" style="font-size:1.5rem">🍵 ochakai</div>
-    <p style="color:var(--muted);max-width:42rem">ナレッジはフォルダのツリーです。ナレッジの id がそのままパスになる(例: <code>metrics/revenue</code>)ので、サイドバーのツリーが入口になります。まとめて読むものは同じ場所に置き、文書をたどるように読み進めてください。どこを見ればよいか分からないときに検索を使います。</p>
+    <p style="color:var(--muted);max-width:42rem">ナレッジベースはフォルダのツリーで、ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。まとめて読むものは同じ場所に置き、サイドバーのツリーからたどってください。どこを見ればよいか分からないときは検索を使います。</p>
     <div class="searchbox" style="max-width:36rem">
-      <input type="text" id="home-q" placeholder="メトリクス・検証済みクエリ・知見・用語・テーブルを検索…" autocomplete="off">
+      <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off">
       <a class="btn" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
     </div>
     <ul class="home-links">
       <li><a href="#/review">レビューキュー</a> — エージェントが書いた draft を検証・却下します</li>
-      <li><a href="#/search/reported-wrong">再検証</a> — 検証済みなのに誤りだったナレッジ</li>
+      <li><a href="#/search/reported-wrong">失敗の報告</a> — 使った人が誤りを報告したナレッジ</li>
       <!-- Gated twice on purpose: the link is the write affordance, and the
            item around it would otherwise leave a gap in the row. -->
       <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
