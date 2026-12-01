@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-02
+
 ### Changed
 
 - **The web UI calls one thing by one word.** The feed of concepts
@@ -43,6 +45,22 @@ last entry.
   read exactly like a human-reviewed one in a list.
   In the リンク tab the linked words are the link, with the path beside
   them.
+- **The web UI says whose record a provenance line is.** On an imported
+  concept that carries the bundle's own claim, this instance's ledger
+  reads この ochakai の記録 and the claim バンドルの申告(この ochakai
+  では未確認), so it is plain which one the ✓ stands on. A machine is
+  spelled `process:<name>`, as the ledger records it, instead of 🤖; a
+  person is their name, without 👤. The badge for a concept edited after
+  its verification reads 編集後未検証, the name of its feed.
+- **The web UI is laid out to be read.** Lists are rows rather than
+  cards, with a status only where it is not stable; the review page
+  opens on its queue, with the numbers under 集計 and a queue row saying
+  which window each count is from; the type emoji are gone from the
+  page's chrome; the editor's fields read as a form, with the YAML key in
+  the tooltip; the status picker is drawn as a control; a feed's banner
+  says what it holds and links back to 検索; body text is 16px in the
+  OS's Japanese faces; and on a phone the concept tabs wrap and the top
+  bar scrolls away.
 - **A `stale_after` that is not an instant is stale, and reads as
   `malformed`** (OKF SPEC §5.5: never fresh). It used to be dropped with
   a note, which read as no expiry at all. It is now accepted with a
@@ -269,6 +287,11 @@ last entry.
   the database with no ledger row, where the blob sweep — which reads
   hashes off that ledger — never found them. The sweep that runs after
   a purge or a file delete now removes them too.
+- **The web UI draws a body as its words, not its source.** A line
+  wrapped between two Japanese characters joins without a stray space,
+  a wrapped list item stays one item, and emphasis around a code span
+  (``**… `id` …**``) is bold instead of showing its asterisks. Search
+  snippets drop markdown marks (`**`, fences, table pipes, `#`).
 
 ## [0.32.0] - 2026-11-29
 
@@ -8409,7 +8432,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/na0fu3y/ochakai/compare/v0.31.3...v0.32.0
 [0.31.3]: https://github.com/na0fu3y/ochakai/compare/v0.31.2...v0.31.3
 [0.31.2]: https://github.com/na0fu3y/ochakai/compare/v0.31.1...v0.31.2
