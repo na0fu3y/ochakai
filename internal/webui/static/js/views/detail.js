@@ -105,7 +105,7 @@ export async function viewMissing(id) {
     <p class="provenance"><code>${esc(id)}</code></p>
     <div class="status-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。</div>
     <div class="toolbar">
-      <button class="btn small" id="missing-search" title="この名前で検索します">🔍「${esc(name)}」を検索</button>
+      <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
       <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
     </div>
     <div id="missing-near" style="margin-top:1.2rem"></div>`;
