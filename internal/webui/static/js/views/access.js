@@ -55,7 +55,7 @@ export async function viewAccess() {
 function ruleRow(r) {
   const where = r.prefix
     ? `<code class="mono">${esc(r.prefix)}/</code>`
-    : `<span style="color:var(--muted)">バンドル全体</span>`;
+    : `<span style="color:var(--muted)">ナレッジベース全体</span>`;
   const who = r.principal === '*'
     ? `<code class="mono">*</code> <span style="color:var(--muted)">認証された全員</span>`
     : `<code class="mono">${esc(r.principal)}</code>`;
@@ -105,14 +105,14 @@ function editRow(r) {
     .join('');
   return `<tr>
     <td><input type="text" class="mono" data-f="prefix" list="access-dirs" value="${esc(prefix)}"
-          placeholder="バンドル全体" aria-label="ディレクトリ"></td>
+          placeholder="ナレッジベース全体" aria-label="ディレクトリ"></td>
     <td class="who">
       <select data-f="kind" aria-label="対象の種類">${kinds}<option value="${ANY_PRINCIPAL}"${kind === ANY_PRINCIPAL ? ' selected' : ''}>認証された全員 (*)</option></select>
       <input type="text" class="mono" data-f="name" value="${esc(name)}" placeholder="tanaka@example.co.jp"
              aria-label="対象の名前"${kind === ANY_PRINCIPAL ? ' hidden' : ''}>
     </td>
-    <td><select data-f="perm" aria-label="できること">${perms}</select></td>
-    <td><button type="button" class="btn small danger" data-del title="この行を消します">×</button></td>
+    <td><select data-f="perm" aria-label="権限">${perms}</select></td>
+    <td><button type="button" class="btn small danger" data-del title="この行を消します" aria-label="行の削除">×</button></td>
   </tr>`;
 }
 
@@ -128,11 +128,11 @@ export function renderAccess(rules, version = '') {
         <tbody>${rules.map(ruleRow).join('')}</tbody>
       </table>
     </div>
-    <p style="color:var(--muted);max-width:48rem;font-size:.9rem">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」はそのディレクトリ以下の<em>規則そのもの</em>を編集できるという意味で、その相手には他のディレクトリの規則は見えず、保存しても消えません。バンドル全体への「付与」は置けません — ポリシー全体を誰が編集できるかは <code>OCHAKAI_ADMINS</code> が答えます。ディレクトリはセグメント境界で照合するため、
+    <p style="color:var(--muted);max-width:48rem;font-size:.9rem">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」はそのディレクトリ以下の<em>規則そのもの</em>を編集できるという意味で、その相手には他のディレクトリの規則は見えず、保存しても消えません。ナレッジベース全体への「付与」は置けません。全体の管理者は、運用者が <code>OCHAKAI_ADMINS</code> で決めます。ディレクトリは名前の単位で照合するため、
     <code>sales</code> は <code>sales/orders</code> に当たり、<code>sales-legacy/orders</code> には当たりません。深い行が浅い行を打ち消すことはなく足し算になるので、<code>sales</code> を書ける人は
-    <code>sales/sample</code> も書けます。表に無いところは、その人には <strong>404</strong> です。見えないのではなく、無いものとして答えます。</p>
-    <p style="color:var(--muted);max-width:48rem;font-size:.9rem">バンドル全体にまたがる操作
-    (統計・エクスポート・<code>move</code>・再埋め込み・このポリシー自身)は管理者のものです。塞げないものが一つあります。読めるナレッジの本文が、隠した id を名指していれば、その id は本文の中で読めてしまいます。この表が約束するのは、一覧・検索・取得・エクスポート・履歴から<em>出てこない</em>ことまでです。</p>`
+    <code>sales/sample</code> も書けます。表に無いところは、その人には存在しないものとして扱われます。</p>
+    <p style="color:var(--muted);max-width:48rem;font-size:.9rem">ナレッジベース全体にまたがる操作
+    (集計・書き出し・ディレクトリの移動・このポリシー自身)は管理者のものです。塞げないものが一つあります。読めるナレッジの本文が隠したパスを名指していれば、そのパスは本文の中で読めてしまいます。この表が約束するのは、一覧・検索・取得・書き出し・履歴から<em>出てこない</em>ことまでです。</p>`
     : '';
 
   view.innerHTML = `
@@ -142,12 +142,12 @@ export function renderAccess(rules, version = '') {
     <div class="write-only" id="access-edit">
       <div class="scroll-x">
         <table class="rules edit" id="access-rows">
-          <thead><tr><th>ディレクトリ</th><th>対象</th><th>できること</th><th></th></tr></thead>
+          <thead><tr><th>ディレクトリ</th><th>対象</th><th>権限</th><th></th></tr></thead>
           <tbody>${rules.map(editRow).join('')}</tbody>
         </table>
       </div>
       <datalist id="access-dirs">${knownDirs().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
-      <div id="access-empty" class="empty" style="padding:.8rem 0"${rules.length ? ' hidden' : ''}>付与が 1 件も無いあいだは、誰でもすべてを読み書きできます。1 件でも付与すると、全員に同時にアクセス権限境界が入ります。</div>
+      <div id="access-empty" class="empty" style="padding:.8rem 0"${rules.length ? ' hidden' : ''}>付与が 1 件も無いあいだは、誰でもすべてを読み書きできます。1 件でも付与すると、全員に同時にアクセス制限がかかります。</div>
       <div class="toolbar"><button class="btn small" id="access-add" type="button">＋ 行を追加</button></div>
       <div id="access-error"></div>
       <div class="toolbar" style="justify-content:flex-end">
@@ -183,7 +183,7 @@ export function renderAccess(rules, version = '') {
     // sentence the save gives them.
     const admin = prefix.closest('tr').querySelector('[data-f="perm"] option[value="admin"]');
     admin.disabled = !prefix.value.trim();
-    admin.title = admin.disabled ? 'バンドル全体の「付与」は置けません(OCHAKAI_ADMINS が答えます)' : '';
+    admin.title = admin.disabled ? 'ナレッジベース全体の「付与」は OCHAKAI_ADMINS で決めます' : '';
   });
 
   // The first row on an empty policy is the one that says what holds
@@ -245,10 +245,10 @@ async function saveAccess(rules, version) {
   // The two crossings that change what the deployment *is*, rather than
   // which side of an existing boundary somebody stands on. Both are one
   // click away, and neither is undoable by reading the page again.
-  if (!rules.length && next.length && !await askConfirm('境界を入れますか？',
-    'これが最初の一行です。保存すると、いま全部を読み書きできている全員に、同時に境界が入ります。', '保存する')) return;
-  if (rules.length && !next.length && !await askConfirm('付与を全部消しますか？',
-    '境界そのものが無くなり、ここに届く人はまた全部を読み書きできます。', '全部消す')) return;
+  if (!rules.length && next.length && !await askConfirm('アクセス制限を始めますか？',
+    'これが最初の一行です。保存すると、いま全部を読み書きできている全員に、同時にアクセス制限がかかります。', '保存する')) return;
+  if (rules.length && !next.length && !await askConfirm('付与をすべて削除しますか？',
+    'アクセス制限が無くなり、ここに届く人はまた全部を読み書きできます。', 'すべて削除する')) return;
   try {
     const saved = await api('/api/v1/access',
       { method: 'PUT', body: { rules: next }, ifMatch: version ? `"${version}"` : undefined });

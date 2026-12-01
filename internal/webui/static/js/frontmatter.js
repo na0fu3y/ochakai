@@ -75,7 +75,7 @@ export const FIELDS = [
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
     types: ['Attested Computation'],
-    hint: '計算を約束する型では必須です。ochakai は記録するだけで、実行はしません。',
+    hint: 'クエリでは必須です。ochakai は記録するだけで、実行はしません。',
   },
   {
     key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを追加',
@@ -303,7 +303,7 @@ export function listItemMarkup(key, path, i, value, field) {
   const place = field && field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : '';
   return `<div class="fm-item">`
     + `<input type="text" data-fm-key="${key}"${path ? ` data-fm-path="${path}"` : ''} data-fm-i="${i}" value="${esc(value ?? '')}"${place}>`
-    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="この行を消す">×</button>`
+    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="行の削除">×</button>`
     + `</div>`;
 }
 
@@ -345,7 +345,7 @@ export function rowMarkup(field, i, row) {
   }).join('');
   return `<div class="row-card" data-fm-i="${i}">`
     + `<div class="row-head"><span class="n">${i + 1}</span>`
-    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="この行を消す">×</button></div>`
+    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="行の削除">×</button></div>`
     + `<div class="row-trio">${cells}</div></div>`;
 }
 

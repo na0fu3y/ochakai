@@ -73,7 +73,7 @@ export function viewExplore() {
         ${statusChips}
         <span class="fb-sep"></span>
         <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:6rem">
-        <input type="text" id="f-prefix" placeholder="パス" aria-label="パスで絞る"
+        <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
                title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
                value="${esc(explore.prefix)}" style="width:8rem">
         <span class="fb-sep"></span>
@@ -236,7 +236,7 @@ export async function runSearch(append = false) {
     // belongs to whoever is reading it — here, a Japanese-speaking
     // curator wondering why a search they have run before came back thin.
     if (page.degraded) {
-      html = `<div class="truncation-note">埋め込みが利用できなかったため、この結果は語の一致だけで並べています。意味が近くても語が異なるナレッジは含まれていません。しばらくしてから、もう一度お試しください。</div>` + html;
+      html = `<div class="truncation-note">意味での検索が一時的に使えないため、語の一致だけで並べています。意味が近くても語が異なるナレッジは含まれていません。しばらくしてから、もう一度お試しください。</div>` + html;
     }
     if (weak.length) {
       html += `<details class="weak-matches"><summary>弱い一致 ${weak.length} 件
