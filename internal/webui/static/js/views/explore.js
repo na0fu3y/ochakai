@@ -7,7 +7,7 @@ import { esc } from '../escape.js';
 import { entryHash, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
-import { KNOWN_TYPES, STATUSES, icon } from '../vocab.js';
+import { KNOWN_TYPES, STATUSES } from '../vocab.js';
 
 // Filter state survives navigation within the session.
 // loaded and cursor are the listing walk: the hits already on screen and
@@ -25,10 +25,10 @@ matchMedia('(min-width: 761px)').addEventListener('change', e => {
 export function viewExplore() {
   const typeChips = KNOWN_TYPES.map(t => `
     <label class="chip"><input type="checkbox" data-type="${t}" aria-label="型 ${t}" ${explore.types.has(t) ? 'checked' : ''}>
-      <span class="type-ico">${icon(t)}</span>${t}</label>`).join('');
+      ${t}</label>`).join('');
   const extraTypes = [...explore.types].filter(t => !KNOWN_TYPES.includes(t)).map(t => `
     <label class="chip"><input type="checkbox" data-type="${esc(t)}" aria-label="型 ${esc(t)}" checked>
-      <span class="type-ico">${icon(t)}</span><span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
+      <span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
   const statusChips = STATUSES.map(s => `
     <label class="chip"><input type="checkbox" data-status="${s}" aria-label="ステータス ${s}" ${explore.statuses.has(s) ? 'checked' : ''}>${s}</label>`).join('')
     // The verification ledger, asked independently of the lifecycle value

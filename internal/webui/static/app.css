@@ -367,11 +367,16 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .feed-banner a { text-decoration: underline; }
 
 /* ---- cards ---- */
+/* A listing is rows on the page, not cards on a tray: no border, no
+   shadow, no radius — a hairline between rows and the type doing the
+   rest. Every list was a stack of bordered boxes, and a page of boxes of
+   equal weight is the look the owner named "LLM-generated": nothing on it
+   says what to read first. */
 .card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
-  padding: .85rem 1.1rem; margin: 0 0 .7rem; box-shadow: var(--shadow);
+  border-bottom: 1px solid var(--border);
+  padding: .7rem .35rem; margin: 0;
 }
-.card:hover { box-shadow: var(--shadow-hover); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.card:hover { background: color-mix(in srgb, var(--accent-weak) 45%, transparent); }
 .card[data-href] { cursor: pointer; }
 .card .thumbs { display: flex; gap: .5rem; margin-top: .55rem; flex-wrap: wrap; }
 .card .thumbs img {
@@ -379,7 +384,11 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
   border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg);
 }
 .card .head { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
-.card .head a.title { font-weight: 600; font-size: 1.02rem; color: var(--text); }
+.card .head a.title { font-weight: 600; font-size: 1rem; color: var(--text); }
+/* The path and type, quiet at the right edge: read when two titles are
+   alike, skipped otherwise. */
+.card .head .row-id { color: var(--muted); font-size: .78rem; margin-left: auto; overflow-wrap: anywhere; }
+.card .head .row-type { color: var(--muted); font-size: .78rem; white-space: nowrap; }
 .card .head a.title:hover { color: var(--accent-strong); }
 .type-ico { font-size: 1rem; }
 .card .meta { color: var(--muted); font-size: .8rem; margin-top: .15rem; overflow-wrap: anywhere; }

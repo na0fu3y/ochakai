@@ -12,7 +12,6 @@ import { actorStr, daysSince, displayTitle, entryHash, fmtAge } from '../format.
 import { descHTML, md } from '../markdown.js';
 import { queueStrip, refreshQueues } from '../queues.js';
 import { knownDirs } from '../tree.js';
-import { icon } from '../vocab.js';
 import { debounce, explore } from './explore.js';
 
 // A draft with zero search hits, older than this, is flagged stale — the
@@ -280,7 +279,6 @@ export async function runReview(append = false) {
 
 export function reviewCard(h) {
   const u = h.usage || {};
-  const tags = (h.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
   const who = actorStr(h.created_by);
   const age = daysSince(h.created_at);
   // The recent count leads, because it is what put this card where it
@@ -290,10 +288,10 @@ export function reviewCard(h) {
   // three times last week.
   const r = u.recent || {};
   const usageBits = (u.search_hits || u.fetches)
-    ? `🔍 ヒット ${u.search_hits || 0} · 取得 ${u.fetches || 0}(直近 ${r.days || 0} 日で ${r.fetches || 0})`
+    ? `ヒット ${u.search_hits || 0} · 取得 ${u.fetches || 0}(直近 ${r.days || 0} 日で ${r.fetches || 0})`
     : 'まだ使われていません';
   const outcomeBits = (u.worked || u.failed)
-    ? `${u.failed ? '⚠️ ' : ''}成功 ${u.worked || 0} · 失敗 ${u.failed || 0}`
+    ? `成功 ${u.worked || 0} · 失敗 ${u.failed || 0}`
     : '';
   const meta = [
     who ? esc(who) : '',
@@ -303,11 +301,10 @@ export function reviewCard(h) {
   ].filter(Boolean).join(' · ');
   return `<article class="card" data-id="${esc(h.id)}" data-version="${esc(h.content_hash || '')}" data-href="${entryHash(h)}">
     <div class="head">
-      <span class="type-ico" title="${esc(h.type)}">${icon(h.type)}</span>
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      <span class="badge draft">draft</span>
-      ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索ヒットがありません(削除の候補)">🕸️ 未使用</span>' : ''}
-      ${tags}
+      ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索ヒットがありません(削除の候補)">未使用</span>' : ''}
+      <span class="row-id mono">${esc(h.id)}</span>
+      <span class="row-type">${esc(h.type || '')}</span>
     </div>
     <div class="meta">${meta}</div>
     ${h.description ? descHTML(h.description) : ''}
