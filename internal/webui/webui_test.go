@@ -190,7 +190,7 @@ func TestStaleFeedSaysVerifyingDoesNotClearIt(t *testing.T) {
 	// substring is all a Go test can hold; when the copy is reworded, this
 	// moves with it. The wording rules themselves live in CONTRIBUTING.md
 	// ("The web UI's Japanese") and are checked by jstest/copy.test.js.
-	if !strings.Contains(page, "<strong>このキューは検証しても解消しません。</strong>") {
+	if !strings.Contains(page, "<strong>検証しても外れません。</strong>") {
 		t.Error("the stale feed banner no longer explains that verifying does not empty it")
 	}
 }

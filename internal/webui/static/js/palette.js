@@ -78,7 +78,7 @@ async function load() {
     render();
   } catch (e) {
     if (my !== load._seq || !dialog().open) return;
-    $('#palette-list').innerHTML = `<div class="error-banner" role="alert">検索に失敗しました: ${esc(e.message)}</div>`;
+    $('#palette-list').innerHTML = `<div class="error-banner" role="alert">検索できませんでした: ${esc(e.message)}</div>`;
   }
 }
 

@@ -98,7 +98,7 @@ async function runTriage() {
       + (read ? `<div class="hint">読んだナレッジ: ${read}</div>` : '');
   } catch (e) {
     out.innerHTML = '';
-    toast('棚卸しに失敗しました: ' + e.message, 6000);
+    toast('棚卸しできませんでした: ' + e.message, 6000);
   } finally {
     btn.disabled = false;
   }

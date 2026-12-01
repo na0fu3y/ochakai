@@ -436,7 +436,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
   padding: .1rem .45rem .1rem .55rem; font-size: .8rem;
 }
 .badge.status-pick:hover { border-color: var(--accent); }
-.badge.status-pick::before { content: '状態'; color: var(--muted); font-weight: 500; }
+.badge.status-pick::before { content: 'ステータス'; color: var(--muted); font-weight: 500; }
 .badge.status-pick::after { content: '▾'; font-size: .7rem; color: var(--muted); }
 /* A read-only deployment has no picker under the label, so it draws no
    chevron to press either. */

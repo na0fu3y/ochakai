@@ -65,8 +65,7 @@ function markVersion(server) {
   const el = $('#ver');
   if (page && server && page !== server) {
     el.textContent = `UI ${page} / API ${server}`;
-    el.title = 'このページを配ったビルドと、応答している API のビルドが違う。'
-      + 'ページ側は API より前か API と一緒に上げること — 後にすると書き込みの帰属が静かに壊れる';
+    el.title = 'ページとサーバーのバージョンが違います。ページを先に上げてください';
     el.classList.add('differs');
   } else {
     // One of them, or the one that spoke. The label stays on when only
@@ -147,7 +146,7 @@ export async function downloadBundle(e) {
   e.preventDefault();
   const res = await fetch(BASE + '/api/v1/bundle/', { headers: { Accept: 'application/gzip' } });
   if (!res.ok) {
-    toast('書き出しに失敗しました: ' + res.status);
+    toast('書き出せませんでした: ' + res.status);
     return;
   }
   const url = URL.createObjectURL(await res.blob());

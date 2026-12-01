@@ -59,7 +59,7 @@ export async function viewEditor(id, prefix = '') {
   // is the entry's name unless a title overrides it (design doc 0022).
   const idField = `
         <div class="field">
-          <label class="top" for="e-id">ID</label>
+          <label class="top" for="e-id">パス</label>
           <input type="text" id="e-id" class="mono" value="${esc(entryID)}"
                  placeholder="sales/monthly-revenue"
                  ${editing ? 'disabled' : 'required'}>
@@ -345,7 +345,7 @@ export async function viewEditor(id, prefix = '') {
     errBox.innerHTML = '';
     const entryId = editing ? entryID : $('#e-id').value.trim().replace(/^\/+|\/+$/g, '');
     if (!entryId) {
-      errBox.innerHTML = '<div class="error-banner" role="alert">ID は必須です。</div>';
+      errBox.innerHTML = '<div class="error-banner" role="alert">パスは必須です。</div>';
       return;
     }
     const document_ = docEl.value;
@@ -384,7 +384,7 @@ export async function viewEditor(id, prefix = '') {
       // 412 rather than a 409 because the page writes with If-None-Match
       // and that is a precondition failing (design doc 0083).
       const dupLink = !editing && e.code === 'already_exists'
-        ? `(<a href="#/k/${idPath(entryId)}">既にある ${esc(entryId)} を開く</a>か、別の ID を選んでください)`
+        ? `(<a href="#/k/${idPath(entryId)}">既にある ${esc(entryId)} を開く</a>か、別のパスを選んでください)`
         : '';
       // The precondition failed: somebody else saved while this form was
       // open. Say that rather than showing the server's sentence about
@@ -395,7 +395,7 @@ export async function viewEditor(id, prefix = '') {
         errBox.innerHTML = `<div class="error-banner" role="alert">このナレッジは、この画面を開いてから他の人が保存しました。上書きを避けるため保存していません。書いた内容は、この欄に残っています。<a href="#/k/${idPath(entryId)}" target="_blank" rel="noopener">新しい版を別タブで開き</a>、残すべきところを移してから、もう一度この画面を開いてください。</div>`;
         return;
       }
-      errBox.innerHTML = `<div class="error-banner" role="alert">${editing ? '保存' : '作成'}に失敗しました: ${esc(e.message)}${dupLink}</div>`;
+      errBox.innerHTML = `<div class="error-banner" role="alert">${editing ? '保存' : '作成'}できませんでした: ${esc(e.message)}${dupLink}</div>`;
     }
   });
 }

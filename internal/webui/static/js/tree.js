@@ -148,7 +148,7 @@ export function loadNode(d) {
       markTreeSelection();
     } catch (e) {
       d._load = null; // reopen retries
-      box.innerHTML = `<div class="error-banner" role="alert">読み込みに失敗しました: ${esc(e.message)}</div>`;
+      box.innerHTML = `<div class="error-banner" role="alert">ディレクトリを読み込めませんでした: ${esc(e.message)}</div>`;
     }
   })();
   return d._load;

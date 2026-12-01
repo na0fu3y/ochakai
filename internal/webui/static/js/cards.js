@@ -28,7 +28,7 @@ export function cardThumbs(h) {
 // nobody confirmed read exactly like one somebody had.
 export function tierMark(h) {
   return isVerified(h)
-    ? `<span class="badge verified-mark" title="検証台帳から OKF が導く trust の段です">✓ ${esc(trustOf(h))}</span>`
+    ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${esc(trustOf(h))}</span>`
     : '';
 }
 
