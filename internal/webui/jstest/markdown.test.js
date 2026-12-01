@@ -191,3 +191,10 @@ test('a list item wrapped in the source stays one item', () => {
   // Still nested where the source nests.
   assert.equal(md('- a\n  b\n  - c'), '<ul><li>a b<ul><li>c</li></ul></li></ul>');
 });
+
+test('emphasis may enclose a code span, and markup inside code stays text', () => {
+  // examples/demo's metrics/gross-margin, which drew its asterisks.
+  assert.equal(md('**原価を `inventory_item_id` で引かない。**あと'),
+    '<p><strong>原価を <code>inventory_item_id</code> で引かない。</strong>あと</p>');
+  assert.equal(md('`**not bold**`'), '<p><code>**not bold**</code></p>');
+});

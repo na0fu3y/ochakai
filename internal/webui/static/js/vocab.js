@@ -4,14 +4,14 @@
 // Keys are the OKF type vocabulary, which is what the server stores
 // (design doc 0023). Lookup is case-insensitive to match the server's
 // filter matching — the stored spelling is whatever the writer used.
-export const TYPE_ICONS = { 'Metric': '📊', 'Attested Computation': '🧮', 'Skill': '🛠️', 'Insight': '💡', 'Policy': '⚖️', 'Glossary Term': '📖', 'BigQuery Dataset': '🗂️', 'BigQuery Table': '🗃️', 'Reference': '🔖' };
-export const ICON_BY_LOWER = new Map(Object.entries(TYPE_ICONS).map(([k, v]) => [k.toLowerCase(), v]));
+// In teaching order. These used to be the keys of an emoji table, and
+// the page drew a picture per type; the pictures went (they were the
+// look the owner called LLM-generated), and the list is all that is left.
+export const KNOWN_TYPES = ['Metric', 'Attested Computation', 'Skill', 'Insight', 'Policy', 'Glossary Term', 'BigQuery Dataset', 'BigQuery Table', 'Reference'];
 // foldType is the server's comparison key for a type (domain.FoldType):
 // case and surrounding space do not tell two types apart, though the
 // stored type keeps both as written (decision 0167).
 export const foldType = t => String(t ?? '').trim().toLowerCase();
-export const icon = t => ICON_BY_LOWER.get(foldType(t)) || '📄';
-export const KNOWN_TYPES = Object.keys(TYPE_ICONS);
 
 // groupByType splits a directory's concepts into one group per type, for
 // the directory page: a team's prefix then reads as its hub — metrics

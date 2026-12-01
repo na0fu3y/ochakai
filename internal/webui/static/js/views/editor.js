@@ -59,7 +59,7 @@ export async function viewEditor(id, prefix = '') {
   // is the entry's name unless a title overrides it (design doc 0022).
   const idField = `
         <div class="field">
-          <label class="top" for="e-id">パス</label>
+          <label class="top" for="e-id">パス <span class="req">必須</span></label>
           <input type="text" id="e-id" class="mono" value="${esc(entryID)}"
                  placeholder="sales/monthly-revenue"
                  ${editing ? 'disabled' : 'required'}>

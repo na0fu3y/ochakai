@@ -197,8 +197,8 @@ func TestStaleFeedSaysVerifyingDoesNotClearIt(t *testing.T) {
 
 // The page carries its own copy of the type vocabulary, because it is a
 // static asset with no build step to interpolate domain.Types into. There
-// is exactly one copy — TYPE_ICONS, which KNOWN_TYPES and every list in
-// the page derive from. It used to be two, and they drifted: when
+// is exactly one copy — KNOWN_TYPES, which every list in the page
+// derives from. It used to be two, and they drifted: when
 // Attested Computation joined the vocabulary the icons gained it and the
 // new-entry form's hint did not, and neither noticed. The second copy
 // went with the form itself (design doc 0044); this guards the one that
@@ -207,13 +207,10 @@ func TestStaleFeedSaysVerifyingDoesNotClearIt(t *testing.T) {
 // §4.4).
 func TestTypeVocabularyMatchesDomain(t *testing.T) {
 	page := asset(t, "js/vocab.js")
-	icons := section(t, page, "const TYPE_ICONS = {", "};")
-	if !strings.Contains(page, "const KNOWN_TYPES = Object.keys(TYPE_ICONS);") {
-		t.Error("KNOWN_TYPES no longer derives from TYPE_ICONS; the page has a second copy of the vocabulary again")
-	}
+	icons := section(t, page, "export const KNOWN_TYPES = [", "];")
 	for _, ty := range domain.Types {
 		if !strings.Contains(icons, "'"+string(ty)+"'") {
-			t.Errorf("TYPE_ICONS has no icon for %q", ty)
+			t.Errorf("KNOWN_TYPES does not list %q", ty)
 		}
 	}
 	for _, retired := range []string{"Semantic Model", "Golden Query", "Playbook", "API Endpoint"} {
