@@ -47,15 +47,15 @@ export function viewReview() {
     </div>
     <div class="agent-only" id="triage">
       <div class="toolbar">
-        <button id="triage-run" class="btn">エージェントに棚卸しを頼む</button>
+        <button id="triage-run" class="btn">棚卸しを依頼</button>
       </div>
       <div id="triage-out"></div>
     </div>
     <div id="review-results"><div class="empty">…</div></div>
     <section class="loop-numbers">
       <div class="toolbar" style="margin:0 0 .3rem">
-        <div class="section-title" style="margin:0">ループの数</div>
-        <label class="check" style="white-space:nowrap">期間
+        <div class="section-title" style="margin:0">集計</div>
+        <label class="check" style="white-space:nowrap">集計期間
           <select id="loop-days" aria-label="集計期間">${STATS_WINDOWS.map(d =>
             `<option value="${d}"${d === review.days ? ' selected' : ''}>直近 ${d} 日</option>`).join('')}</select></label>
       </div>
@@ -162,7 +162,7 @@ export async function loadLoopStats() {
   let s;
   try { s = await api('/api/v1/stats' + (query ? '?' + query : '')); } catch (e) {
     if (my !== loadLoopStats._seq || out !== $('#loop-stats')) return;
-    out.innerHTML = `<div class="error-banner" role="alert">ループの数値を読み込めませんでした: ${esc(e.message)}</div>`;
+    out.innerHTML = `<div class="error-banner" role="alert">集計を読み込めませんでした: ${esc(e.message)}</div>`;
     return;
   }
   if (my !== loadLoopStats._seq || out !== $('#loop-stats')) return;
@@ -191,26 +191,26 @@ export async function loadLoopStats() {
   const scoped = Array.isArray(s.scope);
   const withheld = !!s.misses?.withheld;
   out.innerHTML = `
-    <div class="tile-band">いまの姿</div>
+    <div class="tile-band">現在の件数</div>
     <div class="stat-tiles band" style="max-width:52rem;margin:0 0 1rem">
       <div class="tile"><div class="num">${s.concepts?.total ?? 0}</div><div class="lbl">ナレッジ</div></div>
       <div class="tile"><div class="num">${confirmed}</div><div class="lbl">検証済み</div></div>
     </div>
-    <div class="tile-band">直近 ${s.window_days} 日に起きたこと</div>
+    <div class="tile-band">直近 ${s.window_days} 日の動き</div>
     <div class="stat-tiles band" style="max-width:52rem;margin:0 0 1rem">
-      <div class="tile"><div class="num">${s.concepts?.created ?? 0}</div><div class="lbl">増えたナレッジ</div></div>
+      <div class="tile"><div class="num">${s.concepts?.created ?? 0}</div><div class="lbl">新規ナレッジ</div></div>
       <div class="tile"><div class="num">${s.review?.verifications ?? 0}</div><div class="lbl">検証</div></div>
       <div class="tile"><div class="num">${s.outcomes?.worked ?? 0} / ${s.outcomes?.failed ?? 0}</div>
-        <div class="lbl">成功 / 失敗の報告</div></div>
+        <div class="lbl">結果報告(成功 / 失敗)</div></div>
       <div class="tile"><div class="num">${s.outcomes?.concepts_reported ?? 0} / ${s.outcomes?.concepts_used ?? 0}</div>
         <div class="lbl">結果報告 / 利用</div></div>
       <div class="tile"><div class="num">${(withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)}</div>
         <div class="lbl">該当なしの検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}</div></div>
     </div>` + sparkline(s.review?.weekly) + (dropped ? `
     <p style="max-width:48rem;margin:0 0 1.2rem;color:var(--muted);font-size:.9rem">
-      この ${s.window_days} 日で、記録されたあとに失われた観測が ${dropped} 件あります。上の数値は、少なくともその分だけ実際より少なく出ています。利用状況はメモリに溜めてまとめて書き出すため、停止したインスタンスは抱えていた分を持ち去ります。</p>` : '') + (truncated ? `
+      この ${s.window_days} 日で、記録されたあとに失われた観測が ${dropped} 件あります。上の数値は、少なくともその分だけ実際より少なく出ています。</p>` : '') + (truncated ? `
     <p style="max-width:48rem;margin:0 0 1.2rem;color:var(--muted);font-size:.9rem">
-      ${truncated} 件のナレッジが、埋め込みモデルの入力窓に収まらず<strong>前半だけ</strong>ベクトル検索に載っています(全 ${s.embedding.vectors} 件中)。後半に書かれた内容では見つかりません。語句そのものが含まれていれば字句検索では見つかります。長すぎるナレッジを分けるか、より広い窓のモデルに移すかのどちらかが必要です。</p>` : '') + (gaps.length ? `
+      ${truncated} 件のナレッジは長すぎるため、<strong>後半の内容</strong>が意味での検索に載っていません(全 ${s.embedding.vectors} 件中)。語句がそのまま含まれていれば見つかります。長いナレッジは分けてください。</p>` : '') + (gaps.length ? `
     <details style="max-width:48rem;margin:0 0 1.2rem">
       <summary style="cursor:pointer;color:var(--muted)">該当なしの検索(次に書くべきもの)</summary>
       <p style="color:var(--muted);font-size:.9rem;margin:.5rem 0">直近 ${s.window_days} 日で、どのナレッジの言葉にも一致しなかった検索を、多く尋ねられた順に並べています。</p>
@@ -285,10 +285,13 @@ export function reviewCard(h) {
   // is: the feeds rank on the window and break ties on the lifetime
   // total (design doc 0090). Showing only the total made the order look
   // wrong — a concept read twenty times last year sitting under one read
-  // three times last week.
+  // three times last week. The window is the server's own (90 days),
+  // not the period chosen for the numbers further down, so the line says
+  // its days and calls the rest 累計 — read beside a 30-day selector, a
+  // bare 「直近 90 日」 looked like a mistake.
   const r = u.recent || {};
   const usageBits = (u.search_hits || u.fetches)
-    ? `ヒット ${u.search_hits || 0} · 取得 ${u.fetches || 0}(直近 ${r.days || 0} 日で ${r.fetches || 0})`
+    ? `直近 ${r.days || 0} 日の取得 ${r.fetches || 0} 回 · 累計: 取得 ${u.fetches || 0} 回・検索ヒット ${u.search_hits || 0} 回`
     : 'まだ使われていません';
   const outcomeBits = (u.worked || u.failed)
     ? `成功 ${u.worked || 0} · 失敗 ${u.failed || 0}`
@@ -302,7 +305,7 @@ export function reviewCard(h) {
   return `<article class="card" data-id="${esc(h.id)}" data-version="${esc(h.content_hash || '')}" data-href="${entryHash(h)}">
     <div class="head">
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索ヒットがありません(削除の候補)">未使用</span>' : ''}
+      ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索で見つかっていません(却下の候補)">未使用</span>' : ''}
       <span class="row-id mono">${esc(h.id)}</span>
       <span class="row-type">${esc(h.type || '')}</span>
     </div>
