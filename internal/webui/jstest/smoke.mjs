@@ -312,7 +312,7 @@ try {
   // not the one the control asked for — a page that drew its own request
   // back would say 7 whatever came back.
   await check('the flow numbers can be asked about another period',
-    await waitFor(`${textOf('#loop-stats')}.includes('直近 7 日に起きたこと')`), shown);
+    await waitFor(`${textOf('#loop-stats')}.includes('直近 7 日の動き')`), shown);
 
   // examples/demo keeps its metrics under metrics/, and a scope the base
   // does not have would change nothing at all.
