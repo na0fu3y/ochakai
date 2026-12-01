@@ -91,18 +91,25 @@ export function md(src, resolveFile, resolveEntry) {
   // markup shown as an example is text, not markup. That is also the rule
   // the server's link extraction follows (design doc 0024), so what reads
   // as a link here is exactly what became an edge there.
-  const outsideCode = (html, fn) =>
-    html.split(/(<code>[\s\S]*?<\/code>)/).map((part, i) => i % 2 ? part : fn(part)).join('');
-  // The footnote pass runs before the link pass: `[^x]` carries no
-  // parentheses, so the link notation never matches it, but reading the
-  // two in the other order would leave the choice to an accident.
-  const inline = s => outsideCode(esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'), t => t
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<em>$2</em>')
-    .replace(/\[\^([^\]\s]+)\]/g, footnote)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, img)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, link)
-    );
+  //
+  // A code span is set aside as a placeholder rather than split around,
+  // so markup may enclose one: 「**`inventory_item_id` で JOIN しない。**」
+  // is bold with code inside it. Split, the two ** landed in different
+  // pieces, neither piece matched, and the page drew the asterisks.
+  const CODE = '\uE000';
+  const inline = s => {
+    const codes = [];
+    const t = esc(s).replace(/`([^`]+)`/g, (m, c) => { codes.push(`<code>${c}</code>`); return CODE + (codes.length - 1) + CODE; })
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<em>$2</em>')
+      // The footnote pass runs before the link pass: `[^x]` carries no
+      // parentheses, so the link notation never matches it, but reading
+      // the two in the other order would leave the choice to an accident.
+      .replace(/\[\^([^\]\s]+)\]/g, footnote)
+      .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, img)
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, link);
+    return t.replace(new RegExp(CODE + '(\\d+)' + CODE, 'g'), (m, i) => codes[+i]);
+  };
   const flushPara = () => { if (para.length) { out += '<p>' + inline(joinLines(para)) + '</p>'; para = []; } };
   // A list item's text is held until the item ends, so the lines under
   // its marker — a long item wrapped in the source — join it as one
