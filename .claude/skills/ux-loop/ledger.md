@@ -101,3 +101,36 @@ notes:
   labels, and a row's 取得 count reading 直近 90 日 under a 30-day period.
 - Stacking PRs that touch the same lines avoided the conflicts round 1
   left for the owner to hand back.
+
+## 2026-12-01 (round 3)
+
+signal: none from users — no open UI issue on GitHub. The round started
+from what round 2 left (the review page's labels and its 90-day line)
+and from the tasks not yet walked.
+
+tasks: writer-adds-a-term ✓ up to 作成 (not pressed) · reader-on-a-phone
+✓ (one body drew raw `**`) · curator-finds-stale ✓ 2/2. Nothing on the
+screens read as generated any more.
+
+| method | proposed | accepted | fixed | needs a real case |
+|---|---|---|---|---|
+| signals | 0 | 0 | 0 | 0 |
+| walk | 2 | 2 | 2 | 0 |
+| mechanical | 0 | 0 | 0 | 0 |
+| copy audit | 30 | 28 | 28 | 0 |
+
+owner's decisions: a dialog's confirming button keeps 〜する (now a row
+in CONTRIBUTING.md's table); the access page keeps OCHAKAI_ADMINS.
+
+PRs: #1041 (emphasis around code, パス required, the emoji table), #1042
+(review page), #1043 (terms and register).
+
+notes:
+- copy.test.js rejected one of the audit's proposals (two English words
+  in prose). The audit proposes; the repository's own checks still
+  decide.
+- The walk's two misses were the harness's: a label renamed in round 2
+  (パス) and an unsaved-edit dialog the walk ran into by navigating away.
+  A task that types into the editor ends there.
+- With no user signal, the loop is now polishing its own earlier output.
+  The next round should wait for one.
