@@ -71,7 +71,7 @@ export async function viewEditor(id, prefix = '') {
       ${idField}
       <div class="editor-panes">
         <div class="pane">
-          <div class="pane-head">frontmatter</div>
+          <div class="pane-head">項目</div>
           <div id="fm-error"></div>
           <div id="fm-fields"></div>
           <div id="fm-other"></div>

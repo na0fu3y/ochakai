@@ -775,16 +775,20 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
 .form .field { margin-bottom: .9rem; }
 .form label.top { display: block; font-size: .84rem; font-weight: 600; margin-bottom: .25rem; }
 .form .hint { color: var(--muted); font-size: .78rem; margin-top: .2rem; }
-.form .req { color: var(--accent-strong); font-weight: 400; }
+.form .req { color: var(--muted); font-weight: 400; font-size: .78rem; }
 
 /* Repeatable rows (sources, an Attested Computation's parameters). Each
-   row is a bordered card so a list of them reads as a list rather than a
+   row is a tinted block so a list of them reads as a list rather than a
    wall of inputs, and every row collapses to one column with .form .row. */
-.fieldset { border: 1px solid var(--border); border-radius: 10px; padding: .9rem; margin-bottom: .9rem; }
-.fieldset > .legend { font-size: .84rem; font-weight: 600; margin-bottom: .5rem; }
+/* A group of repeatable values sits in the form like any other field —
+   its label above, its rows below — rather than in a box of its own: a
+   boxed group around boxed rows was the one nested frame left on the
+   page. The rows keep their tint, which is what reads as a list. */
+.fieldset { margin-bottom: .9rem; }
+.fieldset > .legend { font-size: .84rem; font-weight: 600; margin-bottom: .35rem; }
 .rows { display: flex; flex-direction: column; gap: .7rem; }
 .rows:empty { display: none; }
-.row-card { border: 1px solid var(--border); border-radius: 8px; padding: .7rem; background: var(--code-bg); }
+.row-card { border-radius: 8px; padding: .7rem; background: var(--code-bg); }
 .row-card .field:last-child { margin-bottom: 0; }
 .row-card .row-head { display: flex; align-items: center; gap: .5rem; margin-bottom: .5rem; }
 .row-card .row-head .n { color: var(--muted); font-size: .8rem; }

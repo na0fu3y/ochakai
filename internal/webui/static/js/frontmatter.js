@@ -75,7 +75,7 @@ export const FIELDS = [
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
     types: ['Attested Computation'],
-    hint: '計算を約束する型では必須です(SPEC §10.2)。ochakai は記録するだけで、実行はしません。',
+    hint: '計算を約束する型では必須です。ochakai は記録するだけで、実行はしません。',
   },
   {
     key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを追加',
@@ -224,14 +224,14 @@ export function fieldMarkup(field, value) {
 function groupMarkup(field, inner) {
   return `
       <div class="fieldset" data-fm-field="${field.key}">
-        <div class="legend">${esc(field.label)} <code>${field.key}</code>${field.required ? ' <span class="req">必須</span>' : ''}</div>
+        <div class="legend" title="ドキュメントでは ${field.key} と書きます">${esc(field.label)}${field.required ? ' <span class="req">必須</span>' : ''}</div>
         ${inner}
         ${hintMarkup(field)}
       </div>`;
 }
 
 function labelMarkup(field, id) {
-  return `<label class="top" for="${id}">${esc(field.label)} <code>${field.key}</code>`
+  return `<label class="top" for="${id}" title="ドキュメントでは ${field.key} と書きます">${esc(field.label)}`
     + `${field.required ? ' <span class="req">必須</span>' : ''}</label>`;
 }
 
@@ -313,12 +313,12 @@ function objectMarkup(field, value) {
     const id = `f-${field.key}-${col.name}`;
     if (col.kind === 'list') {
       const items = Array.isArray(v[col.name]) ? v[col.name] : [];
-      return `<div class="field"><label class="top">${esc(col.label)} <code>${col.name}</code></label>`
+      return `<div class="field"><label class="top" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
         + `<div class="fm-list" data-fm-list="${field.key}" data-fm-list-path="${col.name}">`
         + items.map((s, i) => listItemMarkup(field.key, col.name, i, s)).join('')
         + `</div><button type="button" class="btn small fm-add" data-fm-add="${field.key}" data-fm-add-path="${col.name}">＋</button></div>`;
     }
-    return `<div class="field"><label class="top" for="${id}">${esc(col.label)} <code>${col.name}</code></label>`
+    return `<div class="field"><label class="top" for="${id}" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
       + inputMarkup(field, id, field.key, col.name, v[col.name], col)
       + (col.hint ? `<div class="hint">${col.hint}</div>` : '')
       + `</div>`;
@@ -338,7 +338,7 @@ export function rowMarkup(field, i, row) {
   const cells = field.columns.map(col => {
     const id = `f-${field.key}-${i}-${col.name}`;
     return `<div class="field">`
-      + `<label class="top" for="${id}">${esc(col.label)} <code>${col.name}</code></label>`
+      + `<label class="top" for="${id}" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
       + inputMarkup(field, id, field.key, col.name, r[col.name], { ...col, kind: col.kind || 'text' })
       + (col.hint ? `<div class="hint">${col.hint}</div>` : '')
       + `</div>`;
