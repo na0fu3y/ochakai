@@ -25,6 +25,10 @@ toolchain go1.27.4
 // also predate the Go 1.26.5 stdlib security fixes).
 retract [v0.1.0, v0.8.0]
 
+// v0.33.0 carried internal/domain/nul.go, a name Windows reserves, so
+// the module proxy cannot build its zip and it cannot be installed.
+retract v0.33.0
+
 require (
 	cloud.google.com/go/compute/metadata v0.10.0
 	cloud.google.com/go/storage v1.71.0
@@ -34,6 +38,7 @@ require (
 	github.com/pb33f/libopenapi v0.43.2
 	github.com/pb33f/libopenapi-validator v0.16.5
 	go.yaml.in/yaml/v3 v3.0.6
+	golang.org/x/mod v0.43.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
