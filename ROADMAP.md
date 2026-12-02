@@ -2,12 +2,12 @@
 
 ## How this roadmap works
 
-Decisions land as numbered design docs under [docs/design](docs/design), and
-[the index](docs/design/README.md) says which of them describe the current
-state of an area. That index is the record; this file is only intent — what is
-being worked on, and what has been ruled out. Nothing here is a commitment, and
-there are no dates. An item stops being roadmap the moment it becomes a design
-doc or a release.
+What ochakai does is recorded in [docs/spec](docs/spec/README.md), one
+document per area, and why it is not otherwise in
+[docs/decisions](docs/decisions/README.md). Those are the record; this file is
+only intent — what is being worked on, and what has been ruled out. Nothing
+here is a commitment, and there are no dates. An item stops being roadmap the
+moment it lands in the spec or a release.
 
 The project is maintained by one person and stays small by refusing things, so
 the last section is the load-bearing one: knowing what ochakai will not do is
