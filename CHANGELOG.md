@@ -21,6 +21,17 @@ last entry.
 
 ## [Unreleased]
 
+### Added
+
+- **`examples/sql-guard` stops a revenue query an agent wrote before it
+  runs.** Three concepts sit beside `examples/demo`: a Policy that spells
+  out two rules for revenue SQL (only `status = 'Complete'` items, each
+  counted once), an Attested Computation that checks a query against
+  them from its text alone, and a Skill for rewriting until it passes.
+  The checker is standard-library Python. It exits 0, 1 or 3 for ok,
+  violation and unsupported, and refuses SQL it cannot read rather than
+  passing it. It runs on the agent's side, never inside ochakai.
+
 ## [0.33.1] - 2026-12-02
 
 ### Fixed

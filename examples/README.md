@@ -14,6 +14,8 @@
 - **[demo-eval/](demo-eval)** — 同じ問いを、BigQuery だけを持つ Claude
   Code と、demo を MCP で引ける Claude Code に訊き、答えを採点する。下の
   「整備でどれだけ変わるか」がその結果である。
+- **[sql-guard/](sql-guard)** — エージェントがその場で書いた売上の SQL を、
+  走らせる前に規則に照らして止めるための三枚と検査器。下で説明する。
 - **[golden-query.md](golden-query.md)** — concept 一つだけ。
   `ochakai put -f` 用。
 
@@ -168,3 +170,37 @@ receipt 付きで出す)。このデータセットは履歴ごと毎日作り�
 あり、concept の*形*を読んで真似するためのものである。この判断を自分の店
 に持ち込むためのものではない。エージェントが実際に使うナレッジベースに
 これを import すると、自分の店ではない店の決めごとを教え込むことになる。
+
+## sql-guard/: 書いた SQL を走らせる前に止める
+
+検証済みの計算で答えられない問いに、エージェントは SQL をその場で書く。
+その SQL はエラーなく走り、そして規則を破ることがある — 全状態の明細を
+合計する、`'complete'` と小文字で絞って 0 を返す、`inventory_items` を
+結んで明細を何倍にも数える。このディレクトリは、それを BigQuery に送る
+前に止める形を、demo の売上について三枚の concept と一つの検査器で示す。
+
+- [売上クエリが守る規則](sql-guard/policies/revenue-sql-rules.md)
+  (Policy)— 規則を人の言葉と、機械が読む形の両方で書く。この書き下しが
+  売上計上ポリシーと合っているかを決めるのは人で、それがこの concept を
+  verify する意味である。
+- [売上クエリの検査](sql-guard/computations/check-revenue-sql.md)
+  (Attested Computation)— 規則を SQL の文面だけで確かめる。`ok`・
+  `violation`・`unsupported` を終了コード 0・1・3 で返し、読めない SQL は
+  通さない。標準ライブラリだけの Python で、データには触れない。
+- [書いた売上の SQL を走らせる前に検査する](sql-guard/skills/guard-revenue-sql.md)
+  (Skill)— 止められたら理由を読んで書き直し、判定が正しかったかを
+  `report_outcome` で返す手順。
+
+demo の隣に読み込む。リンクは demo の concept を指している。
+
+```sh
+ochakai import examples/demo
+ochakai import examples/sql-guard
+```
+
+検査器は ochakai の中では走らない。走らせるのはエージェントの側で、
+ochakai が持つのは規則と、それを確かめる計算と、手順である。検査を
+通っても concept の信用は上がらない — `ok` が言うのは「規則を守っている」
+までで、問いに答えているかは言わない。検査器の正しさは例で確かめてあり、
+証明はしていない。Lean などで健全性を証明した検査器を書いたなら、
+`computation` をそれに差し替えれば、規則と人の verify はそのまま使える。
