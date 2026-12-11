@@ -24,17 +24,17 @@ import (
 // **The decider is the database's ctype provider, not PostgreSQL.** Above
 // the BMP the default parser asks the C library whether a character is a
 // letter, so the frontier moves with glibc: 2.36 (bookworm) reads
-// extension I as blank, 2.39 reads it as a word character. The CI
-// workflow says this too, beside the matrix it explains, because both
-// images resolve to bookworm today and that is what makes the pin below
-// meaningful there.
+// extension I as blank, 2.39 and trixie's 2.41 read it as a word
+// character. The CI workflow says this too, beside the matrix it
+// explains, because both images name trixie and that is what makes the
+// pin below meaningful there.
 //
 // **So the pin is CI's, and only CI's.** In CI the ctype provider is a
 // controlled variable, and a red row means the image was repointed —
 // which is the signal `.github/workflows/ci.yaml` says this test exists
 // to give. Anywhere else the provider is whatever the developer has, and
-// the row would be reporting the machine rather than the code: glibc 2.39
-// reads extension I as a word character, and a cluster in the **C locale**
+// the row would be reporting the machine rather than the code: glibc 2.36
+// reads extension I as blank, and a cluster in the **C locale**
 // — which `scripts/check` builds when Docker cannot serve the CI image —
 // has no frontier at all, since the parser reads every non-ASCII
 // character as one. Both of those made this test fail locally while CI
@@ -66,7 +66,7 @@ func TestWhatPostgresCanIndexAboveTheBMP(t *testing.T) {
 		name      string
 		term      string
 		unicode   string
-		indexable bool // what bookworm's glibc 2.36 answers, which is CI's
+		indexable bool // what trixie's glibc 2.41 answers, which is CI's
 		note      string
 	}{
 		{
@@ -76,13 +76,14 @@ func TestWhatPostgresCanIndexAboveTheBMP(t *testing.T) {
 			term: "\U00020000\U00020001", unicode: "3.1", indexable: true,
 		},
 		{
-			name: "extension I, which bookworm's glibc does not know",
-			// In the class since 0044, and blank under Unicode 15.0.
-			// **Extension I is Unicode 15.1, not Unicode 17** — it was
-			// already assigned when Go 1.27's tables gained it, and this
-			// row used to say otherwise.
-			term: "\U0002EBF0\U0002EBF1", unicode: "15.1", indexable: false,
-			note: "a term written in these characters is findable by nothing here, whatever the class says",
+			name: "extension I, which trixie's glibc knows",
+			// In the class since 0044. **Extension I is Unicode 15.1, not
+			// Unicode 17** — it was already assigned when Go 1.27's tables
+			// gained it. Bookworm's glibc 2.36 read it as blank, and this
+			// row pinned that until the images moved to trixie; now it
+			// round-trips, which is the recall the row was standing in for:
+			// a term written in it is found.
+			term: "\U0002EBF0\U0002EBF1", unicode: "15.1", indexable: true,
 		},
 		{
 			name: "extension J, which Unicode 17 added",
@@ -134,7 +135,7 @@ func TestWhatPostgresCanIndexAboveTheBMP(t *testing.T) {
 			case !tc.indexable && lexed:
 				t.Errorf("PostgreSQL now indexes %q (Unicode %s).\n\n"+
 					"That is good news and it makes this row wrong: %s no longer holds. "+
-					"The likeliest cause is the pgvector image being repointed off bookworm, "+
+					"The likeliest cause is the pgvector image moving to a newer glibc, "+
 					"which is what .github/workflows/ci.yaml says this row is here to catch — "+
 					"check the image's glibc, then replace this row with the recall test it "+
 					"was standing in for and correct migration 0044's prose, which says the "+

@@ -31,16 +31,18 @@
 -- version**, and this sentence used to say otherwise. Above the BMP the
 -- parser asks the C library whether a character is a letter, so the
 -- frontier moves with glibc: 2.36 (bookworm) reads extension I as blank,
--- 2.39 reads it as a word character — same PostgreSQL, opposite answers —
+-- 2.39 and 2.41 (trixie) read it as a word character — same PostgreSQL,
+-- opposite answers —
 -- and a cluster in the C locale reads every non-ASCII character as a word
 -- character, so it has no frontier at all. The same sentence also called
 -- extension I a Unicode 17 addition; it is **Unicode 15.1**, and what 17
 -- added is extension J at U+323B0.
 --
 -- TestWhatPostgresCanIndexAboveTheBMP pins the frontier where the
--- provider is a controlled variable — in CI, whose images are bookworm
+-- provider is a controlled variable — in CI, whose images name trixie
 -- (.github/workflows/ci.yaml says so beside its matrix), so a red row
--- there means the image was repointed. Off CI it reports instead, the
+-- there means the image's glibc moved. Under trixie extension I is
+-- findable; under bookworm, which CI ran until 2026-12, it was not. Off CI it reports instead, the
 -- provider being whatever the developer has. What this migration settles
 -- is the agreement between the class and the binary, which is what the
 -- pin asks for and what lets ochakai be built on Go 1.27 at all.
