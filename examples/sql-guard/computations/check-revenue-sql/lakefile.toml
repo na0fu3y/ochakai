@@ -1,0 +1,10 @@
+name = "check-revenue-sql"
+defaultTargets = ["check-revenue-sql"]
+
+[[lean_lib]]
+name = "RevenueSql"
+roots = ["Model", "Checker"]
+
+[[lean_exe]]
+name = "check-revenue-sql"
+root = "Main"
