@@ -1,8 +1,10 @@
 """Check a revenue query against thelook_ecommerce before it runs.
 
 Reads one BigQuery SQL statement on stdin (or from the file named as the
-only argument) and holds it to the two rules in
-policies/revenue-sql-rules.md:
+only argument), parses it into the query Model.lean describes, and hands
+that to the Lean checker (Checker.lean, built by `lake build`), whose
+`check_sound` theorem proves that a query it passes keeps the two rules
+of policies/revenue-sql-rules.md in every database:
 
   complete-only  every order_items row the query sums has
                  status = 'Complete'
@@ -13,20 +15,23 @@ Prints a JSON receipt on stdout and exits with its verdict:
 
   0  ok           both rules hold
   1  violation    a rule is broken; `violations` says which and why
-  3  unsupported  the statement is outside the subset this checker reads,
-                  so it says nothing about it
+  3  unsupported  the statement is outside the subset this parser reads,
+                  so nothing is said about it
 
-The subset is deliberately small: one SELECT, no subquery, no CTE, no set
-operation; FROM order_items; INNER or LEFT joins on a single equality.
-What it cannot read it refuses (exit 3) rather than guesses, so that ok
-only ever means "read, and the rules hold". It does not mean the query
-answers the question that was asked.
+This file only parses; it decides nothing. The parse is the part the
+proof does not cover, so it is kept small: one SELECT, no subquery, no
+CTE, no set operation; FROM order_items; INNER or LEFT joins on a single
+equality. What it cannot read it refuses (exit 3) rather than guesses.
+Whatever it cannot read inside a WHERE it hands over as `other`, which
+the checker may not rely on. `--ast` prints the parse instead of checking.
 
 Standard library only. It connects to nothing: it reads SQL text, not data.
 """
 
 import json
+import os
 import re
+import subprocess
 import sys
 
 DATASET = "thelook_ecommerce"
@@ -39,25 +44,6 @@ TABLES = {
     "distribution_centers": {"id"},
     "inventory_items": set(),
     "events": set(),
-}
-
-# Many-to-one edges: (child table, child column) -> (parent table, its
-# primary key). Joining along one of these from a table already in the
-# query adds at most one row per row and, because the child column is
-# always filled in this dataset, removes none.
-PARENT = {
-    ("order_items", "order_id"): ("orders", "order_id"),
-    ("order_items", "product_id"): ("products", "id"),
-    ("order_items", "user_id"): ("users", "id"),
-    ("orders", "user_id"): ("users", "id"),
-    ("products", "distribution_center_id"): ("distribution_centers", "id"),
-}
-
-FAN_OUT_HINTS = {
-    "inventory_items": "inventory_items は商品ごとに在庫の個体が何行もあり、明細に結ぶと増える"
-    "(inventory_item_id は売れた個体を指さない)",
-    "events": "events はセッションの行で、明細と 1 対 1 のキーを持たない",
-    "order_items": "order_items をもう一度結ぶと、同じ注文の明細どうしが掛け合わさる",
 }
 
 CLAUSES = {"FROM", "WHERE", "GROUP", "HAVING", "QUALIFY", "WINDOW", "ORDER", "LIMIT"}
@@ -159,12 +145,13 @@ def table_name(tok):
 
 
 class From:
-    """FROM order_items, then joins, read into alias -> table."""
+    """FROM order_items, then joins: alias -> table, and the joins as
+    Model.lean's `Join`."""
 
     def __init__(self, tokens):
         self.tokens, self.pos = tokens, 0
         self.aliases = {}
-        self.violations = []
+        self.joins = []
         base, alias = self.table_ref()
         if base != "order_items":
             raise Unsupported("FROM が order_items の売上クエリだけを読む")
@@ -210,9 +197,11 @@ class From:
         tok = self.take()
         if tok == ("op", ","):
             raise Unsupported("カンマ結合は読まない")
+        kind = "inner"
         if is_kw(tok, "INNER"):
             tok = self.take()
         elif is_kw(tok, "LEFT"):
+            kind = "left"
             if is_kw(self.peek(), "OUTER"):
                 self.take()
             tok = self.take()
@@ -238,20 +227,10 @@ class From:
         if refs is None:
             raise Unsupported(f"{alias} の ON は、列 = 列 の一つだけを読む")
         self.aliases[alias] = table
-        self.check_join(table, alias, refs)
-
-    def check_join(self, table, alias, refs):
         (a1, c1), (a2, c2) = refs
-        if a1 == alias:
-            (a1, c1), (a2, c2) = (a2, c2), (a1, c1)
-        if a2 != alias or a1 not in self.aliases or a1 == alias:
-            raise Unsupported(f"{alias} の ON は、結ぶテーブルの列と先にあるテーブルの列を等しくする形だけを読む")
-        if PARENT.get((self.aliases[a1], c1)) == (table, c2):
-            return
-        hint = FAN_OUT_HINTS.get(table, f"{table}.{c2} は {self.aliases[a1]}.{c1} が指す主キーではない")
-        self.violations.append({
-            "rule": "count-once",
-            "reason": f"{alias}({table})への JOIN で、一つの明細が複数行になりうる: {hint}",
+        self.joins.append({
+            "kind": kind, "table": table, "alias": alias,
+            "on": [{"alias": a1, "col": c1}, {"alias": a2, "col": c2}],
         })
 
 
@@ -342,68 +321,66 @@ def parse_bool(tokens):
     return tree
 
 
-def status_column(tokens, aliases, base):
-    """Which table's status an operand names: 'order_items', 'other' or None."""
-    if len(tokens) == 3 and tokens[1] == ("op", ".") and tokens[2][1] == "status":
-        return "order_items" if tokens[0][1] == base else "other"
-    if len(tokens) == 1 and tokens[0][0] == "ident" and tokens[0][1] == "status":
-        others = [t for a, t in aliases.items() if a != base and "status" in TABLES[t]]
-        return "other" if others else "order_items"
-    return None
+class Lowering:
+    """WHERE tokens -> Model.lean's `Cond`. What is not read becomes
+    `other`, numbered so that two unread parts are not the same part."""
 
+    def __init__(self, aliases):
+        self.aliases = aliases
+        self.next = 0
 
-def guard_of(atom, aliases, base, hints):
-    """True when the atom alone keeps only rows with status 'Complete'."""
-    toks = atom
-    for i, tok in enumerate(toks):
-        if tok != ("op", "=") and not is_kw(tok, "IN"):
-            continue
-        left, right = toks[:i], toks[i + 1:]
-        if is_kw(tok, "IN"):
-            if len(right) == 3 and right[0] == ("op", "(") and right[2] == ("op", ")"):
-                right = [right[1]]
-            else:
-                return False
-        if right and right[0][0] == "str" and len(right) == 1:
-            col, lit = left, right[0][1]
-        elif left and left[0][0] == "str" and len(left) == 1 and tok == ("op", "="):
-            col, lit = right, left[0][1]
-        else:
-            return False
-        which = status_column(col, aliases, base)
-        if which is None:
-            return False
-        if lit != "Complete":
-            if lit.lower() == "complete" and which == "order_items":
-                hints.append(f"'{lit}' は 'Complete' ではない。状態は大文字始まりで、小文字はエラーにならず 0 行を返す")
-            return False
-        if which == "other":
-            hints.append("明細の状態ではない status で絞っている。絞るのは order_items の status")
-            return False
-        return True
-    return False
+    def other(self):
+        self.next += 1
+        return {"other": {"id": self.next}}
 
+    def operand(self, toks):
+        if len(toks) == 1 and toks[0][0] == "str":
+            return {"str": {"s": toks[0][1]}}
+        if len(toks) == 3 and toks[1] == ("op", ".") and toks[0][1] in self.aliases \
+                and toks[2][0] in ("ident", "qident"):
+            return {"col": {"c": {"alias": toks[0][1], "col": toks[2][1]}}}
+        if len(toks) == 1 and toks[0][0] in ("ident", "qident"):
+            # A bare column belongs to the one table in scope that has it.
+            # Ambiguous or unknown, it is not read.
+            owners = [a for a, t in self.aliases.items() if toks[0][1] in TABLES[t]]
+            if len(owners) == 1:
+                return {"col": {"c": {"alias": owners[0], "col": toks[0][1]}}}
+        return self.other()
 
-def guards(node, aliases, base, hints):
-    kind = node[0]
-    if kind == "atom":
-        return guard_of(node[1], aliases, base, hints)
-    if kind == "and":
-        return any([guards(k, aliases, base, hints) for k in node[1]])
-    if kind == "or":
-        return all([guards(k, aliases, base, hints) for k in node[1]])
-    return False  # NOT: read conservatively
+    def atom(self, toks):
+        for i, tok in enumerate(toks):
+            if tok == ("op", "="):
+                return {"eq": {"a": self.operand(toks[:i]), "b": self.operand(toks[i + 1:])}}
+            if is_kw(tok, "IN") and i > 0 and not is_kw(toks[i - 1], "NOT"):
+                rest = toks[i + 1:]
+                lits = rest[1:-1:2]
+                commas = rest[2:-1:2]
+                if (len(rest) >= 3 and rest[0] == ("op", "(") and rest[-1] == ("op", ")")
+                        and all(t[0] == "str" for t in lits)
+                        and all(t == ("op", ",") for t in commas)):
+                    return {"isIn": {"a": self.operand(toks[:i]), "lits": [t[1] for t in lits]}}
+                break
+            if tok[0] == "op" and tok[1] in ("<", ">", "<=", ">=", "<>", "!=") or is_kw(tok, "IS", "LIKE", "BETWEEN", "NOT"):
+                break
+        return self.other()
 
-
-class Violation(Exception):
-    def __init__(self, rule, reason):
-        super().__init__(reason)
-        self.item = {"rule": rule, "reason": reason}
+    def cond(self, node):
+        kind = node[0]
+        if kind == "atom":
+            return self.atom(node[1])
+        if kind == "not":
+            return {"not": {"p": self.cond(node[1])}}
+        kids = [self.cond(k) for k in node[1]]
+        out = kids[0]
+        for k in kids[1:]:
+            out = {kind: {"p": out, "q": k}}
+        return out
 
 
 def sums_sale_price(select, base):
-    """True when the SELECT list has SUM(sale_price) over order_items."""
-    found = False
+    """Whether the SELECT list sums order_items.sale_price, and whether
+    any such sum is DISTINCT."""
+    found = distinct_any = False
     for i, tok in enumerate(select):
         if not is_kw(tok, "SUM") or select[i + 1:i + 2] != [("op", "(")]:
             continue
@@ -416,41 +393,61 @@ def sums_sale_price(select, base):
                 raise Unsupported(f"sale_price は order_items({base})の列として読む")
         elif rest[:2] != [("ident", "sale_price"), ("op", ")")]:
             continue
-        if distinct:
-            raise Violation("count-once", "SUM(DISTINCT sale_price) は同じ値段の明細をまとめて一つに数える")
         found = True
-    return found
+        distinct_any = distinct_any or distinct
+    return found, distinct_any
 
 
-def check(sql):
+def parse(sql):
+    """SQL text -> Model.lean's `Query`, as JSON."""
     clauses = split_clauses(tokenize(sql))
     frm = From(clauses["FROM"])
-    violations = list(frm.violations)
-    try:
-        if not sums_sale_price(clauses["SELECT"], frm.base):
-            raise Unsupported("SUM(sale_price) の無いクエリは売上の集計として読まない")
-    except Violation as v:
-        violations.append(v.item)
-    hints = []
+    found, distinct = sums_sale_price(clauses["SELECT"], frm.base)
+    if not found:
+        raise Unsupported("SUM(sale_price) の無いクエリは売上の集計として読まない")
     where = clauses.get("WHERE")
-    if not where or not guards(parse_bool(where), frm.aliases, frm.base, hints):
-        reason = f"WHERE が、すべての経路で {frm.base}.status = 'Complete' に絞っていない"
-        if hints:
-            reason += "(" + "。".join(dict.fromkeys(hints)) + ")"
-        violations.insert(0, {"rule": "complete-only", "reason": reason})
-    return violations
+    return {
+        "table": "order_items",
+        "alias": frm.base,
+        "joins": frm.joins,
+        "filter": Lowering(frm.aliases).cond(parse_bool(where)) if where else None,
+        "sumDistinct": distinct,
+    }
+
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CHECKER = os.path.join(HERE, ".lake", "build", "bin", "check-revenue-sql")
+
+
+def check(sql, checker=CHECKER):
+    """(exit code, receipt) for one statement."""
+    try:
+        query = parse(sql)
+    except Unsupported as e:
+        return 3, {"verdict": "unsupported", "reason": str(e)}
+    if not os.path.exists(checker):
+        sys.exit(f"the Lean checker is not built: run `lake build` in {HERE}")
+    run = subprocess.run([checker], input=json.dumps(query), capture_output=True, text=True)
+    if run.returncode not in (0, 1, 3):
+        sys.exit(f"the Lean checker failed ({run.returncode}): {run.stderr}")
+    return run.returncode, json.loads(run.stdout)
 
 
 def main():
-    sql = open(sys.argv[1]).read() if len(sys.argv) > 1 else sys.stdin.read()
-    try:
-        violations = check(sql)
-    except Unsupported as e:
-        print(json.dumps({"verdict": "unsupported", "reason": str(e)}, ensure_ascii=False))
-        return 3
-    verdict = "violation" if violations else "ok"
-    print(json.dumps({"verdict": verdict, "violations": violations}, ensure_ascii=False))
-    return 1 if violations else 0
+    args = sys.argv[1:]
+    ast = "--ast" in args
+    args = [a for a in args if a != "--ast"]
+    sql = open(args[0]).read() if args else sys.stdin.read()
+    if ast:
+        try:
+            print(json.dumps(parse(sql), ensure_ascii=False, indent=2))
+            return 0
+        except Unsupported as e:
+            print(json.dumps({"verdict": "unsupported", "reason": str(e)}, ensure_ascii=False))
+            return 3
+    code, receipt = check(sql)
+    print(json.dumps(receipt, ensure_ascii=False))
+    return code
 
 
 if __name__ == "__main__":

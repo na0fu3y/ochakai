@@ -184,9 +184,12 @@ receipt 付きで出す)。このデータセットは履歴ごと毎日作り�
   売上計上ポリシーと合っているかを決めるのは人で、それがこの concept を
   verify する意味である。
 - [売上クエリの検査](sql-guard/computations/check-revenue-sql.md)
-  (Attested Computation)— 規則を SQL の文面だけで確かめる。`ok`・
-  `violation`・`unsupported` を終了コード 0・1・3 で返し、読めない SQL は
-  通さない。標準ライブラリだけの Python で、データには触れない。
+  (Attested Computation)— 規則を SQL の文面だけで確かめる。判定は Lean 4
+  で書いた検査器が下し、**検査器が通した SQL はどんなデータベースでも
+  二つの規則を守る**ことを証明してある。SQL を構文木に読むのは標準
+  ライブラリだけの Python で、ここは証明ではなく試験で確かめている。
+  `ok`・`violation`・`unsupported` を終了コード 0・1・3 で返し、読めない
+  SQL は通さない。データには触れない。
 - [書いた売上の SQL を走らせる前に検査する](sql-guard/skills/guard-revenue-sql.md)
   (Skill)— 止められたら理由を読んで書き直し、判定が正しかったかを
   `report_outcome` で返す手順。
@@ -201,6 +204,6 @@ ochakai import examples/sql-guard
 検査器は ochakai の中では走らない。走らせるのはエージェントの側で、
 ochakai が持つのは規則と、それを確かめる計算と、手順である。検査を
 通っても concept の信用は上がらない — `ok` が言うのは「規則を守っている」
-までで、問いに答えているかは言わない。検査器の正しさは例で確かめてあり、
-証明はしていない。Lean などで健全性を証明した検査器を書いたなら、
-`computation` をそれに差し替えれば、規則と人の verify はそのまま使える。
+までで、問いに答えているかは言わない。証明があっても、規則の命題が
+売上計上ポリシーの言っていることかどうかは証明できない。それを決めるのが
+Policy への人の verify で、ochakai の信用が上がるのもそこだけである。

@@ -28,9 +28,12 @@ last entry.
   out two rules for revenue SQL (only `status = 'Complete'` items, each
   counted once), an Attested Computation that checks a query against
   them from its text alone, and a Skill for rewriting until it passes.
-  The checker is standard-library Python. It exits 0, 1 or 3 for ok,
-  violation and unsupported, and refuses SQL it cannot read rather than
-  passing it. It runs on the agent's side, never inside ochakai.
+  The checker is written in Lean 4 and proved sound: a query it passes
+  keeps both rules in every database the policy's assumptions hold for.
+  A standard-library Python parser feeds it; the parse and the execution
+  model are tested (against SQLite on random tables), not proved. It
+  exits 0, 1 or 3 for ok, violation and unsupported, refuses SQL it
+  cannot read, and runs on the agent's side, never inside ochakai.
 
 ## [0.33.1] - 2026-12-02
 

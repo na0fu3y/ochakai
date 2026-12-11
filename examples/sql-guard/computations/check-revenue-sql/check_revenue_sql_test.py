@@ -1,13 +1,22 @@
-"""Cases for check_revenue_sql.py: python3 -m unittest check_revenue_sql_test
+"""Cases for the whole check — the parser here and the Lean checker it
+hands to. Run `lake build` first, then:
 
-Every case names the verdict it must get. A change to the checker that
-moves one of them is a change to what the policy means, and goes to the
-person who verified it, not only to whoever edited the checker.
+    python3 -m unittest check_revenue_sql_test
+
+The Lean proof covers the checker. What it does not cover is the parse:
+that the `Query` this file's SQL turns into is the query BigQuery would
+run. These cases are where that is tested. Every case names the verdict
+it must get; a change that moves one is a change to what the policy
+means, and goes to the person who verified it.
 """
 
+import json
+import random
+import sqlite3
+import subprocess
 import unittest
 
-from check_revenue_sql import Unsupported, check
+from check_revenue_sql import CHECKER, check, parse
 
 T = "`bigquery-public-data.thelook_ecommerce"
 
@@ -96,18 +105,108 @@ class Verdicts(unittest.TestCase):
     def test_ok(self):
         for name, sql in OK.items():
             with self.subTest(name):
-                self.assertEqual(check(sql), [])
+                self.assertEqual(check(sql), (0, {"verdict": "ok", "violations": []}))
 
     def test_violation(self):
         for name, (rule, sql) in VIOLATION.items():
             with self.subTest(name):
-                self.assertIn(rule, [v["rule"] for v in check(sql)])
+                code, receipt = check(sql)
+                self.assertEqual(code, 1, receipt)
+                self.assertIn(rule, [v["rule"] for v in receipt["violations"]])
 
     def test_unsupported(self):
         for name, sql in UNSUPPORTED.items():
             with self.subTest(name):
-                with self.assertRaises(Unsupported):
-                    check(sql)
+                code, receipt = check(sql)
+                self.assertEqual(code, 3, receipt)
+
+
+# Queries the model can evaluate on its own: nothing in them is `other`.
+# They are chosen for the shapes the rules are about, ok or not, and are
+# written in the SQL SQLite and BigQuery share.
+MODEL_CASES = [
+    "SELECT SUM(oi.sale_price) FROM order_items oi",
+    "SELECT SUM(oi.sale_price) FROM order_items oi WHERE oi.status = 'Complete'",
+    "SELECT SUM(oi.sale_price) FROM order_items oi WHERE 'Complete' = oi.status",
+    "SELECT SUM(oi.sale_price) FROM order_items oi WHERE oi.status = 'complete'",
+    "SELECT SUM(oi.sale_price) FROM order_items oi WHERE oi.status IN ('Complete', 'Shipped')",
+    "SELECT SUM(oi.sale_price) FROM order_items oi WHERE NOT oi.status = 'Complete'",
+    "SELECT SUM(oi.sale_price) FROM order_items oi WHERE oi.status = 'Complete' OR oi.status = 'Shipped'",
+    "SELECT SUM(DISTINCT oi.sale_price) FROM order_items oi WHERE oi.status = 'Complete'",
+    """SELECT SUM(oi.sale_price) FROM order_items oi
+       JOIN products p ON p.id = oi.product_id WHERE oi.status = 'Complete'""",
+    """SELECT SUM(oi.sale_price) FROM order_items oi
+       LEFT JOIN products p ON oi.product_id = p.id
+       WHERE oi.status = 'Complete' AND p.category = 'Jeans'""",
+    """SELECT SUM(oi.sale_price) FROM order_items oi
+       JOIN orders o ON o.order_id = oi.order_id
+       LEFT JOIN users u ON u.id = o.user_id WHERE o.status = 'Complete'""",
+    """SELECT SUM(oi.sale_price) FROM order_items oi
+       JOIN products p ON p.id = oi.product_id
+       JOIN distribution_centers dc ON dc.id = p.distribution_center_id
+       WHERE (oi.status = 'Complete')""",
+    """SELECT SUM(oi.sale_price) FROM order_items oi
+       JOIN inventory_items ii ON ii.product_id = oi.product_id WHERE oi.status = 'Complete'""",
+    """SELECT SUM(oi.sale_price) FROM order_items oi
+       LEFT JOIN orders o ON o.user_id = oi.user_id WHERE oi.status = 'Complete'""",
+    """SELECT SUM(a.sale_price) FROM order_items a
+       JOIN order_items b ON b.order_id = a.order_id WHERE a.status = 'Complete'""",
+]
+
+COLUMNS = {
+    "order_items": ["id", "order_id", "product_id", "user_id", "status", "sale_price"],
+    "orders": ["order_id", "user_id", "status"],
+    "products": ["id", "distribution_center_id", "category"],
+    "users": ["id"],
+    "distribution_centers": ["id"],
+    "inventory_items": ["id", "product_id"],
+}
+
+
+def random_db(rng):
+    """Small tables with colliding keys, NULLs, dangling and duplicated
+    keys — the policy's assumptions are not held to here, because the
+    model has to agree with the engine whether they hold or not."""
+    key = lambda: rng.choice([1, 2, 3, None])
+    status = lambda: rng.choice(["Complete", "complete", "Shipped", "Returned", None])
+    gen = {
+        "id": key, "order_id": key, "product_id": key, "user_id": key,
+        "distribution_center_id": key, "status": status,
+        "sale_price": lambda: rng.choice([100, 250, 250, 900, None]),
+        "category": lambda: rng.choice(["Jeans", "Suits", None]),
+    }
+    return {t: [{c: gen[c]() for c in cols} for _ in range(rng.randint(0, 5))]
+            for t, cols in COLUMNS.items()}
+
+
+def sqlite_sum(db, sql):
+    con = sqlite3.connect(":memory:")
+    for t, cols in COLUMNS.items():
+        con.execute(f"CREATE TABLE {t} ({', '.join(cols)})")
+        con.executemany(f"INSERT INTO {t} VALUES ({', '.join('?' * len(cols))})",
+                        [[r[c] for c in cols] for r in db[t]])
+    (total,) = con.execute(sql).fetchone()
+    return total or 0
+
+
+def model_sum(db, sql):
+    run = subprocess.run([CHECKER, "--eval"], input=json.dumps({"query": parse(sql), "db": db}),
+                         capture_output=True, text=True, check=True)
+    return int(run.stdout)
+
+
+class ModelAgreesWithSQLite(unittest.TestCase):
+    """The proof is about Model.lean's execution of FROM, JOIN and WHERE.
+    This is where that execution is held to an engine: the same parsed
+    query, on the same random tables, sums the same in both."""
+
+    def test_sums_agree(self):
+        rng = random.Random(20261211)
+        for n in range(60):
+            db = random_db(rng)
+            for sql in MODEL_CASES:
+                with self.subTest(db=n, sql=" ".join(sql.split())):
+                    self.assertEqual(model_sum(db, sql), sqlite_sum(db, sql))
 
 
 if __name__ == "__main__":

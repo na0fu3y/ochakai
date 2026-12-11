@@ -18,9 +18,13 @@ status: draft
 
 ## 検査する
 
-1. 書いた SQL を、BigQuery に送る**前に**検査器に渡す。
+1. 書いた SQL を、BigQuery に送る**前に**検査器に渡す。検査器は
+   [売上クエリの検査](/computations/check-revenue-sql.md)に添付された
+   ファイル一式で、初めて使うときに一度だけ Lean でビルドする
+   (Lean は elan で入れておく)。
 
    ```sh
+   lake build                                  # 初回だけ
    python3 check_revenue_sql.py < query.sql
    ```
 
