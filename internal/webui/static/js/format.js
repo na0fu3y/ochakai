@@ -32,7 +32,11 @@ export function fmtDateTime(s) {
 export function actorStr(a) {
   if (!a || !a.name) return '';
   const notes = [a.via ? a.via + ' 経由' : '', a.producer ? a.producer + ' 使用' : ''].filter(Boolean);
-  return (a.kind === 'human' ? '👤 ' : '🤖 ') + a.name +
+  // A person is their name; anything else is spelled the way the ledger
+  // records it, `process:<name>`, which says it is not a person without a
+  // picture to say it — the 👤 and 🤖 that did were the last emoji in a
+  // line every concept page draws.
+  return (a.kind === 'human' ? '' : 'process:') + a.name +
     (notes.length ? '(' + notes.join('・') + ')' : '');
 }
 // The header's provenance line: when this concept was written,
@@ -101,7 +105,7 @@ export function parseActorText(s) {
   return { kind: 'process', name: s };
 }
 // What an imported document claimed about itself, which the store keeps
-// beside the concept as `received` (design doc 0046 §2.2).
+// beside the concept as `x-ochakai-received` (design doc 0046 §2.2).
 //
 // This is a claim and never a ruling: an import rules on nothing, so the
 // trust tier above is unmoved by anything here (design doc 0009 §3.2).
@@ -268,4 +272,22 @@ export function previewHead(text) {
     cut = true;
   }
   return cut ? head + '\n…' : head;
+}
+
+// A search snippet is a window cut from the document's markdown, so it
+// arrives mid-syntax: link brackets, ** around a phrase, a fence and its
+// language, a table's pipes, a heading's #. Drawn as text, those read as
+// the page showing its own source. The marks come off and the words stay;
+// the result is still escaped where it is drawn.
+export function plainSnippet(s) {
+  return String(s || '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/```[\w-]*/g, ' ')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/`/g, '')
+    .replace(/(\*\*|__)(.*?)\1/g, '$2')
+    .replace(/(^|\s)#{1,6}\s+/g, '$1')
+    .replace(/\s*\|\s*/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }

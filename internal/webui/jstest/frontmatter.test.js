@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FIELDS, fieldsMarkup, frontmatterRefs, listItemMarkup, otherKeys, rowMarkup, valueOf } from '../static/js/frontmatter.js';
+import { FIELDS, fieldsMarkup, frontmatterRefs, listItemMarkup, otherKeys, rowMarkup, valueOf, visibleFields } from '../static/js/frontmatter.js';
 
 const field = key => FIELDS.find(f => f.key === key);
 
@@ -23,7 +23,7 @@ test('every key OKF asks a writer for has a field, and no key it does not', () =
   // What this instance observes is not a field: provenance comes from
   // the caller's identity, and the write path ignores these (design doc
   // 0009). Offering them would be offering a box nothing reads.
-  for (const k of ['generated', 'verified', 'created_by', 'rejected_by', 'okf_version']) {
+  for (const k of ['generated', 'verified', 'x-ochakai-created-by', 'x-ochakai-received', 'okf_version']) {
     assert.ok(!keys.includes(k), `${k} is editable, and it is not the writer's`);
   }
 });
@@ -138,8 +138,41 @@ test('a type is a suggestion list, not a menu', () => {
   const html = fieldsMarkup({ type: 'Runbook' });
   assert.match(html, /<input type="text"[^>]*list="fm-list-type"[^>]*value="Runbook"/);
   assert.match(html, /<datalist id="fm-list-type">/);
-  // status is the opposite case: SPEC §5.4 gives it three values.
-  assert.match(html, /<select[^>]*data-fm-key="status"/);
+});
+
+test('a status is a suggestion list too, and keeps a value OKF does not define', () => {
+  // SPEC §5.4 defines three values and keeps any other as written
+  // (decision 0163); a <select> would drop `proposed` on save.
+  const html = fieldsMarkup({ type: 'Metric', status: 'proposed' });
+  assert.match(html, /<input type="text"[^>]*list="fm-list-status"[^>]*value="proposed"/);
+  assert.match(html, /<datalist id="fm-list-status">/);
+  assert.doesNotMatch(html, /<select[^>]*data-fm-key="status"/);
+});
+
+test('a status is kept as typed, lines and surrounding space included', () => {
+  // OKF sets no line or character limit on a status (decision 0166): a
+  // value spanning lines gets a text area, which keeps its line breaks
+  // where a one-line input would drop them, and the form trims nothing.
+  const html = fieldsMarkup({ type: 'Metric', status: 'in\nreview' });
+  assert.match(html, /<textarea[^>]*data-fm-key="status"[^>]*>in\nreview<\/textarea>/);
+  assert.doesNotMatch(html, /<input[^>]*data-fm-key="status"/);
+  assert.equal(valueOf(field('status'), '  retired  '), '  retired  ');
+  assert.equal(valueOf(field('status'), 'in\nreview\n'), 'in\nreview\n');
+  assert.equal(valueOf(field('status'), ''), undefined);
+  // Other fields still trim.
+  assert.equal(valueOf(field('title'), ' Revenue '), 'Revenue');
+});
+
+test('a type is kept as typed too, and still decides which fields are drawn', () => {
+  // A type has no line or length limit either (decision 0167): a
+  // multi-line one gets a text area, nothing is trimmed, and the
+  // Attested Computation contract appears for any spelling the server
+  // reads as that type.
+  const html = fieldsMarkup({ type: 'Data\nContract' });
+  assert.match(html, /<textarea[^>]*data-fm-key="type"[^>]*>Data\nContract<\/textarea>/);
+  assert.equal(valueOf(field('type'), ' Runbook '), ' Runbook ');
+  assert.equal(valueOf(field('type'), ''), undefined);
+  assert.ok(visibleFields({ type: ' attested computation\n' }).some(f => f.key === 'runtime'));
 });
 
 // Every string in a document's frontmatter, with the key it sits at.

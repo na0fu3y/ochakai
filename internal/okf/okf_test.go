@@ -83,10 +83,11 @@ func TestDocumentFrontmatterAndBody(t *testing.T) {
 		"type":   "Insight",
 		"title":  "売上の季節性",
 		"status": "stable",
-		// Composed by ochakai rather than handed to it, so the moment is
-		// spelled the way SPEC §5 defines one (design doc 0139 §3.2).
-		"stale_after": "2026-12-31T00:00:00Z",
-		"created_by":  "process:claude-code",
+		// The entry holds the writer's date, so the date is what comes
+		// out: ochakai does not choose a spelling for text it has
+		// (docs/spec/okf.md, 瞬間の綴り). Quoted, so it reads back as text.
+		"stale_after":          "2026-12-31",
+		"x-ochakai-created-by": "process:claude-code",
 	} {
 		if fm[key] != want {
 			t.Errorf("frontmatter %s = %v, want %v", key, fm[key], want)
@@ -148,7 +149,7 @@ func TestDocumentRejectedProvenance(t *testing.T) {
 	// entry the removal wrote.
 	for _, want := range []string{
 		"status: draft",
-		"status_note: revenue-seasonality と重複",
+		"x-ochakai-status-note: revenue-seasonality と重複",
 	} {
 		if !strings.Contains(s, want) {
 			t.Errorf("document missing %q:\n%s", want, s)
@@ -213,7 +214,7 @@ func TestDocumentDelegatedActor(t *testing.T) {
 		t.Fatal(err)
 	}
 	generated, _ := fm["generated"].(map[string]any)
-	if generated["by"] != "human:na0" || generated["via"] != "process:insightflow" {
+	if generated["by"] != "human:na0" || generated["x-ochakai-via"] != "process:insightflow" {
 		t.Errorf("generated = %v, want by and via kept apart", fm["generated"])
 	}
 }
@@ -250,7 +251,7 @@ func TestBundleLayoutAndIndexes(t *testing.T) {
 	if !strings.Contains(root, "[insights/](insights/index.md)") {
 		t.Errorf("root index missing type link:\n%s", root)
 	}
-	if !strings.HasPrefix(root, "---\nokf_version: \"0.2\"\n---\n") {
+	if !strings.HasPrefix(root, "---\nokf_version: \"0.3\"\n---\n") {
 		t.Errorf("root index must declare okf_version:\n%s", root)
 	}
 }
@@ -444,7 +445,7 @@ func TestCanonicalOmitsServerOwnedKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, owned := range []string{
-		"generated:", "verified:", "created_by:",
+		"generated:", "verified:", "x-ochakai-created-by:",
 		"rejected_by:", "rejected_at:", "rejected_note:",
 	} {
 		if strings.Contains(string(canon), owned) {
@@ -594,7 +595,7 @@ func TestViewOfHandsBackTheStoredDocument(t *testing.T) {
 	}
 	// Server-owned keys stay in observed, so what comes back can be sent
 	// straight back as a write.
-	for _, owned := range []string{"generated:", "created_by:", "verified:"} {
+	for _, owned := range []string{"generated:", "x-ochakai-created-by:", "verified:"} {
 		if strings.Contains(v.Document, owned) {
 			t.Errorf("the view's document carries the server-owned key %q:\n%s", owned, v.Document)
 		}
@@ -634,15 +635,15 @@ func TestDocumentProducerIsASiblingOfBy(t *testing.T) {
 	}
 	fm := frontmatterOf(t, doc)
 	generated, _ := fm["generated"].(map[string]any)
-	if generated["by"] != "human:na0" || generated["via"] != "process:insightflow" ||
-		generated["producer"] != "insightflow/1.4.0" {
+	if generated["by"] != "human:na0" || generated["x-ochakai-via"] != "process:insightflow" ||
+		generated["x-ochakai-producer"] != "insightflow/1.4.0" {
 		t.Errorf("generated = %v, want by, via and producer kept apart", fm["generated"])
 	}
 	verified, _ := fm["verified"].([]any)
 	if len(verified) != 1 {
 		t.Fatalf("verified = %v, want one entry", fm["verified"])
 	}
-	if v, _ := verified[0].(map[string]any); v["producer"] != "ochakai-cli/0.15.0" {
+	if v, _ := verified[0].(map[string]any); v["x-ochakai-producer"] != "ochakai-cli/0.15.0" {
 		t.Errorf("verified[0] = %v, want the producer carried", verified[0])
 	}
 }
@@ -656,7 +657,7 @@ func TestDocumentOmitsAnUnnamedProducer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(doc), "producer:") {
+	if strings.Contains(string(doc), "x-ochakai-producer:") {
 		t.Errorf("document carries an empty producer key:\n%s", doc)
 	}
 }
@@ -676,7 +677,7 @@ func TestIndexesListFilesBesideTheConcepts(t *testing.T) {
 		{Name: "chart.png", Path: "insights/chart.png", MediaType: "image/png", Size: 2048},
 		{Name: "orders.csv", Path: "seeds/orders.csv", MediaType: "text/csv", Size: 12},
 	}
-	idx := Indexes(entries, files, "")
+	idx := Indexes(entries, files, "", "", nil)
 
 	got := string(idx["insights/index.md"])
 	if !strings.Contains(got, "## Files") {
@@ -695,7 +696,7 @@ func TestIndexesListFilesBesideTheConcepts(t *testing.T) {
 
 	// A bundle with no loose files renders exactly as it did before the
 	// section existed: no heading, no blank section.
-	for path, doc := range Indexes(entries, nil, "") {
+	for path, doc := range Indexes(entries, nil, "", "", nil) {
 		if strings.Contains(string(doc), "Files") {
 			t.Errorf("%s carries a Files section with no files:\n%s", path, doc)
 		}

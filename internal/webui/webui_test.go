@@ -190,15 +190,15 @@ func TestStaleFeedSaysVerifyingDoesNotClearIt(t *testing.T) {
 	// substring is all a Go test can hold; when the copy is reworded, this
 	// moves with it. The wording rules themselves live in CONTRIBUTING.md
 	// ("The web UI's Japanese") and are checked by jstest/copy.test.js.
-	if !strings.Contains(page, "<strong>このキューは検証しても解消しません。</strong>") {
+	if !strings.Contains(page, "<strong>検証しても外れません。</strong>") {
 		t.Error("the stale feed banner no longer explains that verifying does not empty it")
 	}
 }
 
 // The page carries its own copy of the type vocabulary, because it is a
 // static asset with no build step to interpolate domain.Types into. There
-// is exactly one copy — TYPE_ICONS, which KNOWN_TYPES and every list in
-// the page derive from. It used to be two, and they drifted: when
+// is exactly one copy — KNOWN_TYPES, which every list in the page
+// derives from. It used to be two, and they drifted: when
 // Attested Computation joined the vocabulary the icons gained it and the
 // new-entry form's hint did not, and neither noticed. The second copy
 // went with the form itself (design doc 0044); this guards the one that
@@ -207,13 +207,10 @@ func TestStaleFeedSaysVerifyingDoesNotClearIt(t *testing.T) {
 // §4.4).
 func TestTypeVocabularyMatchesDomain(t *testing.T) {
 	page := asset(t, "js/vocab.js")
-	icons := section(t, page, "const TYPE_ICONS = {", "};")
-	if !strings.Contains(page, "const KNOWN_TYPES = Object.keys(TYPE_ICONS);") {
-		t.Error("KNOWN_TYPES no longer derives from TYPE_ICONS; the page has a second copy of the vocabulary again")
-	}
+	icons := section(t, page, "export const KNOWN_TYPES = [", "];")
 	for _, ty := range domain.Types {
 		if !strings.Contains(icons, "'"+string(ty)+"'") {
-			t.Errorf("TYPE_ICONS has no icon for %q", ty)
+			t.Errorf("KNOWN_TYPES does not list %q", ty)
 		}
 	}
 	for _, retired := range []string{"Semantic Model", "Golden Query", "Playbook", "API Endpoint"} {
@@ -444,11 +441,8 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		{"adding a file", `id="att-upload"`, `<div class="toolbar write-only files-only"`, "</div>"},
 		{"Edit", `href="#/edit/`, `<span class="actions write-only">`, "</span>"},
 		{"Verify", `id="act-verify"`, `<span class="actions write-only">`, "</span>"},
-		{"Reject…", `id="act-reject"`, `<span class="actions write-only">`, "</span>"},
 		{"Move…", `id="act-move"`, `<span class="actions write-only">`, "</span>"},
 		{"Delete…", `id="act-delete"`, `<span class="actions write-only">`, "</span>"},
-		{"queue Verify", `data-act="verify"`, `<span class="actions write-only" style="margin-left:auto`, "</span>"},
-		{"queue Reject", `data-act="reject"`, `<span class="actions write-only" style="margin-left:auto`, "</span>"},
 	} {
 		if n := strings.Count(page, aff.marker); n != 1 {
 			t.Errorf("%s appears %d times; every copy needs gating, so this guard needs updating", aff.what, n)
@@ -457,6 +451,25 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		if !strings.Contains(section(t, page, aff.open, aff.close), aff.marker) {
 			t.Errorf("%s is no longer inside an action bar that hides it on a read-only deployment", aff.what)
 		}
+	}
+
+	// Reject… is drawn by one helper and placed by the action bar: beside
+	// 検証する on a draft, in the ⋯ menu otherwise. The button is written
+	// once, in the helper, and every call to the helper must sit inside the
+	// bar that hides on a read-only deployment.
+	if n := strings.Count(page, `id="act-reject"`); n != 1 {
+		t.Errorf("Reject… is written %d times; every copy needs gating, so this guard needs updating", n)
+	}
+	if bar := section(t, page, `<span class="actions write-only">`, "</details>"); strings.Count(bar, "rejectButton(") != 2 {
+		t.Errorf("Reject… is not placed only from inside the action bar that hides on a read-only deployment:\n%s", bar)
+	}
+	if n := strings.Count(page, "rejectButton("); n != 3 {
+		t.Errorf("rejectButton( appears %d times, not its definition and the action bar's two calls; a call outside the bar would not be hidden", n)
+	}
+	// The review queue's cards carry no ruling at all: a ruling is made on
+	// the page where the body is read.
+	if strings.Contains(page, `data-act="verify"`) || strings.Contains(page, `data-act="reject"`) {
+		t.Error("a ruling button is back on the review queue's cards")
 	}
 
 	// Drag-to-move is a write affordance with no button: dropping an entry

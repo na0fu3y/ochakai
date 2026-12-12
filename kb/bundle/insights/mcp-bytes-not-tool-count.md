@@ -13,10 +13,10 @@ sources:
     title: MCP の節(MCP-BYTES の定義)
 generated:
     by: process:claude-code
-    via: human:anonymous
-    producer: claude-code/1.0
+    x-ochakai-via: human:anonymous
+    x-ochakai-producer: claude-code/1.0
     at: "2026-08-10T02:37:12Z"
-created_by: process:claude-code via human:anonymous using claude-code/1.0
+x-ochakai-created-by: process:claude-code via human:anonymous using claude-code/1.0
 ---
 
 類似 OSS の semantica と MCP 面を実測比較したところ、**ツール 17 本の

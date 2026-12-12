@@ -198,7 +198,8 @@ func (s *Store) PutFile(ctx context.Context, p, mediaType string, data []byte, a
 			p, hash, int64(len(data)), mediaType, actor.Kind, actor.Name, at)
 		if err := row.Scan(&created, &createdBy.Kind, &createdBy.Name, &createdAt); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("%w: %s is a concept", ErrAlreadyExists, p)
+				return fmt.Errorf("%w: %s is a concept's address — a concept (live, or deleted and not yet purged) "+
+					"holds it, and a document without a `type` does not replace one", ErrAlreadyExists, p)
 			}
 			return err
 		}

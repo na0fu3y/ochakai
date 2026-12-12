@@ -137,8 +137,8 @@ verified・deprecated — を上書き・変更することを
 
 ## データモデル
 
-**concept とは [OKF](https://github.com/GoogleCloudPlatform/open-knowledge-format)
-v0.2 文書である** — YAML の frontmatter の後に markdown 本文が続く —
+**concept とは [OKF](https://github.com/open-knowledge-format/open-knowledge-format)
+v0.3 文書である** — YAML の frontmatter の後に markdown 本文が続く —
 そしてそれが保存形式であり、ワイヤ形式であり、export 形式でもある
 (設計ドキュメント [0075](design/0075-the-bundle-is-the-address-space.md) §3。
 *文書だけが真実*をバイトレベルまで落とし込んでいる:
@@ -258,7 +258,7 @@ model でも、画像と PDF は `gemini-embedding-2` で。ヒットは常に
 それを持つ concept であって、ファイル自身がヒットすることは無い
 (設計ドキュメント [0147](design/0147-search-and-the-default-a-base-was-made-with.md) §4)。
 
-**trust はナレッジと一緒に旅をする。** OKF v0.2 のスキーマは
+**trust はナレッジと一緒に旅をする。** OKF v0.3 のスキーマは
 ochakai のスキーマでもある: spec が定義するキーはすべて第一級の
 フィールドなので、export された concept は provenance と trust と
 lifecycle(SPEC §5)を、ochakai を聞いたことも無い consumer が探す
@@ -275,7 +275,7 @@ sources:
     author: human:jsmith@example.co.jp
     last_modified: "2026-06-15T00:00:00Z"
 usage_window: { from: "2026-06-01T00:00:00Z", to: "2026-06-30T00:00:00Z" }
-generated: { by: process:analyst@example.iam.gserviceaccount.com, producer: insightflow/1.4.0, at: 2026-07-26T04:12:00Z }
+generated: { by: process:analyst@example.iam.gserviceaccount.com, x-ochakai-producer: insightflow/1.4.0, at: 2026-07-26T04:12:00Z }
 verified:
   - { by: human:tanaka@example.co.jp, at: 2026-07-26T09:30:00Z }
 status: stable                 # draft | stable | deprecated
@@ -294,8 +294,9 @@ stale_after: "2026-12-31T00:00:00Z"   # 参考情報: この瞬間以降に見�
 [0141](design/0141-a-miss-is-read-off-the-words.md) §2.4。
 台帳そのものは append-only のまま残る)。
 ochakai はこれらを spec が定義するとおりに保持する:
-`status` は lifecycle の値だけを持ち(`draft`、`stable`、
-`deprecated` — SPEC §5.4)、`verified` は確認のたびに追記される
+`status` は lifecycle の値だけを持ち(SPEC §5.4 が定める `draft`、
+`stable`、`deprecated`。それ以外の値も書かれたとおり保ち、
+stable とは読まない — 決定 0163・0166)、`verified` は確認のたびに追記される
 だけの ledger であり、この二つの信号は独立したまま保たれる。誰かが
 確認した draft も、誰も確認していない stable な concept も、どちら
 もこのモデルが持てる状態であり、他所の bundle の lifecycle の値も

@@ -382,6 +382,12 @@ func (s *Service) Put(ctx context.Context, k *domain.Knowledge, actor domain.Act
 		return nil, false, false, err
 	}
 	updated, changed, err = s.Update(ctx, k, actor, nil)
+	if errors.Is(err, store.ErrNotFound) {
+		// Taken, and still no concept to update: what holds the path is a
+		// markdown file that is not a concept (decision 0162), and a
+		// concept does not replace it.
+		return nil, false, false, fileHoldsConcept(k.ID)
+	}
 	if err != nil {
 		return nil, false, false, err
 	}
@@ -437,10 +443,15 @@ func (s *Service) Plan(ctx context.Context, k *domain.Knowledge, actor domain.Ac
 	if ifMatch != nil || !errors.Is(err, store.ErrNotFound) {
 		return nil, false, false, err
 	}
-	// The id is free, so the write would create. Everything a create
-	// validates has already run inside settleUpdate, which reaches the
-	// store only after it; what is left is the two rules create applies to
-	// the concept it stores, so out says what a created concept would say.
+	// The id is free, so the write would create — unless a markdown file
+	// holds the path, which the write's primary key refuses (decision
+	// 0162). Everything a create validates has already run inside
+	// settleUpdate, which reaches the store only after it; what is left is
+	// the two rules create applies to the concept it stores, so out says
+	// what a created concept would say.
+	if err := s.fileAt(ctx, k.ID); err != nil {
+		return nil, false, false, err
+	}
 	k.Status = k.Lifecycle()
 	k.CreatedBy, k.UpdatedBy = actor, actor
 	now := store.NowStored()
@@ -638,7 +649,18 @@ func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifM
 // Not an MCP tool. Verification is the human ruling the write-back loop
 // turns on; an agent that finds a concept wrong reports the outcome or
 // drafts a replacement (design docs 0015 §3.1, 0025).
-func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor) (*domain.Knowledge, error) {
+//
+// ifMatch is the same optional If-Match precondition Update and Delete
+// take: non-nil, the ruling lands only on the version the caller read,
+// and anything else is store.ErrConflict with nothing recorded. On a
+// draft it is the precondition of the publishing edit, and the
+// verification that follows is conditioned on the content that edit
+// stored, so both halves stand on what the caller read. A ruling does
+// not move a stable or deprecated concept's version, so a retried
+// request carrying the same If-Match appends one more row by the same
+// caller and changes no tier; a retried draft verification meets the
+// version its first attempt published and fails.
+func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor, ifMatch *string) (*domain.Knowledge, error) {
 	if err := s.readOnly(); err != nil {
 		return nil, err
 	}
@@ -646,10 +668,14 @@ func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor) (*d
 	if err := s.mayWrite(ctx, id); err != nil {
 		return nil, err
 	}
-	if err := s.publishDraft(ctx, id, actor); err != nil {
+	published, err := s.publishDraft(ctx, id, actor, ifMatch)
+	if err != nil {
 		return nil, err
 	}
-	k, err := s.Store.Verify(ctx, id, actor)
+	if ifMatch != nil && published != nil {
+		ifMatch = published
+	}
+	k, err := s.Store.Verify(ctx, id, actor, ifMatch)
 	if err != nil {
 		return nil, err
 	}
@@ -663,31 +689,45 @@ func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor) (*d
 // layout, comments and every other key survive (okf.SetFrontmatterKeys),
 // and the write is conditional on the content hash it read: an edit
 // landing in between fails the ruling rather than being overwritten.
-func (s *Service) publishDraft(ctx context.Context, id string, actor domain.Actor) error {
+//
+// A non-nil ifMatch is the caller's version, and the publish is
+// conditional on it rather than on the hash read here: a draft edited
+// since the caller read it is store.ErrConflict before anything is
+// written. published is the version the edit stored, nil when the
+// concept was not a draft.
+func (s *Service) publishDraft(ctx context.Context, id string, actor domain.Actor, ifMatch *string) (published *string, err error) {
 	cur, err := s.Store.Get(ctx, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if cur.Lifecycle() != domain.StatusDraft {
-		return nil
+		return nil, nil
+	}
+	// The caller's version and the one read here must agree before the
+	// conditional write below takes the latter as its precondition.
+	hash := cur.ContentHash
+	if ifMatch != nil && *ifMatch != hash {
+		return nil, store.ErrConflict
 	}
 	doc, _, err := store.StoredDocument(cur)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	out, err := okf.SetFrontmatterKeys([]byte(doc), map[string]json.RawMessage{"status": json.RawMessage(`"stable"`)}, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	d, _, err := okf.Parse(out)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	k := d.Knowledge
 	k.ID = id
-	hash := cur.ContentHash
-	_, _, err = s.Update(ctx, &k, actor, &hash)
-	return err
+	updated, _, err := s.Update(ctx, &k, actor, &hash)
+	if err != nil {
+		return nil, err
+	}
+	return &updated.ContentHash, nil
 }
 
 // Purge hard-deletes an already soft-deleted concept, freeing its id for a
@@ -797,9 +837,11 @@ func (s *Service) Move(ctx context.Context, id, newID string, actor domain.Actor
 // and the type — into NFC (design doc 0022); content fields are kept as
 // written. The type joined them in 0023: it is free text now, so a
 // foreign bundle can carry a non-ASCII type, and search filters compare
-// against it. Filters fold case themselves (domain.FoldType), but not
-// width or accent composition — so the type is indexed NFC and trimmed,
-// leaving lower() enough to fold the column.
+// against it. Filters fold case and surrounding space themselves
+// (domain.FoldType), but not width or accent composition — so the type is
+// indexed NFC, leaving btrim() and lower() enough to fold the column. It
+// is not trimmed: a type is kept as written, a quoted one's surrounding
+// space and a block scalar's lines included (decision 0167).
 //
 // The casing is not touched. A recommended type used to settle on its
 // canonical spelling here, which meant the stored concept no longer said
@@ -813,28 +855,33 @@ func (s *Service) Move(ctx context.Context, id, newID string, actor domain.Actor
 // each target on the way (design doc 0024).
 func normalizeKeys(k *domain.Knowledge) {
 	k.ID = domain.Normalize(k.ID)
-	k.Type = domain.Type(strings.TrimSpace(domain.Normalize(string(k.Type))))
+	k.Type = domain.Type(domain.Normalize(string(k.Type)))
 }
 
-// deriveLinks replaces whatever links the payload carried with the ones
-// the body actually contains. The body is the sole source of edges
-// (design doc 0024): a writer links by writing a markdown link, and the
-// links column is a derived index that backlinks and get_context read.
-// Called on every write path, so no route can store links the body does
-// not back.
+// deriveLinks replaces whatever links the payload carried with the edges
+// the document actually makes (SPEC §6.4): the markdown links in its body
+// (design doc 0024) and the concepts its path fields name. A writer links
+// by writing a link or a path, and the links column is a derived index
+// that backlinks and get_context read. Called on every write path, so no
+// route can store links the document does not back.
 func deriveLinks(k *domain.Knowledge) {
-	k.Links = domain.LinksFromBody(k.ID, k.Body)
+	k.Links = domain.DeriveLinks(k)
 }
 
 func validate(k *domain.Knowledge) error {
 	if !domain.ValidType(k.Type) {
-		return Invalidf(`invalid type %q (one line, up to 128 bytes; recommended: %s)`, k.Type, domain.TypesHint())
+		return Invalidf(`invalid type %q (a concept names its kind in non-empty text without a NUL; recommended: %s)`, k.Type, domain.TypesHint())
 	}
 	if !domain.ValidID(k.ID) {
 		return Invalidf(`invalid id %q (path segments separated by "/", e.g. sales/orders; segments must not start with "." and the last must not be "index" or "log")`, k.ID)
 	}
 	if k.Status != "" && !domain.ValidStatus(k.Status) {
-		return Invalidf("invalid status %q (valid: %s)", k.Status, domain.StatusesHint())
+		return Invalidf("invalid status %q (not text: invalid UTF-8 or a NUL; OKF defines %s, and any other value is kept as written)", k.Status, domain.StatusesHint())
+	}
+	// After the three above, which say more about their own fields than
+	// the general refusal would — a status names the values OKF defines.
+	if err := refuseNUL(k); err != nil {
+		return err
 	}
 	if !domain.ValidStaleAfter(k.StaleAfter) {
 		return Invalidf("invalid stale_after %q (an absolute moment: %s)", k.StaleAfter, domain.InstantsHint)
@@ -842,7 +889,36 @@ func validate(k *domain.Knowledge) error {
 	return validateOKF(k)
 }
 
-// validateOKF holds the write path to the shape OKF v0.2 defines for its
+// refuseNUL refuses a concept carrying a NUL (U+0000) anywhere a write
+// would store it as text (domain.NULAt says why none can be). Every
+// concept write passes validate — REST, MCP, an import, the agent's
+// drafts — so this is the one place a document is asked, rather than
+// one check per column.
+//
+// Three places, in the order a writer would look. The frontmatter as
+// the store indexes it, first: it holds every key the document wrote,
+// including a value the parse dropped with a note (`title: {a: "\0"}`
+// is not a title, and is still indexed), and it names the key the way
+// the writer spelled it. Then the entry's own fields, which is all an
+// entry composed in memory has, and where the body is. Then the stored
+// bytes themselves, so that nothing the first two did not read can
+// carry one into the row.
+func refuseNUL(k *domain.Knowledge) error {
+	if k.Doc != "" {
+		if p, ok := domain.NULAt(okf.Frontmatter([]byte(k.Doc))); ok {
+			return Invalidf("%s", domain.NULInDocumentRefusal("frontmatter `"+p+"`"))
+		}
+	}
+	if p, ok := domain.NULAt(k); ok {
+		return Invalidf("%s", domain.NULRefusal("`"+p+"`"))
+	}
+	if strings.ContainsRune(k.Doc, 0) {
+		return Invalidf("%s", domain.NULRefusal("the document"))
+	}
+	return nil
+}
+
+// validateOKF holds the write path to the shape OKF defines for its
 // provenance (SPEC §5.1) and Attested Computation (SPEC §10.2) families.
 //
 // Only the write path. Bundle import is deliberately more forgiving: SPEC's
@@ -887,14 +963,11 @@ func validateOKF(k *domain.Knowledge) error {
 	if !k.Attester.Valid() {
 		return Invalidf("attester needs a resource (SPEC §10.2)")
 	}
-	// The one place ochakai holds a type to a schema. SPEC §10.2 makes
-	// runtime required, and it is what gives the parameters their meaning —
-	// a contract missing it cannot be executed by any consumer. The
-	// exception stops here; no other type gains a requirement (design docs
-	// 0036 §5, §3.10).
-	if domain.EqualType(k.Type, domain.TypeComputations) && k.Runtime == "" {
-		return Invalidf("an %s needs a runtime (e.g. bigquery, postgres, dbt, python): it is what tells a consumer how to read the parameters", domain.TypeComputations)
-	}
+	// No type is held to a schema. An Attested Computation without a
+	// runtime used to be the one exception, refused here; SPEC v0.3 says
+	// what a consumer does with one instead — shows nothing about it as
+	// attested (§10.2, §11.2) — and §11 refuses a document for no shape
+	// issue, so it is kept with the parser's note (decision 0162).
 	return nil
 }
 

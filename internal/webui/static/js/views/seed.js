@@ -38,7 +38,7 @@ export function viewSeed() {
       <div class="hint">クエリのジョブを作るあなたのプロジェクトです。パブリックデータを読むときも要ります。</div>`}
       <label>置き場所 <input type="text" id="seed-prefix" value="tables" spellcheck="false"></label>
       <div class="hint">ナレッジは <code>&lt;置き場所&gt;/&lt;データセット&gt;/&lt;テーブル&gt;</code> に作られます。</div>
-      <div><button class="btn" type="submit" id="seed-read" ${runs ? '' : 'disabled'}>スキーマを読む</button></div>
+      <div><button class="btn" type="submit" id="seed-read" ${runs ? '' : 'disabled'}>スキーマの読み込み</button></div>
     </form>
     <div id="seed-result"></div>`;
   $('#seed-form').addEventListener('submit', e => { e.preventDefault(); read(); });
@@ -49,7 +49,7 @@ async function read() {
   let source;
   try { source = parseSource($('#seed-source').value); } catch (e) { toast(e.message, 6000); return; }
   const proj = AGENT_PROJECT || $('#seed-billing').value.trim();
-  if (!proj) { toast('課金するプロジェクトが要ります'); return; }
+  if (!proj) { toast('課金するプロジェクトが要ります。'); return; }
   if (!AGENT_PROJECT) {
     try { localStorage.setItem(PROJECT_KEY, proj); } catch { /* remembered for this visit only */ }
   }
@@ -72,19 +72,19 @@ async function read() {
     if (out.isConnected) out.innerHTML = `<div class="error-banner" role="alert">読めませんでした: ${esc(e.message)}</div>`;
   } finally {
     btn.disabled = false;
-    btn.textContent = 'スキーマを読む';
+    btn.textContent = 'スキーマの読み込み';
   }
 }
 
 function drawPreview(bytes) {
   const { concepts } = pending;
   const folded = concepts.filter(c => c.shards).length;
-  const rows = concepts.map(c => `<tr><td class="mono">${esc(c.id)}</td><td class="num">${c.columns}</td><td>${c.shards ? `${c.shards} 日分をまとめた` : ''}</td></tr>`).join('');
+  const rows = concepts.map(c => `<tr><td class="mono">${esc(c.id)}</td><td class="num">${c.columns}</td><td>${c.shards ? `${c.shards} 日分を統合` : ''}</td></tr>`).join('');
   $('#seed-result').innerHTML = `
-    <div class="hint">${concepts.length} テーブル${folded ? `(うち ${folded} つはシャードをまとめたもの)` : ''} — ${esc(fmtBytes(bytes))} 読み取り、上限 ${esc(fmtBytes(MAX_BYTES_BILLED))}</div>
+    <div class="hint">${concepts.length} テーブル${folded ? `(うち ${folded} 件はシャードを統合したもの)` : ''} — ${esc(fmtBytes(bytes))} 読み取り、上限 ${esc(fmtBytes(MAX_BYTES_BILLED))}</div>
     <div class="ask-table"><table><thead><tr><th>作られるナレッジ</th><th class="num">列</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-    <p class="hint">既にある住所は上書きしません — 誰かが書き足した説明を、スキーマで消さないためです。</p>
-    <div class="write-only"><button class="btn" id="seed-write">${concepts.length} 件を draft として取り込む</button></div>
+    <p class="hint">既にあるパスは上書きしません。誰かが書き足した説明を、スキーマで消さないためです。</p>
+    <div class="write-only"><button class="btn" id="seed-write">draft として取り込み(${concepts.length} 件)</button></div>
     <div id="seed-progress"></div>`;
   $('#seed-write').addEventListener('click', write);
 }

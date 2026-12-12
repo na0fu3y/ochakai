@@ -83,12 +83,10 @@ func resolveFiles(files map[string][]byte, concepts []*domain.Knowledge) (atts [
 		atts = append(atts, AttributedFile{ID: k.ID, Name: name, Path: p, Data: data})
 	}
 	for _, k := range concepts {
-		docDir := path.Dir(k.ID)
-		for _, target := range bodyLinkTargets(k.Body) {
-			p, ok := resolveTarget(docDir, target)
-			if !ok {
-				continue
-			}
+		// The same reading of the body the store gives it (design doc
+		// 0046 §3.3): inline and reference-style links and images, code
+		// excluded, targets percent-decoded (SPEC §6).
+		for _, p := range domain.FilesFromBody(k.ID, k.Body) {
 			data, exists := index[p]
 			if !exists || strings.HasSuffix(strings.ToLower(p), ".md") {
 				continue
@@ -122,62 +120,4 @@ func resolveFiles(files map[string][]byte, concepts []*domain.Knowledge) (atts [
 		return atts[i].Name < atts[j].Name
 	})
 	return atts, used
-}
-
-// bodyLinkTargets extracts markdown link and image targets from body:
-// ![alt](target) and [text](target). Good-enough scanning, not a full
-// markdown parser — targets that don't resolve to a bundle file are
-// simply not files (the spec requires tolerating broken links).
-func bodyLinkTargets(body string) []string {
-	var targets []string
-	for i := 0; i < len(body); i++ {
-		if body[i] != '[' {
-			continue
-		}
-		close := strings.IndexByte(body[i:], ']')
-		if close < 0 {
-			break
-		}
-		rest := body[i+close+1:]
-		if !strings.HasPrefix(rest, "(") {
-			continue
-		}
-		end := strings.IndexByte(rest, ')')
-		if end < 0 {
-			continue
-		}
-		target := strings.TrimSpace(rest[1:end])
-		// Strip an optional markdown title: (path "title").
-		if j := strings.IndexAny(target, " \t"); j >= 0 {
-			target = target[:j]
-		}
-		if target != "" {
-			targets = append(targets, target)
-		}
-	}
-	return targets
-}
-
-// resolveTarget resolves one link target to a bundle path, rejecting
-// external URLs and anything escaping the bundle root.
-func resolveTarget(docDir, target string) (string, bool) {
-	if strings.Contains(target, "://") || strings.HasPrefix(target, "data:") || strings.HasPrefix(target, "mailto:") {
-		return "", false
-	}
-	target, _, _ = strings.Cut(target, "#")
-	if target == "" {
-		return "", false
-	}
-	var p string
-	if after, ok := strings.CutPrefix(target, "/"); ok {
-		p = path.Clean(after)
-	} else {
-		p = path.Clean(path.Join(docDir, target))
-	}
-	if p == "." || strings.HasPrefix(p, "../") {
-		return "", false
-	}
-	// A body written on macOS can spell the target NFD while the bundle
-	// index is NFC — same visible path, same file.
-	return domain.Normalize(p), true
 }

@@ -175,7 +175,7 @@ could never match, and passed locally while failing in CI. `createdb`
 first if the one you have has been used for anything.
 
 It drives the Chromium it finds (`$CHROME` overrides the search) over the
-DevTools Protocol, walks every route, and fails on any console error —
+DevTools Protocol — the launcher is `cdp.mjs`, shared with `walk.mjs` — walks every route, and fails on any console error —
 which is what a module that failed to load looks like, since the panel it
 would have drawn is simply blank. A missing browser or an unreachable UI
 is a skip locally and a failure under `OCHAKAI_TEST_SMOKE_REQUIRED=1`, which
@@ -300,7 +300,8 @@ choice; everything else about permissions belongs in
 `.claude/settings.local.json`, which is not tracked.
 
 `.claude/skills/` holds the procedures that are long enough to get wrong
-from memory: `release` and `design-doc`. They are the same procedures
+from memory: `release`, `design-doc`, and `ux-loop` (below, *Improving
+the web UI's UX*). They are the same procedures
 written out below and in [CLAUDE.md](CLAUDE.md); if you change one,
 change the other.
 
@@ -595,6 +596,7 @@ and one tooltip both at once.
 | Prose, banners, hints | ですます |
 | Toasts, `confirm`, `prompt`, error banners | ですます, one sentence |
 | Buttons, tabs, column headings, badges, tile labels | 体言止め, ~8 characters |
+| A dialog's confirming button | 〜する, naming the act (「削除する」「却下する」) |
 | `title` | ですます, one sentence, no 。, under 40 characters |
 | `aria-label` | 体言止め — it is the control's *name*, not a description |
 
@@ -602,6 +604,11 @@ The two attributes are split because they are different things: a
 `title` is a description a reader hovers for, an `aria-label` is the
 accessible name a screen reader announces in place of the control. A
 sentence in the second is not a label at all.
+
+The confirming button is the one exception to 体言止め. It is pressed to
+do something that cannot be taken back, and a verb that names the act —
+「削除する」 beside 「キャンセル」 — is what keeps it from being pressed
+by habit.
 
 A tile label is a noun, not a clause: 「結果報告 / 利用」 rather than
 「使われた concept のうち結果が返ってきたもの」. A tooltip is a sentence,
@@ -652,6 +659,35 @@ which makes it a reliable place to start grepping. And a failure message
 names its operation: 「検証できませんでした」, not 「失敗しました」. One
 sentence shared by six actions tells a curator nothing about which of
 them it was.
+
+## Improving the web UI's UX
+
+People use the web UI, and what gets in their way is found in rounds
+written out in `.claude/skills/ux-loop`: start from what real users
+said, walk core tasks as a reader with `internal/webui/jstest/walk.mjs`,
+have three LLM evaluators read the stops against a binary rubric and
+keep what two of them report, let a person accept or decline each
+finding, fix what was accepted, and record per method how much of what
+it proposed was accepted. The skill's `evidence.md` has the research the
+shape comes from — mainly that LLM evaluators find real problems mixed
+with invented ones, and that an LLM walking a page is more competent
+than the people it stands in for.
+
+Two lines the loop holds. An LLM finding never adds a surface on its
+own: *who actually got stuck* is a person, so a finding that would add a
+control or a screen waits for one. And the page carries no telemetry;
+the signals are what users report and what a deployment's `stats`
+already counts.
+
+```sh
+node internal/webui/jstest/walk.mjs http://127.0.0.1:8098            # tour every route
+node internal/webui/jstest/walk.mjs http://127.0.0.1:8098 task.json /tmp/ux
+```
+
+It needs the same stack as the smoke. It is not a test — nothing in CI
+runs it and it exits 0 whatever it finds — and its steps name controls
+the way a reader does, by the words on the screen, so a step that cannot
+be written is itself a finding.
 
 ## Pull requests
 

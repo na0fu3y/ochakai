@@ -274,7 +274,7 @@ def build_document(table, fq: str, dataset: str, usage: dict | None,
     segment is already the table id. A date-sharded table is the
     exception: its segment is the stem (events_), so it is titled by the
     wildcard it is queried through. The keys this instance owns —
-    `generated`, `verified`, `created_by` — are never written from here:
+    `generated`, `verified`, `x-ochakai-created-by` — are never written from here:
     provenance is the server's observation of who called, not something a
     caller asserts (design doc 0009).
     """
@@ -391,8 +391,8 @@ def frontmatter_value(document: str, key: str) -> str:
 # entry has not written in it. `projection`: the stamp that carries the
 # digest. The rest are the instance's observations, which a read adds to
 # the document and a write strips again (docs/spec/okf.md, 主張と観測);
-# `received` is where a document's own claims to them are kept.
-UNSIGNED = ("status", "projection", "generated", "verified", "created_by", "received")
+# `x-ochakai-received` is where a document's own claims to them are kept.
+UNSIGNED = ("status", "projection", "generated", "verified", "x-ochakai-created-by", "x-ochakai-received")
 
 
 def digest(document: str) -> str:

@@ -49,8 +49,7 @@ func TestMovePrefixMovesTheWholeDirectoryIntegration(t *testing.T) {
 	// A file sitting loose in the directory — under no concept's
 	// namespace, so the one-concept move would never have reached it.
 	// Markdown, because a test database has no bucket and markdown is
-	// the half of the bundle that lives in the database (0075 §1); the
-	// extension is not ".md", which only a concept may sit at (0100).
+	// the half of the bundle that lives in the database (0075 §1).
 	if _, _, err := s.PutFile(ctx, old+"/loose.markdown", "text/markdown", []byte("bytes"), actor); err != nil {
 		t.Fatal(err)
 	}

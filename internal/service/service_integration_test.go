@@ -269,7 +269,7 @@ func TestUpdateIfMatchIntegration(t *testing.T) {
 func TestRefuseIfCuratedIntegration(t *testing.T) {
 	ctx := context.Background()
 	svc := newIntegrationService(t, ctx)
-	actor := domain.Actor{Kind: "agent", Name: "insightflow@example.iam.gserviceaccount.com"}
+	actor := domain.Actor{Kind: domain.ActorProcess, Name: "insightflow@example.iam.gserviceaccount.com"}
 	human := domain.Actor{Kind: "human", Name: "na0"}
 
 	setStatus := func(t *testing.T, k *domain.Knowledge, status domain.Status, by domain.Actor) {
@@ -296,7 +296,7 @@ func TestRefuseIfCuratedIntegration(t *testing.T) {
 	}{
 		{domain.RulingVerified, func(t *testing.T, k *domain.Knowledge) {
 			t.Helper()
-			if _, err := svc.Verify(ctx, k.ID, human); err != nil {
+			if _, err := svc.Verify(ctx, k.ID, human, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, nil},
@@ -489,7 +489,7 @@ func TestRefuseIfCuratedIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = svc.Delete(ctx, id, actor, nil, "") })
-		if _, err := svc.Verify(ctx, k.ID, human); err != nil {
+		if _, err := svc.Verify(ctx, k.ID, human, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := svc.RefuseIfRevivingCurated(ctx, id); err != nil {
@@ -786,7 +786,7 @@ func TestVerificationTimestampsSurviveTheRoundTripIntegration(t *testing.T) {
 		at   func(*domain.Knowledge) *time.Time
 	}{
 		{"verification",
-			func(id string) (*domain.Knowledge, error) { return svc.Verify(ctx, id, actor) },
+			func(id string) (*domain.Knowledge, error) { return svc.Verify(ctx, id, actor, nil) },
 			func(k *domain.Knowledge) *time.Time {
 				if v := k.LastVerified(); v != nil {
 					return &v.At
@@ -835,7 +835,7 @@ func TestVerificationTimestampsSurviveTheRoundTripIntegration(t *testing.T) {
 func TestUpdatedByFollowsContentIntegration(t *testing.T) {
 	ctx := context.Background()
 	svc := newIntegrationService(t, ctx)
-	author := domain.Actor{Kind: "agent", Name: "claude-code"}
+	author := domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"}
 	editor := domain.Actor{Kind: "human", Name: "tanaka"}
 	reviewer := domain.Actor{Kind: "human", Name: "na0"}
 
@@ -895,7 +895,7 @@ func TestUpdatedByFollowsContentIntegration(t *testing.T) {
 		t.Errorf("stale_after = %q; an update that omits it clears it, like every other content field", read.StaleAfter)
 	}
 
-	if _, err := svc.Verify(ctx, id, reviewer); err != nil {
+	if _, err := svc.Verify(ctx, id, reviewer, nil); err != nil {
 		t.Fatal(err)
 	}
 	if read, err = svc.Get(ctx, id); err != nil {
@@ -945,8 +945,6 @@ func TestOKFFamilyValidationIntegration(t *testing.T) {
 			Type: domain.TypeTerms, Executor: &domain.Executor{Receipt: []string{"job_id"}}},
 		"an attester with no resource": {
 			Type: domain.TypeTerms, Attester: &domain.Attester{}},
-		"an Attested Computation with no runtime": {
-			Type: domain.TypeComputations},
 		// An attr shadowing an envelope key used to survive the write and
 		// then vanish from the export; refusing it says so at the boundary.
 		"an envelope key hidden in attrs": {
@@ -961,12 +959,15 @@ func TestOKFFamilyValidationIntegration(t *testing.T) {
 		})
 	}
 
-	// The runtime requirement is scoped to the one type SPEC §10.2 puts it
-	// on; no other type gains a required field (design doc 0036 §5).
-	if _, err := svc.Create(ctx, &domain.Knowledge{
-		Type: domain.TypeTerms, ID: uid(t, "no-runtime-ok"), Title: "x",
-	}, actor); err != nil {
-		t.Fatalf("a Glossary Term must not need a runtime: %v", err)
+	// SPEC §10.2's runtime makes an Attested Computation attestable; its
+	// absence makes one that is not, which a consumer keeps (§10.2, §11.2)
+	// — so it is written, on that type as on any other (decision 0162).
+	for _, ty := range []domain.Type{domain.TypeTerms, domain.TypeComputations} {
+		if _, err := svc.Create(ctx, &domain.Knowledge{
+			Type: ty, ID: uid(t, "no-runtime-ok"), Title: "x",
+		}, actor); err != nil {
+			t.Fatalf("a %s without a runtime must be writable: %v", ty, err)
+		}
 	}
 
 	// And the receipt was never one of SPEC §10.2's requirements: only

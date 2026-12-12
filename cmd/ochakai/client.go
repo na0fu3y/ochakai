@@ -24,6 +24,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"golang.org/x/sync/errgroup"
 
@@ -288,12 +289,12 @@ type searchFilters struct {
 func addSearchFilters(fs *flag.FlagSet) *searchFilters {
 	f := &searchFilters{}
 	fs.Var(&f.types, "type", "filter by type: "+typeList()+", or any custom type (repeatable)")
-	fs.Var(&f.statuses, "status", "filter by status: "+statusList()+" (repeatable)")
+	fs.Var(&f.statuses, "status", "filter by status: "+statusList()+", or any other value, matched as written (repeatable)")
 	fs.Var(&f.tags, "tag", "filter by tag (repeatable)")
 	fs.Var(&f.prefixes, "prefix", "only concepts under this `path`, e.g. teams/growth — matched on segment boundaries, so it does not reach teams/growth-archive (repeatable, OR-ed)")
 	f.source = fs.String("source", "", "only concepts citing this `resource` (exact match against sources[].resource) — what derives from one piece of material")
 	fs.Var(&f.createdBy, "created-by", "only concepts this instance recorded as created by this `principal` — human:<email> or process:<name>, as the ledger spells it (repeatable, OR-ed)")
-	f.linksTo = fs.String("links-to", "", "only concepts whose body links at this `id` — what points at one concept (its backlinks)")
+	f.linksTo = fs.String("links-to", "", "only concepts that link at this `id`, in the body or by a path field — what points at one concept (its backlinks)")
 	fs.Var(&f.trust, "trust", "filter by who confirmed the concept: "+trustList()+" (repeatable, OR-ed) — independent of --status, which is the lifecycle value")
 	fs.Var(&f.fm, "fm", fmUsage)
 	return f
@@ -445,7 +446,7 @@ func printHits(page *apiclient.SearchResult, feed string) {
 		// (design doc 0111). Nothing between them is touched: the status
 		// is a value the reader compares down the column, and a feed's
 		// first field is the key they asked to be ordered by (0110).
-		line := fmt.Sprintf("%s\t%s\t%s", bold(h.URI()), h.Status, domain.DisplayTitle(h.Title, h.ID))
+		line := fmt.Sprintf("%s\t%s\t%s", bold(h.URI()), statusField(h.Status), domain.DisplayTitle(h.Title, h.ID))
 		// A feed leads with the key it ordered by. The feeds are the whole
 		// of that list: a search and a reverse lookup arrive here with no
 		// feed and lead with the address, so their first field is the one
@@ -529,7 +530,7 @@ func cmdBrowse(ctx context.Context, args []string) error {
 		if prefix != "" {
 			seg = strings.TrimPrefix(seg, prefix+"/")
 		}
-		fmt.Printf("%s\t%s\t%s\t%s\n", bold(seg), e.Type, e.Status, domain.DisplayTitle(e.Title, e.ID))
+		fmt.Printf("%s\t%s\t%s\t%s\n", bold(seg), typeField(e.Type), statusField(e.Status), domain.DisplayTitle(e.Title, e.ID))
 	}
 	// The files in the directory, after the concepts and marked as what
 	// they are: a file is an object in the bundle (design doc 0046 §3.3)
@@ -600,6 +601,33 @@ func cmdUsage(ctx context.Context, args []string) error {
 // first column if there is one per line). The whole note is in --json.
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// statusField renders a status for a line of tab-separated output. A
+// status is the producer's string as written (decision 0166), so it may
+// span lines, carry a tab or surrounding space, or be empty-looking;
+// printed bare, any of those breaks the one-record-per-line shape every
+// reader of the output relies on, or makes two values look like one.
+// Such a value is printed Go-quoted instead, which is one line and says
+// exactly what is stored; an ordinary value, the three OKF defines among
+// them, is printed as it is. --json carries every value raw.
+func statusField(s domain.Status) string { return producerField(string(s)) }
+
+// typeField is statusField for a type, which is the producer's string as
+// written for the same reason (decision 0167): a block scalar's lines, a
+// quoted value's surrounding space. "BigQuery Table" prints as it is.
+func typeField(t string) string { return producerField(t) }
+
+// producerField is the rule statusField and typeField share: a value
+// that would break its line, or not read as the one value it is, prints
+// Go-quoted, and every other prints bare.
+func producerField(v string) string {
+	plain := v != "" && strings.TrimSpace(v) == v && !strings.HasPrefix(v, `"`) &&
+		strings.IndexFunc(v, func(r rune) bool { return !unicode.IsPrint(r) && r != ' ' }) < 0
+	if plain {
+		return v
+	}
+	return strconv.Quote(v)
 }
 
 func cmdStats(ctx context.Context, args []string) error {
@@ -678,6 +706,15 @@ func cmdStats(ctx context.Context, args []string) error {
 	fmt.Printf("concepts\t%d\n", st.Concepts.Total)
 	for _, s := range domain.Statuses {
 		fmt.Printf("%s\t%d\n", s, st.Concepts.Status[string(s)])
+	}
+	// A status OKF does not define is kept as written (decision 0163), and
+	// the server counts it under its own spelling; those follow the three,
+	// sorted, so the lines still add up to the total. A value that would
+	// break its line or its first field is printed quoted (statusField).
+	for _, s := range slices.Sorted(maps.Keys(st.Concepts.Status)) {
+		if !domain.DefinedStatus(domain.Status(s)) {
+			fmt.Printf("%s\t%d\n", statusField(domain.Status(s)), st.Concepts.Status[s])
+		}
 	}
 	for _, t := range domain.Trusts {
 		fmt.Printf("%s\t%d\n", t, st.Concepts.Trust[string(t)])
@@ -919,8 +956,17 @@ func cmdGet(ctx context.Context, args []string) error {
 	first, second := bundleAddresses(arg)
 	if id, ok := strings.CutSuffix(first, ".md"); ok {
 		err = getConcept(ctx, c, id, *asJSON, *download)
-		if second != "" && isNotFound(err) {
-			if fallback := getFile(ctx, c, second, *asJSON, *download); !isNotFound(fallback) {
+		if !isNotFound(err) {
+			return err
+		}
+		// A `.md` holds a concept or a markdown file that is not one — a
+		// README.md (OKF SPEC §3.2, decision 0162) — so the file at the
+		// same address is asked about before the other spelling is.
+		for _, p := range []string{first, second} {
+			if p == "" {
+				continue
+			}
+			if fallback := getFile(ctx, c, p, *asJSON, *download); !isNotFound(fallback) {
 				return fallback
 			}
 		}
@@ -1061,7 +1107,7 @@ func getConcept(ctx context.Context, c *apiclient.Client, id string, asJSON bool
 			desc = " — " + desc
 		}
 		fmt.Fprintf(os.Stderr, "linked from: %s (%s, %s)%s\n",
-			row.ID, row.Type, row.Trust, desc)
+			row.ID, typeField(string(row.Type)), row.Trust, desc)
 	}
 	return nil
 }
@@ -1091,7 +1137,7 @@ func getConcept(ctx context.Context, c *apiclient.Client, id string, asJSON bool
 func cmdPut(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"put",
-		"Usage: ochakai put [flags] <path>\n\nWrite one object of the bundle from -f or stdin, creating it or\nreplacing what is there. The bytes decide which kind it is, as they do\non the wire: an OKF document (--- frontmatter with type, markdown body\n— the format `ochakai get` prints) is a concept, and the argument is\nits id; anything else is a file, and the argument is the path it lives\nat, extension included. Every change is kept as a revision.\n\nAs a concept: title is optional (the id's last segment is the display\nname when it is absent), JSON input is accepted at a concept's address\ntoo (see api/openapi.yaml), the argument is the id — an OKF document\ncarries none, and an `id` key in its frontmatter is a producer's own,\nkept as written and never read as an address — new concepts default\nto draft, and provenance is recorded from your Google identity.\nWith --only-if-new the write lands only if the id is free, and fails\ninstead of replacing. With --if-match it lands only if the concept still\nhas the version you read, and fails instead of overwriting someone\nelse's edit.\n\nPick the type by what the concept holds. These are the recommended\nvocabulary; any single-line value works as a type, and one of your own\nis first-class:\n\n"+domain.TypesGuide()+"\n\nAs a file: any bytes, up to 5 MiB, and the media type is sniffed from\nthem rather than taken from the name. Nothing derives the file's\nconcept from where it sits, so the hint printed afterwards is the\nrelative markdown link to paste into a body — a file no concept links\nis a file nobody finds. Non-markdown bytes need the server to have GCS\nconfigured (OCHAKAI_GCS_BUCKET).",
+		"Usage: ochakai put [flags] <path>\n\nWrite one object of the bundle from -f or stdin, creating it or\nreplacing what is there. The bytes decide which kind it is, as they do\non the wire: an OKF document (--- frontmatter with type, markdown body\n— the format `ochakai get` prints) is a concept, and the argument is\nits id; anything else is a file, and the argument is the path it lives\nat, extension included. Every change is kept as a revision.\n\nAs a concept: title is optional (the id's last segment is the display\nname when it is absent), JSON input is accepted at a concept's address\ntoo (see api/openapi.yaml), the argument is the id — an OKF document\ncarries none, and an `id` key in its frontmatter is a producer's own,\nkept as written and never read as an address — new concepts default\nto draft, and provenance is recorded from your Google identity.\nWith --only-if-new the write lands only if the id is free, and fails\ninstead of replacing. With --if-match it lands only if the concept still\nhas the version you read, and fails instead of overwriting someone\nelse's edit.\n\nPick the type by what the concept holds. These are the recommended\nvocabulary; any other value works as a type, and one of your own\nis first-class:\n\n"+domain.TypesGuide()+"\n\nAs a file: any bytes, up to 5 MiB, and the media type is sniffed from\nthem rather than taken from the name. Nothing derives the file's\nconcept from where it sits, so the hint printed afterwards is the\nrelative markdown link to paste into a body — a file no concept links\nis a file nobody finds. Non-markdown bytes need the server to have GCS\nconfigured (OCHAKAI_GCS_BUCKET).",
 		"  ochakai put runbook/restore -f concept.md\n  ochakai get insights/revenue-seasonality | sed s/40%/45%/ | ochakai put insights/revenue-seasonality-v2 --only-if-new\n  ochakai put insights/reading-revenue/weekly.png -f weekly.png\n  for f in *.csv; do ochakai put \"tables/orders/$f\" -f \"$f\"; done\n")
 	file := fs.String("f", "", "input file (default: stdin)")
 	onlyIfNew := fs.Bool("only-if-new", false, "write only if the id is free; a taken id fails instead of being replaced")
@@ -1165,31 +1211,30 @@ func cmdPut(ctx context.Context, args []string) error {
 	}
 	switch {
 	case created:
-		fmt.Printf("created %s (%s)\n", written.URI(), written.Summary.Status)
+		fmt.Printf("created %s (%s)\n", written.URI(), statusField(written.Summary.Status))
 	case !changed:
-		fmt.Printf("unchanged %s (%s)\n", written.URI(), written.Summary.Status)
+		fmt.Printf("unchanged %s (%s)\n", written.URI(), statusField(written.Summary.Status))
 	default:
-		fmt.Printf("updated %s (%s)\n", written.URI(), written.Summary.Status)
+		fmt.Printf("updated %s (%s)\n", written.URI(), statusField(written.Summary.Status))
 	}
 	return nil
 }
 
 // isConceptInput answers the question the server answers for itself:
-// whether this write is a concept's. The server reads it off the address
-// — a `.md` path holds an OKF document with a `type` and nothing else
-// (design doc 0100 §2) — and falls back to the bytes where the address
-// is silent, which is what a bare path is: `queries/revenue` is a
-// concept's id and also a perfectly good file path. So the CLI asks the
-// same two questions in the same order rather than inventing a rule of
-// its own; that is what "a thin client over REST" means here (design doc
-// 0067 §2), and it is why one `put` doing two things is not the defect
-// design doc 0068 §1 names: the two are one act at one address, told
-// apart by what is being written.
+// whether this write is a concept's. The bytes decide: a document whose
+// frontmatter names a `type` is a concept, and a `.md` with no
+// frontmatter or no `type` is not one (OKF SPEC §3.2) — the server
+// stores it as a file at that same path (decision 0162). A bare path
+// says nothing either way: `queries/revenue` is a concept's id and also
+// a perfectly good file path. So the CLI asks the same question the
+// server does rather than inventing a rule of its own; that is what "a
+// thin client over REST" means here (design doc 0067 §2), and it is why
+// one `put` doing two things is not the defect design doc 0068 §1 names:
+// the two are one act at one address, told apart by what is being
+// written.
 //
-// A typeless document at a `.md` path is deliberately sent as a concept
-// and refused by the server. The CLI does not answer for it: a rule the
-// server enforces and the client pre-empts is the shape design doc 0064
-// §20.4 found backwards, and the server's sentence names both ways out.
+// A `.md` whose frontmatter does not parse is sent as a concept, and the
+// parse below says why it is not one.
 //
 // JSON is the exception, and it is the CLI's own: it is an input form
 // this command accepts, never a form the bundle stores, so it is read as
@@ -1197,10 +1242,14 @@ func cmdPut(ctx context.Context, args []string) error {
 // `ochakai put schemas/orders.json -f orders.json` would store a JSON
 // *file* as a concept and refuse it for having no type.
 func isConceptInput(data []byte, path string) bool {
-	if strings.HasSuffix(path, ".md") || okf.CarriesType(data) {
+	isJSON := bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("{"))
+	if strings.HasSuffix(path, ".md") {
+		return isJSON || !okf.NotAConcept(data)
+	}
+	if okf.CarriesType(data) {
 		return true
 	}
-	return bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("{")) && conceptAddress(path)
+	return isJSON && conceptAddress(path)
 }
 
 // conceptAddress reports whether path can be a concept's: its own
@@ -1224,16 +1273,28 @@ func putFile(ctx context.Context, c *apiclient.Client, path string, data []byte,
 		return errors.New("no path: pass the file's bundle path as the argument (e.g. `ochakai put insights/reading-revenue/weekly.png -f weekly.png`)")
 	}
 	if onlyIfNew || ifMatch != "" {
+		if strings.HasSuffix(path, ".md") {
+			return errors.New("--only-if-new and --if-match are preconditions on a concept's version, and this input carries no `type`, " +
+				"so it is not a concept (OKF SPEC §3.2) but a file, which is content-addressed and has none")
+		}
 		return errors.New("--only-if-new and --if-match are preconditions on a concept's version; a file is content-addressed and has none")
 	}
 	// Markdown that reached here carried no `type`, so the server will
-	// store it as a file (OKF SPEC §11). Saying so beats letting a writer
+	// store it as a file (OKF SPEC §3.2). Saying so beats letting a writer
 	// discover it in `ochakai browse` (design doc 0075 §3.3).
 	if bytes.HasPrefix(bytes.TrimLeft(data, " \t\r\n"), []byte("---")) {
 		reportNotes([]string{"the frontmatter carries no `type`, so this is stored as a file rather than as a concept"})
 	}
 	f, err := c.PutBundleFile(ctx, path, data)
 	if err != nil {
+		// A `.md` holds a concept or a markdown file, never both, and the
+		// server does not turn one into the other (decision 0162). The
+		// refusal is a 409 when a concept is there.
+		var apiErr *apiclient.APIError
+		if strings.HasSuffix(path, ".md") && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusConflict {
+			return fmt.Errorf("%w\n\t%s holds a concept, and this input carries no `type`, so it is not one (OKF SPEC §3.2): "+
+				"add the `type` to replace the concept, or delete and purge the concept to keep these bytes there as a file", err, path)
+		}
 		// The write was refused, and the refusal is about files —
 		// typically that this instance stores none. If the argument was
 		// a concept's address, that is very likely not the write the
@@ -1370,8 +1431,9 @@ func (t *noteTally) report() {
 func cmdVerify(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"verify",
-		"Usage: ochakai verify [flags] <id>\n\nAppend a verification against the concept as it stands: you and the time\nare added to its ledger. The first confirmation and the tenth re-check\nare the same command, and re-checking is what takes a concept out of\nboth review feeds (`ochakai list verified_at`, `ochakai list failed`).\nA draft is published first: its status becomes stable, as an edit by\nyou, and the verification is recorded against that. A stable or\ndeprecated concept is not edited, so its status and ETag stay put.",
-		"  ochakai verify metrics/revenue\n  ochakai verify metrics/revenue --json | jq -r '.observed.verified[-1].at'\n")
+		"Usage: ochakai verify [flags] <id>\n\nAppend a verification against the concept as it stands: you and the time\nare added to its ledger. The first confirmation and the tenth re-check\nare the same command, and re-checking is what takes a concept out of\nboth review feeds (`ochakai list verified_at`, `ochakai list failed`).\nA draft is published first: its status becomes stable, as an edit by\nyou, and the verification is recorded against that. A stable or\ndeprecated concept is not edited, so its status and ETag stay put.\nWith --if-match the verification is recorded only if the concept still\nhas the version you read, and fails instead of vouching for an edit\nyou never saw.",
+		"  ochakai verify metrics/revenue\n  ochakai verify metrics/revenue --json | jq -r '.observed.verified[-1].at'\n  ochakai verify metrics/revenue --if-match \"$(ochakai get metrics/revenue --json | jq -r .summary.content_hash)\"\n")
+	ifMatch := fs.String("if-match", "", "verify only if the concept still has this `version` — its content hash (`ochakai get <id> --json` prints it as .summary.content_hash; a REST GET returns it as the ETag header); a stale version fails with a conflict instead of verifying content you did not read")
 	asJSON := fs.Bool("json", false, "print the verified concept as JSON")
 	id, _, err := idArgs(fs, args, 1)
 	if err != nil {
@@ -1381,8 +1443,12 @@ func cmdVerify(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	k, err := c.Verify(ctx, id)
+	k, err := c.Verify(ctx, id, *ifMatch)
 	if err != nil {
+		var apiErr *apiclient.APIError
+		if *ifMatch != "" && errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusPreconditionFailed {
+			return fmt.Errorf("conflict: ochakai://%s changed since the version in --if-match — `ochakai get %s` again, re-read it, and retry with the new content_hash", id, id)
+		}
 		return err
 	}
 	if *asJSON {
@@ -1672,7 +1738,7 @@ func eachConcurrently(ctx context.Context, n int, fn func(ctx context.Context, i
 func cmdImport(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"import",
-		"Usage: ochakai import [flags] <dir | file.tar.gz | ->\n\nImport an OKF bundle (a directory of markdown + YAML frontmatter, or\na tar.gz of one; \"-\" reads the tar.gz from stdin). The inverse of\n`ochakai export`: each path names its concept (the path minus .md is\nthe id), the frontmatter type key names the type (required — a\nmarkdown file without one is not a concept, and is kept as a file at\na renamed path, since `.md` is a concept's address and a note says\nwhere it landed),\nan index.md is sent so the server keeps what it says each\nsubdirectory is for (the listing itself is generated), log.md is\nskipped, keys the format does\nnot define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical\nto what is stored are left untouched and reported as unchanged;\na document the server refuses as a concept — e.g. an Attested\nComputation with no runtime — is not stored, and is reported by path\nand reason; the bundle you imported from still has it, and the files\nit pointed at are written anyway).\nFiles referenced by a concept's body markdown links become\nattributed to it, wherever they sit in the bundle (their location is\npreserved for re-export); unreferenced data files inside a concept's\ndirectory (<id>/<name>) attribute to that concept the same way. Everything else the\nbundle carried is written at the path it arrived at — what enters\nleaves, so nothing is dropped for belonging to no concept. The packed shape is\nthe structure: an archive wrapped in a single directory imports\nunder that directory — the bundle keeps its own namespace. Works\nwith any OKF bundle, not just ochakai's own.\nA file that cannot be stored at all — empty, oversized, at a path\nochakai cannot address, or sent to a deployment that holds no files —\nis skipped; a value read differently than\nit was written is a note and the concept still imports. A document\nthat says who generated or confirmed it is one of those: the keys\nare kept as the document's own claim, under `received`, and never\nbecome this instance's provenance — so a bundle from another\ninstance imports with a note per concept, while one exported from\nhere imports silently. Both are\nreported and neither fails the command, because a consumer takes the\ndocument rather than rejecting it. --strict is the opposite posture,\nfor a sync nobody watches: a bundle that is not read exactly as\nwritten fails, and the counts land in the summary line either way.\n--dry-run is the same run with nothing written: each object is sent\nas a plan the server answers without storing it, so the notes, the\nrefusals and the created / updated / unchanged counts are the ones\nthe import would produce.",
+		"Usage: ochakai import [flags] <dir | file.tar.gz | ->\n\nImport an OKF bundle (a directory of markdown + YAML frontmatter, or\na tar.gz of one; \"-\" reads the tar.gz from stdin). The inverse of\n`ochakai export`: each path names its concept (the path minus .md is\nthe id), the frontmatter type key names the type (required — a\nmarkdown file without one — a README.md, a SKILL.md — is not a\nconcept and is kept as a file at its own path, with a warning that\n--strict does not fail on, since OKF says such a file does not affect\nconformance; one whose frontmatter does not parse is kept at a\nrenamed `.markdown` path, with a note),\nan index.md is sent so the server keeps what it says each\nsubdirectory is for (the listing itself is generated), log.md is\nskipped, keys the format does\nnot define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical\nto what is stored are left untouched and reported as unchanged;\na document the server refuses as a concept — e.g. one whose status\nholds a NUL — is not stored, and is reported by path\nand reason; the bundle you imported from still has it, and the files\nit pointed at are written anyway).\nFiles referenced by a concept's body markdown links become\nattributed to it, wherever they sit in the bundle (their location is\npreserved for re-export); unreferenced data files inside a concept's\ndirectory (<id>/<name>) attribute to that concept the same way. Everything else the\nbundle carried is written at the path it arrived at — what enters\nleaves, so nothing is dropped for belonging to no concept. The packed shape is\nthe structure: an archive wrapped in a single directory imports\nunder that directory — the bundle keeps its own namespace. Works\nwith any OKF bundle, not just ochakai's own.\nA file that cannot be stored at all — empty, oversized, at a path\nochakai cannot address, or sent to a deployment that holds no files —\nis skipped; a value read differently than\nit was written is a note and the concept still imports. A document\nthat says who generated or confirmed it is one of those: the keys\nare kept as the document's own claim, under `x-ochakai-received`, and\nnever become this instance's provenance — so a bundle from another\ninstance imports with a note per concept, while one exported from\nhere imports silently. Both are\nreported and neither fails the command, because a consumer takes the\ndocument rather than rejecting it. --strict is the opposite posture,\nfor a sync nobody watches: a bundle that is not read exactly as\nwritten fails, and the counts land in the summary line either way.\n--dry-run is the same run with nothing written: each object is sent\nas a plan the server answers without storing it, so the notes, the\nrefusals and the created / updated / unchanged counts are the ones\nthe import would produce.",
 		"  ochakai import ./knowledge\n  ochakai import ga4-bundle.tar.gz --dry-run\n  ochakai import ./knowledge --dry-run --strict   # gate a CI sync on the import's own verdict\n  ochakai export - | OCHAKAI_URL=https://other ochakai import -\n")
 	dryRun := fs.Bool("dry-run", false, "report what the import would do, and write nothing: every object is sent with the server's dry-run parameter, so the counts, the notes and the refusals are the ones the import itself would meet")
 	strict := fs.Bool("strict", false, "refuse a bundle that is not read exactly as written: any note or skip fails the command instead of being reported. With --dry-run the same verdict is reached with nothing written, which is what makes it a CI gate")
@@ -1697,6 +1763,17 @@ func cmdImport(ctx context.Context, args []string) error {
 	for _, n := range notes {
 		fmt.Fprintln(os.Stderr, "note:", n)
 	}
+	// A `.md` that is not a concept (OKF SPEC §3.2 rule 2) — a README.md,
+	// a SKILL.md — is written as a file at its own path. The spec asks a
+	// validator to warn about one and says it does not affect
+	// conformance, so the line is a warning and not a note: nothing was
+	// read differently than written, which is what --strict fails on
+	// (decision 0162).
+	for _, f := range loose {
+		if strings.HasSuffix(f.Path, ".md") {
+			fmt.Fprintln(os.Stderr, "warn:", f.Path+": "+okf.NotAConceptWarning)
+		}
+	}
 	// Everything the parser reinterpreted is known before the first write,
 	// so --strict refuses here and the knowledge base is left untouched.
 	// The alternative — writing 65 concepts and failing on the 66th — is
@@ -1711,9 +1788,8 @@ func cmdImport(ctx context.Context, args []string) error {
 	if *dryRun {
 		return dryRunImport(ctx, c, entries, atts, loose, indexes, skipped, noted, *strict)
 	}
-	// A 400 is the server's judgment on one document (e.g. an Attested
-	// Computation with no runtime, which the write path refuses) — a
-	// verdict on one file, not a broken pipeline, so the bundle keeps
+	// A 400 is the server's judgment on one document (e.g. a status
+	// holding a NUL, which the write path cannot hold) — a verdict on one file, not a broken pipeline, so the bundle keeps
 	// going instead of aborting halfway (design doc 0019).
 	//
 	// The document does not enter the knowledge base, and this is the one
@@ -1743,7 +1819,7 @@ func cmdImport(ctx context.Context, args []string) error {
 		fmt.Fprintln(os.Stderr, "skip:", skipped[len(skipped)-1])
 	}
 	// An import rules on nothing. A document that carries a verified key
-	// says so as a claim, kept beside the concept under `received`
+	// says so as a claim, kept beside the concept under `x-ochakai-received`
 	// (design doc 0046 §2.2); it does not move the trust tier, because
 	// **a merge is not a verify** — Git's review is not ochakai's ruling
 	// surface, and a verification comes down from
@@ -1781,7 +1857,7 @@ func cmdImport(ctx context.Context, args []string) error {
 			return fmt.Errorf("%s: %w", k.URI(), err)
 		}
 		// The parse above already moved the document's own trust family
-		// under `received`, so the server never saw the keys and cannot
+		// under `x-ochakai-received`, so the server never saw the keys and cannot
 		// report them. What it can answer is whether the claim stayed —
 		// this instance's own export form coming home is dropped instead
 		// (design doc 0046 §2.2), which is what keeps the Git review loop
@@ -2064,8 +2140,9 @@ func isInvalid(err error) bool {
 }
 
 // sendIndexes sends each index.md the bundle carried, so the server
-// keeps what it says about the subdirectories it lists (decision 0154);
-// the listings themselves ochakai generates. A 4xx is a verdict on that
+// keeps what it says about the subdirectories it lists (decision 0154)
+// and, at the root, about the bundle (OKF SPEC §8.1); the listings
+// themselves ochakai generates. A 4xx is a verdict on that
 // one index — a server older than 0154 answers 409, a scoped caller 403 —
 // and is reported as a skip, which --strict counts.
 func sendIndexes(ctx context.Context, c *apiclient.Client, indexes map[string][]byte, dry bool) ([]string, error) {
@@ -2078,16 +2155,20 @@ func sendIndexes(ctx context.Context, c *apiclient.Client, indexes map[string][]
 			if !errors.As(err, &apiErr) || apiErr.StatusCode < 400 || apiErr.StatusCode >= 500 {
 				return nil, fmt.Errorf("write %s: %w", p, err)
 			}
-			skipped = append(skipped, p+": the directory descriptions in it were not kept: "+err.Error())
+			skipped = append(skipped, p+": what it says about the bundle and its directories was not kept: "+err.Error())
 			fmt.Fprintln(os.Stderr, "skip:", skipped[len(skipped)-1])
 			continue
 		}
 		if plan == apiclient.PlanUpdated {
-			verb := "described"
+			verb := "kept"
 			if dry {
-				verb = "would describe"
+				verb = "would keep"
 			}
-			fmt.Printf("%s the subdirectories %s lists\n", verb, p)
+			what := "its subdirectories"
+			if !strings.Contains(p, "/") { // the bundle root's
+				what = "the bundle and its subdirectories"
+			}
+			fmt.Printf("%s what %s says about %s\n", verb, p, what)
 		}
 	}
 	return skipped, nil

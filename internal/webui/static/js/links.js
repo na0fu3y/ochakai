@@ -40,3 +40,23 @@ export async function checkTargets(ids, probe, limit = 4) {
   await Promise.all(Array.from({ length: workers }, worker));
   return { found, dead };
 }
+
+// targetPath reads a link target or a frontmatter path value as the path
+// it names, the way the server does (domain.DecodeTarget): a #fragment or
+// ?query cut off first, then CommonMark's backslash escapes removed, then
+// percent-decoding, because a target is a URI reference (OKF SPEC §6) —
+// `data/my%20file.csv` names `data/my file.csv`. A value whose percent
+// signs do not decode is read as written: a bundle that put a bare "%" in
+// a path meant a "%".
+export function targetPath(ref) {
+  let s = String(ref ?? '').trim();
+  const cut = s.search(/[#?]/);
+  if (cut !== -1) s = s.slice(0, cut);
+  s = s.replace(/\\([!-/:-@[-`{-~])/g, '$1');
+  if (!s.includes('%')) return s;
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}

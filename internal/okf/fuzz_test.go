@@ -51,10 +51,12 @@ func FuzzParse(f *testing.F) {
 		if !domain.ValidStaleAfter(k.StaleAfter) {
 			t.Errorf("accepted stale_after %q", k.StaleAfter)
 		}
-		// The status is either one ochakai knows or deliberately unset —
-		// "" means "the document named none", which the write path reads
-		// as draft-on-create/unchanged-on-update (design doc 0036 §3.4).
-		if k.Status != "" && !domain.ValidStatus(k.Status) {
+		// The status is what YAML yielded — any text, OKF-defined or not
+		// (decisions 0163, 0166) — or deliberately unset: "" means "the
+		// document named none", which reads as OKF's stable default (SPEC
+		// §5.4). A NUL spelled as an escape is the one value the parser
+		// passes on that the write path then refuses: no store holds it.
+		if k.Status != "" && !domain.ValidStatus(k.Status) && !strings.ContainsRune(string(k.Status), 0) {
 			t.Errorf("accepted status %q", k.Status)
 		}
 		if b := strings.TrimSpace(k.Body); b != k.Body {
@@ -91,27 +93,26 @@ func FuzzParse(f *testing.F) {
 // their zero values here, so the property does not yet say anything
 // about them. Worth extending when someone next touches them.
 func FuzzDocumentRoundTrip(f *testing.F) {
-	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31", "Body text.")
+	f.Add("Metric", "Revenue", "The headline number", "sales,orders", "verified", "2026-12-31", "Body text.") // a status OKF does not define: kept as written (decision 0163); a date-only stale_after: kept as a date
+	f.Add("Metric", "", "", "", "draft", "2026-12-31T09:00:00+09:00", "")                                     // a datetime at an offset: kept as written, not respelled in UTC
 	f.Add("Attested Computation", "", "", "", "draft", "", "")
 	f.Add("Attested Computation", "T", "D", "one", "rejected", "", "- a list\n- of things")
 	f.Add("カスタム型", "タイトル", "説明", "タグ", "deprecated", "", "本文です。")
 	f.Add("Insight", "  padded  ", "", "a,,b", "", "not-a-date", "  \n  ")
-	f.Add("Metric ", "", "", "", "draft", "", "")                   // trailing space: trimmed before storage, so not a round trip of one
+	f.Add("Metric ", "", "", "", "draft", "", "")                   // trailing space: kept as written (decision 0167)
 	f.Add("Metric", "\nleading", "trailing\n", "", "draft", "", "") // newlines at either end: dropped before #183, kept now
 	f.Add("Metric", "", "", " indented\nsecond", "draft", "", "")   // a tag whose first line is indented: the shape that broke the export
 	f.Add("Metric", "", "", "", "draft", "", "first\r\nsecond")     // CRLF body: normalized to LF on read (0036 §3.12)
 
 	f.Fuzz(func(t *testing.T, typ, title, desc, tags, status, staleAfter, body string) {
 		k := &domain.Knowledge{
-			// Every write path trims and NFC-normalizes the type (service's
+			// Every write path NFC-normalizes the type (service's
 			// normalizeKeys), so this is the only form that can reach
 			// storage — and therefore the only one an export can contain.
-			// Without it the property is about entries that cannot exist:
-			// "Metric " is a valid type by ValidType, but Parse trims it
-			// and no write would have stored the trailing space either.
-			// The casing is *not* normalized (design doc 0046 §3.9), so
+			// Nothing else is: not the casing (design doc 0046 §3.9), and
+			// not surrounding space or line breaks (decision 0167), so
 			// whatever the fuzzer produces has to survive as written.
-			Type:  domain.Type(strings.TrimSpace(domain.Normalize(typ))),
+			Type:  domain.Type(domain.Normalize(typ)),
 			Title: title, Description: desc,
 			Status: domain.Status(status), StaleAfter: staleAfter, Body: body,
 		}
@@ -152,10 +153,9 @@ func FuzzDocumentRoundTrip(f *testing.F) {
 		// nowhere else — frontmatter values go through YAML, which escapes
 		// the carriage return in a quoted scalar, so they arrive verbatim.
 		want.Body = strings.TrimSpace(strings.ReplaceAll(k.Body, "\r\n", "\n"))
-		// Status has no lossy step left. It is OKF's own vocabulary now,
-		// so export and import are the identity on it — the fold that
-		// turned a rejection into a deprecation went with the status
-		// (design doc 0043 §§3.2-3.3).
+		// Status has no lossy step left: it is held as its producer wrote
+		// it, so export and import are the identity on every value the
+		// write path accepts (decision 0163).
 		got.ID, want.ID = "", ""
 		got.Links, want.Links = nil, nil
 		if !got.SameContent(&want) {

@@ -346,16 +346,18 @@ Import an OKF bundle (a directory of markdown + YAML frontmatter, or
 a tar.gz of one; "-" reads the tar.gz from stdin). The inverse of
 `ochakai export`: each path names its concept (the path minus .md is
 the id), the frontmatter type key names the type (required — a
-markdown file without one is not a concept, and is kept as a file at
-a renamed path, since `.md` is a concept's address and a note says
-where it landed),
+markdown file without one — a README.md, a SKILL.md — is not a
+concept and is kept as a file at its own path, with a warning that
+--strict does not fail on, since OKF says such a file does not affect
+conformance; one whose frontmatter does not parse is kept at a
+renamed `.markdown` path, with a note),
 an index.md is sent so the server keeps what it says each
 subdirectory is for (the listing itself is generated), log.md is
 skipped, keys the format does
 not define are kept as written, and existing concepts are replaced (kept as revisions; concepts identical
 to what is stored are left untouched and reported as unchanged;
-a document the server refuses as a concept — e.g. an Attested
-Computation with no runtime — is not stored, and is reported by path
+a document the server refuses as a concept — e.g. one whose status
+holds a NUL — is not stored, and is reported by path
 and reason; the bundle you imported from still has it, and the files
 it pointed at are written anyway).
 Files referenced by a concept's body markdown links become
@@ -372,8 +374,8 @@ ochakai cannot address, or sent to a deployment that holds no files —
 is skipped; a value read differently than
 it was written is a note and the concept still imports. A document
 that says who generated or confirmed it is one of those: the keys
-are kept as the document's own claim, under `received`, and never
-become this instance's provenance — so a bundle from another
+are kept as the document's own claim, under `x-ochakai-received`, and
+never become this instance's provenance — so a bundle from another
 instance imports with a note per concept, while one exported from
 here imports silently. Both are
 reported and neither fails the command, because a consumer takes the
@@ -408,17 +410,17 @@ What `ochakai search -h` and `ochakai list -h` share (design doc
 ```
 Flags:
   -fm key=value
-    	filter by an OKF frontmatter key=value, exactly (repeatable, AND-ed) — the OKF keys with no flag of their own (attester, computation, description, executor, parameters, resource, runtime, title, usage_window); a value spelling a number or a boolean matches the typed one too (--fm required=true). A producer's own key is kept and handed back as written but is not part of the query vocabulary, and type, status, tags, sources and stale_after have filters of their own that answer from a column instead
+    	filter by an OKF frontmatter key=value, exactly (repeatable, AND-ed) — the OKF keys with no flag of their own (attester, computation, description, executor, parameters, resource, runtime, superseded_by, title, usage_window); a value spelling a number or a boolean matches the typed one too (--fm required=true). A producer's own key is kept and handed back as written but is not part of the query vocabulary, and type, status, tags, sources and stale_after have filters of their own that answer from a column instead
   -json
     	print the raw JSON response
   -links-to id
-    	only concepts whose body links at this id — what points at one concept (its backlinks)
+    	only concepts that link at this id, in the body or by a path field — what points at one concept (its backlinks)
   -prefix path
     	only concepts under this path, e.g. teams/growth — matched on segment boundaries, so it does not reach teams/growth-archive (repeatable, OR-ed)
   -source resource
     	only concepts citing this resource (exact match against sources[].resource) — what derives from one piece of material
   -status value
-    	filter by status: draft|stable|deprecated (repeatable)
+    	filter by status: draft|stable|deprecated, or any other value, matched as written (repeatable)
   -tag value
     	filter by tag (repeatable)
   -trust value
@@ -634,7 +636,7 @@ has the version you read, and fails instead of overwriting someone
 else's edit.
 
 Pick the type by what the concept holds. These are the recommended
-vocabulary; any single-line value works as a type, and one of your own
+vocabulary; any other value works as a type, and one of your own
 is first-class:
 
 - Metric: what a number means and what it is called — its definition and
@@ -973,8 +975,13 @@ both review feeds (`ochakai list verified_at`, `ochakai list failed`).
 A draft is published first: its status becomes stable, as an edit by
 you, and the verification is recorded against that. A stable or
 deprecated concept is not edited, so its status and ETag stay put.
+With --if-match the verification is recorded only if the concept still
+has the version you read, and fails instead of vouching for an edit
+you never saw.
 
 Flags:
+  -if-match version
+    	verify only if the concept still has this version — its content hash (`ochakai get <id> --json` prints it as .summary.content_hash; a REST GET returns it as the ETag header); a stale version fails with a conflict instead of verifying content you did not read
   -json
     	print the verified concept as JSON
   -url string
@@ -983,6 +990,7 @@ Flags:
 Examples:
   ochakai verify metrics/revenue
   ochakai verify metrics/revenue --json | jq -r '.observed.verified[-1].at'
+  ochakai verify metrics/revenue --if-match "$(ochakai get metrics/revenue --json | jq -r .summary.content_hash)"
 ```
 
 ## ochakai whoami

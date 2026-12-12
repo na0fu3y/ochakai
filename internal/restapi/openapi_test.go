@@ -147,11 +147,10 @@ func carriesOpaqueBytes(r *http.Request) bool {
 	if r.Method != http.MethodPut || !strings.HasPrefix(r.URL.Path, bundlePath) {
 		return false
 	}
-	// The same rule the handler applies, and since design doc 0100 it is
-	// the address alone: a markdown path is a concept's and everything
-	// else is a file's. The body no longer decides, so the exclusion no
-	// longer has to read it — which is the difference between a rule the
-	// contract can stand behind and one only the handler knew.
+	// A markdown path carries markdown — a concept, or a markdown file
+	// that is not one (decision 0162) — and both are text the spec
+	// declares under text/markdown, so the address alone decides what the
+	// validator reads. Everything else is a file's opaque bytes.
 	_, isMarkdown := domain.ConceptID(strings.TrimPrefix(r.URL.Path, bundlePath))
 	return !isMarkdown
 }

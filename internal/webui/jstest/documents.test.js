@@ -56,6 +56,17 @@ test('the body is never searched for the key', () => {
   assert.equal(out.match(/^status: stable$/m).length, 1);
 });
 
+test('a status spanning lines is replaced whole', () => {
+  // A status may be a block scalar (decision 0166). Replacing only its
+  // first line would leave the rest indented under the new value, which
+  // YAML reads as more of it: `stable in review`, not `stable`.
+  for (const old of ['status: |\n  in\n\n  review\n', 'status: "in\n  review"\n', 'status: in\n  review\n']) {
+    const doc = '---\ntype: Metric\n' + old + 'title: x\n---\n\n本文。\n';
+    const out = withStatus(doc, 'stable');
+    assert.equal(out, '---\ntype: Metric\nstatus: stable\ntitle: x\n---\n\n本文。\n');
+  }
+});
+
 test('a new document carries the type it was asked for', () => {
   const doc = templateDocument('Insight', 'なぜ売上が落ちたか');
   assert.match(doc, /^type: Insight$/m);

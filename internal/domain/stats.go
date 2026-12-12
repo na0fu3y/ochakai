@@ -235,7 +235,9 @@ type StatsConcepts struct {
 	// included, so a reader never has to tell "none" from "not
 	// reported". They are maps rather than fields because the
 	// vocabularies have one home (Statuses, Trusts) and a struct here
-	// would be a second one.
+	// would be a second one. Status also carries any value OKF does not
+	// define under its own spelling, since such a value is kept as
+	// written (decision 0163) and the counts must add up to Total.
 	Status map[string]int64 `json:"status"`
 	Trust  map[string]int64 `json:"trust"`
 	// Created is how many of the live entries were created in the window.

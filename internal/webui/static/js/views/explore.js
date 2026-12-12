@@ -7,7 +7,7 @@ import { esc } from '../escape.js';
 import { entryHash, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
-import { KNOWN_TYPES, STATUSES, icon } from '../vocab.js';
+import { KNOWN_TYPES, STATUSES } from '../vocab.js';
 
 // Filter state survives navigation within the session.
 // loaded and cursor are the listing walk: the hits already on screen and
@@ -25,10 +25,10 @@ matchMedia('(min-width: 761px)').addEventListener('change', e => {
 export function viewExplore() {
   const typeChips = KNOWN_TYPES.map(t => `
     <label class="chip"><input type="checkbox" data-type="${t}" aria-label="型 ${t}" ${explore.types.has(t) ? 'checked' : ''}>
-      <span class="type-ico">${icon(t)}</span>${t}</label>`).join('');
+      ${t}</label>`).join('');
   const extraTypes = [...explore.types].filter(t => !KNOWN_TYPES.includes(t)).map(t => `
     <label class="chip"><input type="checkbox" data-type="${esc(t)}" aria-label="型 ${esc(t)}" checked>
-      <span class="type-ico">${icon(t)}</span>${esc(t)}</label>`).join('');
+      <span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
   const statusChips = STATUSES.map(s => `
     <label class="chip"><input type="checkbox" data-status="${s}" aria-label="ステータス ${s}" ${explore.statuses.has(s) ? 'checked' : ''}>${s}</label>`).join('')
     // The verification ledger, asked independently of the lifecycle value
@@ -36,29 +36,33 @@ export function viewExplore() {
     // deletion (design doc 0135), so what a curator turned down is not in
     // any listing to filter for.
     + `
-    <label class="chip" title="誰かが確認したナレッジだけに絞ります(machine-confirmed / human-reviewed)"><input type="checkbox" id="f-verified"
-      aria-label="確認済みのみ" ${explore.verified ? 'checked' : ''}>✓ 確認済み</label>
+    <label class="chip" title="検証済みのナレッジだけに絞ります"><input type="checkbox" id="f-verified"
+      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>✓ 検証済み</label>
 `;
   // Filters collapse into a disclosure on narrow screens; keep it open on
   // wide ones (the summary is hidden there, so it could never be reopened).
   const wide = matchMedia('(min-width: 761px)').matches;
+  // A feed is a queue to work down, not a place to start writing: beside
+  // its banner the create button grew to the banner's height and became
+  // the largest control on a page whose job is re-checking.
+  const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
 
   view.innerHTML = `
   <section>
     <div class="searchbox">
       ${explore.ageFeed
-        ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジが上に来るので、古くなった検証済みクエリを見つけ直すのに使います。検索に戻るには「検証の古さ」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジを、古い順に並べています。<a href="#/search">検索に戻る</a></div>`
         : explore.failedFeed
-        ? `<div class="feed-banner"><strong>再検証のフィード</strong>です。失敗の報告(<code>report_outcome failed</code>)にまだ応えていないナレッジを、報告の多い順に並べています。中身を確かめて検証し直すと、このフィードから外れます。検索に戻るには「再検証」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>失敗の報告</strong>のフィードです。使った人が「結果が違った」と報告し、まだ誰も検証し直していないナレッジを、報告の多い順に並べています。中身を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
         : explore.source
-        ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を引用しているナレッジです。この資料から派生したものを、すべて表示しています。<a href="#/search">検索に戻る</a>。</div>`
+        ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を出典に挙げているナレッジです。<a href="#/search">検索に戻る</a></div>`
         : explore.expiredFeed
-        ? `<div class="feed-banner"><strong>期限切れのフィード</strong>です。書き手が宣言した <code>stale_after</code> を過ぎたナレッジを、超過の大きい順に並べています。<strong>このキューは検証しても解消しません。</strong>期限はサーバーが測った値ではなく書き手の宣言なので、内容を確かめたうえでナレッジを編集し、新しい期限を宣言する(または外す)必要があります。検索に戻るには「期限切れ」のチェックを外してください。</div>`
+        ? `<div class="feed-banner"><strong>期限切れのフィード</strong>です。書き手が決めた確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>内容を確かめ、ナレッジを編集して新しい確認期限を書く(または外す)と外れます。<a href="#/search">検索に戻る</a></div>`
         : explore.editedFeed
-        ? `<div class="feed-banner"><strong>編集後未検証のフィード</strong>です。検証は<strong>いまの内容</strong>に立ちます — 検証のあとに編集や移動が入ったナレッジは unverified に戻り、先頭からここに並びます(検証時刻の古い順)。内容を確かめて検証し直すと外れます。一度も検証されていないナレッジは検証時刻が空のまま末尾に続きます。検索に戻るには「編集後未検証」のチェックを外してください。</div>`
-        : `<input type="text" id="q" placeholder="メトリクス・検証済みクエリ・知見・用語・テーブルを検索…"
+        ? `<div class="feed-banner"><strong>編集後未検証のフィード</strong>です。検証はそのときの内容に対するものなので、検証のあとに編集・移動されたナレッジは未検証に戻り、ここに並びます。内容を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
+        : `<input type="text" id="q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…"
                   value="${esc(explore.q)}" autocomplete="off">`}
-      <a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>
+      ${feedOpen ? '' : '<a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>'}
     </div>
     <details id="filter-details" class="filterbar" ${wide ? 'open' : ''}>
       <summary>絞り込み</summary>
@@ -69,15 +73,15 @@ export function viewExplore() {
         ${statusChips}
         <span class="fb-sep"></span>
         <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:6rem">
-        <input type="text" id="f-prefix" placeholder="パス" aria-label="パスで絞る"
+        <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
                title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
                value="${esc(explore.prefix)}" style="width:8rem">
         <span class="fb-sep"></span>
         <label class="chip" title="最後の検証が古い順に並べます"><input
           type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
         <label class="chip" title="失敗の報告にまだ応えていないナレッジを並べます"><input
-          type="checkbox" id="f-failed" aria-label="再検証のフィード" ${explore.failedFeed ? 'checked' : ''}>再検証</label>
-        <label class="chip" title="stale_after を過ぎたナレッジを並べます(編集すると解消します)"><input
+          type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
+        <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
           type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
         <label class="chip" title="検証のあとに編集・移動されたナレッジを並べます(検証し直すと解消します)"><input
           type="checkbox" id="f-edited" aria-label="編集後未検証のフィード" ${explore.editedFeed ? 'checked' : ''}>編集後未検証</label>
@@ -232,7 +236,7 @@ export async function runSearch(append = false) {
     // belongs to whoever is reading it — here, a Japanese-speaking
     // curator wondering why a search they have run before came back thin.
     if (page.degraded) {
-      html = `<div class="truncation-note">埋め込みが利用できなかったため、この結果は語の一致だけで並べています。意味が近くても語が異なるナレッジは含まれていません。しばらくしてから、もう一度お試しください。</div>` + html;
+      html = `<div class="truncation-note">意味での検索が一時的に使えないため、語の一致だけで並べています。意味が近くても語が異なるナレッジは含まれていません。しばらくしてから、もう一度お試しください。</div>` + html;
     }
     if (weak.length) {
       html += `<details class="weak-matches"><summary>弱い一致 ${weak.length} 件
@@ -275,6 +279,6 @@ export async function runSearch(append = false) {
     }
   } catch (e) {
     if (my !== runSearch._seq || out !== $('#results')) return;
-    out.innerHTML = `<div class="error-banner" role="alert">検索に失敗しました: ${esc(e.message)}</div>`;
+    out.innerHTML = `<div class="error-banner" role="alert">検索できませんでした: ${esc(e.message)}</div>`;
   }
 }
