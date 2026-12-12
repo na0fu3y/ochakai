@@ -21,6 +21,18 @@ last entry.
 
 ## [Unreleased]
 
+### Security
+
+- **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's
+  standard library carries six advisories reached from this code. Five
+  let a request spend excessive CPU or memory: media type parsing
+  (GO-2026-7037), JSON decode errors (GO-2026-7038), multipart field
+  names (GO-2026-7039), IDNA processing (GO-2026-7051, also in `x/net`)
+  and `ReverseProxy` trailers (GO-2026-7052, on `serve-ui`'s proxy). The
+  sixth pools an HTTP/2 connection behind an HTTPS proxy under the
+  target's authority (GO-2026-7049). `golang.org/x/crypto`
+  moves to v0.60.0 with `x/net`.
+
 ## [0.33.1] - 2026-12-02
 
 ### Fixed
