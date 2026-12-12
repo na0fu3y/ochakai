@@ -37,15 +37,16 @@ jobs:
     # What that test actually reads is not only PostgreSQL. Above the BMP
     # the default parser asks the C library whether a character is a
     # letter, so the answer belongs to the image's glibc as much as to
-    # the server: on glibc 2.39 the extension-I characters (Unicode 15.1,
-    # not 17 — what 17 added is extension J) are letters and the pin does
-    # not hold, on bookworm's 2.36 they are not and it does. The test pins
-    # the frontier only here, where the image makes the provider a
-    # controlled variable; off CI it reports what it found. Both plain tags below resolve to bookworm today
-    # — pg17 is pg17-bookworm and pg18 is pg18-bookworm — which is what
-    # makes this matrix vary one thing. If upstream ever repoints one of
-    # them at trixie, that test is the one that will say so, and its
-    # message already explains what to do.
+    # the server: bookworm's glibc 2.36 reads the extension-I characters
+    # (Unicode 15.1, not 17 — what 17 added is extension J) as blank,
+    # while 2.39 and trixie's 2.41 read them as letters. The test pins the
+    # frontier only here, where the image makes the provider a
+    # controlled variable; off CI it reports what it found. The tags
+    # below name trixie (glibc 2.41) rather than taking the plain
+    # pg17/pg18 — upstream had repointed those from bookworm to trixie
+    # by 2026-12-11, and that test is what said so. Naming the release
+    # keeps this matrix varying one thing, and makes the next move a
+    # change to this file instead of a red run nobody caused.
     #
     # fail-fast is off for the same reason the matrix is here: a break on
     # one major is a fact about that major, not a reason to stop testing
@@ -56,7 +57,7 @@ jobs:
         postgres: [pg17, pg18]
     services:
       postgres:
-        image: pgvector/pgvector:${{ matrix.postgres }}
+        image: pgvector/pgvector:${{ matrix.postgres }}-trixie
         env:
           POSTGRES_USER: t
           POSTGRES_PASSWORD: t
