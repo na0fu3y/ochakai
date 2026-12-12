@@ -84,7 +84,7 @@ info:
     is a security defect, shipped in the next release with no deprecation
     window (SECURITY.md). MCP, the CLI and the stored shape stay unstable
     while the major version is 0 and may still change in a minor release.
-  version: 0.31.2
+  version: 0.33.1
   license:
     name: MIT
 servers:
@@ -224,7 +224,7 @@ paths:
             `runtime`, `title`, `usage_window`. A key a producer
             invented is stored and handed back exactly as written (SPEC
             §4.1) but is not part of the query vocabulary — including
-            `status_note`, the one such key ochakai itself writes into a
+            `x-ochakai-status-note`, the one such key ochakai itself reads back from a
             bundle, which OKF does not define. A top-level `id` is a
             producer's key too: a concept's id is its path (SPEC §2), so
             nothing here reads one out of frontmatter. `fm.type`,
@@ -253,7 +253,8 @@ paths:
         - name: links_to
           in: query
           description: >
-            Only concepts whose body links at this id — the reverse edge
+            Only concepts that link at this id — in the body, or by a
+            path field such as superseded_by (OKF SPEC §6.4) — the reverse edge
             of links (design doc 0074 §2): the insight that explains a
             metric links to the metric, not the other way round. This is
             what `/api/v1/backlinks/{id}` was, folded into the face that
@@ -400,6 +401,7 @@ paths:
                         status: stable
                         trust: human-reviewed
                         verified_at: "2026-07-10T01:52:16.774301Z"
+                        created_by: { kind: human, name: tanaka@example.co.jp }
                         links:
                           - { target: metrics/revenue, text: Revenue }
                         content_hash: 4d1f0a86c3b25e97d0a41f6b8c2e5307ab9d4f61c8e30257ba9f1d6c4e820b73
@@ -416,6 +418,7 @@ paths:
                         stale_after: "2026-12-31T00:00:00Z"
                         trust: human-reviewed
                         verified_at: "2026-07-14T02:33:41.019778Z"
+                        created_by: { kind: human, name: tanaka@example.co.jp }
                         links:
                           - { target: glossary/completed-order, text: completed order }
                           - { target: tables/shop-orders, text: shop.orders }
@@ -438,6 +441,7 @@ paths:
                         status: draft
                         stale_after: "2027-01-31T00:00:00Z"
                         trust: unverified
+                        created_by: { kind: process, name: analyst@example.iam.gserviceaccount.com }
                         links:
                           - { target: metrics/revenue, text: Revenue }
                         content_hash: 15c8e3097b6d2a41f0c85b3ed729a4f6108c5d3b7e2a094f6c1b8d503a7e2f94
@@ -460,6 +464,7 @@ paths:
                         status: draft
                         stale_after: "2027-01-31T00:00:00Z"
                         trust: unverified
+                        created_by: { kind: process, name: analyst@example.iam.gserviceaccount.com }
                         links:
                           - { target: metrics/revenue, text: Revenue }
                         content_hash: 15c8e3097b6d2a41f0c85b3ed729a4f6108c5d3b7e2a094f6c1b8d503a7e2f94
@@ -477,6 +482,7 @@ paths:
                         description: An order that shipped and was not refunded within the return window.
                         status: draft
                         trust: unverified
+                        created_by: { kind: human, name: tanaka@example.co.jp }
                         content_hash: c07b4e19a35d8f206b1c94e73da508f2b6c31d9047ea825bf1c6d03b95a7e412
                         created_at: "2026-06-02T04:09:12.774903Z"
                         updated_at: "2026-06-02T04:09:12.774903Z"
@@ -613,7 +619,9 @@ paths:
         folds away to `ochakai-okf-.tar.gz` or to a wider subtree's.
         Deeper `index.md` files are unchanged — what a subtree archive
         lacks is above them, not below. A whole-base archive is exactly
-        what it was.
+        what it was. Either root `index.md` carries the bundle's
+        metadata (SPEC §8.1), and every `index.md` the directory
+        descriptions (decision 0154), as the index at its address does.
 
 
         **Who may take it**: the whole bundle (the root) is an
@@ -639,14 +647,17 @@ paths:
         decide which — so there is nothing to attribute and nothing to
         route. `index.md` files are generated and are not concepts.
         Frontmatter keys the server owns
-        — `generated`, `verified`, `created_by`, the `rejected_*` keys
-        older bundles carry, and the pre-v0.2 spellings
+        — `generated`, `verified`, `x-ochakai-created-by`, and the
+        pre-v0.2 spellings
         `timestamp` / `verified_by` / `verified_at` — are ignored on
         write; provenance comes from the caller's identity (design docs
         0009, 0075 §3.1).
         There is no exception: a document's own `verified` key changes
-        nothing about the write — it is kept under `received:` as the
+        nothing about the write — it is kept under `x-ochakai-received:` as the
         writer's claim, and this instance's trust ledger never reads it.
+        The unprefixed names releases before 0.33.0 wrote — `created_by`,
+        `status_note`, `received`, `rejected_*` — are a producer's
+        extension keys now, kept where they were written (decision 0164).
 
         `index.md` is one level of the tree — the subdirectories directly
         under the path, each with the count of concepts beneath, plus the
@@ -859,8 +870,9 @@ paths:
                     two revisions is a text diff. A *file's* carries the
                     changes alone in the shape above, having no document
                     to carry. Which shape comes back is the address's
-                    answer, since a `.md` holds a concept and nothing else
-                    (design doc 0100).
+                    answer: a `.md` holds a concept or a markdown file
+                    with no `type` (decision 0162), and a file there
+                    answers as a file.
                   value:
                     revisions:
                       - rev: 4
@@ -895,10 +907,9 @@ paths:
             A file was asked for on a server built without a file store
             (design doc 0075 §1). Since decision 0156 a deployment with no
             OCHAKAI_GCS_BUCKET keeps files in PostgreSQL and does not
-            answer this. Only for a path
-            that is not a concept's: at `<id>.md` the answer is the
-            concept's own 404, because what was asked about is the
-            concept and not the deployment.
+            answer this. Never for a `.md` with nothing at it: there the
+            answer is the concept's own 404, because what was asked about
+            is the concept and not the deployment.
 
             An archive answers 501 for the same reason without a file
             having been named: the bundle under the requested path holds
@@ -974,15 +985,23 @@ paths:
       summary: Write one object of the bundle
       description: >
         Stores the request body at the path (design doc 0075 §4). What
-        it becomes is decided by the path, not by a parameter and not by
-        the bytes (design doc 0100):
+        it becomes is decided by the path and the bytes, never by a
+        parameter (decision 0162):
 
-        A markdown path is a concept's address. OKF SPEC §3.1 says every
-        non-reserved `.md` in a bundle is a concept document and §11 makes
-        frontmatter with a non-empty `type` the condition of conformance,
-        so a body with no `type` is a 400 here rather than a file stored
-        at that address — write it at a path that does not end in `.md`.
-        The write is create-or-replace and states what the concept should
+        At a markdown path, an OKF document whose frontmatter names a
+        `type` is a concept (OKF SPEC §3.2 rule 1). A body with no
+        frontmatter, or no `type` in it — a README.md, a SKILL.md — is not
+        a concept (rule 2) and is stored as a file at that same `.md`
+        path, answered with a `File` and served back byte for byte; such a
+        file takes no precondition, so `If-Match` or `If-None-Match` with
+        it is a 400. Neither kind replaces the other: a typeless body
+        where a concept sits (live, or deleted and not yet purged), or a
+        concept where such a file sits, is a 409 `already_exists`. A
+        frontmatter that does not parse — the one shape SPEC §11.1 makes
+        non-conformant — is a 400, as is a `type` ochakai cannot hold.
+        An Attested Computation without `runtime` is written, with an
+        `Ochakai-Note` saying it is not attestable (SPEC §10.2).
+        The concept write is create-or-replace and states what the concept should
         say; existence is expressed by the preconditions instead
         (`If-None-Match: *` for "only if the path is free", `If-Match` for
         "only if it still says this" — design doc 0030), and a body that
@@ -992,18 +1011,24 @@ paths:
         write surface beside the format.
 
         Every other path is a file's, and its bytes are stored as they
-        arrived. A markdown file is one of them — it just cannot be
-        called `.md`.
+        arrived.
 
         log.md is 409: it is generated from the bundle, so a write there
         is a conflict with what the address is. **A PUT of a directory's
         index.md keeps what it says about each subdirectory it lists** —
-        the line `* [sales](sales/) - Revenue by channel` — and nothing
-        else: the listing is generated from what the directory holds, and
-        SPEC §8 gives a directory's description no other place (decision
-        0154). A subdirectory listed with no description, or with the
-        `N concepts` count ochakai writes for one nobody described, has
-        its description cleared. The caller must be able to write the
+        the line `* [sales](sales/) - Revenue by channel` — and, at the
+        bundle root, **the frontmatter that says what the bundle is**
+        (`title`, `description`, `license`, any extension key; SPEC §8.1),
+        kept as written and served in every root `index.md` after the
+        `okf_version` ochakai writes. Nothing else is read: the listing is
+        generated from what the directory holds, and SPEC §8 gives a
+        directory's description no other place (decision 0154). A
+        subdirectory listed with no description, or with the `N concepts`
+        count ochakai writes for one nobody described, has its description
+        cleared; a root index.md with no frontmatter, or with
+        `okf_version` alone, clears the bundle's metadata; a root
+        frontmatter that does not parse as a YAML mapping, or writes a key
+        twice, is a 400. The caller must be able to write the
         directory. The answer is 200 with the index as it now reads and
         `Ochakai-Plan` (`updated` or `unchanged`); with `dry_run=true`
         nothing is kept.
@@ -1056,10 +1081,9 @@ paths:
           two are the spellings this contract names, and a generated
           client that sends one of them is always right.
 
-          The media type follows the path: a `.md` address takes
-          `text/markdown` and nothing else may be stored there, so
-          `application/json` at one is a 415 naming the document form and
-          `application/octet-stream` is a 400.
+          At a `.md` address the bytes are markdown — a concept, or a
+          markdown file with no `type` — and `application/json` there is a
+          415 naming the document form.
         content:
           text/markdown:
             schema: { type: string }
@@ -1162,8 +1186,10 @@ paths:
           description: >
             A generated file is not one anybody writes — and an address
             already taken by the other kind of object is not free: a
-            file PUT to a path where a live concept sits (or a concept
-            PUT to a path a file holds) answers 409 naming which. The
+            file PUT to a path where a concept sits — a typeless `.md`
+            included, and a deleted concept until it is purged — or a
+            concept PUT to a path a file holds answers 409 naming which
+            (decision 0162). The
             code says which: `invalid` for the reserved name,
             `already_exists` for the occupied address.
           headers:
@@ -1345,7 +1371,7 @@ paths:
         about what a value became on the way through YAML.
 
         **The keys this instance owns are refused** — `generated`,
-        `verified`, `created_by`, `rejected_*` and the pre-v0.2
+        `verified`, `x-ochakai-created-by` and the pre-v0.2
         spellings — in `set` and in `unset` alike, with a 400 rather
         than a write nothing would read (design doc 0009). They are
         absent from a stored document, so a read never shows them.
@@ -1843,7 +1869,8 @@ paths:
         The id is the address (design doc 0075 §2), so a move carries
         everything keyed by it along in one transaction — revisions,
         usage, files, embeddings — and rewrites inbound references (link
-        targets in both of SPEC §6's forms, the paths SPEC §6.2 names in
+        targets in both of SPEC §6's forms, whether they name the concept
+        or a file the move carried, a markdown file included, the paths SPEC §6.2 names in
         `resource`, `sources[].resource`, `computation`,
         `executor.resource` and `attester.resource`, and the producer key
         `model` where a document carries one) so nothing breaks (design
@@ -1985,6 +2012,7 @@ paths:
                       stale_after: "2026-12-31T00:00:00Z"
                       trust: human-reviewed
                       verified_at: "2026-07-14T02:33:41.019778Z"
+                      created_by: { kind: human, name: tanaka@example.co.jp }
                       links:
                         - { target: glossary/completed-order, text: completed order }
                         - { target: tables/shop-orders, text: shop.orders }
@@ -2041,6 +2069,20 @@ paths:
         after the verification — so the draft came out stable and
         unverified.
 
+        **`If-Match` is honored** (the same precondition PUT and DELETE
+        take, design doc 0030): the ruling is recorded only if the concept
+        still has the version the caller read, so a verification never
+        lands on content its verifier did not see. A stale version is a
+        412 and nothing is recorded; `*` is a 400; absent, the ruling
+        stands on the concept as it is now. On a draft the version is the
+        precondition of the publishing edit, and the verification is then
+        recorded against what that edit stored. It also makes a retry
+        safe: a ruling does not move a stable or deprecated concept's
+        version, so the same request again appends one more row by the
+        same caller and changes no tier, while a draft's first
+        verification publishes it and the retry is a 412 telling the
+        client to read again.
+
         Not an MCP tool: rulings stay off that surface (design doc 0076),
         and a person's ruling is the judgment the write-back loop turns
         on. An agent that finds a verified concept wrong reports the
@@ -2063,6 +2105,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/OnBehalfOf"
         - $ref: "#/components/parameters/Producer"
+        - $ref: "#/components/parameters/IfMatch"
       requestBody:
         required: true
         description: A key outside ruling/note is a 400 naming it (design doc 0064).
@@ -2151,6 +2194,7 @@ paths:
                       stale_after: "2027-01-31T00:00:00Z"
                       trust: human-reviewed
                       verified_at: "2026-07-27T00:41:12.905337Z"
+                      created_by: { kind: process, name: analyst@example.iam.gserviceaccount.com }
                       links:
                         - { target: metrics/revenue, text: Revenue }
                       content_hash: 15c8e3097b6d2a41f0c85b3ed729a4f6108c5d3b7e2a094f6c1b8d503a7e2f94
@@ -2193,6 +2237,20 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/Error" }
+        "412":
+          description: >
+            If-Match named a version the concept no longer has (design doc
+            0030) — nothing was recorded, and a draft was not published.
+          headers:
+            Ochakai-Read-Only: { $ref: "#/components/headers/ReadOnly" }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [precondition_failed] }
+                required: [error, code]
         "413": { $ref: "#/components/responses/Error" }
         "405": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
@@ -2894,7 +2952,11 @@ components:
         `not_deleted` — and telling them apart used to mean matching the
         prose. Where the status already determines the
         condition the code repeats it, so a client never has to ask
-        whether this particular failure carries one.
+        whether this particular failure carries one. A NUL (U+0000) is
+        `invalid` wherever it arrives — the path, a query parameter, a
+        JSON body, or a document's frontmatter or body — because no text
+        ochakai stores can carry one; a file's bytes are not text and
+        may.
       headers:
         Ochakai-Read-Only: { $ref: "#/components/headers/ReadOnly" }
       content:
@@ -3089,30 +3151,47 @@ components:
         Reference) are recommendations,
         not a closed set, and no server behavior hangs off any of them
         (design doc 0071 §2). Any
-        single-line value works as a type; OKF registers no taxonomy, so
-        the spelling is the meaning and it round-trips unchanged. Matching
-        is case-insensitive; the spelling you write is the one stored.
+        value works as a type; OKF registers no taxonomy, so the spelling
+        is the meaning and it round-trips unchanged. OKF v0.3 §4.1 sets
+        no line, length or character limit, so neither does ochakai: a
+        quoted value keeps its surrounding space, a block scalar keeps its
+        lines, and a long value is kept whole (decision 0167). What is not
+        a type is one that is empty or only whitespace — SPEC §3.2 makes a
+        non-empty type what a concept has, so such a document is a file —
+        and one holding a NUL, which no stored text can carry.
+
+        Matching is case-insensitive and ignores surrounding space; the
+        spelling you write is the one stored. As a filter, any value a
+        concept could carry matches — percent-encode a newline like any
+        other byte; an empty value, one of only whitespace, or one
+        containing a NUL is a 400.
 
         "/" is allowed: SPEC §4.1 says type values are not registered
         centrally and a consumer "MUST tolerate unknown types
         gracefully", and §11 does not let an unknown type reject a
         bundle — so a namespaced type like `acme/Table` is legal OKF and
-        is stored as written (design doc 0064). The 128-byte cap is
-        ochakai's own defensive bound, not something SPEC derives. The
-        pattern below is the loosest spelling a portable regex can
-        carry: the server is stricter — it refuses every control
-        character, not only CR and LF, and counts the cap in bytes, so
-        multibyte values shorter than 128 characters can still be
-        refused.
+        is stored as written (design doc 0064).
       examples: [Metric, Attested Computation, Skill, Insight, Policy, Glossary Term, BigQuery Dataset, BigQuery Table, Reference, Data Contract]
-      pattern: "^[^\\r\\n]{1,128}$"
     Status:
       type: string
       description: >
-        The lifecycle value, spelled as OKF SPEC §5.4 spells it: draft is
-        "not yet reviewed, possibly incomplete", stable is "ready for
-        consumption", deprecated is "kept for links and history, no longer
-        current".
+        The lifecycle value, as the document's producer wrote it. OKF SPEC
+        §5.4 defines three: draft is "not yet reviewed, possibly
+        incomplete", stable is "ready for consumption", deprecated is
+        "kept for links and history, no longer current". Any other
+        value is kept and served exactly as written — SPEC §5.4: "A
+        value that is not in this list is not `stable`. Consumers that
+        filter to current knowledge exclude the concept. Consumers SHOULD
+        show the raw value." OKF sets no line, length or character limit,
+        so neither does ochakai: a quoted value keeps its surrounding
+        space, a block scalar keeps its lines, and a long value is kept
+        whole (decision 0166). Matching is exact and case-sensitive:
+        `Stable` is not `stable`, and is not current. ochakai's own
+        surfaces only ever write the three OKF defines (decision 0163).
+        As a filter, any value matches as written — percent-encode a
+        newline or a space like any other byte; only a value no concept
+        could carry (empty, or containing a NUL) is a 400.
+
         It says nothing about whether anyone confirmed the concept — SPEC
         §5.3 puts that in `verified`, and ochakai keeps it in the
         verifications ledger, so a draft may be verified and a stable
@@ -3123,7 +3202,7 @@ components:
         ochakai does not write a key its writer left out, so what comes
         back here is the value a reader reads, while the document keeps
         its silence (design doc 0075 §3).
-      enum: [draft, stable, deprecated]
+      examples: [draft, stable, deprecated]
     Trust:
       type: string
       description: >
@@ -3149,7 +3228,7 @@ components:
         `POST /api/v1/review/{id}` with `ruling: verified`. SPEC §5.3
         would lead a reader to expect the document's own `verified` key to
         decide this; it does not. A document that arrives carrying one
-        keeps it — under `received:`, as a claim its writer made — and it
+        keeps it — under `x-ochakai-received:`, as a claim its writer made — and it
         is never scored, because a claim of confirmation is not a
         confirmation this instance observed (design doc 0009). Import an
         exported bundle back into a different ochakai and every concept
@@ -3211,15 +3290,20 @@ components:
     Link:
       type: object
       description: >
-        An edge to another concept, derived from a markdown link in the body.
-        Links are untyped: OKF SPEC §5 leaves the kind of relationship to the
-        surrounding prose.
+        An edge to another concept (OKF SPEC §6.4): a markdown link in the
+        body — inline or reference-style, its target percent-decoded — or a
+        path field (resource, sources[].resource, computation,
+        executor.resource, attester.resource, superseded_by) that resolves
+        to a concept. Links are untyped: OKF leaves the kind of relationship
+        to the surrounding prose.
       properties:
         target: { type: string, description: The target concept's id (its bundle path). }
         text:
           type: string
           description: >
-            The anchor text the body used. Absent when the link carried none,
+            The anchor text the body used, or for a path field the field's
+            name as SPEC §6.2 spells it (`superseded_by`,
+            `sources[].resource`). Absent when a body link carried none,
             in which case the target's last segment reads as the name.
       required: [target]
     Summary:
@@ -3231,7 +3315,7 @@ components:
         the concept says, and this is an index over it. A client that needs
         a key not listed here reads the document; the projection carries
         what listing surfaces sort and filter by, and stops there.
-      required: [id, type, status, trust, content_hash, created_at, updated_at]
+      required: [id, type, status, trust, created_by, content_hash, created_at, updated_at]
       properties:
         id:
           type: string
@@ -3289,6 +3373,12 @@ components:
             one surface that reads it is sort=stale_after, the feed of
             concepts whose declared moment has passed (design doc 0139
             §3.3).
+
+            A document whose stale_after is neither spelling reads back as
+            the word `malformed`, not as a date nobody wrote: OKF says a
+            value that does not parse is never fresh (SPEC §5.5), so the
+            concept counts as past its moment from the start and leads the
+            sort=stale_after feed. The writer's text stays in the document.
         trust:
           allOf: [{ $ref: "#/components/schemas/Trust" }]
           description: >
@@ -3304,6 +3394,15 @@ components:
             When the newest confirmation was recorded, absent when there
             is none. A row carries it because it is what sort=verified_at
             ranks by — a reviewer reading that feed is reading these times.
+        created_by:
+          allOf: [{ $ref: "#/components/schemas/Actor" }]
+          description: >
+            Who this instance recorded as creating the concept — the same
+            value as observed.created_by, and what the created_by filter
+            matches. A row carries it because among unverified concepts
+            the trust tier draws no distinction, and whether a person or a
+            process wrote a draft is what a reader choosing which row to
+            open needs.
         links:
           type: array
           items: { $ref: "#/components/schemas/Link" }
@@ -3312,7 +3411,10 @@ components:
             recomputed on every write. OKF SPEC §6's two forms are read:
             bundle-absolute (/metrics/revenue.md) and relative
             (./revenue.md). http(s) URLs and non-.md files are not (the
-            latter are files).
+            latter are files). A .md target is listed whatever sits at
+            it: when a markdown file without a type is there rather than
+            a concept, the link refers to no concept (SPEC §6.1) and the
+            file is among the concept's `files` (decision 0165).
         content_hash:
           type: string
           description: >
@@ -3394,7 +3496,7 @@ components:
             body — the bytes as they were written, normalized only for
             line endings, with the keys this instance owns (`generated`,
             `verified`) taken out and, when the document asserted any of
-            them itself, kept under `received`. It is what content_hash is taken over
+            them itself, kept under `x-ochakai-received`. It is what content_hash is taken over
             (design doc 0075 §§3.1-3.2), so it can be
             edited and PUT back with nothing to strip, and the
             provenance those keys would have carried is in `observed`
@@ -3408,12 +3510,16 @@ components:
           description: >
             File metadata (no bytes — fetch them via
             /api/v1/bundle/{path}, which is also where they are written).
-            Absent when the concept has none.
+            The files the body links or embeds — a markdown file at a .md
+            path included (decision 0165) — and the files directly under
+            the concept's `<id>/` namespace. Absent when the concept has
+            none.
         linked_from:
           type: array
           items: { $ref: "#/components/schemas/Backlink" }
           description: >
-            The concepts whose bodies link at this one — the one thing a
+            The concepts that link at this one — by their bodies or their
+            path fields (OKF SPEC §6.4) — the one thing a
             concept's own document cannot say, because the insight that
             explains a metric points at the metric, not the other way
             round (design doc 0106). Rows in address order, capped at
@@ -3459,22 +3565,17 @@ components:
         Metadata travels with the concept; bytes are a separate,
         deliberate fetch so agent context is never flooded with base64.
 
-        **This is ochakai's, not OKF's.** SPEC v0.2 is markdown-centric:
-        §3 calls a bundle "a directory tree of markdown files", §11's
-        conformance clauses speak only of `.md` files, and non-markdown
-        content is neither permitted nor forbidden — it is not addressed,
-        and the spec gives it no name, no metadata fields and no rule for
-        a consumer. So there is no OKF vocabulary this schema could be
-        aligned to, and the words below are ochakai's own. Note that
+        **These fields are ochakai's, not OKF's.** SPEC v0.3 §3.2 names
+        the objects — a file not ending in `.md` is an asset, and a `.md`
+        with no frontmatter or no `type` is not a concept — but gives them
+        no metadata fields, so the words below are ochakai's own. Note that
         SPEC's `resource` (§4.1) is a different thing entirely — the
         external asset a concept *describes*, not a file stored beside
         it. Bundles ochakai writes stay readable by an OKF consumer: the
         concepts are conformant and these files are ordinary files in the
-        tree, which the spec has nothing to say about either way — with
-        one exception it does speak to, which is why a file's path may not
-        end in `.md`. That suffix is where §3.1 says a concept document
-        lives, and a file sitting at one made every export carrying it
-        fail §11 (design doc 0100).
+        tree. A file's path may end in `.md` when its bytes are markdown
+        with no `type` — a README.md — which §3.2 says does not affect
+        conformance (decision 0162).
       properties:
         name: { type: string, description: Filename, unique within the concept. }
         media_type:
@@ -3759,10 +3860,11 @@ components:
               type: object
               additionalProperties: { type: integer }
               description: >
-                State: live concepts per lifecycle value, every value of the
-                vocabulary present (0 included). A concept whose document
-                names no status counts as OKF's default, `stable`, which is
-                how every other surface reads it.
+                State: live concepts per lifecycle value, every value OKF
+                defines present (0 included), and any other value a
+                document carries counted under its own spelling. A concept
+                whose document names no status counts as OKF's default,
+                `stable`, which is how every other surface reads it.
             trust:
               type: object
               additionalProperties: { type: integer }
@@ -4057,7 +4159,7 @@ components:
       type: object
       description: >
         One row of a read's `linked_from`: a concept whose body links at
-        the one being read — the fields a caller needs to decide whether
+        the one being read, or one of whose path fields names it — the fields a caller needs to decide whether
         to spend a fetch on it, the description carrying the weight
         (design doc 0106). No score: the answer is a set, not a ranking,
         which is the links_to filter's own rule.

@@ -9,6 +9,28 @@ import { esc } from './escape.js';
 // rendering broken images and dead links. resolveEntry does the same for
 // links to other entries — the edges the server derives from this very
 // text (design doc 0024) — returning a route or null.
+// The lines of one paragraph, joined the way a reader of the language
+// expects. Between two Japanese characters a source line break is no
+// break at all, and a space there is conspicuous in a script that has
+// none — browsers do not apply the segment-break removal that would have
+// spared it, which is why the page's own copy keeps a Japanese paragraph
+// on one source line (CONTRIBUTING.md). A body is written by whoever
+// wrote it, wrapped wherever their editor wrapped, so the renderer joins
+// it instead. Anywhere else the break stays a space.
+const CJK = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+// What decides is the character a reader sees on each side, so the
+// markup around it is looked through: a line that opens with a link
+// (`[売上](…)`) or emphasis begins with 売, and one that ends with a link's
+// target ends with the last character of its text.
+const lastSeen = s => s.replace(/\]\([^)]*\)$/, '').replace(/[\]*_`]+$/, '').slice(-1);
+const firstSeen = s => s.replace(/^[[*_`]+/, '').charAt(0);
+export function joinLines(lines) {
+  return lines.reduce((acc, line) => {
+    if (!acc) return line;
+    return acc + (CJK.test(lastSeen(acc)) && CJK.test(firstSeen(line)) ? '' : ' ') + line;
+  }, '');
+}
+
 export function md(src, resolveFile, resolveEntry) {
   const lines = String(src ?? '').split('\n');
   let out = '', inCode = false, para = [], quote = [];
@@ -69,24 +91,37 @@ export function md(src, resolveFile, resolveEntry) {
   // markup shown as an example is text, not markup. That is also the rule
   // the server's link extraction follows (design doc 0024), so what reads
   // as a link here is exactly what became an edge there.
-  const outsideCode = (html, fn) =>
-    html.split(/(<code>[\s\S]*?<\/code>)/).map((part, i) => i % 2 ? part : fn(part)).join('');
-  // The footnote pass runs before the link pass: `[^x]` carries no
-  // parentheses, so the link notation never matches it, but reading the
-  // two in the other order would leave the choice to an accident.
-  const inline = s => outsideCode(esc(s).replace(/`([^`]+)`/g, '<code>$1</code>'), t => t
-    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<em>$2</em>')
-    .replace(/\[\^([^\]\s]+)\]/g, footnote)
-    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, img)
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, link)
-    );
-  const flushPara = () => { if (para.length) { out += '<p>' + inline(para.join(' ')) + '</p>'; para = []; } };
+  //
+  // A code span is set aside as a placeholder rather than split around,
+  // so markup may enclose one: 「**`inventory_item_id` で JOIN しない。**」
+  // is bold with code inside it. Split, the two ** landed in different
+  // pieces, neither piece matched, and the page drew the asterisks.
+  const CODE = '\uE000';
+  const inline = s => {
+    const codes = [];
+    const t = esc(s).replace(/`([^`]+)`/g, (m, c) => { codes.push(`<code>${c}</code>`); return CODE + (codes.length - 1) + CODE; })
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<em>$2</em>')
+      // The footnote pass runs before the link pass: `[^x]` carries no
+      // parentheses, so the link notation never matches it, but reading
+      // the two in the other order would leave the choice to an accident.
+      .replace(/\[\^([^\]\s]+)\]/g, footnote)
+      .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, img)
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, link);
+    return t.replace(new RegExp(CODE + '(\\d+)' + CODE, 'g'), (m, i) => codes[+i]);
+  };
+  const flushPara = () => { if (para.length) { out += '<p>' + inline(joinLines(para)) + '</p>'; para = []; } };
+  // A list item's text is held until the item ends, so the lines under
+  // its marker — a long item wrapped in the source — join it as one
+  // sentence. Drawn as they came, each became a paragraph of its own
+  // inside the item, and the sentence broke where the editor had wrapped.
+  let item = null;
+  const flushItem = () => { if (item) { out += inline(joinLines(item)); item = null; } };
   const flushQuote = () => {
-    if (quote.length) { out += '<blockquote><p>' + inline(quote.join(' ')) + '</p></blockquote>'; quote = []; }
+    if (quote.length) { out += '<blockquote><p>' + inline(joinLines(quote)) + '</p></blockquote>'; quote = []; }
   };
   // Every open <li> is still open, so closing a level closes both.
-  const flushList = () => { while (lists.length) out += `</li></${lists.pop().tag}>`; };
+  const flushList = () => { flushItem(); while (lists.length) out += `</li></${lists.pop().tag}>`; };
   // GFM table: a header row followed by a `|---|---|` delimiter row (with
   // optional `:` alignment markers), then body rows until a blank line.
   // Requiring a delimiter with at least two columns keeps a lone `---`
@@ -109,14 +144,14 @@ export function md(src, resolveFile, resolveEntry) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (/^```/.test(line)) {
-      flushPara(); flushList();
+      flushItem(); flushPara(); flushList();
       out += inCode ? '</code></pre>' : '<pre><code>';
       inCode = !inCode;
       continue;
     }
     if (inCode) { out += esc(line) + '\n'; continue; }
     if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
-      flushPara(); flushQuote(); flushList();
+      flushItem(); flushPara(); flushQuote(); flushList();
       const aligns = splitRow(lines[i + 1]).map(a => {
         const left = a.startsWith(':'), right = a.endsWith(':');
         return left && right ? 'center' : right ? 'right' : left ? 'left' : '';
@@ -144,7 +179,7 @@ export function md(src, resolveFile, resolveEntry) {
     }
     const q = line.match(/^>\s?(.*)/);
     if (q) {
-      flushPara(); flushList();
+      flushItem(); flushPara(); flushList();
       if (q[1].trim()) quote.push(q[1].trim());
       else flushQuote();
       continue;
@@ -152,7 +187,7 @@ export function md(src, resolveFile, resolveEntry) {
     flushQuote();
     const li = line.match(/^([ \t]*)([-*]|\d+\.)\s+(.*)/);
     if (li) {
-      flushPara();
+      flushItem(); flushPara();
       const indent = li[1].replace(/\t/g, '  ').length;
       const want = /^\d/.test(li[2]) ? 'ol' : 'ul';
       // Deeper levels close first, each taking its open <li> with it.
@@ -173,14 +208,16 @@ export function md(src, resolveFile, resolveEntry) {
           lists[lists.length - 1] = { tag: want, indent };
         }
       }
-      out += `<li>${inline(li[3])}`;
+      out += '<li>';
+      item = [li[3]];
       continue;
     }
     if (!line.trim()) { flushPara(); flushList(); continue; }
+    if (item) { item.push(line.trim()); continue; }
     para.push(line.trim());
   }
   if (inCode) out += '</code></pre>';
-  flushPara(); flushQuote(); flushList();
+  flushItem(); flushPara(); flushQuote(); flushList();
   // The foot, in the order the body referred to them. A definition
   // nothing referred to is left out: it names no claim, and printing it
   // would put a number in the margin that the prose never uses.

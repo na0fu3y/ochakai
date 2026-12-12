@@ -17,15 +17,17 @@ import (
 func TestBuildWhereFoldsTypes(t *testing.T) {
 	where, args := Filter{Types: []domain.Type{"BigQuery Table", "  METRIC  "}}.buildWhere("k.")
 
-	if !strings.Contains(where, "lower(k.type) = ANY($1)") {
-		t.Errorf("type condition must fold the column, got %q", where)
+	// The stored type keeps its surrounding space (decision 0167), so the
+	// column is trimmed of what FoldType trims before it is lowered.
+	if !strings.Contains(where, "lower(btrim(k.type, $1)) = ANY($2)") {
+		t.Errorf("type condition must trim and fold the column, got %q", where)
 	}
 	if strings.Contains(where, "k.type = ANY") {
 		t.Errorf("type condition must not compare raw bytes, got %q", where)
 	}
 	want := []string{"bigquery table", "metric"}
-	if len(args) == 0 || !reflect.DeepEqual(args[0], want) {
-		t.Errorf("type args = %#v, want %#v", args, want)
+	if len(args) != 2 || args[0] != domain.TypeSpace || !reflect.DeepEqual(args[1], want) {
+		t.Errorf("type args = %#v, want TypeSpace and %#v", args, want)
 	}
 }
 
@@ -36,7 +38,7 @@ func TestBuildWhereFoldsFreeTypes(t *testing.T) {
 	_, args := Filter{Types: []domain.Type{"DATA CONTRACT"}}.buildWhere("")
 
 	want := []string{"data contract"}
-	if len(args) == 0 || !reflect.DeepEqual(args[0], want) {
+	if len(args) != 2 || !reflect.DeepEqual(args[1], want) {
 		t.Errorf("free type args = %#v, want %#v", args, want)
 	}
 }

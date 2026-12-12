@@ -1,7 +1,7 @@
 # 認証・identity・認可
 
 ochakai が**誰が呼んでいるかをどう知り、それを何として記録し、何を
-させるか**。secret を一つも持たずにそれを行う(C2)。
+させるか**。secret を一つも持たずにそれを行う(P5)。
 
 ## 原則
 
@@ -114,6 +114,9 @@ actor の綴りは `human:<id>` と `process:<id>` の二つである。
   同じヘッダに載せる(`whoami` が申告値を出す)。MCP は呼び出しごとに
   読み、initialize の `clientInfo` には頼らない。Web UI には出さない。
 - 委譲の後に解決するので、最終的に記録される名前に付く。
+- OKF 文書では、`generated` と `verified` の各要素の中で `by` の隣に
+  `x-ochakai-producer` として書く。委譲元は同じく `x-ochakai-via` である
+  (JSON の欄名は `producer`・`via` のまま)。
 - allowlist は持たない — 名乗るのは呼び出し元自身のビルドで、呼び出し元は
   同じ actor の中に認証済みで記録されている。
 - 記録先は actor が `via` を持つ場所すべて。検索ミスなどの刈られる
@@ -251,7 +254,7 @@ Web UI は `#/access`(ポリシーを読めた呼び出し元にだけタブが�
 仕事に戻り(`OCHAKAI_DATABASE_URL`)、ファイルは PostgreSQL に置かれ、
 埋め込みは Vertex AI が無ければ無い。**外を正式に支えるのは、埋め込みが
 設定無し・secret 無し・所在地を選べる形で外でも既定になったとき**で、
-それまで足場は Google Cloud 一つである(C8 が乗っているのが検索だから)。
+それまで足場は Google Cloud 一つである(G5 が乗っているのが検索だから)。
 
 ## 経緯
 

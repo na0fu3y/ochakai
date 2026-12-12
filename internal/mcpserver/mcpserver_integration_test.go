@@ -245,7 +245,7 @@ func TestIntegrationPutKnowledgeCreatesThenReplaces(t *testing.T) {
 
 	// A human ruling still stops the replace half, with the advice the
 	// two tools used to carry between them.
-	if _, err := svc.Verify(ctx, id, domain.Actor{Kind: domain.ActorHuman, Name: "na0"}); err != nil {
+	if _, err := svc.Verify(ctx, id, domain.Actor{Kind: domain.ActorHuman, Name: "na0"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{
@@ -406,7 +406,7 @@ func TestIntegrationMCPAgentSeesTheRulingOnItsDraft(t *testing.T) {
 	}, human, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Verify(ctx, original, human); err != nil {
+	if _, err := svc.Verify(ctx, original, human, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -467,7 +467,7 @@ func TestIntegrationMCPAgentSeesTheRulingOnItsDraft(t *testing.T) {
 
 	// The human rules. Confirming is not on this surface (design doc
 	// 0076) — that is the point of the split, not a missing tool.
-	if _, err := svc.Verify(ctx, replacement, human); err != nil {
+	if _, err := svc.Verify(ctx, replacement, human, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -594,7 +594,7 @@ func TestIntegrationListWalksAFeedAndSearchRefusesTo(t *testing.T) {
 		}, human, nil); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := svc.Verify(ctx, id, human); err != nil {
+		if _, err := svc.Verify(ctx, id, human, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -625,6 +625,22 @@ func TestIntegrationListWalksAFeedAndSearchRefusesTo(t *testing.T) {
 	}
 	if next.Hits[0].ID == first.Hits[0].ID {
 		t.Errorf("the second page repeats the first: %s", next.Hits[0].ID)
+	}
+
+	// Without a feed, prefixes alone walk a directory: the subtree in
+	// address order, the set `ochakai list --prefix` answers, paged the
+	// same way.
+	byID := page(t, map[string]any{"prefixes": []string{run + "/metrics"}, "limit": 2})
+	if len(byID.Hits) != 2 || byID.Cursor == "" {
+		t.Fatalf("a page of two out of three: %d hits, cursor %q", len(byID.Hits), byID.Cursor)
+	}
+	rest := page(t, map[string]any{"prefixes": []string{run + "/metrics"}, "limit": 2, "cursor": byID.Cursor})
+	got := []string{}
+	for _, h := range append(byID.Hits, rest.Hits...) {
+		got = append(got, h.ID)
+	}
+	if strings.Join(got, " ") != strings.Join(ids, " ") {
+		t.Errorf("the directory was not walked in address order: %v", got)
 	}
 
 	// And the tool that ranks does not list. The refusal comes from

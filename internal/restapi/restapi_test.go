@@ -361,11 +361,9 @@ func TestBundleAddressesRefuseByPath(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			// A PUT at a `.md` path is a concept write, so it names the
-			// media type the spec declares for one. It used to be
-			// excluded from the validator entirely, because a body with
-			// no `type` was a file write and a file's bytes are opaque —
-			// which is exactly the conflation design doc 0100 removed.
+			// A PUT at a `.md` path carries markdown — a concept, or a
+			// markdown file that is not one — so it names the media type
+			// the spec declares for it.
 			if c.method == http.MethodPut {
 				req.Header.Set("Content-Type", "text/markdown")
 			}
@@ -537,6 +535,24 @@ func TestRepeatedBodyFieldIsRejected(t *testing.T) {
 	// of the message.
 	if !strings.Contains(rec.Body.String(), "ruling") || !strings.Contains(rec.Body.String(), "twice") {
 		t.Errorf("body %q does not say which field appeared twice", rec.Body)
+	}
+}
+
+// TestReviewRefusesIfMatchStar pins that the review face reads If-Match
+// the way PUT and DELETE do: "*" is a precondition ochakai does not
+// implement, so it is a 400 naming the header before anything is
+// recorded, rather than a verification with no precondition at all.
+func TestReviewRefusesIfMatchStar(t *testing.T) {
+	h := Handler(&service.Service{})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/review/metrics/revenue", strings.NewReader(`{"ruling":"verified"}`))
+	req.Header.Set("If-Match", "*")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("POST review with If-Match: * = %d, want 400 (body: %s)", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), "If-Match") {
+		t.Errorf("the 400 does not name If-Match: %s", rec.Body)
 	}
 }
 

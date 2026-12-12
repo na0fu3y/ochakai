@@ -77,7 +77,7 @@ export IMAGE=$REGION-docker.pkg.dev/$PROJECT_ID/ghcr/na0fu3y/ochakai:$VERSION
 `:latest` ではなくバージョンを固定し、再デプロイを意識的な判断にする。
 `gh` CLI が無ければ
 [リリースページ](https://github.com/na0fu3y/ochakai/releases)から番号
-を読み、手で設定する — `export VERSION=0.31.2`。
+を読み、手で設定する — `export VERSION=0.33.1`。
 
 (このガイドは 0.9.0 以降を前提にしている。それより前のリリースは
 [retract](https://go.dev/ref/mod#go-mod-file-retract) 済みでサポート外
@@ -203,6 +203,13 @@ GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO "ochakai-run@<PROJECT_ID>.iam";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO "ochakai-run@<PROJECT_ID>.iam";
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO "ochakai-run@<PROJECT_ID>.iam";
 ```
+
+§2 の admin ユーザーを作らない場合や、組織が Cloud SQL の公開 IP を禁じて
+いて手元の `cloud-sql-proxy` が届かない場合は、同じ SQL をファイルにして
+GCS に置き、`gcloud sql import sql ochakai gs://… --database=ochakai --user=postgres`
+で Cloud SQL 自身に流させる。手元から接続せず、パスワードも使わない。手順は
+[Terraform モジュールの README](../terraform/README.md) の「使い方」の 3 に
+ある。
 
 専用の identity と `OCHAKAI_DB_IAM_AUTH`(パスワードレスなデータベー
 ス)で非公開にデプロイし、そのあと組織に invoke を許可する:

@@ -83,7 +83,7 @@ teams/growth`)。
 - *`--trust human-reviewed` を付けると何も返らない。* trust tier は
   このインスタンスが観測した裁定から決まる。取り込んだばかりのベース
   では誰も裁定していないので、この絞り込みは空になる — バンドルの
-  `verified:` は文書の主張として `received` に残るだけである
+  `verified:` は文書の主張として `x-ochakai-received` に残るだけである
   ([merge は verify ではない](git-review.md#merge-は-verify-ではない))。
   `ochakai verify <id>` か Web UI の「検証」を一手打つ。
 - *検証したはずの concept が unverified に戻っている。* tier に数え
@@ -126,10 +126,10 @@ MCP 経由では、削除前に verified・deprecated だったものを蘇ら�
 `ETag` と一致していない — 間に誰かが書き込んでいる。concept を読み
 直し、変更を当て直して再試行する。何も書き込まれていない。
 
-**`invalid type "…"`。** type は一行、128 バイトまで。収まる値ならどれも
-合法である — 推奨語彙はあくまで推奨であり閉じた集合ではなく、`acme/Table`
-のような `/` を含む型も OKF SPEC §4.1 のとおり合法である — が、複数行の
-文字列は合法ではない。
+**`invalid type "…"`。** type が空か空白だけか、NUL を含んでいる。それ
+以外の値はどれも合法である — 推奨語彙はあくまで推奨であり閉じた集合では
+なく、`acme/Table` のような `/` を含む型も、複数行や長い型も OKF SPEC §4.1
+のとおり合法である(決定 0167)。
 
 **エージェントが `cannot replace … it is verified` を受け取る。** 意図
 通りの動作: MCP は curate 済みの concept の上書きや削除を拒否する。
@@ -143,10 +143,11 @@ MCP 経由では、削除前に verified・deprecated だったものを蘇ら�
 (`imported N concepts (…, M skipped)`)。スキップに見えて数えられない
 二つのこと: frontmatter に `type` が無いファイルはスキップではない —
 type はパスから推測されることは無いので(design doc 0075 §2)、代わりに
-素の bundle ファイルとしてインポートされる。ただし `.md` は concept の
-住所なので(design doc 0100)、`notes/meeting.md` は
-`notes/meeting.markdown` として入り、note がそう言う — バイト列は失わ
-れず、綴りだけが動く。予約済みの `index.md`・
+素の bundle ファイルとしてインポートされる。`notes/meeting.md` は同じ
+パスのままファイルとして入り(OKF SPEC §3.2、決定 0162)、`warn:` の行が
+そう言う — `--strict` はこれでは落ちない。frontmatter がパースできない
+`.md` だけは `.markdown` に改名して入り、note がそう言う。以前の版が
+`.markdown` に改めた保存済みのファイルは、そのまま残る。予約済みの `index.md`・
 `log.md`、あるいは隠しパスは黙って捨てられ、出力にも件数にも現れない。
 スキップであるもの:
 

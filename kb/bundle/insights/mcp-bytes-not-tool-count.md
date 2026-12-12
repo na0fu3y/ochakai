@@ -13,10 +13,10 @@ sources:
     title: MCP の節(MCP-BYTES の定義)
 generated:
     by: process:claude-code
-    via: human:anonymous
-    producer: claude-code/1.0
+    x-ochakai-via: human:anonymous
+    x-ochakai-producer: claude-code/1.0
     at: "2026-08-10T02:37:12Z"
-created_by: process:claude-code via human:anonymous using claude-code/1.0
+x-ochakai-created-by: process:claude-code via human:anonymous using claude-code/1.0
 ---
 
 類似 OSS の semantica と MCP 面を実測比較したところ、**ツール 17 本の
@@ -31,7 +31,7 @@ semantica(7,771 バイト、instructions なし)は、6 本の ochakai
 トレードオフの選択であって優劣ではない — **ochakai は「ツールが教える」
 をバイトで買っている**。その買い物が正しいかは、説明を薄くしたときに
 エージェントの書き込み失敗率が上がるかで決まり、それを測る計器が
-report_outcome(C7)である。
+report_outcome(G4)である。
 
 比較の副産物: 本数だけを見て「semantica の方が表面が大きい」と主張する
 と、この一点では逆転されている。positioning の議論で MCP に触れるときは

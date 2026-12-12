@@ -19,6 +19,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/na0fu3y/ochakai/internal/blob"
@@ -36,9 +37,9 @@ func isUniqueViolation(err error) bool {
 var ErrNotFound = errors.New("knowledge not found")
 var ErrAlreadyExists = errors.New("knowledge already exists")
 
-// ErrConflict is returned by Update when an If-Match precondition does not
-// match the stored revision: the entry changed since the caller read it
-// (design doc 0030). The entry exists — a missing entry is ErrNotFound.
+// ErrConflict is returned by Update, SoftDelete and Verify when an
+// If-Match precondition does not match the stored revision: the entry
+// changed since the caller read it (design doc 0030). The entry exists — a missing entry is ErrNotFound.
 var ErrConflict = errors.New("knowledge changed since it was read")
 
 // ErrCuratedTombstone is returned by Create when the id holds a
@@ -415,7 +416,7 @@ func knowledgeDestWithDoc(k *domain.Knowledge) (dests []any, finish func() error
 }
 
 func knowledgeDestFor(k *domain.Knowledge, withDoc bool) (dests []any, finish func() error) {
-	var staleAfter *time.Time
+	var staleAfter pgtype.Timestamptz
 	var links, attrs []byte
 	var sources, usageWindow, parameters, executor, attester []byte
 	var verifications []byte
@@ -430,8 +431,14 @@ func knowledgeDestFor(k *domain.Knowledge, withDoc bool) (dests []any, finish fu
 	dests = append(dests, &k.ContentHash, &verifications)
 	finish = func() error {
 		defer func() { k.Trust = domain.TrustOf(k.Verifications, k.ContentChangedAt) }()
-		if staleAfter != nil {
-			k.StaleAfter = domain.FormatInstant(*staleAfter)
+		switch {
+		case !staleAfter.Valid:
+		case staleAfter.InfinityModifier == pgtype.NegativeInfinity:
+			// What staleAfterArg stores for a value that is not an
+			// instant (SPEC §5.5).
+			k.StaleAfter = domain.StaleAfterMalformed
+		default:
+			k.StaleAfter = domain.FormatInstant(staleAfter.Time)
 		}
 		// The nullable OKF columns decode only when present: an absent
 		// usage_window is a nil pointer, not a zero-valued one, because
@@ -520,18 +527,24 @@ func documentSays(doc []byte, k *domain.Knowledge) bool {
 }
 
 // staleAfterArg turns the entry's stale_after into an instant argument:
-// NULL when unset. The value is validated at the service boundary, so a
-// malformed one here is a bug, not user input — it fails the write rather
-// than being silently dropped.
-func staleAfterArg(s string) (*time.Time, error) {
+// NULL when unset, and -infinity for domain.StaleAfterMalformed — a
+// moment every now() is past, so the concept is in the stale_after feed
+// and sorts first in it, which is what SPEC §5.5 asks of a value nobody
+// can read (never fresh). The value is validated at the service
+// boundary, so anything else here is a bug, not user input — it fails
+// the write rather than being silently dropped.
+func staleAfterArg(s string) (any, error) {
 	if s == "" {
 		return nil, nil
+	}
+	if s == domain.StaleAfterMalformed {
+		return pgtype.Timestamptz{InfinityModifier: pgtype.NegativeInfinity, Valid: true}, nil
 	}
 	t, ok := domain.ParseInstant(s)
 	if !ok {
 		return nil, fmt.Errorf("stale_after %q is not %s", s, domain.InstantsHint)
 	}
-	return &t, nil
+	return t, nil
 }
 
 func scanKnowledge(row pgx.CollectableRow) (domain.Knowledge, error) {
@@ -974,21 +987,46 @@ func (s *Store) Update(ctx context.Context, k *domain.Knowledge, actor domain.Ac
 // verification that answers a report always clears it from the feed.
 // RecordOutcome clamps the other way round, so on one entry's
 // timeline the order of the acts is the order they happened.
-func (s *Store) Verify(ctx context.Context, id string, actor domain.Actor) (*domain.Knowledge, error) {
+//
+// ifMatch is the same optional optimistic-concurrency precondition Update
+// and SoftDelete take: non-nil, the verification is recorded only if the
+// stored content_hash still equals it, so a ruling never lands on content
+// the verifier did not read. A mismatch is ErrConflict and nothing is
+// appended; a missing entry is still ErrNotFound.
+func (s *Store) Verify(ctx context.Context, id string, actor domain.Actor, ifMatch *string) (*domain.Knowledge, error) {
 	var k *domain.Knowledge
 	err := s.withTx(ctx, func(tx pgx.Tx) error {
 		var at time.Time
-		// The EXISTS guard makes the insert and the liveness check one
-		// statement, closing the race with a concurrent delete.
+		cond, args := "", []any{id, actor.Kind, actor.Name, actor.Via, actor.Producer}
+		if ifMatch != nil {
+			args = append(args, *ifMatch)
+			cond = fmt.Sprintf(" AND content_hash=$%d", len(args))
+		}
+		// The WHERE clause makes the insert, the liveness check and the
+		// precondition one statement, closing the race with a concurrent
+		// delete or edit.
 		err := tx.QueryRow(ctx, `INSERT INTO knowledge_verification (id, seq, by_kind, by_name, by_via, by_producer, at)
 			SELECT $1, COALESCE((SELECT MAX(seq) FROM knowledge_verification WHERE id=$1), 0) + 1,
 				$2, $3, $4, $5, GREATEST(now(), content_changed_at,
 					(SELECT MAX(at) FROM knowledge_verification WHERE id=$1) + interval '1 microsecond',
 					(SELECT last_at FROM knowledge_usage WHERE knowledge_id=$1 AND event='failed') + interval '1 microsecond')
-			FROM object WHERE id=$1 AND deleted_at IS NULL
-			RETURNING at`,
-			id, actor.Kind, actor.Name, actor.Via, actor.Producer).Scan(&at)
+			FROM object WHERE id=$1 AND deleted_at IS NULL`+cond+`
+			RETURNING at`, args...).Scan(&at)
 		if errors.Is(err, pgx.ErrNoRows) {
+			// No row matched. With a precondition, tell a live-but-changed
+			// entry (ErrConflict) apart from a missing one (ErrNotFound) —
+			// the same distinction Update and SoftDelete make.
+			if ifMatch != nil {
+				var live bool
+				if err := tx.QueryRow(ctx,
+					`SELECT EXISTS (SELECT 1 FROM object WHERE id=$1 AND deleted_at IS NULL)`,
+					id).Scan(&live); err != nil {
+					return err
+				}
+				if live {
+					return ErrConflict
+				}
+			}
 			return ErrNotFound
 		}
 		if err != nil {
@@ -1087,7 +1125,7 @@ func (s *Store) SoftDelete(ctx context.Context, id string, actor domain.Actor, i
 // reclaiming them cannot be a side effect of one purge. SweepBlobs
 // (sweep.go) is the global answer, and the service runs it after this
 // commit — the bytes' erasure is part of what a purge promises (design
-// doc 0031, condition C1).
+// doc 0031, property P2).
 //
 // The purge itself is recorded in knowledge_purge (migration 0018), which
 // is the one table it does not touch: the entry is gone, but the fact

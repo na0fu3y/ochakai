@@ -95,18 +95,20 @@ func TestNormalizeText(t *testing.T) {
 // Stripping takes out the keys this instance owns — in every block shape
 // YAML allows for them — and nothing else. A producer key whose name
 // merely starts like an owned one stays: the match is on the key, not on
-// a prefix.
+// a prefix. Nor is the unprefixed created_by ochakai used to write: it
+// is a producer's key now (decision 0164).
 func TestStripServerKeysRemovesOnlyTheInstanceKeys(t *testing.T) {
 	in := "---\n" +
 		"type: Metric\n" +
 		"generated:\n    by: process:x\n    at: 2026-07-28T04:12:00Z\n" +
 		"verified:\n- by: human:tanaka\n  at: 2026-07-27T00:00:00Z\n" +
 		"\n" +
+		"x-ochakai-created-by: human:tanaka\n" +
 		"created_by: human:tanaka\n" +
 		"generated_at_source: yes\n" +
 		"title: Revenue\n" +
 		"---\n\n本文。\n"
-	want := "---\ntype: Metric\ngenerated_at_source: yes\ntitle: Revenue\n---\n\n本文。\n"
+	want := "---\ntype: Metric\ncreated_by: human:tanaka\ngenerated_at_source: yes\ntitle: Revenue\n---\n\n本文。\n"
 	if got := string(StripServerKeys([]byte(in))); got != want {
 		t.Errorf("StripServerKeys:\n--- want ---\n%s\n--- got ---\n%s", want, got)
 	}
@@ -127,7 +129,7 @@ func TestServerKeysRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"generated:", "verified:", "created_by: human:tanaka@example.co.jp"} {
+	for _, want := range []string{"generated:", "verified:", "x-ochakai-created-by: human:tanaka@example.co.jp"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("the export form is missing %q:\n%s", want, out)
 		}
@@ -164,12 +166,12 @@ func TestForeignTrustFamilyBecomesAClaim(t *testing.T) {
 	in := "---\ntype: Metric\ntitle: Revenue\n" +
 		"generated:\n  by: human:sato@example.co.jp\n  at: 2026-07-01T00:00:00Z\n" +
 		"verified:\n- by: human:ceo@example.co.jp\n  at: 2026-07-02T00:00:00Z\n" +
-		"created_by: human:sato@example.co.jp\n---\n\n本文。\n"
+		"x-ochakai-created-by: human:sato@example.co.jp\n---\n\n本文。\n"
 	d, _, err := Parse([]byte(in))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"generated", "verified", "created_by"}; !slices.Equal(d.Claimed, want) {
+	if want := []string{"generated", "verified", CreatedByKey}; !slices.Equal(d.Claimed, want) {
 		t.Errorf("Claimed = %v, want %v", d.Claimed, want)
 	}
 	// Nothing about the entry itself moved: the ledger stays empty and
@@ -181,10 +183,10 @@ func TestForeignTrustFamilyBecomesAClaim(t *testing.T) {
 	if !ok {
 		t.Fatalf("no claim was kept: %#v", d.Attrs)
 	}
-	if got := claim["created_by"]; got != "human:sato@example.co.jp" {
-		t.Errorf("claim.created_by = %#v", got)
+	if got := claim[CreatedByKey]; got != "human:sato@example.co.jp" {
+		t.Errorf("claim.%s = %#v", CreatedByKey, got)
 	}
-	if !strings.Contains(d.Doc, "received:") || strings.Contains(d.Doc, "\ncreated_by:") {
+	if !strings.Contains(d.Doc, "\nx-ochakai-received:") || strings.Contains(d.Doc, "\nx-ochakai-created-by:") {
 		t.Errorf("the stored document did not move the trust family:\n%s", d.Doc)
 	}
 	// It is not this instance's observation, whatever this instance holds.
@@ -206,6 +208,51 @@ func TestForeignTrustFamilyBecomesAClaim(t *testing.T) {
 	}
 	if len(back.Claimed) != 0 {
 		t.Errorf("a recorded claim was overwritten by the instance's own keys: %v", back.Claimed)
+	}
+}
+
+// The unprefixed names ochakai used to write — received, created_by,
+// rejected_* — are a producer's extension keys now (decision 0164). They
+// stay where they were written, none of them is a claim, and a `received`
+// already in the document does not stand in for this instance's claim
+// key: the trust family OKF defines still moves under ClaimKey beside it.
+func TestTheUnprefixedNamesAreAProducersKeys(t *testing.T) {
+	in := "---\ntype: Metric\n" +
+		"received:\n  generated:\n    by: human:old@example.co.jp\n" +
+		"created_by: human:sato@example.co.jp\n" +
+		"rejected_by: human:ceo@example.co.jp\n" +
+		"rejected_note: not ours\n" +
+		"generated:\n  by: human:sato@example.co.jp\n  at: 2026-07-01T00:00:00Z\n" +
+		"---\n\n本文。\n"
+	d, _, err := Parse([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"generated"}; !slices.Equal(d.Claimed, want) {
+		t.Errorf("Claimed = %v, want %v", d.Claimed, want)
+	}
+	for _, key := range []string{"received", "created_by", "rejected_by", "rejected_note"} {
+		if d.Attrs[key] == nil {
+			t.Errorf("%s was not kept as the document's own key: %#v", key, d.Attrs)
+		}
+		if !strings.Contains(d.Doc, "\n"+key+":") {
+			t.Errorf("%s was taken out of the stored document:\n%s", key, d.Doc)
+		}
+	}
+	claim, _ := d.Attrs[ClaimKey].(map[string]any)
+	if len(claim) != 1 || claim["generated"] == nil {
+		t.Errorf("claim = %#v, want only generated", claim)
+	}
+	if d.CreatedBy != (domain.Actor{}) {
+		t.Errorf("created_by was read as this instance's: %v", d.CreatedBy)
+	}
+	// And the export form hands every one of them back as written.
+	out, err := WithServerKeys([]byte(d.Doc), testEntry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(StripServerKeys(out)); got != d.Doc {
+		t.Errorf("round trip:\n--- want ---\n%s\n--- got ---\n%s", d.Doc, got)
 	}
 }
 
@@ -283,7 +330,7 @@ func TestAnIndentedFrontmatterIsAppendedAtItsOwnColumn(t *testing.T) {
 	if d.Attrs[ClaimKey] == nil {
 		t.Fatalf("the claim was dropped: %q", d.Doc)
 	}
-	if !strings.Contains(d.Doc, "\n  received:\n") {
+	if !strings.Contains(d.Doc, "\n  x-ochakai-received:\n") {
 		t.Errorf("the claim was not written at the mapping's column: %q", d.Doc)
 	}
 	back, _, err := Parse([]byte(d.Doc))
@@ -367,8 +414,9 @@ func FuzzServerKeyRoundTrip(f *testing.F) {
 	f.Add("---\n# comment\ntype: Metric\n\ntitle: x\n---\n")
 	f.Add("---\ntype: Metric\ngenerated: {by: x}\n---\n")
 	f.Add("---\ntype: Metric\ngenerated: {by: x}\nverified: [{by: human:y, at: 2026-07-01T00:00:00Z}]\n---\n")
-	f.Add("---\ntype: Metric\nreceived:\n  verified:\n  - by: human:x\n---\n") // a claim already recorded
-	f.Add("---\ntype: Metric\nreceived: not a mapping\ncreated_by: human:x\n---\n")
+	f.Add("---\ntype: Metric\nx-ochakai-received:\n  verified:\n  - by: human:x\n---\n") // a claim already recorded
+	f.Add("---\ntype: Metric\nx-ochakai-received: not a mapping\nx-ochakai-created-by: human:x\n---\n")
+	f.Add("---\ntype: Metric\nreceived:\n  verified:\n  - by: human:x\ncreated_by: human:x\n---\n") // the unprefixed names: a producer's keys
 	f.Add("---\n---\nbody only\n")
 	f.Add("not a document at all\n")
 	// A mapping indented by one space: column 0 is outside it, so keys
@@ -428,10 +476,11 @@ func FuzzServerKeyRoundTrip(f *testing.F) {
 // A `#` inside a block scalar is prose, not a comment introducing the
 // next key — and reading it as one left that line behind when the key
 // was taken out, orphaned inside the frontmatter of a document that was
-// then stored. `rejected_note` is free prose, so this is reachable
-// through the export form a curator hands back (design doc 0043 §3.5).
+// then stored. Any owned key may be written as a block scalar, so this
+// is reachable through a document a curator hands back (design doc 0043
+// §3.5).
 func TestStripServerKeysKeepsABlockScalarWhole(t *testing.T) {
-	doc := []byte("---\ntype: Metric\nrejected_note: |\n  the query counts refunds twice\n  # and that is the whole of it\n---\n\nbody\n")
+	doc := []byte("---\ntype: Metric\nx-ochakai-created-by: |\n  the query counts refunds twice\n  # and that is the whole of it\n---\n\nbody\n")
 	out := string(StripServerKeys(doc))
 	if strings.Contains(out, "#") || strings.Contains(out, "counts refunds") {
 		t.Errorf("the note's own lines survived the strip:\n%s", out)

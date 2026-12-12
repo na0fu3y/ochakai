@@ -37,15 +37,16 @@ jobs:
     # What that test actually reads is not only PostgreSQL. Above the BMP
     # the default parser asks the C library whether a character is a
     # letter, so the answer belongs to the image's glibc as much as to
-    # the server: on glibc 2.39 the extension-I characters (Unicode 15.1,
-    # not 17 — what 17 added is extension J) are letters and the pin does
-    # not hold, on bookworm's 2.36 they are not and it does. The test pins
-    # the frontier only here, where the image makes the provider a
-    # controlled variable; off CI it reports what it found. Both plain tags below resolve to bookworm today
-    # — pg17 is pg17-bookworm and pg18 is pg18-bookworm — which is what
-    # makes this matrix vary one thing. If upstream ever repoints one of
-    # them at trixie, that test is the one that will say so, and its
-    # message already explains what to do.
+    # the server: bookworm's glibc 2.36 reads the extension-I characters
+    # (Unicode 15.1, not 17 — what 17 added is extension J) as blank,
+    # while 2.39 and trixie's 2.41 read them as letters. The test pins the
+    # frontier only here, where the image makes the provider a
+    # controlled variable; off CI it reports what it found. The tags
+    # below name trixie (glibc 2.41) rather than taking the plain
+    # pg17/pg18 — upstream had repointed those from bookworm to trixie
+    # by 2026-12-11, and that test is what said so. Naming the release
+    # keeps this matrix varying one thing, and makes the next move a
+    # change to this file instead of a red run nobody caused.
     #
     # fail-fast is off for the same reason the matrix is here: a break on
     # one major is a fact about that major, not a reason to stop testing
@@ -56,7 +57,7 @@ jobs:
         postgres: [pg17, pg18]
     services:
       postgres:
-        image: pgvector/pgvector:${{ matrix.postgres }}
+        image: pgvector/pgvector:${{ matrix.postgres }}-trixie
         env:
           POSTGRES_USER: t
           POSTGRES_PASSWORD: t
@@ -71,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # see the note above `permissions`
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           # setup-go's built-in cache keys on go.sum alone and is shared
@@ -119,7 +120,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # see the note above `permissions`
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false # same shared-key problem as in the test job
@@ -149,7 +150,7 @@ jobs:
       # this is the one place it is written.
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.13.1
+          version: v2.14.0
           args: ./...
           skip-save-cache: ${{ github.ref != 'refs/heads/main' }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -186,7 +187,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # see the note above `permissions`
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false # same shared-key problem as in the test job
@@ -197,7 +198,7 @@ jobs:
       # runner image's default has already moved under them once. 24 is
       # the line under long-term support; there is no package.json to say
       # it in, so it is said here.
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
       # The unit half first: it is the part that fails for a reason in
@@ -287,7 +288,7 @@ jobs:
       # new release failing CI here would mean a new audit, not a new
       # problem. `scripts/check actions` reads the version below out of
       # this file, so this is the one place it is written.
-      - uses: zizmorcore/zizmor-action@cc914d7f3750a2d13d75c7f184a1060aa0e9d482 # v0.6.4
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
         with:
           version: 1.29.0
           online-audits: false
@@ -299,7 +300,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # see the note above `permissions`
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
       - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

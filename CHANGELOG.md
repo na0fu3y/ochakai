@@ -21,6 +21,18 @@ last entry.
 
 ## [Unreleased]
 
+### Security
+
+- **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's
+  standard library carries six advisories reached from this code. Five
+  let a request spend excessive CPU or memory: media type parsing
+  (GO-2026-7037), JSON decode errors (GO-2026-7038), multipart field
+  names (GO-2026-7039), IDNA processing (GO-2026-7051, also in `x/net`)
+  and `ReverseProxy` trailers (GO-2026-7052, on `serve-ui`'s proxy). The
+  sixth pools an HTTP/2 connection behind an HTTPS proxy under the
+  target's authority (GO-2026-7049). `golang.org/x/crypto`
+  moves to v0.60.0 with `x/net`.
+
 ### Fixed
 
 - **The deployment's agent no longer loses the tail of a wide table
@@ -34,6 +46,481 @@ last entry.
   concept cut this way cannot be revised by the agent, and no revision
   may drop a row of the draft's tables. MCP and REST never cut, and
   are unchanged.
+
+## [0.33.1] - 2026-12-02
+
+### Fixed
+
+- **`go install github.com/na0fu3y/ochakai/cmd/ochakai@latest` installs
+  this release.** v0.33.0 carried a source file named `nul.go`, a name
+  Windows reserves, so the Go module proxy refused to build the module
+  and `@latest` stayed on v0.32.0; `@v0.33.0` cannot be installed. The
+  file is renamed, `go.mod` retracts v0.33.0, and a test now runs the
+  proxy's own check on the tree. The binaries, the image and the bundle of v0.33.0 were not
+  affected.
+
+## [0.33.0] - 2026-12-02
+
+### Changed
+
+- **The web UI calls one thing by one word.** The feed of concepts
+  somebody reported wrong is 失敗の報告 (it was 再検証, the name of the
+  action that empties it); `stale_after` is 確認期限 in the editor, to
+  match the 期限切れ feed; a concept's address is パス, its record 履歴,
+  its lifecycle ステータス. Attested Computation is クエリ in the search
+  placeholder, so 検証済み names only the trust tier. Tooltips say the
+  consequence in one sentence instead of citing design records, and a
+  failure always reads 〜できませんでした.
+- **The web UI rules where the body is read.** A concept's page shows
+  検証 beside its title (and, on a draft, 却下… beside it) instead of
+  inside the ⋯ menu, which keeps 移動… and 削除… apart under a rule. The
+  review queue's cards no longer carry ✓ 検証 / 却下: a card shows a
+  one-line description, and verifying from it put human-reviewed on text
+  nobody had opened. Open the card to rule on it.
+- **The web UI shows the trust tier on every listed concept that has
+  one** — search results, the feeds and 参照元 — as the same ✓ mark
+  the concept's page draws. A stable concept nobody confirmed used to
+  read exactly like a human-reviewed one in a list.
+  In the リンク tab the linked words are the link, with the path beside
+  them.
+- **The web UI says whose record a provenance line is.** On an imported
+  concept that carries the bundle's own claim, this instance's ledger
+  reads この ochakai の記録 and the claim バンドルの申告(この ochakai
+  では未確認), so it is plain which one the ✓ stands on. A machine is
+  spelled `process:<name>`, as the ledger records it, instead of 🤖; a
+  person is their name, without 👤. The badge for a concept edited after
+  its verification reads 編集後未検証, the name of its feed.
+- **The web UI is laid out to be read.** Lists are rows rather than
+  cards, with a status only where it is not stable; the review page
+  opens on its queue, with the numbers under 集計 and a queue row saying
+  which window each count is from; the type emoji are gone from the
+  page's chrome; the editor's fields read as a form, with the YAML key in
+  the tooltip; the status picker is drawn as a control; a feed's banner
+  says what it holds and links back to 検索; body text is 16px in the
+  OS's Japanese faces; and on a phone the concept tabs wrap and the top
+  bar scrolls away.
+- **A `stale_after` that is not an instant is stale, and reads as
+  `malformed`** (OKF SPEC §5.5: never fresh). It used to be dropped with
+  a note, which read as no expiry at all. It is now accepted with a
+  note, the writer's text stays in the document, and the concept leads
+  the `sort=stale_after` feed and counts in its queue; `stale_after` on
+  a read is the word `malformed` rather than a date nobody wrote
+  (decision 0161). Fix the document's value to clear it. Concepts
+  already stored are read again from their documents at start-up.
+- **A date-only `stale_after` stays a date** (SPEC §5). An entry written
+  as fields rather than as a document — JSON on REST, or a client that
+  composes the document for you — used to have its `2026-06-30` respelled
+  `2026-06-30T00:00:00Z` in the stored document; it is now written as
+  given, the way a document's own bytes always were. A date and the
+  midnight it opens are one moment, so a write that changes only that
+  spelling, or a row whose document spells the date while its column
+  reads the datetime, no longer counts as changed content: `generated`
+  stays with whoever the content stood by, and promoting a draft no
+  longer rewrites its document. `stale_after` on a read is still the
+  column's RFC 3339.
+- **Path fields are edges** (SPEC §6.4). A `resource`,
+  `sources[].resource`, `computation`, `executor.resource`,
+  `attester.resource` or `superseded_by` that resolves to a concept now
+  puts the concept that names it in `linked_from` and `links_to`, with
+  the field's name as the link's `text`.
+- **Reference-style links are links** (SPEC §6.1): `[text][ref]`,
+  `[text][]` and `[text]` with a `[ref]: target` definition, as well as
+  `[text](<a target>)` and `[text](target "title")`. A move rewrites
+  reference definitions too.
+- **Targets are URI references** (SPEC §6). Link targets and path field
+  values are percent-decoded before they are resolved — `my%20concept.md`
+  is the concept `my concept` — and the targets ochakai writes (the
+  generated `index.md` and `log.md`, and what a move rewrites) encode a
+  space, `#`, `?`, `%`, parentheses and the other reserved ASCII. Letters
+  outside ASCII are written as they are. Link text in the generated
+  files escapes brackets. The web UI reads them the same way: the files
+  tab finds `data/my file.csv` from `resource: data/my%20file.csv`, and a
+  body link to a file or a concept resolves by its decoded path, with any
+  `#fragment` or `?query` cut off.
+- **Absent and oddly shaped values** (SPEC §11.2): an empty entry in
+  `tags`, `sources` or `parameters` is dropped without a note; one
+  mapping where `sources` or `parameters` expects a list is a list of
+  one; and `parameters[].required` written as the string `"true"` or
+  `"false"` reads as what it says, with a note, rather than silently as
+  `false`.
+- The links column of every concept is derived again at start-up
+  (migration 0058), so the edges above apply to what is already stored.
+  No content hash, timestamp or revision moves.
+- **A `.md` with no frontmatter `type` is a file at its own path**
+  ([decision 0162](docs/decisions/0162-a-md-without-type-is-a-file.md)).
+  OKF v0.3 §3.2 says such a file — a README.md, an AGENTS.md, a
+  SKILL.md — is not a concept and does not affect conformance, so the
+  reason design doc 0100 refused it is gone. `PUT
+  /api/v1/bundle/<p>.md` with no frontmatter, or none naming a `type`,
+  now stores the bytes as a file at `<p>.md` (201/200 with a `File`)
+  where it was a 400; `GET`, `DELETE`, `?history`, the listing (under
+  files) and the export answer for it at that same path, byte for byte.
+  Neither kind replaces the other: a typeless body where a concept
+  sits — including a deleted one not yet purged — or a concept where
+  such a file sits is a **409 `already_exists`** (the typeless-over-a-
+  concept case was a 400), and a dry run answers the same. Frontmatter
+  that does not parse stays a 400. `ochakai import` keeps such files at
+  their path and prints a `warn:` line, which `--strict` does not fail
+  on; only a `.md` whose frontmatter does not parse is still renamed to
+  `.markdown` with a note. `ochakai put <p>.md` sends typeless markdown
+  as a file, and `ochakai get <p>.md` falls back to the file there.
+  **Files the 0.23.0 migration renamed to `.markdown` stay `.markdown`**:
+  the migration recorded no original name, so they cannot be told from
+  files that were always `.markdown`. Rename one back by writing it at
+  its `.md` path and deleting the `.markdown`.
+- **A link to such a file is a link to a file** (OKF SPEC §6.1,
+  [decision 0165](docs/decisions/0165-a-md-link-names-what-is-there.md)).
+  A body's `[guide](README.md)` where a typeless markdown file sits now
+  puts that file among the concept's `files`, wherever the file lives —
+  before, only one directly under the concept's `<id>/` namespace was.
+  The target stays in `links`, as a link to an absent concept always
+  has, and connects if a concept is put there later. The web UI opens
+  such a link as the file instead of marking it a missing concept.
+  Concepts already stored have their files column derived again at
+  start-up (migration 0061); no content hash, timestamp or revision
+  moves.
+- **A move rewrites body links to the files it carries**, a markdown
+  file included: an image or link naming a file in a moved concept's
+  namespace, or in a moved directory, now names where it went, from
+  the moved concept's own body and from every other concept's, each
+  repair an `update` revision as with links to the concept. It used to
+  rewrite only links to concepts, leaving such a body pointing at the
+  old path. A moved concept that changes directory also makes its own
+  relative links to files absolute, as it already did for links to
+  concepts. Because more referrers are rewritten, a scoped caller's
+  move is refused (403) when a concept linking one of the moved files
+  sits outside the caller's write scope.
+- **An Attested Computation without `runtime` is accepted**, with a note
+  that it is not attestable (SPEC §10.2). It used to be the one 400
+  ochakai gave for a document's shape; v0.3 asks a consumer to show it
+  as not attested, which ochakai already does for everything — no
+  surface shows anything as attested. `ochakai import` no longer skips
+  such a document.
+- **BREAKING: a status is kept as its producer wrote it.** OKF SPEC §5.4
+  defines `draft`, `stable` and `deprecated` and says a consumer keeps
+  any other value, reads it as not stable, and shows it raw. ochakai used
+  to read such a value as `draft`; it now stores and serves it as
+  written — `status: retired` comes back as `retired`, and `Stable` is
+  not `stable` ([decision 0163](docs/decisions/0163-a-status-is-the-producers-word.md)).
+  Written means exactly what YAML yields: OKF sets no line, length or
+  character limit on a status, so neither does ochakai — a quoted
+  `" retired "` keeps its spaces, a block scalar its lines, and a long
+  value every byte; whitespace alone is a value, and only null and the
+  empty string are absence
+  ([decision 0166](docs/decisions/0166-a-status-has-no-limit-okf-does-not-set.md)).
+  The import note says the value was kept and is not stable. Only an
+  absent status or exactly `stable` reads as current; the drafts queue,
+  publishing a draft on verify and the agent's drafts key on exactly
+  `draft`, and the curation guard on exactly `deprecated`. ochakai's own
+  surfaces still only write the three OKF values. What a client sees:
+  - The frozen `Status` schema loses its `enum`, with no `pattern` in
+    its place — a line of `api/openapi.frozen.txt` moves, on the
+    OKF-conformance reason (docs/compatibility.md). A client that
+    validates responses against the enum must accept other strings,
+    multi-line and long ones included.
+  - `GET /api/v1/search?status=…` (and `--status`, MCP `statuses`, the
+    agent's filter) matches any value exactly instead of answering 400
+    for one outside the three — percent-encode a newline or a space;
+    only an empty value or one holding a NUL is still a 400. A PUT whose
+    status holds a NUL is a 400 too; any other value is accepted.
+  - `stats` counts a value outside the three under its own spelling,
+    after the three, and the CLI prints those lines after them. Every
+    CLI line that prints a status (`search`, `list`, `browse`, `stats`,
+    `put`) prints one with a line break, a tab or surrounding space
+    Go-quoted, so it stays one record per line.
+  - The web UI shows the raw value, cut to one line with the whole of it
+    in the tooltip; its frontmatter form takes any status (a suggestion
+    list instead of a menu that would drop the value on save, a text
+    area for one spanning lines, nothing trimmed), and changing the
+    status from the detail page replaces a multi-line value whole.
+  - Migrations `0059` and `0062` drop the column's check and restore the
+    producer's value for concepts an earlier import indexed as `draft`
+    or trimmed (`updated_at` and ETags do not move; no re-embedding).
+- **BREAKING: a type is kept exactly as written, with no line or length
+  limit.** OKF v0.3 §4.1 asks only for a short string that names the
+  kind of concept and sets no line, length or character limit; ochakai
+  held a type to one line of at most 128 bytes with no control
+  character, and trimmed it
+  ([decision 0167](docs/decisions/0167-a-type-has-no-limit-okf-does-not-set.md)).
+  A type is now the string YAML yields — a quoted value keeps its
+  surrounding space, a block scalar its lines — and is matched with case
+  and surrounding space folded, line breaks kept. A type that is empty or
+  only whitespace is no type (SPEC §3.2), so the document is a file; one
+  holding a NUL is the only type ochakai cannot hold. What a client sees:
+  - The frozen `Type` schema loses its `pattern` — a line of
+    `api/openapi.frozen.txt` moves, on the OKF-conformance reason
+    (docs/compatibility.md). A PUT whose type spans lines or runs past
+    128 bytes stores the concept instead of answering 400, and
+    `ochakai import` stores such a `.md` as a concept instead of renaming
+    it to `.markdown`; only a type holding a NUL (or frontmatter that
+    does not parse) is still renamed.
+  - `type=` on `GET /api/v1/search` (and `--type`, MCP `types`, the
+    agent's filter) takes any such value — percent-encode a newline — and
+    answers 400 for one that is empty, only whitespace, or holds a NUL,
+    where an empty value used to match nothing.
+  - `ochakai browse` and the `linked from:` lines of `ochakai get` print
+    a type with a line break, a tab or surrounding space Go-quoted. The
+    web UI cuts a long type to one line with the whole of it in the
+    tooltip, edits a multi-line one in a text area without trimming, and
+    folds case and surrounding space wherever it compares types, as the
+    server does.
+  - Migration `0063` restores the type of concepts whose stored document
+    kept surrounding space the index had trimmed (`updated_at` and ETags
+    do not move; no re-embedding). A document an earlier import renamed
+    to `.markdown` stays a file until the bundle is imported again.
+- **BREAKING: ochakai's own frontmatter keys start with `x-ochakai-`**,
+  as OKF v0.3 §4.1 asks of a producer's keys (decision 0164):
+  `created_by` → `x-ochakai-created-by`, `status_note` →
+  `x-ochakai-status-note`, `received` → `x-ochakai-received`, and inside
+  `generated` and each `verified` entry `via` → `x-ochakai-via` and
+  `producer` → `x-ochakai-producer`. The JSON representations, the
+  `created_by` filter and every CLI flag keep their names.
+  **The old names are no longer read as ochakai's**: a document carrying
+  `status_note` keeps it as a producer key and sets no status note,
+  `received` is not taken for a recorded claim, and `created_by` /
+  `rejected_*` stay in the document where they were written. What an
+  operator or client must do:
+  - Nothing for the instance's own data: migration 0060 renames the keys
+    in every stored document and revision at start-up, and re-derives
+    the ETag and the `fm.` index. The ETag of a concept that held a
+    claim or a status note moves, so an `If-Match` read before the
+    upgrade gets a 412 — read again.
+  - **Re-export after upgrading** a bundle you keep in Git or sync:
+    an export written by an earlier release names the old keys, so
+    importing it no longer comes back `unchanged` (its `created_by`
+    and `received` become producer keys of the concept). The first
+    export after the upgrade is a diff of renamed keys only.
+  - A client or script that writes `status_note:` into a document, or
+    reads `received`, `created_by`, `via` or `producer` out of one,
+    switches to the `x-ochakai-` names.
+
+### Fixed
+
+- **A move leaves a path field naming a concept under the moved
+  concept's namespace alone** (OKF SPEC §6.2). Moving `a` to `b` used to
+  rewrite every `resource`, `sources[].resource`, `computation`,
+  `executor.resource`, `attester.resource` or `superseded_by` under
+  `a/` to `b/` — in other concepts and in the moved one — including
+  `/a/child.md` where `a/child` is a concept, which a one-concept move
+  does not carry; the value then named nothing. A path field now
+  follows exactly what moved, the concept and the files in its
+  namespace, the way body links already did; a path under `a/` where
+  no file is stored is left as written. A directory move is
+  unchanged: everything under it moves. A concept under the namespace
+  that names a moved file relatively (`computation: q.sql`) is now
+  found and repaired too; before, it was missed and kept naming the
+  old place. Values are compared percent-decoded.
+- **A NUL (U+0000) is a 400 `invalid`, not a 500.** PostgreSQL's text
+  and jsonb cannot hold one, so a document whose frontmatter spelled one
+  with the YAML escape `\0` (`title: "a\0b"`, a tag, a source, an
+  extension key or value) or whose body carried a raw NUL byte failed in
+  the database and answered `internal error`; so did a NUL in a path, a
+  query parameter (`q`, `fm.*`, `tag`, `note`, …), a JSON body (an
+  outcome's or a ruling's note) or an MCP tool argument. Each is now
+  refused before anything is written, naming where the NUL was, and
+  `ochakai import` reports such a document as a skip. A file's bytes are
+  not text and may still hold NUL.
+- **File bytes kept in PostgreSQL that nothing names are reclaimed.** A
+  file write whose transaction failed after its upload left its bytes in
+  the database with no ledger row, where the blob sweep — which reads
+  hashes off that ledger — never found them. The sweep that runs after
+  a purge or a file delete now removes them too.
+- **The web UI draws a body as its words, not its source.** A line
+  wrapped between two Japanese characters joins without a stray space,
+  a wrapped list item stays one item, and emphasis around a code span
+  (``**… `id` …**``) is bold instead of showing its asterisks. Search
+  snippets drop markdown marks (`**`, fences, table pipes, `#`).
+
+## [0.32.0] - 2026-11-29
+
+### Changed
+
+- **ochakai follows OKF v0.3**, and the bundle-root `index.md` declares
+  `okf_version: "0.3"`. The pin moves to
+  `open-knowledge-format/open-knowledge-format@527e81a` (the project has
+  left the GoogleCloudPlatform organization). v0.3's two breaking
+  changes need nothing here: ochakai already computes the trust tier
+  only from verifications at or after the last meaningful change
+  (SPEC §5.3), and already resolves a path without a leading `/` from
+  the directory of its file (SPEC §6).
+- **BREAKING: a single `tags` string is one tag.** `tags: sales, orders`
+  used to be read as two tags, a tolerance kept for the knowledge-catalog
+  reference bundles. OKF v0.3 says not to split it at commas
+  (SPEC §11.2), so it is now the one tag `sales, orders`, and the read
+  says so in a note (`--strict` fails on it). Write a list —
+  `tags: [sales, orders]` — for several. A concept already stored keeps
+  the tags it was indexed with until it is written again.
+- **`superseded_by` is a path field** (SPEC §5.4). A `move` rewrites it
+  the way it rewrites `resource`, so a deprecated concept keeps pointing
+  at its replacement after the replacement moves, and `fm.superseded_by`
+  is askable on REST and the CLI. ochakai does not follow it to replace
+  search results.
+- **BREAKING: a malformed bundle-root `index.md` frontmatter is a 400.**
+  A PUT of the root `index.md` used to ignore its frontmatter; it now
+  keeps it (below), so one that is unclosed, not YAML, not a mapping, or
+  writes a key twice is refused instead of answering 200. `ochakai
+  import` reports it as a skip and imports every concept (`--strict`
+  fails on it). Fix the frontmatter, or leave it out. ochakai's own
+  `index.md` always parses.
+
+- **The web UI's directory page groups concepts by type** when a level
+  holds more than one: recommended types in the order the product
+  teaches them, then free types by name, each under a heading with its
+  count. A team's prefix then reads as its hub — its metrics together,
+  its terms together. The generated `index.md`, the browse JSON and the
+  export are unchanged.
+- **The BigQuery catalog sync follows entries a person verified**
+  (`examples/bigquery-catalog`, decision 0160). It used to freeze an
+  entry the moment anyone verified it, so a confirmed table stopped
+  receiving schema changes. It now stamps every projection with
+  `projection: {"text": …, "shape": …}` and freezes an entry only when a
+  person has **written** in it. When a verified entry's table changes
+  shape (columns, types, partitioning, view, description), the sync
+  writes it, the verification lapses, and the receipt counts it under the
+  new `lapsed` field. A published entry keeps its status, and one whose
+  shape has not changed is not rewritten for a new row count. Entries
+  written before the stamp keep the old rule until the sync can rewrite
+  them. The producer is now `sync-bigquery-catalog/3`, recognized by
+  family.
+- **MCP `list_concepts` walks a directory.** With no `sort` and no
+  `source`, it used to refuse; it now answers the plain enumeration the
+  REST listing and `ochakai list --prefix` already gave — the concepts
+  the filters match, in address order, paged by `cursor`. With
+  `prefixes`, that is everything under a directory, so an agent can go
+  down the tree by id instead of guessing at a search. No tool is added,
+  and a one-level browse with subdirectory counts stays off MCP.
+
+### Added
+
+- **The bundle-root `index.md` keeps what a bundle says about itself**
+  (OKF SPEC §8.1). A PUT of the root `index.md` — which `ochakai import`
+  sends — keeps its frontmatter (`title`, `description`, `license`,
+  extension keys) as written, and every root `index.md` served after
+  carries it after `okf_version`. A root `index.md` with no frontmatter
+  clears it, and a frontmatter that does not parse as a YAML mapping, or
+  writes a key twice, is a 400. A migration adds the one-row table it
+  lives in. No endpoint, tool, command or variable is added.
+
+- **Every listing and search row carries `created_by`.** The `Summary`
+  shape — a search hit, a listing or feed row on REST, MCP
+  `search_concepts` / `list_concepts`, `ochakai search --json` /
+  `ochakai list --json`, and the `summary` beside a single read — now
+  includes the actor this instance recorded as creating the concept,
+  the same value as `observed.created_by` and the one the `created_by`
+  filter matches. Among `unverified` rows the trust tier draws no
+  distinction, so telling a person's draft from one a `process:`
+  identity wrote used to take a read per row. A response-only addition;
+  the stored form and the export are unchanged.
+- **`POST /api/v1/review/{id}` honors `If-Match`**, with the semantics
+  PUT and DELETE already have
+  ([docs/spec/concurrency.md](docs/spec/concurrency.md)): the
+  verification is recorded only if the concept still has the version
+  the caller read, a stale one is a 412 `precondition_failed` with
+  nothing recorded, and `*` is a 400. Absent, nothing changes. On a
+  draft the version is the precondition of the publishing edit, and the
+  verification is recorded against what it stored. A ruling still does
+  not move a stable or deprecated concept's ETag, so a retry with the
+  same `If-Match` appends one more row by the same caller; a retried
+  draft verification is a 412. `ochakai verify --if-match` sends it, and
+  the web UI's Verify buttons (the concept page and the review queue)
+  send the version they showed, so a verification no longer lands on an
+  edit the person never read. No new header, flag or parameter name.
+
+- **A confirmation job for the catalog**: the same script with
+  `--confirm`, described by `jobs/confirm-bigquery-catalog`. Run under its
+  own service account, it projects again, writes nothing, and verifies
+  the published entries whose text is still the projection's and whose
+  shape still matches BigQuery. Its rows read as `machine-confirmed`. It
+  never confirms a draft, a person's text, or its own write, and it
+  reports `raced` when a write lands between its check and its ruling. It
+  is the first delegated confirmation job the repository ships.
+
+### Changed
+
+- **P1 is a tier, not a gate** ([docs/surface.md](docs/surface.md),
+  [0160](docs/decisions/0160-ruling-is-a-tier-and-a-delegation.md)).
+  It read "only a ruling changes what is served, and no LLM rules"; it
+  now reads: only a ruling raises a concept's trust, and everything
+  served carries its tier and provenance. Content may change from
+  anywhere — a writer, an agent's draft, a sync from a source — and a
+  meaningful change drops the verification that stood, as an edit
+  already does. A ruling is a person's, or a confirmation job's that a
+  person delegated by placing its `process:` identity and granting it
+  write over a prefix; the job may be an LLM run. Its verification
+  reads as `machine-confirmed` and never as `human-reviewed`. The
+  deployment's own agent still rules on nothing, ranking has no LLM in
+  it, and MCP carries no ruling. M4 (no connectors) no longer rests on
+  a property and may be exchanged for G1. No surface moves, and nothing
+  the server does changes.
+
+### Fixed
+
+- **The export archive carries directory descriptions.** Since 0154 the
+  `index.md` at a directory's address said what each subdirectory is for,
+  and the `index.md` files in the tar still wrote `N concepts`, so an
+  export → import lost them. The archive now carries what the addresses
+  carry.
+
+### Security
+
+- **Built with Go 1.27.4 and OpenTelemetry v1.47.0.** Go 1.27.3's
+  `net/http` can crash an HTTP/1 server through a race on the headers
+  `MaxBytesReader` touches (CVE-2026-97054) — the server the deployment
+  runs. The OpenTelemetry SDK lets an attribute past its length limit
+  through when it carries U+FFFD runes (CVE-2026-128085). Both are
+  reached from this code and fixed upstream. `golang.org/x/net` (two
+  HTTP/2 advisories), `golang.org/x/crypto` and the OpenTelemetry API
+  move past advisories this code does not reach, and the remaining
+  modules move to their latest releases at least a week old. The
+  `toolchain` line and the build image move together; the `go`
+  directive stays `1.27`.
+
+## [0.31.3] - 2026-10-22
+
+### Changed
+
+- **The eight conditions are now three layers** ([docs/surface.md](docs/surface.md),
+  [0158](docs/decisions/0158-conditions-are-properties-goals-and-means.md)).
+  *Properties* P1–P5 are not broken: only a ruling changes what is
+  served and no LLM rules, the knowledge stays the user's, OKF, a query
+  never exceeds the asker's permissions, and no long-lived secret an
+  operator stores or rotates. *Goals* G1–G5 are checked by numbers, No
+  FDE first, now defined by the result — a team reaching its first
+  confirmed answer without outside help — rather than by whether it can
+  deploy. *Means* — Google Cloud, no SQL on the server, the agent off by
+  default, no connectors, MCP's default of no, the ceilings — may be
+  exchanged for a goal when the side keeping them cannot name the
+  property they serve. The old ids map one to one (C1→P2, C2→P5, C3→P3,
+  C4–C8→G1–G5). No surface moves, and nothing ochakai does changes.
+
+### Security
+
+- **Built with Go 1.27.3, which refuses the eight compromised eMudhra
+  intermediates.** Their private keys were weak enough to be computed
+  from the public certificates, so anyone could forge a certificate for
+  any host. Go's `crypto/x509` now drops every chain through them
+  (CVE-2026-111943), whatever roots the system bundle still holds. That
+  matters to every outbound TLS connection ochakai makes: Google APIs,
+  the OIDC issuer and its JWKS, the embedding endpoint, and the CLI
+  talking to a server. The container's distroless base moves to a
+  digest carrying Debian's updated `ca-certificates`. An operator should
+  upgrade to the release that carries this entry rather than wait for
+  the next minor.
+- **Built with Go 1.27.2 and `golang.org/x/net` v0.60.0.** The 1.27.0
+  standard library carries thirteen vulnerabilities this code reaches,
+  most of them in the HTTP server the deployment runs: an HPACK encoder
+  race, a double flow-control refund, repeated window changes, oversized
+  trailers and malformed framing headers in HTTP/2; connection
+  desynchronization around `CONNECT` and unbounded `Range` headers in
+  HTTP/1; a MIME header memory limit bypass in `net/textproto`; ECH outer
+  extension references in `crypto/tls`; two context-tracking gaps in
+  `html/template`; and `Root.Mkdir` following junctions on Windows. All
+  are fixed upstream in 1.27.2, and the HTTP/2 ones in `x/net` v0.60.0.
+  The `toolchain` line and the build image move together; the `go`
+  directive stays `1.27`, so no minimum rises for anyone installing with
+  `GOTOOLCHAIN=local`.
+  golangci-lint moves to v2.14.0 with them: v2.13 cannot read the export
+  data Go 1.27.2 writes and fails every package as a type error.
 
 ## [0.31.2] - 2026-09-29
 
@@ -7983,7 +8470,11 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.31.2...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...HEAD
+[0.33.1]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...v0.33.1
+[0.33.0]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...v0.33.0
+[0.32.0]: https://github.com/na0fu3y/ochakai/compare/v0.31.3...v0.32.0
+[0.31.3]: https://github.com/na0fu3y/ochakai/compare/v0.31.2...v0.31.3
 [0.31.2]: https://github.com/na0fu3y/ochakai/compare/v0.31.1...v0.31.2
 [0.31.1]: https://github.com/na0fu3y/ochakai/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/na0fu3y/ochakai/compare/v0.30.0...v0.31.0

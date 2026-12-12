@@ -9,9 +9,9 @@
 // so a create starts from a shape rather than an empty textarea.
 //
 // The two halves are separated because they travel differently. REQUIRED
-// is what the write path refuses the type without — an Attested
-// Computation with no runtime is rejected by the server — so a type
-// change carries it into a document somebody is already writing. SEED is
+// is what SPEC marks REQUIRED for the type — an Attested Computation
+// without a runtime is kept but is not attestable (SPEC §10.2) — so a
+// type change carries it into a document somebody is already writing. SEED is
 // illustrative: a sample parameter, a resource spelled out so a fresh
 // template shows the shape. Pasting an example `year` parameter into a
 // half-written document would be putting words in its writer's mouth,
@@ -55,14 +55,29 @@ export function templateDocument(type, title) {
 // is the same bug with fewer fields).
 export function withFrontmatterKey(doc, key, value) {
   const line = key + ': ' + value;
-  const re = new RegExp('^' + key + ':.*$', 'm');
-  if (re.test(doc)) return doc.replace(re, line);
-  // Append inside the frontmatter block: after the opening delimiter's
-  // line, before the closing one. A document with no frontmatter is not
-  // one this UI can write, so it is handed back untouched and the PUT
-  // fails with the server's own message.
-  const m = doc.match(/^(---\r?\n[\s\S]*?)(---\r?\n[\s\S]*)$/);
-  return m ? m[1] + line + '\n' + m[2] : doc;
+  // Only the frontmatter is searched: a body line that happens to start
+  // with the key is prose. A document with no frontmatter is not one
+  // this UI can write, so it is handed back untouched and the PUT fails
+  // with the server's own message.
+  const m = doc.match(/^(---\r?\n)([\s\S]*?)(---\r?\n[\s\S]*)$/);
+  if (!m) return doc;
+  const [, open, front, rest] = m;
+  const lines = front.split('\n');
+  const at = lines.findIndex(l => l.startsWith(key + ':'));
+  if (at < 0) return open + front + line + '\n' + rest;
+  // The value the key holds now may run on below its line — a block
+  // scalar, or a quoted or plain one folded over lines, which a status
+  // may be (decision 0166). Its lines are the indented ones that follow,
+  // with any blank lines between them; they go with it, or what was the
+  // rest of the old value would be read as part of the new one.
+  let end = at + 1;
+  for (let i = at + 1; i < lines.length; i++) {
+    if (/^[ \t]/.test(lines[i])) end = i + 1;
+    else if (lines[i].trim() !== '') break;
+  }
+  const eol = lines[at].endsWith('\r') ? '\r' : '';
+  lines.splice(at, end - at, line + eol);
+  return open + lines.join('\n') + rest;
 }
 
 export function withStatus(doc, status) {

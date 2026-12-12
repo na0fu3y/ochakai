@@ -1,9 +1,11 @@
 package domain
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 )
 
 func TestValidID(t *testing.T) {
@@ -220,14 +222,20 @@ func TestValidType(t *testing.T) {
 		// taxonomy and requires a consumer to tolerate unknown types,
 		// and §11 forbids rejecting a bundle over one (design doc 0064).
 		"acme/Table", "a/b",
+		// OKF sets no line, length or character limit on a type, so
+		// neither does ochakai (decision 0167): a block scalar's lines and
+		// final break, a quoted value's surrounding space, a tab, and a
+		// value past 128 bytes are all types.
+		"a\nb", "a\rb", "Metric\n", " Metric ", "a\tb", "a\x7fb",
+		Type(strings.Repeat("x", 129)), Type(strings.Repeat("型", 300)),
 	} {
 		if !ValidType(typ) {
 			t.Errorf("ValidType(%q) = false, want true", typ)
 		}
 	}
-	// Rejected: empty, more than one line, control characters, and over
-	// 128 bytes.
-	for _, typ := range []Type{"", "   ", "a\nb", "a\rb", "a\x00b", Type(strings.Repeat("x", 129))} {
+	// Rejected: what names no kind — empty, or whitespace only, which
+	// SPEC §3.2 does not count as a type — and what is not text.
+	for _, typ := range []Type{"", "   ", "\n\t", "\u3000", "a\x00b", "\xff\xfe"} {
 		if ValidType(typ) {
 			t.Errorf("ValidType(%q) = true, want false", typ)
 		}
@@ -288,6 +296,22 @@ func TestFoldType(t *testing.T) {
 	}
 }
 
+// TypeSpace is what the store's btrim removes before it folds a stored
+// type, and it has to be exactly what FoldType's TrimSpace removes, or a
+// type written with a trailing line break (a block scalar's) would answer
+// a filter on one surface and not on another (decision 0167).
+func TestTypeSpaceIsWhatTrimSpaceRemoves(t *testing.T) {
+	set := map[rune]bool{}
+	for _, r := range TypeSpace {
+		set[r] = true
+	}
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		if unicode.IsSpace(r) != set[r] {
+			t.Fatalf("U+%04X: IsSpace = %v, in TypeSpace = %v", r, unicode.IsSpace(r), set[r])
+		}
+	}
+}
+
 func TestToTypesAndToStatuses(t *testing.T) {
 	types := ToTypes([]string{"Metric", "custom-type"})
 	if len(types) != 2 || types[0] != TypeMetrics || types[1] != Type("custom-type") {
@@ -302,47 +326,64 @@ func TestToTypesAndToStatuses(t *testing.T) {
 	}
 }
 
-// The status vocabulary is OKF's own (design doc 0043 §3.2), so the
-// mapping is the identity on every value the spec defines and the whole
-// of what remains is what to do with the two cases it leaves open.
-func TestOKFStatusMapping(t *testing.T) {
-	for _, tc := range []struct {
-		raw       string
-		want      Status
-		wantKnown bool
-	}{
-		{"draft", StatusDraft, true},
-		{"stable", StatusStable, true},
-		{"deprecated", StatusDeprecated, true},
-		{"", "", true}, // unset: the write path applies its own default
-		// The values ochakai wrote before 0.16 are not read back as
-		// themselves. "verified" was never an OKF lifecycle value, and
-		// "rejected" is a ruling rather than a stage — both arrive as
-		// unrecognized, which SPEC §11 says to accept as a draft rather
-		// than reject the document over.
-		{"verified", StatusDraft, false},
-		{"rejected", StatusDraft, false},
-		{"retired", StatusDraft, false},
+// A status is the value its producer wrote (SPEC §5.4, decisions 0163
+// and 0166): OKF sets no line, length or character limit, so every
+// string that is text can be held — lines, surrounding space, any
+// length. What is left out is what cannot be text: empty (absence, SPEC
+// §11.2), bytes that are not UTF-8, and NUL.
+func TestValidStatus(t *testing.T) {
+	for _, s := range []Status{
+		StatusDraft, StatusStable, StatusDeprecated,
+		"verified", "rejected", "retired", "Stable", "レビュー中",
+		" retired ", "   ", "in\nreview", "tab\there", "a\x7fb", "line one\nline two\n",
+		Status(strings.Repeat("x", 300)), Status(strings.Repeat("あ", 10000)),
 	} {
-		got, known := StatusFromOKF(tc.raw)
-		if got != tc.want || known != tc.wantKnown {
-			t.Errorf("StatusFromOKF(%q) = (%q, %v), want (%q, %v)",
-				tc.raw, got, known, tc.want, tc.wantKnown)
+		if !ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = false, want a value kept as written", s)
 		}
 	}
-
+	for _, s := range []Status{"", "a\x00b", "\xff\xfe"} {
+		if ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = true, want refused: no concept can carry it", s)
+		}
+	}
 	// A stable entry nobody confirmed keeps its lifecycle value. Until
 	// 0.16 it was demoted to a draft, because with confirmation held as a
 	// status there was no way to say "ready for consumption, unverified"
 	// (design doc 0043 §3.2).
-	if got, known := StatusFromOKF("stable"); got != StatusStable || !known {
-		t.Errorf("an unconfirmed stable entry read as (%q, %v)", got, known)
+	if got := LifecycleOf(StatusStable); got != StatusStable {
+		t.Errorf("an unconfirmed stable entry read as %q", got)
 	}
+}
 
-	for _, s := range Statuses {
-		if got, known := StatusFromOKF(string(s)); got != s || !known {
-			t.Errorf("round-trip of %q gave (%q, %v)", s, got, known)
+// A status OKF does not define reads as itself — never as OKF's stable
+// default, which belongs to absence alone — and is no ruling: only a
+// verification or exactly `deprecated` makes a concept curated.
+func TestUnknownStatusIsNotStableAndNotARuling(t *testing.T) {
+	for _, s := range []Status{"retired", "Stable", "in review"} {
+		if !ValidStatus(s) {
+			t.Errorf("ValidStatus(%q) = false", s)
 		}
+		if DefinedStatus(s) {
+			t.Errorf("DefinedStatus(%q) = true", s)
+		}
+		if got := LifecycleOf(s); got != s {
+			t.Errorf("LifecycleOf(%q) = %q", s, got)
+		}
+		k := Knowledge{Status: s}
+		if k.Curated() {
+			t.Errorf("a concept whose status is %q reads as curated", s)
+		}
+	}
+	// Spelled differently is a different value: surrounding space and a
+	// second line are part of it, so neither reads as stable.
+	for _, s := range []Status{" stable", "stable ", "stable\n", "a\nb"} {
+		if DefinedStatus(s) || LifecycleOf(s) != s {
+			t.Errorf("%q reads as an OKF value", s)
+		}
+	}
+	if LifecycleOf("") != StatusStable {
+		t.Error("absence no longer reads as stable")
 	}
 }
 
@@ -576,5 +617,35 @@ func TestTrustOfCountsOnlyStandingVerifications(t *testing.T) {
 		if got := TrustOf(tc.vs, edit); got != tc.want {
 			t.Errorf("%s: TrustOf = %s, want %s", tc.name, got, tc.want)
 		}
+	}
+}
+
+// TestSummaryOfFillsEveryField guards the one projection every listing
+// and search row goes through: the store, the service and the bundle
+// view all build rows with SummaryOf, so a Summary field it leaves unset
+// is a field every row on every face reads as empty. An entry with every
+// source value present must come out with every field present.
+func TestSummaryOfFillsEveryField(t *testing.T) {
+	at := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	k := &Knowledge{
+		ID: "metrics/revenue", Type: TypeMetrics, Title: "Revenue", Description: "Net revenue",
+		Resource: "bigquery://p/d/t", Tags: []string{"finance"}, Status: StatusStable,
+		StaleAfter: "2027-01-01T00:00:00Z",
+		CreatedBy:  Actor{Kind: "process", Name: "loader@example.iam.gserviceaccount.com"},
+		Verifications: []Verification{
+			{By: Actor{Kind: "human", Name: "tanaka@example.co.jp"}, At: at.Add(time.Hour)},
+		},
+		Links:       []Link{{Target: "metrics/orders"}},
+		ContentHash: "sha256:x", CreatedAt: at, UpdatedAt: at, ContentChangedAt: at,
+	}
+	s := SummaryOf(k)
+	v := reflect.ValueOf(s)
+	for i := range v.NumField() {
+		if v.Field(i).IsZero() {
+			t.Errorf("SummaryOf left %s unset", v.Type().Field(i).Name)
+		}
+	}
+	if s.CreatedBy != k.CreatedBy {
+		t.Errorf("created_by = %v, want %v", s.CreatedBy, k.CreatedBy)
 	}
 }

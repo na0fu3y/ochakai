@@ -15,7 +15,7 @@
 // key.
 
 import { esc } from './escape.js';
-import { KNOWN_TYPES, STATUSES } from './vocab.js';
+import { KNOWN_TYPES, STATUSES, foldType } from './vocab.js';
 
 // The runtimes SPEC §10.2 names as examples. A suggestion list rather
 // than a vocabulary: the key takes any string, and ochakai stores what
@@ -34,18 +34,20 @@ const RUNTIMES = ['bigquery', 'postgres', 'dbt', 'python', 'looker'];
 // generated. A producer's own key is not here either — it has no field,
 // and it is not lost: the document keeps it, and the form says so.
 export const FIELDS = [
-  { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, required: true },
+  // Verbatim, like the status: a type is the producer's string exactly,
+  // surrounding space and lines included (decision 0167).
+  { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, required: true, verbatim: true },
   { key: 'title', kind: 'text', label: 'タイトル' },
   { key: 'description', kind: 'prose', label: '説明', hint: '一文で。検索結果と一覧に出ます。' },
   {
     key: 'resource', kind: 'text', label: '実体の場所',
     placeholder: 'bigquery://project/dataset/table',
-    hint: 'この知識が指している物の URI。テーブル、ダッシュボード、外部ページなど。',
+    hint: 'このナレッジが指すものの URI。テーブル、ダッシュボード、外部ページなど。',
   },
   { key: 'tags', kind: 'list', label: 'タグ', placeholder: 'sales' },
   {
-    key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を足す',
-    hint: 'この知識が何から導かれたかです。',
+    key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を追加',
+    hint: 'このナレッジが何から導かれたかです。',
     columns: [
       { name: 'resource', label: '場所', placeholder: 'bigquery://project/dataset/table' },
       { name: 'title', label: '見出し' },
@@ -63,17 +65,22 @@ export const FIELDS = [
       { name: 'to', label: '終了', kind: 'date' },
     ],
   },
-  { key: 'status', kind: 'enum', label: '状態', options: STATUSES },
-  { key: 'stale_after', kind: 'date', label: '再確認日' },
+  // A suggestion list, not a vocabulary: OKF defines three values and
+  // keeps any other as written (SPEC §5.4, decision 0163), so a select
+  // would drop a producer's value the moment the form saved. Verbatim,
+  // too: a status is the producer's string exactly, surrounding space
+  // and lines included (decision 0166), so the form does not trim it.
+  { key: 'status', kind: 'combo', label: 'ステータス', options: STATUSES, verbatim: true },
+  { key: 'stale_after', kind: 'date', label: '確認期限' },
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
     types: ['Attested Computation'],
-    hint: '計算を約束する型では必須です(SPEC §10.2)。ochakai は記録するだけで、実行はしません。',
+    hint: 'クエリでは必須です。ochakai は記録するだけで、実行はしません。',
   },
   {
-    key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを足す',
+    key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを追加',
     types: ['Attested Computation'],
-    hint: 'エージェントが埋める穴です。',
+    hint: '実行するときにエージェントが値を入れる引数です。',
     columns: [
       { name: 'name', label: '名前', placeholder: 'year' },
       { name: 'type', label: '型', placeholder: 'integer' },
@@ -94,7 +101,7 @@ export const FIELDS = [
     ],
   },
   {
-    key: 'attester', kind: 'object', label: '検証のしかた',
+    key: 'attester', kind: 'object', label: '実行結果の照合',
     types: ['Attested Computation'],
     hint: '実行が正しく行われたかを機械的に確かめるコードの場所です。',
     columns: [{ name: 'resource', label: 'コードの場所' }],
@@ -130,7 +137,7 @@ export function valueOf(field, raw) {
     case 'object':
       return objectValue(field.columns, raw);
     default:
-      return scalarValue({ kind: field.kind }, raw);
+      return scalarValue({ kind: field.kind, verbatim: field.verbatim }, raw);
   }
 }
 
@@ -158,6 +165,11 @@ function scalarValue(col, raw) {
     // not ask for.
     return raw === true ? true : undefined;
   }
+  // A verbatim field is sent as typed: only nothing at all removes it.
+  if (col.verbatim) {
+    const v = String(raw ?? '');
+    return v === '' ? undefined : v;
+  }
   const s = String(raw ?? '').trim();
   if (s === '') return undefined;
   if (col.kind === 'number') {
@@ -182,7 +194,7 @@ export function visibleFields(values) {
   const v = values || {};
   return FIELDS.filter(f => {
     if (v[f.key] !== undefined) return true;
-    if (f.types) return f.types.includes(v.type);
+    if (f.types) return f.types.some(t => foldType(t) === foldType(v.type));
     return !f.onlyIfPresent;
   });
 }
@@ -212,14 +224,14 @@ export function fieldMarkup(field, value) {
 function groupMarkup(field, inner) {
   return `
       <div class="fieldset" data-fm-field="${field.key}">
-        <div class="legend">${esc(field.label)} <code>${field.key}</code>${field.required ? ' <span class="req">必須</span>' : ''}</div>
+        <div class="legend" title="ドキュメントでは ${field.key} と書きます">${esc(field.label)}${field.required ? ' <span class="req">必須</span>' : ''}</div>
         ${inner}
         ${hintMarkup(field)}
       </div>`;
 }
 
 function labelMarkup(field, id) {
-  return `<label class="top" for="${id}">${esc(field.label)} <code>${field.key}</code>`
+  return `<label class="top" for="${id}" title="ドキュメントでは ${field.key} と書きます">${esc(field.label)}`
     + `${field.required ? ' <span class="req">必須</span>' : ''}</label>`;
 }
 
@@ -258,15 +270,16 @@ function inputMarkup(field, id, key, path, value, col) {
         : `<input type="text" id="${id}" ${at} class="mono" value="${esc(value)}">`;
     case 'number':
       return `<input type="number" id="${id}" ${at} value="${esc(value ?? '')}"${place}>`;
-    case 'enum':
-      return `<select id="${id}" ${at}>`
-        + `<option value=""${value ? '' : ' selected'}>—</option>`
-        + spec.options.map(o => `<option value="${esc(o)}"${o === value ? ' selected' : ''}>${esc(o)}</option>`).join('')
-        + `</select>`;
     case 'combo':
       // A list of suggestions, not a vocabulary: the key takes any
       // string, and a <select> would make the page refuse what the
-      // format allows.
+      // format allows. A value spanning lines — a status or a type may
+      // (decisions 0166, 0167) — gets a text area instead, because a one-line input drops
+      // its line breaks, and the form does not rewrite what somebody
+      // else wrote.
+      if (typeof value === 'string' && /[\r\n]/.test(value)) {
+        return `<textarea id="${id}" ${at} class="mono" rows="${Math.min(value.split('\n').length, 6)}">${esc(value)}</textarea>`;
+      }
       return `<input type="text" id="${id}" ${at} list="fm-list-${key}" value="${esc(value ?? '')}"${place}>`
         + `<datalist id="fm-list-${key}">${spec.options.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>`;
     default:
@@ -290,7 +303,7 @@ export function listItemMarkup(key, path, i, value, field) {
   const place = field && field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : '';
   return `<div class="fm-item">`
     + `<input type="text" data-fm-key="${key}"${path ? ` data-fm-path="${path}"` : ''} data-fm-i="${i}" value="${esc(value ?? '')}"${place}>`
-    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="この行を消す">×</button>`
+    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="行の削除">×</button>`
     + `</div>`;
 }
 
@@ -300,12 +313,12 @@ function objectMarkup(field, value) {
     const id = `f-${field.key}-${col.name}`;
     if (col.kind === 'list') {
       const items = Array.isArray(v[col.name]) ? v[col.name] : [];
-      return `<div class="field"><label class="top">${esc(col.label)} <code>${col.name}</code></label>`
+      return `<div class="field"><label class="top" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
         + `<div class="fm-list" data-fm-list="${field.key}" data-fm-list-path="${col.name}">`
         + items.map((s, i) => listItemMarkup(field.key, col.name, i, s)).join('')
         + `</div><button type="button" class="btn small fm-add" data-fm-add="${field.key}" data-fm-add-path="${col.name}">＋</button></div>`;
     }
-    return `<div class="field"><label class="top" for="${id}">${esc(col.label)} <code>${col.name}</code></label>`
+    return `<div class="field"><label class="top" for="${id}" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
       + inputMarkup(field, id, field.key, col.name, v[col.name], col)
       + (col.hint ? `<div class="hint">${col.hint}</div>` : '')
       + `</div>`;
@@ -315,7 +328,7 @@ function objectMarkup(field, value) {
 function rowsMarkup(field, value) {
   const rows = Array.isArray(value) ? value : [];
   return `<div class="rows" data-fm-rows="${field.key}">${rows.map((r, i) => rowMarkup(field, i, r)).join('')}</div>`
-    + `<button type="button" class="btn small fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を足す')}</button>`;
+    + `<button type="button" class="btn small fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を追加')}</button>`;
 }
 
 // rowMarkup is one repeated object — one source, one parameter. Exported
@@ -325,14 +338,14 @@ export function rowMarkup(field, i, row) {
   const cells = field.columns.map(col => {
     const id = `f-${field.key}-${i}-${col.name}`;
     return `<div class="field">`
-      + `<label class="top" for="${id}">${esc(col.label)} <code>${col.name}</code></label>`
+      + `<label class="top" for="${id}" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
       + inputMarkup(field, id, field.key, col.name, r[col.name], { ...col, kind: col.kind || 'text' })
       + (col.hint ? `<div class="hint">${col.hint}</div>` : '')
       + `</div>`;
   }).join('');
   return `<div class="row-card" data-fm-i="${i}">`
     + `<div class="row-head"><span class="n">${i + 1}</span>`
-    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="この行を消す">×</button></div>`
+    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="行の削除">×</button></div>`
     + `<div class="row-trio">${cells}</div></div>`;
 }
 

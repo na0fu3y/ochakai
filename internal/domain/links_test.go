@@ -2,6 +2,7 @@ package domain
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -177,10 +178,17 @@ func TestAbsolutizeBodyLinks(t *testing.T) {
 			body: "See [g](/metrics/gross.md).",
 			want: "See [g](/metrics/gross.md).",
 		}, {
-			name: "non-entry targets are left alone",
+			name: "targets outside the bundle are left alone",
 			id:   "metrics/revenue",
-			body: "See [site](https://example.com/x.md), [chart](./chart.png), [top](#summary).",
-			want: "See [site](https://example.com/x.md), [chart](./chart.png), [top](#summary).",
+			body: "See [site](https://example.com/x.md), [top](#summary), [up](../../x.png).",
+			want: "See [site](https://example.com/x.md), [top](#summary), [up](../../x.png).",
+		}, {
+			// A file breaks the same way a concept does when the entry
+			// changes directory, so it is made absolute the same way.
+			name: "a file and an image too",
+			id:   "metrics/revenue",
+			body: "See [csv](../seeds/orders.csv) and ![chart](revenue/chart.png).",
+			want: "See [csv](/seeds/orders.csv) and ![chart](/metrics/revenue/chart.png).",
 		}, {
 			name: "a fragment survives the rewrite",
 			id:   "metrics/revenue",
@@ -237,22 +245,61 @@ func TestFilesFromBody(t *testing.T) {
 		"上には [出ない](../../etc/passwd)。\n" +
 		"`![例](code/only.png)` は例示。\n"
 	got := FilesFromBody(id, body)
-	want := []string{"metrics/revenue/chart.png", "seeds/orders.csv"}
-	if len(got) != len(want) {
+	// The .md target is here as well as among the links: whether it names
+	// a concept or a markdown file is what sits at the path (SPEC §6.1,
+	// decision 0165), which the body cannot say.
+	want := []string{"metrics/revenue/chart.png", "policies/revenue.md", "seeds/orders.csv"}
+	if !slices.Equal(got, want) {
 		t.Fatalf("files = %q, want %q", got, want)
 	}
-	for i := range want {
-		if got[i] != want[i] {
-			t.Errorf("files[%d] = %q, want %q", i, got[i], want[i])
-		}
+	if links := LinksFromBody(id, body); len(links) != 1 || links[0].Target != "policies/revenue" {
+		t.Errorf("links = %+v, want the .md target as a concept link too", links)
 	}
-	// The two halves partition what the body points at: nothing is in
-	// both, and the concept link is only in the other one.
-	for _, l := range LinksFromBody(id, body) {
-		for _, f := range got {
-			if l.Target == f {
-				t.Errorf("%q is both a concept link and a file", f)
+	// The entry's own document is not a file it points at.
+	if got := FilesFromBody(id, "[me](revenue.md) and [me again](/metrics/revenue.md#top)"); len(got) != 0 {
+		t.Errorf("files = %q, want none for a link to the entry itself", got)
+	}
+}
+
+// A move carries files, and a body that named one names where it went —
+// a markdown file as well as any other, and only a file that moved.
+func TestRewriteBodyFileLinks(t *testing.T) {
+	moved := map[string]string{
+		"metrics/revenue/chart.png": "metrics/income/chart.png",
+		"metrics/revenue/README.md": "metrics/income/README.md",
+	}
+	for _, tc := range []struct {
+		name, id, body, want string
+	}{
+		{
+			name: "a relative image and a relative markdown file",
+			id:   "metrics/revenue",
+			body: "![c](revenue/chart.png) and [readme](revenue/README.md#use).",
+			want: "![c](/metrics/income/chart.png) and [readme](/metrics/income/README.md#use).",
+		}, {
+			name: "an absolute and a percent-encoded target",
+			id:   "insights/x",
+			body: "[c](/metrics/revenue/chart.png) [r](/metrics/revenue/READ%4DE.md)",
+			want: "[c](/metrics/income/chart.png) [r](/metrics/income/README.md)",
+		}, {
+			name: "a reference definition",
+			id:   "insights/x",
+			body: "See [readme].\n\n[readme]: /metrics/revenue/README.md \"t\"",
+			want: "See [readme].\n\n[readme]: /metrics/income/README.md \"t\"",
+		}, {
+			name: "what did not move, and code, are left alone",
+			id:   "metrics/revenue",
+			body: "[c](revenue/sub.md) [g](./gross.md) `[c](revenue/chart.png)`",
+			want: "[c](revenue/sub.md) [g](./gross.md) `[c](revenue/chart.png)`",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := RewriteBodyFileLinks(tc.id, tc.body, moved); got != tc.want {
+				t.Errorf("RewriteBodyFileLinks =\n%q\nwant\n%q", got, tc.want)
 			}
-		}
+		})
+	}
+	if got := RewriteBodyFileLinks("a", "[c](b.png)", nil); got != "[c](b.png)" {
+		t.Errorf("no moves rewrote %q", got)
 	}
 }

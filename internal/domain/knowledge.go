@@ -16,8 +16,8 @@ import (
 	"golang.org/x/text/width"
 )
 
-// Type is the kind of a knowledge entry. Any single-line string is a valid
-// type (design doc 0005): the built-in types below are recommendations,
+// Type is the kind of a knowledge entry. Any string that names a kind is a
+// valid type (design doc 0005, decision 0167): the built-in types below are recommendations,
 // never a closed set — users' own document types are first-class. The
 // values are the OKF type vocabulary verbatim, so import and export are
 // identity on the type key (design doc 0023); the list is a vocabulary,
@@ -214,30 +214,27 @@ func BuiltinType(t Type) bool {
 	return false
 }
 
-// ValidType reports whether t can be a knowledge type: one non-empty
-// line, within 128 bytes. Types are the OKF vocabulary verbatim (design
-// doc 0071) — "BigQuery Table", not a slug — and OKF registers no
+// ValidType reports whether t can be a knowledge type. OKF v0.3 §4.1
+// asks only for "a short string that identifies the kind of concept",
+// tells consumers to accept a type they do not know, and sets no line,
+// length or character limit — so neither does ochakai: a type spanning
+// lines, one with surrounding space, one past any length a portable
+// regex could carry, and one with "/" in it (design doc 0064) are all
+// kept as written (decision 0167). Types are the OKF vocabulary verbatim
+// (design doc 0071) — "BigQuery Table", not a slug — and OKF registers no
 // taxonomy, so the spelling is the meaning.
 //
-// "/" used to be banned here so a type never read as an address. That was
-// ochakai's own rule with no SPEC behind it, and SPEC §4.1 ("Type values
-// are not registered centrally… consumers MUST tolerate unknown types
-// gracefully") and §11 ("Unknown type values" is not grounds to reject a
-// bundle) are against it: `type: acme/Table` is legal OKF, and ochakai
-// answered 400 to it and demoted it to a loose bundle file on import.
-// A type is never a path — it is spoken in filters, frontmatter and tool
-// arguments — so nothing needed the ban (design doc 0064).
-//
-// The length cap stays. It is ordinary defensive practice rather than
-// anything SPEC derives, and no realistic bundle trips it.
+// What is left out is what names no kind and what cannot be text. A type
+// that is empty or only whitespace identifies nothing, and SPEC §3.2
+// makes a non-empty type the mark of a concept, so such a document is
+// not one (okf.NotAConcept says the same thing about a file); matching
+// trims a type's surrounding space (FoldType), so a blank type would
+// compare equal to no type at all. Bytes that are not UTF-8, and NUL,
+// which PostgreSQL's text cannot carry and a YAML document can only spell
+// as an escape, are not text.
 func ValidType(t Type) bool {
-	s := strings.TrimSpace(string(t))
-	if s == "" || len(s) > 128 {
-		return false
-	}
-	return strings.IndexFunc(s, func(r rune) bool {
-		return r == '\n' || r == '\r' || (r < 0x20) || r == 0x7f
-	}) < 0
+	s := string(t)
+	return strings.TrimSpace(s) != "" && utf8.ValidString(s) && !strings.ContainsRune(s, 0)
 }
 
 // EqualType reports whether two types name the same kind. Types are
@@ -255,6 +252,12 @@ func EqualType(a, b Type) bool {
 // Free types fold too: §3.3 widens the tolerance to every entry point and
 // every comparison, not just the recommended eight.
 //
+// The trim is the comparison's, not the stored value's: a type is kept
+// exactly as written, a quoted one's surrounding space and a block
+// scalar's final line break included (decision 0167), and " Metric " and
+// "Metric" still name one kind. The store trims the column with the same
+// characters (TypeSpace) before it folds it.
+//
 // The store folds the column with SQL lower(), which agrees with this for
 // ASCII and for the ordinary cased letters types are written in. The two
 // can disagree on exotic Unicode case pairs (final sigma, dotted I under a
@@ -264,10 +267,42 @@ func FoldType(t Type) string {
 	return strings.ToLower(strings.TrimSpace(Normalize(string(t))))
 }
 
-// Status is an entry's lifecycle value, spelled as OKF SPEC §5.4 spells
-// it: draft is "not yet reviewed, possibly incomplete", stable is "ready
-// for consumption", deprecated is "kept for links and history, no longer
-// current".
+// TypeSpace is every character strings.TrimSpace removes, spelled out so
+// the store's btrim can remove the same ones from a stored type before
+// comparing it with FoldType's key: the two trims have to agree, or a
+// type written with a trailing line break would answer to one surface's
+// filter and not another's.
+var TypeSpace = func() string {
+	// unicode.IsSpace is membership in White_Space, so walking that
+	// table finds every one without asking about each of a million runes.
+	var b strings.Builder
+	for _, r16 := range unicode.White_Space.R16 {
+		for r := rune(r16.Lo); r <= rune(r16.Hi); r += rune(r16.Stride) {
+			if unicode.IsSpace(r) {
+				b.WriteRune(r)
+			}
+		}
+	}
+	for _, r32 := range unicode.White_Space.R32 {
+		for r := rune(r32.Lo); r <= rune(r32.Hi); r += rune(r32.Stride) {
+			if unicode.IsSpace(r) {
+				b.WriteRune(r)
+			}
+		}
+	}
+	return b.String()
+}()
+
+// Status is an entry's lifecycle value, as its producer wrote it. OKF
+// SPEC §5.4 defines three — draft is "not yet reviewed, possibly
+// incomplete", stable is "ready for consumption", deprecated is "kept for
+// links and history, no longer current" — and says what happens to the
+// rest: "A value that is not in this list is not `stable`. Consumers that
+// filter to current knowledge exclude the concept. Consumers SHOULD show
+// the raw value." So any string is a status, stored and served exactly
+// as written (decisions 0163, 0166), and only an absent status or exactly
+// `stable` reads as current. Matching is exact: SPEC spells the values,
+// and `Stable` is not one of them.
 //
 // It says nothing about whether anyone confirmed the entry. Under SPEC
 // §5.3 that is what the verified key says, and ochakai keeps it in the
@@ -284,11 +319,29 @@ const (
 	StatusDeprecated Status = "deprecated"
 )
 
-// Statuses lists all statuses in lifecycle order — the single source for
-// every user-facing enumeration (CLI help, completions, docs guards).
+// Statuses lists the values OKF defines, in lifecycle order — the single
+// source for every user-facing enumeration (CLI help, completions, docs
+// guards). It is what ochakai's own surfaces write and suggest, not the
+// set a status is drawn from: a producer's other values are kept.
 var Statuses = []Status{StatusDraft, StatusStable, StatusDeprecated}
 
+// ValidStatus reports whether s can be held as a status. Any string a
+// producer can write is one: SPEC §5.4 keeps a value it does not define,
+// and OKF sets no line, length or character limit on it, so neither does
+// ochakai — a value spanning lines, one with surrounding space and one
+// of any length up to the document's own cap are all kept as written
+// (decision 0166). What is left out is what cannot be text at all: bytes
+// that are not UTF-8, and NUL, which PostgreSQL's text cannot carry and
+// a YAML document can only spell as an escape. The empty string is not
+// a status either — it is absence (SPEC §11.2) — and callers ask about
+// it before asking this.
 func ValidStatus(s Status) bool {
+	v := string(s)
+	return v != "" && utf8.ValidString(v) && !strings.ContainsRune(v, 0)
+}
+
+// DefinedStatus reports whether s is one of the values OKF defines.
+func DefinedStatus(s Status) bool {
 	return slices.Contains(Statuses, s)
 }
 
@@ -383,38 +436,6 @@ func LifecycleOf(s Status) Status {
 	return s
 }
 
-// StatusFromOKF maps a frontmatter status onto ochakai's vocabulary,
-// which since design doc 0043 §3.2 is OKF's vocabulary — so the mapping
-// is the identity on every value the spec defines, and the whole of what
-// remains here is what to do with the two cases the spec leaves open.
-//
-// An unrecognized value is a draft, never a rejection of the document
-// (SPEC §11 forbids rejecting a concept over an unknown field value). ok
-// reports whether the value was recognized, so an importer can mention
-// what it did rather than silently reinterpreting.
-//
-// An absent status stays unset ("") rather than becoming a value. OKF
-// reads absence as stable (§5.4), and that default is applied where the
-// value is read (LifecycleOf, and the write path's k.Lifecycle() — design
-// doc 0046 §3.9) rather than stamped in here: the parser reports what the
-// document says, and this one says nothing.
-//
-// Whether the document carried a verified key is deliberately not an
-// input. Until 0043 it was: with no way to say "stable but unconfirmed",
-// a foreign bundle's stable entry had to be demoted to draft or it would
-// have claimed a confirmation nobody made. The verification ledger can
-// hold that state, so the lifecycle value now arrives unaltered and the
-// trust signal is recorded beside it (§3.2).
-func StatusFromOKF(raw string) (s Status, ok bool) {
-	if raw == "" {
-		return "", true
-	}
-	if st := Status(raw); ValidStatus(st) {
-		return st, true
-	}
-	return StatusDraft, false
-}
-
 // DateLayout is the YYYY-MM-DD form. OKF fixes it in exactly one place —
 // the date headings of a log.md (SPEC §9) — and nowhere else: it is not
 // the form of the moments below, whatever this constant's name once
@@ -491,8 +512,30 @@ func FormatInstant(t time.Time) string {
 	return t.UTC().Format(instantLayout)
 }
 
-// ValidStaleAfter reports whether s can be a stale_after.
-func ValidStaleAfter(s string) bool { return ValidInstant(s) }
+// SameInstant reports whether a and b name the same moment: the same
+// text, or two spellings ParseInstant reads as one instant — a date and
+// the RFC 3339 midnight it opens, or one datetime at two offsets.
+func SameInstant(a, b string) bool {
+	if a == b {
+		return true
+	}
+	ta, okA := ParseInstant(a)
+	tb, okB := ParseInstant(b)
+	return okA && okB && ta.Equal(tb)
+}
+
+// ValidStaleAfter reports whether s can be a stale_after: unset, an
+// instant, or StaleAfterMalformed.
+func ValidStaleAfter(s string) bool { return s == StaleAfterMalformed || ValidInstant(s) }
+
+// StaleAfterMalformed is the stale_after of a document whose stale_after
+// does not parse as an instant. SPEC §5.5 says a consumer MUST NOT treat
+// such a value as fresh and SHOULD show it as malformed, so it is neither
+// dropped (which would read as never stale) nor replaced by a date nobody
+// wrote: it reads as this word, and as already past — the concept is due
+// for a re-check from the moment it arrives, and sorts first in the
+// stale_after feed. The producer's own text stays in the document.
+const StaleAfterMalformed = "malformed"
 
 // Usage event kinds recorded per knowledge entry (design doc 0069).
 // The first two are recorded passively by reads; worked/failed are
@@ -1056,18 +1099,31 @@ type Knowledge struct {
 // spelling a bundle uses. Attrs carries producer extension keys (SPEC
 // §4.1) and nothing else, so a payload naming one of these inside attrs is
 // rejected rather than stored where nothing will read it (design doc 0036
-// §3.5). Server-owned provenance (generated, verified, created_by,
-// rejected_*) is not here: those keys are ignored on the way in, and the
-// bundle writer keeps its own longer list.
+// §3.5). Server-owned provenance (generated, verified,
+// x-ochakai-created-by) is not here: those keys are ignored on the way
+// in, and the bundle writer keeps its own longer list.
 var EnvelopeKeys = []string{
 	"type", "title", "description", "resource", "tags",
 	"sources", "usage_window",
-	"status", "status_note", "stale_after",
+	"status", StatusNoteKey, "stale_after",
 	"runtime", "parameters", "computation", "executor", "attester",
 }
 
+// OKFAttrKeys names the keys OKF defines that ochakai keeps among a
+// document's own keys rather than in the envelope: read from the stored
+// document like a producer's extension key, but in OKF's vocabulary, so a
+// frontmatter filter may ask for them.
+var OKFAttrKeys = []string{SupersededByKey}
+
+// StatusNoteKey is the frontmatter key a concept's status note is written
+// under. It is ochakai's own, so it carries the x-<producer>- prefix SPEC
+// §4.1 asks of a producer's keys; the JSON field stays status_note. A
+// document's unprefixed `status_note` is its producer's extension key,
+// kept where it was written and not read as the note (decision 0164).
+const StatusNoteKey = "x-ochakai-status-note"
+
 // OchakaiEnvelopeKeys names the envelope key that is ochakai's own rather
-// than OKF's: SPEC v0.2 defines no `status_note`. It is read into a column
+// than OKF's: the SPEC defines no status note. It is read into a column
 // and written back into bundles, so it stays an envelope key — but the
 // frontmatter filter's vocabulary is OKF's (design doc 0136 §5.2), and
 // when ochakai is the producer its own extension keys are refused the same
@@ -1080,7 +1136,7 @@ var EnvelopeKeys = []string{
 // design doc 0075) — `sources[].id` is a different key — so `id` is a
 // producer's extension key here like any other, kept in attrs and handed
 // back exactly as written.
-var OchakaiEnvelopeKeys = []string{"status_note"}
+var OchakaiEnvelopeKeys = []string{StatusNoteKey}
 
 // FilterOwnedKeys names, for each OKF key ochakai reads through a column
 // of its own, the filter that owns the question — the one a frontmatter
@@ -1111,12 +1167,13 @@ var FilterOwnedKeys = map[string]string{
 // §3.11). Every surface describes itself from this, so no help text can
 // promise a key the server refuses.
 func AskableFrontmatterKeys() []string {
-	out := make([]string, 0, len(EnvelopeKeys))
+	out := make([]string, 0, len(EnvelopeKeys)+len(OKFAttrKeys))
 	for _, k := range EnvelopeKeys {
 		if FilterOwnedKeys[k] == "" && !slices.Contains(OchakaiEnvelopeKeys, k) {
 			out = append(out, k)
 		}
 	}
+	out = append(out, OKFAttrKeys...)
 	slices.Sort(out)
 	return out
 }
@@ -1235,6 +1292,12 @@ const missKeyEdge = `?？!！.。,、:：;；'"“”「」『』()（）[]【�
 // which is what lets a silent document round-trip without the index
 // column it derives disagreeing with it.
 //
+// stale_after is compared as the moment it names, so 2026-12-31 and
+// 2026-12-31T00:00:00Z are the same claim. The column holds the moment
+// and hands it back in RFC 3339, while a document keeps its producer's
+// spelling; comparing the text would read every date-only stale_after
+// as changed against the row it was stored in.
+//
 // The list comparisons are order-sensitive on purpose: reordering an
 // entry's citations or an Attested Computation's parameters is a change to
 // what it says, and a write that reorders them must not be swallowed as a
@@ -1244,7 +1307,7 @@ func (k *Knowledge) SameContent(o *Knowledge) bool {
 		k.Title == o.Title && k.Description == o.Description &&
 		k.Resource == o.Resource &&
 		k.Lifecycle() == o.Lifecycle() && k.StatusNote == o.StatusNote &&
-		k.StaleAfter == o.StaleAfter &&
+		SameInstant(k.StaleAfter, o.StaleAfter) &&
 		k.Runtime == o.Runtime && k.Computation == o.Computation &&
 		k.Body == o.Body &&
 		slices.Equal(k.Tags, o.Tags) &&
@@ -1403,6 +1466,11 @@ func ToStatuses(ss []string) []Status {
 // wants, and who and when is a question about one entry. There is no
 // rejected flag, because a rejected concept is a deleted one and no
 // listing carries it (design doc 0135).
+//
+// CreatedBy is the one piece of the provenance a row does carry. Among
+// unverified rows the tier draws no distinction, and whether a person or
+// a process wrote a draft is what a reader choosing which one to open
+// needs; without it on the row, the only way to tell is to read each.
 type Summary struct {
 	ID   string `json:"id"`
 	Type Type   `json:"type"`
@@ -1426,11 +1494,14 @@ type Summary struct {
 	// VerifiedAt is the newest verification's time, absent when there is
 	// none. A row carries it because it is what the verification-age feed
 	// ranks by — a reviewer reading that feed is reading these times.
-	VerifiedAt  *time.Time `json:"verified_at,omitempty"`
-	Links       []Link     `json:"links,omitempty"`
-	ContentHash string     `json:"content_hash"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	VerifiedAt *time.Time `json:"verified_at,omitempty"`
+	// CreatedBy is who this instance recorded as creating the concept —
+	// Observed's value, the same one the created_by filter matches.
+	CreatedBy   Actor     `json:"created_by"`
+	Links       []Link    `json:"links,omitempty"`
+	ContentHash string    `json:"content_hash"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 // SummaryOf projects an entry. Title travels raw — absent when the
@@ -1441,7 +1512,7 @@ func SummaryOf(k *Knowledge) Summary {
 	s := Summary{
 		ID: k.ID, Type: k.Type, Title: k.Title, Description: k.Description,
 		Resource: k.Resource, Tags: k.Tags, Status: k.Lifecycle(), StaleAfter: k.StaleAfter,
-		Trust: TrustOf(k.Verifications, k.ContentChangedAt), Links: k.Links,
+		Trust: TrustOf(k.Verifications, k.ContentChangedAt), CreatedBy: k.CreatedBy, Links: k.Links,
 		ContentHash: k.ContentHash, CreatedAt: k.CreatedAt, UpdatedAt: k.UpdatedAt,
 	}
 	if v := k.LastVerified(); v != nil {

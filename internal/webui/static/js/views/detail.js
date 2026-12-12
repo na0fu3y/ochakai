@@ -10,13 +10,13 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine, trustOf } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
-import { checkTargets } from '../links.js';
+import { checkTargets, targetPath } from '../links.js';
 import { descHTML, md } from '../markdown.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
-import { STATUSES, icon } from '../vocab.js';
+import { STATUSES, statusClass } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 
 // A resource is whatever the writer put there: an external URL, a
@@ -105,8 +105,8 @@ export async function viewMissing(id) {
     <p class="provenance"><code>${esc(id)}</code></p>
     <div class="status-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。</div>
     <div class="toolbar">
-      <button class="btn small" id="missing-search" title="この名前で検索します">🔍「${esc(name)}」を検索</button>
-      <a class="btn small write-only" href="#/new/${idPath(id)}" title="この id でナレッジを作成します">＋ ここに作成</a>
+      <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
+      <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
     </div>
     <div id="missing-near" style="margin-top:1.2rem"></div>`;
   $('#missing-search').addEventListener('click', () => {
@@ -128,18 +128,36 @@ export async function viewMissing(id) {
   } catch { /* the page stands without it */ }
 }
 
+// Rejecting is a ruling, like verifying, and on a draft it is the other
+// of the two answers the reader came to give — so there it stands beside
+// 検証する, and on anything else it waits in the menu.
+function rejectButton(cls) {
+  return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを取り下げます">却下…</button>`;
+}
+
 export async function viewDetail(id, heading = '') {
   revealInTree(id); // in parallel with the entry fetch; harmless on 404
   view.innerHTML = '<div class="empty">…</div>';
-  let entry, observed, document_;
+  let entry, observed, document_, version;
   try {
     // A read is {id, document, summary, observed, files} (design
     // doc 0043 §3.5). The summary is flattened onto entry so the header
     // reads one object; the document is the entry itself.
     const v = await api(conceptURL(id));
+    // A `.md` can hold a markdown file that is not a concept — no
+    // `type`, OKF SPEC §3.2 — and its JSON read is the file's metadata,
+    // with no document (decision 0162). Point at the bytes rather than
+    // draw a concept page around nothing.
+    if (!v.summary) {
+      const href = BASE + conceptURL(id);
+      view.innerHTML = `<div class="empty">${esc(id)}.md はナレッジではなく、型の無い markdown ファイルです。` +
+        ` <a href="${href}" target="_blank" rel="noopener">ファイルを開く</a></div>`;
+      return;
+    }
     entry = Object.assign({ id: v.id, files: v.files || [] }, v.summary);
     observed = v.observed || {};
     document_ = v.document || '';
+    version = v.etag || ''; // the ETag of this read, for the ruling to stand on
   } catch (e) {
     // A concept that is not there is not an error the reader caused, and
     // an error banner is what a page says when something went wrong.
@@ -189,47 +207,63 @@ export async function viewDetail(id, heading = '') {
   // reads a bare date as the UTC midnight opening it, which is what the
   // server compares too. Comparing the strings instead would have put a
   // datetime and a date in the wrong order on the day they share.
+  //
+  // "malformed" is what the server reads a stale_after that is not an
+  // instant as (SPEC §5.5: never fresh, shown as malformed). It is due
+  // now, and what to fix is the document's own value.
   const staleAt = entry.stale_after ? Date.parse(entry.stale_after) : NaN;
-  const staleNote = !Number.isNaN(staleAt) && staleAt <= Date.now()
-    ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
-    : '';
+  const staleNote = entry.stale_after === 'malformed'
+    ? '<div class="status-note">確認期限(<code>stale_after</code>)が日時として読めないため、期限切れとして扱っています。内容を確かめ、確認期限を直してください。</div>'
+    : !Number.isNaN(staleAt) && staleAt <= Date.now()
+      ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
+      : '';
 
-  const tags = (entry.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join(' ');
+  // Tags are words to find the concept by, not marks of its state, so
+  // they are set as quiet text under the title rather than as pills
+  // beside it: in the title row they were the same green as the tier,
+  // and three of them outweighed the one mark a reader came to check.
+  const tags = (entry.tags || []).length
+    ? `<span class="tag-list" title="タグ">${entry.tags.map(t => `<span class="tag-word">${esc(t)}</span>`).join('')}</span>`
+    : '';
   const atts = entry.files || [];
 
   view.innerHTML = `
-    <nav class="crumbs mono">${crumbTrail(entry.id.split('/').slice(0, -1))} <span class="badge">${esc(entry.type)}</span>
+    <nav class="crumbs"><span class="mono">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型">${esc(entry.type)}</span>
       <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
               data-copy-done="ochakai:// のアドレスをコピーしました。"
               title="このナレッジのアドレスをコピーします" aria-label="このナレッジのアドレスをコピー">ochakai://</button></nav>
     <div class="detail-head">
-      <span class="type-ico" style="font-size:1.4rem">${icon(entry.type)}</span>
       <h1>${esc(displayTitle(entry))}</h1>
-      <span class="badge status-pick ${esc(entry.status)}" title="ステータスを変更します">
-        <span aria-hidden="true">${esc(entry.status)}</span>
-        <select class="write-only" id="act-status" aria-label="ステータス">
-          ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
-        </select>
-      </span>
-      ${isVerified(entry) ? `<span class="badge verified-mark" title="検証台帳から OKF が導く trust の段です(SPEC §5.3)">✓ ${trustOf(entry)}</span>` : ''}
-      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(lastVerification(observed).at))} の検証より後、${esc(fmtDateTime(edited))} に内容が変わっています。検証はいまの内容には立たないので trust は unverified に戻っています(設計ドキュメント 0138)— 読み直して問題なければ再検証してください">検証後に編集</span>` : ''}
-      ${tags}
+      ${isVerified(entry) ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${trustOf(entry)}</span>` : ''}
+      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">編集後未検証</span>` : ''}
       <span class="actions write-only">
+        <button class="btn small${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
+          ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
+          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証' : '検証'}</button>
+        ${entry.status === 'draft' ? rejectButton('btn small danger') : ''}
         <a class="btn small" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
           <summary class="btn small" title="その他の操作" aria-label="その他の操作">⋯</summary>
           <div class="menu-body">
-            <button id="act-verify" title="${isVerified(entry)
-              ? '検証を追記します。再検証のフィードはこれで解消します'
-              : 'あなたによる検証として記録します'}">${isVerified(entry) ? '再検証' : '検証'}</button>
-            <button class="danger" id="act-reject" title="理由を残して削除します。理由は履歴に残りますが、同じ id への書き戻しは塞ぎません">却下…</button>
+            ${entry.status === 'draft' ? '' : rejectButton('danger')}
             <button id="act-move" title="別のパスへ移します(参照は自動で書き換わります)">移動…</button>
+            <hr>
             <button class="danger" id="act-delete">削除…</button>
           </div>
         </details>
       </span>
     </div>
-    <div class="provenance">${esc(prov)}</div>
+    <div class="detail-meta">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="${esc(entry.status)} — ステータスを変更します">
+        <span aria-hidden="true">${esc(entry.status)}</span>
+        <select class="write-only" id="act-status" aria-label="ステータス">
+          ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
+          ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
+        </select>
+      </span>
+      ${tags}
+    </div>
+    <div class="provenance" id="prov-line">${esc(prov)}</div>
     <div class="provenance received-claim" id="received-line" hidden></div>
     <div id="move-panel" style="display:none;margin-top:.7rem">
       <div class="toolbar" style="margin-bottom:0">
@@ -239,7 +273,7 @@ export async function viewDetail(id, heading = '') {
         <button class="btn small primary" id="move-go">移動</button>
         <button class="btn small" id="move-cancel">キャンセル</button>
       </div>
-      <p class="provenance" style="margin-top:.3rem">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、リビジョン・利用回数・ファイルもナレッジに付いていきます。</p>
+      <p class="provenance" style="margin-top:.3rem">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、履歴・利用回数・ファイルもナレッジに付いていきます。</p>
     </div>
     ${entry.status_note ? `<div class="status-note">${esc(entry.status_note)}</div>` : ''}
     ${staleNote}
@@ -266,13 +300,17 @@ export async function viewDetail(id, heading = '') {
   // (design doc 0009 §3.2), so a document asserting a human confirmed it
   // arrives, correctly, as unverified.
   frontmatter().then(({ values = {} } = {}) => {
-    const line = receivedLine(values.received);
+    const line = receivedLine(values['x-ochakai-received']);
     const el = $('#received-line');
     if (!line || !el) return;
-    el.textContent = '取り込み時の申告: ' + line;
-    el.title = 'バンドルが自分について申告した内容です(設計ドキュメント 0046 §2.2)。'
-      + '取り込みは裁定をしないので、上の trust の段はこれでは動きません — '
-      + '数えるのは、この ochakai の上で人が行った検証だけです。';
+    // Two lines that both say "verified", one above the other, left the
+    // reader to guess which one the ✓ stands on. So when there are two,
+    // each says whose record it is, and the claim says outright that it
+    // has not been confirmed here.
+    const own = $('#prov-line');
+    if (own) own.textContent = 'この ochakai の記録: ' + own.textContent;
+    el.textContent = 'バンドルの申告(この ochakai では未確認): ' + line;
+    el.title = '取り込んだバンドルの自己申告で、検証には数えません';
     el.hidden = false;
   });
 
@@ -306,12 +344,18 @@ export async function viewDetail(id, heading = '') {
   // references. A frontmatter value says nothing of the kind, so it is
   // matched strictly: `title: recompute.py` is a title, and treating it
   // as a reference would be this page inventing one.
+  //
+  // Either way the reference is a URI reference (OKF SPEC §6), so it is
+  // matched as the path it names — `my%20file.csv` is `my file.csv`, and
+  // a #fragment is not part of the file's name (targetPath).
   const findFile = (ref, loose) => {
-    const p = normalize(ref.startsWith('/') ? ref : (docDir ? docDir + '/' : '') + ref);
+    const path = targetPath(ref);
+    if (!path) return null;
+    const p = normalize(path.startsWith('/') ? path : (docDir ? docDir + '/' : '') + path);
     const canonical = a => entry.id + '/' + a.name;
     const hit = atts.find(a => p === a.path || p === canonical(a));
     if (hit || !loose) return hit || null;
-    return atts.find(a => a.name === ref.split('/').pop()) || null;
+    return atts.find(a => a.name === path.split('/').pop()) || null;
   };
   const resolveFile = ref => {
     const hit = findFile(ref, true);
@@ -322,12 +366,16 @@ export async function viewDetail(id, heading = '') {
   // "/x/y.md" and relative "./y.md" against the document's directory. A
   // reference to anything else — a file, an external URL, an
   // anchor, a URI scheme — is not an entry link and stays literal text.
+  // A .md path holding one of this concept's files is that file (OKF
+  // SPEC §6.1, decision 0165): the server attributes it to this concept
+  // because the body names it, so the link opens the file.
   const resolveEntry = ref => {
-    const target = String(ref).split(/[#?]/)[0];
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(String(ref).trim())) return null; // a scheme: outside the bundle
+    const target = targetPath(ref);
     if (!target) return null;
     let id;
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target)) return null; // a scheme: outside the bundle
-    else if (!target.endsWith('.md')) return null; // a file, not an entry
+    if (!target.endsWith('.md')) return null; // a file, not an entry
+    else if (findFile(ref, false)) return null; // a markdown file, not an entry
     else {
       const rel = target.slice(0, -'.md'.length);
       id = normalize(rel.startsWith('/') ? rel : (docDir ? docDir + '/' : '') + rel);
@@ -349,7 +397,7 @@ export async function viewDetail(id, heading = '') {
       ${entry.description ? descHTML(entry.description, 'lead') : ''}
       ${tocHTML(body_.headings)}
       ${docBody ? `<div class="md">${bodyHTML}</div>` : ''}
-      ${!entry.description && !docBody ? '<div class="empty">description も本文もありません。</div>' : ''}`;
+      ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}`;
     },
     // The document, whole and unrendered. It replaced tabs that each
     // redrew a slice of the frontmatter in some other shape — which is
@@ -381,10 +429,16 @@ export async function viewDetail(id, heading = '') {
       const links = entry.links || [];
       const rows = links.map(l => {
         const target = String(l.target || '').replace(/^ochakai:\/\//, '');
-        const href = target ? '#/k/' + idPath(target) : null;
+        // A target holding one of this concept's markdown files is that
+        // file, not a missing concept (decision 0165).
+        const file = target ? findFile('/' + target + '.md', false) : null;
+        const href = file ? attURL(attAddr(file)) : target ? '#/k/' + idPath(target) : null;
         const text = l.text || target.split('/').pop() || target;
-        return `<tr><td class="k">${esc(text)}</td>
-          <td>${href ? `<a class="mono" href="${href}">${esc(target)}</a>` : `<span class="mono">${esc(target)}</span>`}</td></tr>`;
+        // The words the body linked with are the link, as they are in the
+        // body itself; the path beside them is what it resolves to, read
+        // when two titles are alike rather than clicked.
+        return `<tr><td class="k">${href ? `<a href="${href}">${esc(text)}</a>` : esc(text)}</td>
+          <td><span class="mono link-path">${esc(target)}</span></td></tr>`;
       }).join('');
       return `
         <div class="section-title">リンク先${links.length ? ` (${links.length})` : ''}</div>
@@ -530,11 +584,11 @@ export async function viewDetail(id, heading = '') {
         }
         toast(files.length > 1 ? `${files.length} 件のファイルを追加しました。` : 'ファイルを追加しました。');
         viewDetail(entry.id);
-      } catch (e) { toast('ファイルの追加に失敗しました: ' + e.message); }
+      } catch (e) { toast('ファイルを追加できませんでした: ' + e.message); }
     });
     body.querySelectorAll('[data-remove-file]').forEach(b => b.addEventListener('click', async () => {
       const path = b.dataset.removeFile;
-      if (!await askConfirm('ファイルを外しますか？', `${b.dataset.name} を外します。変更はリビジョンとして残ります。`, '外す')) return;
+      if (!await askConfirm('ファイルを外しますか？', `${b.dataset.name} を外します。変更は履歴に残ります。`, '外す')) return;
       try {
         await api(attPath(path), { method: 'DELETE' });
         toast('ファイルを外しました。');
@@ -566,7 +620,7 @@ export async function viewDetail(id, heading = '') {
     return `
       <h3 class="report-title">報告された内容(${reports.length} 件)</h3>
       <ul class="reports">${rows}</ul>
-      <p class="provenance">note の付いた報告だけを新しい順に最大 10 件。報告の件数は上の成功・失敗です。生の報告は 180 日で消えるので、それより古いものは残っていません。</p>`;
+      <p class="provenance">コメント付きの報告を、新しい順に最大 10 件表示します。報告は 180 日で消えます。</p>`;
   };
 
   // The incoming half of the links tab, once it has been fetched. It is
@@ -619,7 +673,7 @@ export async function viewDetail(id, heading = '') {
       // is the entry's and a row that overrides it says so in place.
       const window_ = windowText(values.usage_window);
       return () => {
-        if (!rows.length) return '<div class="empty">この文書は出典を挙げていません。</div>';
+        if (!rows.length) return '<div class="empty">このナレッジは出典を挙げていません。</div>';
         const trs = rows.map(r => {
           const meta = [];
           for (const [key, label] of SOURCE_FIELDS) {
@@ -769,7 +823,7 @@ export async function viewDetail(id, heading = '') {
     const targets = new Set();
     for (const l of entry.links || []) {
       const t = String(l.target || '').replace(/^ochakai:\/\//, '');
-      if (t) targets.add(t);
+      if (t && !findFile('/' + t + '.md', false)) targets.add(t); // a markdown file is not a neighbour
     }
     for (const a of body.querySelectorAll('a[href^="#/k/"]')) targets.add(idFromHash(a.getAttribute('href')));
     // A heading's own ¶ is a link to this concept, which is the one
@@ -791,7 +845,7 @@ export async function viewDetail(id, heading = '') {
   // Status is a picker, not a row of transition buttons: any transition
   // the API allows is offered (provenance over authorization, design doc
   // 0002). It is the lifecycle value alone — confirming and rejecting are
-  // rulings with their own actions in the ⋯ menu. Deprecating asks for a
+  // rulings with their own buttons beside it. Deprecating asks for a
   // reason; a cancelled prompt puts the picker back.
   const statusPick = $('#act-status');
   statusPick.addEventListener('change', async () => {
@@ -811,12 +865,20 @@ export async function viewDetail(id, heading = '') {
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
   $('#act-verify')?.addEventListener('click', async () => {
-    closeMenu();
     try {
-      await verifyEntry(entry.id);
+      // The version this page shows, so the ruling stands on what the
+      // person read and not on an edit that landed while it was open.
+      await verifyEntry(entry.id, version);
       toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、stable にしました。' : '検証しました。');
       viewDetail(entry.id);
-    } catch (e) { toast('検証できませんでした: ' + e.message); }
+    } catch (e) {
+      if (e.code === 'precondition_failed') {
+        toast('この画面を開いてから内容が変わったため、検証していません。新しい版を表示したので、読み直してから検証してください。');
+        viewDetail(entry.id);
+        return;
+      }
+      toast('検証できませんでした: ' + e.message);
+    }
   });
   $('#act-reject')?.addEventListener('click', async () => {
     closeMenu();
@@ -843,7 +905,7 @@ export async function viewDetail(id, heading = '') {
   });
   $('#act-delete').addEventListener('click', async () => {
     closeMenu();
-    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。リビジョンの履歴は残ります。`, '削除する')) return;
+    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する')) return;
     try {
       await api(conceptURL(entry.id), { method: 'DELETE' });
       toast('削除しました。');

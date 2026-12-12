@@ -435,13 +435,17 @@ func TestValidateRejectsBadInput(t *testing.T) {
 		t.Errorf("titleless concept rejected: %v", err)
 	}
 	for name, mutate := range map[string]func(*domain.Knowledge){
-		// "/" is legal in a type since design doc 0064 (OKF SPEC §4.1);
-		// what is left is one line, non-empty, up to 128 bytes.
-		"bad type":   func(k *domain.Knowledge) { k.Type = "two\nlines" },
+		// "/" is legal in a type since design doc 0064 (OKF SPEC §4.1),
+		// and lines and length since decision 0167; what is left is a
+		// type that names no kind, and one that is not text.
+		"blank type": func(k *domain.Knowledge) { k.Type = " \n\t" },
+		"NUL type":   func(k *domain.Knowledge) { k.Type = "Met\x00ric" },
 		"bad id":     func(k *domain.Knowledge) { k.ID = "UPPER//bad" },
 		"index id":   func(k *domain.Knowledge) { k.ID = "sales/index" },
 		"log id":     func(k *domain.Knowledge) { k.ID = "sales/log" },
-		"bad status": func(k *domain.Knowledge) { k.Status = "published" },
+		// Any status a producer can write is held as written (decisions
+		// 0163, 0166); what is refused is one no concept could carry.
+		"bad status": func(k *domain.Knowledge) { k.Status = "in\x00review" },
 	} {
 		k := base()
 		mutate(k)
@@ -452,22 +456,35 @@ func TestValidateRejectsBadInput(t *testing.T) {
 		}
 	}
 
-	// Rejecting is half the job: the message has to name the vocabulary
-	// the writer can use. It named `verified` and `rejected` — a ledger
-	// and a ruling since design doc 0043 §§3.2-3.3, not statuses — and
-	// never named `stable`, so whoever wrote `published` was told to retry
-	// with a value that fails exactly the same way.
+	// A status OKF does not define is not a bad status: SPEC §5.4 keeps
+	// it, and so does the write path.
+	for _, s := range []domain.Status{"published", "Stable", "verified",
+		" retired ", "in\nreview\n", domain.Status(strings.Repeat("x", 300))} {
+		k := base()
+		k.Status = s
+		if err := validate(k); err != nil {
+			t.Errorf("status %q refused: %v", s, err)
+		}
+	}
+
+	// A type OKF permits is not a bad type: a block scalar's lines, a
+	// quoted value's surrounding space and a long value are all kept.
+	for _, typ := range []domain.Type{"Data\nContract\n", "  Runbook  ", domain.Type(strings.Repeat("x", 300))} {
+		k := base()
+		k.Type = typ
+		if err := validate(k); err != nil {
+			t.Errorf("type %q refused: %v", typ, err)
+		}
+	}
+
+	// Refusing is half the job: the message has to name the values OKF
+	// defines, so the writer knows what ochakai reads as what.
 	bad := base()
-	bad.Status = "published"
+	bad.Status = "in\x00review"
 	msg := validate(bad).Error()
 	for _, s := range domain.Statuses {
 		if !strings.Contains(msg, string(s)) {
 			t.Errorf("the invalid-status error never names %q: %s", s, msg)
-		}
-	}
-	for _, retired := range []string{"verified", "rejected"} {
-		if strings.Contains(msg, retired) {
-			t.Errorf("the invalid-status error still offers %q, not a status since design doc 0043: %s", retired, msg)
 		}
 	}
 }
@@ -479,10 +496,16 @@ func TestNormalizeKeys(t *testing.T) {
 	nfd := "サンプル" // NFD spelling of サンプル
 	k := &domain.Knowledge{
 		ID:    "insights/" + nfd,
+		Type:  domain.Type(" " + nfd + "\n"),
 		Title: nfd,
 		Body:  "[用語](/terms/" + nfd + ".md) を参照。",
 	}
 	normalizeKeys(k)
+	// The type is a key, so NFC, but it is kept as written otherwise: its
+	// surrounding space and line break stay (decision 0167).
+	if k.Type != " サンプル\n" {
+		t.Errorf("Type = %q, want NFC and untrimmed", k.Type)
+	}
 	deriveLinks(k)
 	if k.ID != "insights/サンプル" {
 		t.Errorf("ID = %q, want NFC", k.ID)
@@ -617,9 +640,10 @@ func (e *shrinkEmbedder) Embed(_ context.Context, _ embed.Task, texts []string) 
 
 // TestRecommendedTypesAreWritable pins design doc 0038 §4.2: adding a type
 // to the vocabulary adds no server behavior. Every recommended type must
-// pass the write path carrying nothing but an id and a title — the sole
-// exception being the runtime SPEC §10.2 requires on an Attested
-// Computation (design doc 0036 §3.10).
+// pass the write path carrying nothing but an id and a title. An Attested
+// Computation without the runtime SPEC §10.2 requires used to be the one
+// exception; it is written with a note now, because v0.3 asks a consumer
+// to show it as not attestable rather than to refuse it (decision 0162).
 //
 // This is also the guard the vocabulary change itself needed. Swapping a
 // test fixture's type to Attested Computation without giving it a runtime
@@ -637,8 +661,8 @@ func TestRecommendedTypesAreWritable(t *testing.T) {
 		}
 	}
 	bare := &domain.Knowledge{Type: domain.TypeComputations, ID: "probe/concept", Title: "probe"}
-	if err := validate(bare); err == nil {
-		t.Error("an Attested Computation without a runtime must still be refused")
+	if err := validate(bare); err != nil {
+		t.Errorf("an Attested Computation without a runtime is refused: %v (SPEC §10.2 makes it not attestable, not invalid)", err)
 	}
 }
 
@@ -702,6 +726,62 @@ func TestCheckedFilterRejectsImpossiblePaths(t *testing.T) {
 	}
 }
 
+// status is not a closed vocabulary (SPEC §5.4, decisions 0163, 0166):
+// any value a concept could carry is askable and passes through as
+// written — case, surrounding space, lines and length included; only one
+// no concept could carry is refused, naming the values OKF defines.
+// trust stays closed.
+func TestCheckedFilterTakesAnyStatusAConceptCouldCarry(t *testing.T) {
+	for _, s := range append(slices.Clone(domain.Statuses), "retired", "Stable", "レビュー中",
+		"in\nreview", " draft", "   ", domain.Status(strings.Repeat("x", 300))) {
+		f, err := checkedFilter(store.Filter{Statuses: []domain.Status{s}})
+		if err != nil {
+			t.Errorf("status %q refused: %v", s, err)
+			continue
+		}
+		if !reflect.DeepEqual(f.Statuses, []domain.Status{s}) {
+			t.Errorf("status %q became %q", s, f.Statuses)
+		}
+	}
+	for _, s := range []domain.Status{"", "a\x00b", "\xff"} {
+		_, err := checkedFilter(store.Filter{Statuses: []domain.Status{s}})
+		if _, ok := errors.AsType[*InvalidInputError](err); !ok {
+			t.Errorf("status %q error = %v, want an InvalidInputError", s, err)
+			continue
+		}
+		if !strings.Contains(err.Error(), domain.StatusesHint()) {
+			t.Errorf("status %q error = %q, want it to name %s", s, err, domain.StatusesHint())
+		}
+	}
+	if _, err := checkedFilter(store.Filter{Trust: []domain.Trust{"verified"}}); err == nil {
+		t.Error("trust=verified accepted: trust is still a closed vocabulary")
+	}
+}
+
+// type is not closed either (SPEC §4.1, decision 0167): any value a
+// concept could carry is askable and passes through as written for the
+// store to fold — lines and length included. One that names no kind or
+// is not text is refused rather than matched against nothing.
+func TestCheckedFilterTakesAnyTypeAConceptCouldCarry(t *testing.T) {
+	for _, typ := range []domain.Type{domain.TypeMetrics, "bigquery table", "acme/Table",
+		"Data\nContract\n", " Runbook ", domain.Type(strings.Repeat("型", 100))} {
+		f, err := checkedFilter(store.Filter{Types: []domain.Type{typ}})
+		if err != nil {
+			t.Errorf("type %q refused: %v", typ, err)
+			continue
+		}
+		if !reflect.DeepEqual(f.Types, []domain.Type{typ}) {
+			t.Errorf("type %q became %q", typ, f.Types)
+		}
+	}
+	for _, typ := range []domain.Type{"", "  \n", "a\x00b", "\xff"} {
+		_, err := checkedFilter(store.Filter{Types: []domain.Type{typ}})
+		if _, ok := errors.AsType[*InvalidInputError](err); !ok {
+			t.Errorf("type %q error = %v, want an InvalidInputError", typ, err)
+		}
+	}
+}
+
 // The "fm." prefix carries the OKF keys nothing else asks about, and only
 // those (design doc 0047). A key with a column behind it answers a
 // different question through the column than through the jsonb path —
@@ -758,19 +838,20 @@ func TestCheckedFilterRefusesKeysOKFDoesNotDefine(t *testing.T) {
 	}
 }
 
-// Every askable key is an OKF envelope key, and no key with a filter of
-// its own is askable. The two lists are derived from one, so this holds
-// the derivation rather than a transcription of it — the day OKF adds a
-// key, EnvelopeKeys is the only place that has to learn the spelling
-// (design doc 0046 §3.11).
+// Every askable key is a key OKF defines — an envelope key, or one kept
+// among the document's own keys (OKFAttrKeys) — and no key with a filter
+// of its own is askable. The lists are derived, so this holds the
+// derivation rather than a transcription of it — the day OKF adds a key,
+// one of those two lists is the only place that has to learn the
+// spelling (design doc 0046 §3.11).
 func TestAskableKeysAreTheOKFKeysWithNoFilterOfTheirOwn(t *testing.T) {
 	askable := domain.AskableFrontmatterKeys()
 	if !slices.IsSorted(askable) {
 		t.Errorf("askable keys = %v, want them sorted", askable)
 	}
 	for _, key := range askable {
-		if !slices.Contains(domain.EnvelopeKeys, key) {
-			t.Errorf("askable key %q is not an OKF envelope key", key)
+		if !slices.Contains(domain.EnvelopeKeys, key) && !slices.Contains(domain.OKFAttrKeys, key) {
+			t.Errorf("askable key %q is not a key OKF defines", key)
 		}
 		if use, ok := domain.FilterOwnedKeys[key]; ok {
 			t.Errorf("askable key %q is already asked by %s", key, use)
@@ -782,7 +863,7 @@ func TestAskableKeysAreTheOKFKeysWithNoFilterOfTheirOwn(t *testing.T) {
 			t.Errorf("askable key %q is ochakai's own, not OKF's", key)
 		}
 	}
-	if got, want := len(askable), len(domain.EnvelopeKeys)-len(domain.FilterOwnedKeys)-len(domain.OchakaiEnvelopeKeys); got != want {
+	if got, want := len(askable), len(domain.EnvelopeKeys)+len(domain.OKFAttrKeys)-len(domain.FilterOwnedKeys)-len(domain.OchakaiEnvelopeKeys); got != want {
 		t.Errorf("askable keys = %d, want %d", got, want)
 	}
 }

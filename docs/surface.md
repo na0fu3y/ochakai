@@ -12,32 +12,74 @@ ochakai を使う人が払うのは実装の行数ではなく**表面**であ�
 ないと CI が通らない。**数がいつ・なぜ動いたかは、この文書ではなく、
 動かした PR と [CHANGELOG](../CHANGELOG.md) が持つ。**
 
-## 八つの条件
+## 三つの層
 
-数える前に、**何のための表面かを決めておく**。ochakai が満たそうと
-しているのは次の八つで、これで全部である。
+数える前に、**何のための表面かを決めておく**。ochakai の条件は、強さの
+違う三つの層に分かれる。性質は ochakai が何であるかを定め、破らない。
+目的は ochakai が何のためにあるかを定め、届いたかどうかを数で確かめる。
+手段は性質と目的をいまどう実現しているかであり、目的と比べて入れ替えて
+よい。層を分けるのは、衝突したときにどちらを取るかを決めるためである
+([0158](decisions/0158-conditions-are-properties-goals-and-means.md))。
 
-| id | 条件 |
+### 性質 — 破らない
+
+| id | 性質 |
 |---|---|
-| C1 | 資産は利用者のもの — 丸ごと出て、丸ごと戻り、求められれば消える([0009](design/0009-provenance-portability.md)・[0031](design/0031-purge.md)・[0075](design/0075-the-bundle-is-the-address-space.md)) |
-| C2 | secret を一つも置かないこと — その性質を Cloud Run IAM と Cloud SQL IAM が無設定で買う([0065](design/0065-identity-and-provenance.md)・[0003](design/0003-gcp-only.md))。**性質と買い方は同じではない**: OIDC 発行者を名指したデプロイは Google Cloud の外でも secret を増やさずに誰が呼んでいるかを答え([0086](design/0086-a-second-way-to-say-who-is-calling.md))、そこではデータベースの資格情報が運用者の仕事に戻る。**残りを撤回してよい条件は [0115](design/0115-the-second-footing-waits-for-search.md)** |
-| C3 | 形式は Open Knowledge Format — 保存もワイヤも往復も OKF で、その横に第二の形式を発明しない([0075](design/0075-the-bundle-is-the-address-space.md))。**「v0.2」は一つの文書を指さない**ので、留めるのは版ではなく**コミット**である(`open-knowledge-format@0b87c52`、[compatibility.md](compatibility.md) が正典): v0.2 は公開後に normative な規則を版番号を動かさずに変えており、綴りをどちらに合わせるかは [0139](design/0139-ochakai-does-not-choose-a-spelling.md) |
-| C4 | No FDE — デプロイは自分でできて、必要な操作には自分で打てるコマンドがある([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md))。**デプロイ自身のデータエージェント(既定 off)はこの条件のためにある** — チームが自前のエージェントを作らずに済み、空のベースを人の手で埋め切れない分を LLM が下書きする。LLM は人の裁定を安くするためにだけ使い、裁定はしない([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・[ROADMAP](../ROADMAP.md)) |
-| C5 | Claude Code から使える — MCP over HTTP と、それを話せないクライアントのための stdio 橋([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §3) |
-| C6 | 利用者が自分の Web サービスに埋められる小さな REST API — OpenAPI 一枚で、クライアントライブラリを要らなくする([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §1) |
-| C7 | 人間の改善ループが測れる — 検証・結果報告・キューの長さ・答えの無かった問いを、推測ではなく数で持つ([0141](design/0141-a-miss-is-read-off-the-words.md)) |
-| C8 | 日本語話者にとって、類似サービスと比較したときの最適な選択肢の一つであること — 二文字の日本語語が索引で引け(移行 `0036`)、書き手が与えた別名も索引に入り([0105](design/0105-a-concept-answers-to-its-other-names.md))、埋め込みとエージェントのモデルをデプロイのリージョンに留めることが変数一つで書ける — **既定では留まらない**: 新しいベースの埋め込みは `global`、前からあるベースはリージョンで([0147](design/0147-search-and-the-default-a-base-was-made-with.md) §1.2)、エージェントの推奨モデルは `global` にしか無い([configuration.md](configuration.md)) |
+| P1 | 信頼の段を上げるのは裁定だけで、配るものは必ずいまの段と来歴を連れる。内容はどこから変わってもよく、変われば立っていた検証は失効する。裁定は人の verify と却下、または人が委任した確認ジョブ(中身が LLM でもよい)が `process:` として残す確認であり、後者は `machine-confirmed` と読まれて `human-reviewed` には決してならない。誰が裁定したかは台帳に残る([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md)・[architecture](spec/architecture.md)・[loop](spec/loop.md)) |
+| P2 | 資産は利用者のもの — 丸ごと出て、丸ごと戻り、求められれば消える([0009](design/0009-provenance-portability.md)・[0031](design/0031-purge.md)・[0075](design/0075-the-bundle-is-the-address-space.md)) |
+| P3 | 形式は Open Knowledge Format — 保存もワイヤも往復も OKF で、その横に第二の形式を発明しない([0075](design/0075-the-bundle-is-the-address-space.md))。合わせているのは **v0.3** で、留めるのは版ではなく**コミット**である(`open-knowledge-format@527e81a`、[compatibility.md](compatibility.md) が正典): v0.2 は公開後に normative な規則を版番号を動かさずに変えており、そのとき二つになった綴りをどちらに合わせるかは [0139](design/0139-ochakai-does-not-choose-a-spelling.md)。他の形式の定義を読んで draft に写すことは第二の形式ではない — 保存とワイヤと往復が OKF のままだからである |
+| P4 | 問いは、問うた本人の権限を超えない。ochakai はウェアハウスの資格情報を常設しない([architecture](spec/architecture.md)) |
+| P5 | 運用者が保管し更新する長期の secret を、ochakai は持たない([identity](spec/identity.md)) |
 
-**どれにも当たらない提案は、三つの問いに進むまでもなく no である。**
-逆は成り立たない — 条件に当たることは必要条件であって十分条件では
-ない。「C7 に当たる」は足す理由にならず(C7 に当たる機構は無限にある)、
-落ちなかったものが次の三つの問いに進む。
+性質を変える提案は、表面を一つ足す提案とは別の種類の決定であり、そう扱う。
 
-八つは互いに独立ではない(C4 は C2 の secret-zero に支えられ、C5 と C6
-は同じナレッジを別の口から出す)。それでよい — これは分類ではなく、
-**「足さない」と言うための共通の物差し**である。九つめを足すのは製品を
-別のものにする決定であり、表面を一つ足すのとは桁が違う。ここに行を
-足す PR は、そう扱われる。
+### 目的 — 届いたかを数で確かめる
+
+| id | 目的 |
+|---|---|
+| G1 | **No FDE** — チームが ochakai の外の人の手を借りずに、最初の**人が確かめた答え**に届く。導入はその途中の一段にすぎない。届くまでの手作業の数と時間で確かめる。いまの値は下の「最初の確かめられた答えまで」にある。**デプロイ自身のデータエージェントを off のままでも届き、入れたデプロイでは、より少ない手数で届く** — エージェントは人の裁定を安くするためにだけ使い、裁定はしない([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・[ROADMAP](../ROADMAP.md)) |
+| G2 | Claude Code から使える — MCP over HTTP と、それを話せないクライアントのための stdio 橋([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §3) |
+| G3 | 利用者が自分の Web サービスに埋められる小さな REST API — OpenAPI 一枚で、クライアントライブラリを要らなくする([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §1) |
+| G4 | 人間の改善ループが測れる — 検証・結果報告・キューの長さ・答えの無かった問いを、推測ではなく数で持つ([0141](design/0141-a-miss-is-read-off-the-words.md)) |
+| G5 | 日本語話者にとって、類似サービスと比較したときの最適な選択肢の一つであること — 二文字の日本語語が索引で引け(移行 `0036`)、書き手が与えた別名も索引に入り([0105](design/0105-a-concept-answers-to-its-other-names.md))、埋め込みとエージェントのモデルをデプロイのリージョンに留めることが変数一つで書ける — **既定では留まらない**: 新しいベースの埋め込みは `global`、前からあるベースはリージョンで([0147](design/0147-search-and-the-default-a-base-was-made-with.md) §1.2)、エージェントの推奨モデルは `global` にしか無い([configuration.md](configuration.md)) |
+
+### 手段 — 目的と比べて入れ替えてよい
+
+| id | 手段 | 何を実現しているか |
+|---|---|---|
+| M1 | Google Cloud を前提にする(Cloud Run IAM・Cloud SQL IAM)。撤回の条件は [0115](design/0115-the-second-footing-waits-for-search.md) | P5 を設定無しで満たす。OIDC 発行者を名指したデプロイは Google Cloud の外でも P5 を満たし([0086](design/0086-a-second-way-to-say-who-is-calling.md))、そこではデータベースの資格情報が運用者の仕事に戻る |
+| M2 | サーバーは SQL を実行しない | P4 |
+| M3 | デプロイ自身のデータエージェントは既定 off | 課金とデータの送り先(G5 のリージョン)について、運用者が自分で決めてから入れる |
+| M4 | コネクタと取り込みパイプラインを持たない | 性質の根拠は無い — 追従した内容は段が落ちて配られるので、P1 は破らない([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))。表面を増やさないこと(M6)だけで保ち、G1 と衝突したら入れ替える側にある |
+| M5 | MCP の既定は no で、`MCP-BYTES` に天井を置く | エージェントのコンテキストの消費(G2) |
+| M6 | 面ごとの上限(下の「上限」節) | 表面を増やすことを、声に出した決定にする |
+
+### 衝突したときの規則
+
+1. **性質は破らない。**
+2. **目的と手段が衝突したら、手段を保つ側が理由を書く。** 書くのは、その
+   手段がどの性質を実現しているかと、同じ性質をより少ない手数で満たす
+   別の手段が無いかである。どちらも示せなければ目的を取る。手段が性質に
+   結びついていても、同じ性質を満たす別の手段があれば入れ替えてよい —
+   P5 を M1 と OIDC の検証の二つが満たしているのがその例である。
+3. **目的どうしが衝突したら、G1 を先にする。** ほかの目的のあいだに順位は
+   置かない。順位を全部に付けると、衝突のたびに表を引くだけの判断になる。
+4. **どの性質にも目的にも当たらない提案は、三つの問いに進むまでもなく
+   no である。** 逆は成り立たない — 当たることは必要条件であって十分条件
+   ではない。「G4 に当たる」は足す理由にならず(G4 に当たる機構は無限に
+   ある)、落ちなかったものが次の三つの問いに進む。
+
+性質や目的を足すことは製品を別のものにする決定であり、表面を一つ足すの
+とは桁が違う。ここに行を足す PR は、そう扱われる。
+
+### 旧 id
+
+2026-10 より前の記録・CHANGELOG・決定ログは、性質と目的を区別しない
+八つの条件 C1〜C8 で書かれている。対応は一対一である。
+
+| 旧 | C1 | C2 | C3 | C4 | C5 | C6 | C7 | C8 |
+|---|---|---|---|---|---|---|---|---|
+| 新 | P2 | P5 | P3 | G1 | G2 | G3 | G4 | G5 |
 
 ## 足す前に答える三つの問い
 
@@ -91,6 +133,122 @@ ochakai を使う人が払うのは実装の行数ではなく**表面**であ�
 - **散文の量には天井を置かない。** 捕まえたい形(面を畳み、畳んだ説明を
   長く書く)より、正しい増加に鳴るほうが多かった。マニュアルが太ることへの
   歯止めは、ページの持ち主を一つに決める規則と、レビューである。
+
+## 最初の確かめられた答えまで
+
+G1 の数である。チームの誰かが、人が確かめた concept を根拠にした答えを
+初めて受け取るまでに、誰が何を手でするかを数える。**経路 1〜3 の段は文書
+(README・`deploy/terraform`・`deploy/cloudrun`)を読んで数えたものである。**
+経路 2 だけは一度通しで歩き、その記録を下の「経路 2 を歩いた記録」に置いた。
+CI はこの節を読まないので、手順を変える PR が、ここも書き直す。
+
+段は、それだけで一つの判断か一つの待ちになる手作業を一つと数える。
+一つの段に、続けて打つコマンドが複数入ることがある(スキーマの bootstrap
+は四つのコマンドで一段である)。
+
+### 経路 1: エージェントを入れ、問う人はブラウザだけ
+
+運用者が 8 段、問う人が 5 段、合わせて 13 段である。
+
+1. 運用者が `gcloud` と `terraform` を揃え、`gcloud auth login` と
+   `gcloud auth application-default login`(Terraform が使う資格情報)を
+   する。
+2. リポジトリを取得し、`terraform.tfvars` を書く(必須の三つ、
+   `invoker_members`、`enable_webui` と `webui_iap_members`、`agent_model`、
+   `agent_bigquery_project`)。
+3. `terraform init`・`plan`・`apply`。Cloud SQL の作成に 6〜15 分待つ。
+   この `apply` は、bootstrap 前の Cloud Run が起動できずにエラーで終わる。
+4. スキーマを bootstrap する: SQL を一時バケットに置き、
+   `gcloud sql import sql --user=postgres` で流し、バケットを消す。
+   パスワードは使わない。
+5. コンソールで OAuth の同意画面を作る。
+6. コンソールでウェブクライアントを作り、serve-ui のオリジンとリダイレクト
+   URI を登録する。serve-ui の URL は 3 が終わるまで決まらない。
+7. `agent_oauth_client_id` を `terraform.tfvars` に書き、もう一度 `apply`
+   する。この `apply` が、3 で起動できなかったサービスも作り直す。
+8. serve-ui の URL を問う人に渡す。
+9. 問う人が serve-ui を開き、IAP で Google にサインインする。
+10. 「BigQuery から取り込む」に `project.dataset` を書き、初回は Google の
+    同意画面を通す。テーブルごとの draft ができる。
+11. draft を一つ選び、説明を書く(エージェントが提案した説明を採ってもよい)。
+12. ✓ で確かめる。
+13. エージェントに問い、提案された SQL の実行に、会話ごとに一度同意する。
+
+### 経路 2: エージェントを入れず、問う人が Claude Code を持つ
+
+運用者が 6 段、問う人が 7 段、合わせて 13 段である。
+
+1. 運用者が経路 1 の 1 を済ませる。
+2. `terraform.tfvars` を書く(必須の三つと `invoker_members`)。
+3. `terraform init`・`plan`・`apply`(経路 1 の 3 と同じく、エラーで終わる)。
+4. スキーマを bootstrap する(経路 1 の 4 と同じ)。
+5. もう一度 `apply` し、起動できなかったサービスを作り直す。
+6. サービスの URL を問う人に渡す。
+7. 問う人が `gcloud` を入れ、`gcloud auth login` する。
+8. ochakai の CLI を入れ、`ochakai use <URL>` する。
+9. `claude mcp add ochakai -- ochakai mcp-stdio` で Claude Code に繋ぐ。
+10. `bq query` でスキーマを読み、`ochakai seed - | ochakai import -` に流す。
+11. draft を一つ選び、説明を書いて保存する(手元の `ochakai ui` でもよい)。
+12. `ochakai verify <id>` で確かめる。
+13. Claude Code に問う。
+
+### 経路 3: エージェントを入れず、問う人はブラウザだけ
+
+この組み合わせで問う人が答えに届く道は、Claude のコネクタ
+(`deploy/cloudrun` の §5e)だけである。経路 2 の運用者の段に加えて、
+OAuth クライアントを作り、公開到達の MCP サービスを別に立て、Claude の
+組織のオーナーがコネクタを足す。client secret は ochakai には置かないが、
+Claude の組織設定に置かれる。draft を作って確かめる場所としては、
+経路 1 の 5・6 と serve-ui も要る。
+
+### 経路 2 を歩いた記録(2026-10-11)
+
+運用者と問う人を一人が兼ね、既存のデプロイを持つプロジェクトに、別の
+名前(`name = "ochakai-walk"`)で立てた。作業は
+コーディングエージェントが打ち、gcloud の再認証と verify の指示は人が
+した。このプロジェクトには組織ポリシー `constraints/sql.restrictPublicIp`
+が効いており、**文書どおりには段 3 も段 4 も通らなかった。** 通った手順と
+時間は次のとおりである。
+
+| 段 | 何をしたか | 時間 |
+|---|---|---|
+| 1 | 道具を揃える。terraform は Homebrew の本体に無く `hashicorp/tap/terraform` から入れた。`libpq` の `psql` は PATH に入らない | 約 1 分 |
+| 3 | 最初の `apply`。Cloud SQL が公開 IP を持てずに失敗した | 25 秒 |
+| 3a | 専用の VPC とサブネットを作る。`default` には既存のデプロイのピアリングがあり、そこに `enable_private_ip` を当てるとモジュールが同じ名前のアドレスと接続を作ろうとする | 23 秒 |
+| 3b | `enable_private_ip = true` と専用のネットワークで二度目の `apply`。Cloud SQL は 5 分 58 秒でできたが、最後に Cloud Run が起動できずに失敗した(bootstrap 前なので、マイグレーションが `permission denied for schema public` で止まる) | 7 分 40 秒 |
+| 4 | bootstrap。手元の `cloud-sql-proxy` はプライベート IP に届かないので、SQL を一時バケットに置き、`gcloud sql import sql --user=postgres` で流した。パスワードは一度も設定していない | 25 秒 |
+| 3c | 三度目の `apply`。失敗した Cloud Run を作り直す | 22 秒 |
+| 7 | CLI を入れ、`ochakai use` する | 14 秒 |
+| 9 | 公開データセット `thelook_ecommerce` のスキーマを `bq` で読み、`seed` と `import` に流す。7 テーブルの draft ができた | 3 秒 |
+| 10 | `orders` の説明を書いて保存する | 19 秒 |
+| 11 | `ochakai verify` する。draft は stable として公開された | 1 秒 |
+| 12 | 問う。`orders` が `--trust human-reviewed` で返った | 1 秒 |
+
+段 2(`terraform.tfvars`)と段 10 は作業者が書いたので、人が書く時間は
+測れていない。段 8(`claude mcp add`)は、作業者の Claude Code の設定を
+変えないために飛ばし、CLI で問うた。
+
+待ちの合計はおよそ 9 分で、ほとんどが段 3b の Cloud SQL である。残りの
+時間は、文書に無い失敗の原因を調べる時間だった。その調べた結果が、
+上の 3・3a・3b・4 の行である。
+
+### この数から分かること
+
+- 三つの経路のどれでも、運用者の段のうち 1・3・4 は同じで、どれも
+  シェルと Google Cloud の権限を要る。`deploy/terraform` の「使い方」は、
+  この段をコーディングエージェントが実行できる手順書として書いてあり、人が
+  するのは課金と到達できる相手を決めることと、ブラウザでのサインインである
+  ([ROADMAP](../ROADMAP.md) の *Next* の一つ目)。段の数は変わらないが、
+  公開 IP を禁じた組織でも同じ手順で通る。
+- 経路 1 には、コンソールでしか作れないものが二つある(5・6)。そのうえ
+  serve-ui の URL が決まるまで作れないので、`apply` が二回になる。
+- 最初の答えに要る裁定は一件である(経路 1 の 12、経路 2 の 12)。歩いた
+  記録でも一秒で終わり、律速ではなかった。裁定は一件ずつで、一括の裁定は
+  持たない([0159](decisions/0159-a-ruling-is-made-one-concept-at-a-time.md))。
+- エージェントを入れたデプロイ(経路 1)と入れないデプロイ(経路 2)は、
+  どちらも 13 段である。G1 は、入れたデプロイの方が少ない手数で届くことを
+  求めている。違いは、問う人の側の手作業が運用者の側に移ることにある
+  (問う人の段は 7 から 5 になり、運用者の段は 6 から 8 になる)。
 
 ## REST (18)
 
@@ -255,7 +413,7 @@ JSON を入力・出力の両方のスキーマごとそのまま測ったもの
 非テストの Go ソースの `os.Getenv` の呼び出しから読み戻す — 数えるのは
 呼び出しであって `OCHAKAI_` という接頭辞ではない(Cloud Run が設定する
 `PORT` も入る)。OS が定義する変数(`XDG_CONFIG_HOME`・`AppData`)だけを
-除く。No FDE(C4)を掲げる以上、**設定の数は「自分で立ち上げられるか」に
+除く。No FDE(G1)を掲げる以上、**設定の数は「自分で立ち上げられるか」に
 直接効く**。名前と値の間違いを起動時に断る規則は
 [spec/deployment.md](spec/deployment.md)。
 

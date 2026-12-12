@@ -188,7 +188,7 @@ func TestIntegration(t *testing.T) {
 	}
 
 	// Usage recording: raw events plus running totals.
-	actor := domain.Actor{Kind: "agent", Name: "claude-code"}
+	actor := domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"}
 	target := []string{k.ID}
 	if err := s.RecordEvents(ctx, domain.EventSearchHit, actor, target); err != nil {
 		t.Fatalf("RecordEvents: %v", err)
@@ -307,12 +307,12 @@ func TestIntegration(t *testing.T) {
 	hot := &domain.Knowledge{
 		Type: domain.TypeInsights, ID: "it-draft-hot", Title: "よく検索される草案",
 		Tags:   []string{feedTag},
-		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 	}
 	cold := &domain.Knowledge{
 		Type: domain.TypeInsights, ID: "it-draft-cold", Title: "検索されない草案",
 		Tags:   []string{feedTag},
-		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 	}
 	for _, d := range []*domain.Knowledge{hot, cold} {
 		if err := s.Create(ctx, d, false); err != nil {
@@ -369,7 +369,7 @@ func TestIntegration(t *testing.T) {
 	newFail := func(id, title string, status domain.Status, verified bool) *domain.Knowledge {
 		k := &domain.Knowledge{
 			Type: domain.TypeComputations, ID: id, Title: title, Tags: []string{failTag},
-			Status: status, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+			Status: status, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 		}
 		if err := s.Create(ctx, k, false); err != nil {
 			t.Fatal(err)
@@ -695,7 +695,7 @@ func TestIntegrationUsageBuffering(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	actor := domain.Actor{Kind: "agent", Name: "claude-code"}
+	actor := domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"}
 	k := &domain.Knowledge{Type: domain.TypeMetrics, ID: "it-buf-metric", Title: "計測",
 		Status: domain.StatusDraft, CreatedBy: actor}
 	if err := s.Create(ctx, k, false); err != nil {
@@ -949,7 +949,7 @@ func TestIntegrationCreateRevivesSoftDeleted(t *testing.T) {
 	// Soft-deleted entry: create revives it with the new content.
 	second := &domain.Knowledge{
 		Type: domain.TypeTerms, ID: "it-revive-me", Title: "second life",
-		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: "agent", Name: "claude-code"},
+		Status: domain.StatusDraft, CreatedBy: domain.Actor{Kind: domain.ActorProcess, Name: "claude-code"},
 	}
 	if err := s.Create(ctx, second, false); err != nil {
 		t.Fatalf("create over a soft-deleted entry: %v", err)
@@ -1629,13 +1629,31 @@ func TestIntegrationDelegatedProvenance(t *testing.T) {
 		t.Errorf("rendered = %q, want %q", k.CreatedBy.String(), want)
 	}
 
+	// A row carries the creator too: a search hit and a feed row are
+	// scanned by their own queries, and neither may arrive without it.
+	only := Filter{Prefixes: []string{id}}
+	hits, err := s.SearchLexical(ctx, "delegated", only, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 1 || hits[0].CreatedBy != delegated {
+		t.Errorf("search row created_by = %+v, want one row by %+v", hits, delegated)
+	}
+	feed, err := s.ListByUsage(ctx, only, nil, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(feed) != 1 || feed[0].CreatedBy != delegated {
+		t.Errorf("draft feed row created_by = %+v, want one row by %+v", feed, delegated)
+	}
+
 	// A verification carries its own delegation, independent of creation.
 	verifier := domain.Actor{Kind: domain.ActorHuman, Name: "na0@example.co.jp"}
 	k.Status = domain.StatusStable
 	if err := s.Update(ctx, k, verifier, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Verify(ctx, id, verifier); err != nil {
+	if _, err := s.Verify(ctx, id, verifier, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Get(ctx, id)
@@ -2013,7 +2031,7 @@ func TestIntegrationVerifyClearsTheReviewFeed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	verified, err := s.Verify(ctx, id, human)
+	verified, err := s.Verify(ctx, id, human, nil)
 	if err != nil {
 		t.Fatalf("Verify: %v", err)
 	}
@@ -2054,7 +2072,7 @@ func TestIntegrationVerifyClearsTheReviewFeed(t *testing.T) {
 	}
 
 	// Re-verifying does.
-	again, err := s.Verify(ctx, id, human)
+	again, err := s.Verify(ctx, id, human, nil)
 	if err != nil {
 		t.Fatalf("re-Verify: %v", err)
 	}
@@ -2144,11 +2162,11 @@ func TestIntegrationVerifyOrdersActsUnderClockSkew(t *testing.T) {
 		return slices.ContainsFunc(hits, func(h domain.SearchHit) bool { return h.ID == id })
 	}
 
-	first, err := s.Verify(ctx, id, human)
+	first, err := s.Verify(ctx, id, human, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.Verify(ctx, id, human)
+	second, err := s.Verify(ctx, id, human, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2162,7 +2180,7 @@ func TestIntegrationVerifyOrdersActsUnderClockSkew(t *testing.T) {
 	if !inFeed() {
 		t.Fatal("a failure reported after the verification must put the entry in the feed")
 	}
-	if _, err := s.Verify(ctx, id, human); err != nil {
+	if _, err := s.Verify(ctx, id, human, nil); err != nil {
 		t.Fatal(err)
 	}
 	if inFeed() {
@@ -2208,7 +2226,7 @@ func TestIntegrationContentChangeUnseatsVerificationUnderClockSkew(t *testing.T)
 	}
 	verifyAhead := func(id string) {
 		t.Helper()
-		if _, err := s.Verify(ctx, id, human); err != nil {
+		if _, err := s.Verify(ctx, id, human, nil); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.pool.Exec(ctx, `UPDATE knowledge_verification SET at = now() + interval '1 minute'
@@ -2576,7 +2594,7 @@ func TestIntegrationCreateKeepsCuratedTombstones(t *testing.T) {
 		note   string
 	}{
 		{domain.RulingVerified, func(id string) {
-			if _, err := s.Verify(ctx, id, actor); err != nil {
+			if _, err := s.Verify(ctx, id, actor, nil); err != nil {
 				t.Fatal(err)
 			}
 		}, ""},
@@ -2882,7 +2900,7 @@ func TestIntegrationMoveAndPurgeCarryTheLedgers(t *testing.T) {
 	}, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Verify(ctx, from, actor); err != nil {
+	if _, err := s.Verify(ctx, from, actor, nil); err != nil {
 		t.Fatal(err)
 	}
 	moved, err := s.Move(ctx, from, to, actor, nil)
@@ -2944,7 +2962,7 @@ func TestIntegrationContentHashMovesOnlyWithContent(t *testing.T) {
 		what string
 		do   func() error
 	}{
-		{"verifying", func() error { _, err := s.Verify(ctx, id, actor); return err }},
+		{"verifying", func() error { _, err := s.Verify(ctx, id, actor, nil); return err }},
 	} {
 		if err := tc.do(); err != nil {
 			t.Fatalf("%s: %v", tc.what, err)
@@ -2989,6 +3007,61 @@ func TestIntegrationContentHashMovesOnlyWithContent(t *testing.T) {
 	}
 }
 
+// Verify takes the If-Match precondition Update and SoftDelete take, in
+// the same statement that appends the row: a stale version is
+// ErrConflict with nothing appended, a current one records, and a
+// missing entry stays ErrNotFound rather than reading as a conflict.
+func TestIntegrationVerifyIfMatch(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx := context.Background()
+	s, err := New(ctx, dbURL, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	actor := domain.Actor{Kind: domain.ActorHuman, Name: "test"}
+	id := testdb.Unique(t, "it-verify-ifmatch-")
+	k := &domain.Knowledge{Type: domain.TypeTerms, ID: id, Title: "first",
+		Status: domain.StatusStable, Body: "One.", CreatedBy: actor}
+	if err := s.Create(ctx, k, false); err != nil {
+		t.Fatal(err)
+	}
+	current := k.ContentHash
+	stale := "0000000000000000000000000000000000000000000000000000000000000000"
+
+	if _, err := s.Verify(ctx, id, actor, &stale); !errors.Is(err, ErrConflict) {
+		t.Fatalf("verify with a stale version = %v, want ErrConflict", err)
+	}
+	read, err := s.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(read.Verifications); n != 0 {
+		t.Fatalf("a failed precondition appended %d verification(s)", n)
+	}
+	got, err := s.Verify(ctx, id, actor, &current)
+	if err != nil {
+		t.Fatalf("verify against the current version: %v", err)
+	}
+	if len(got.Verifications) != 1 || got.ContentHash != current {
+		t.Errorf("verify = %d row(s), version %q; want 1 row and the version unmoved", len(got.Verifications), got.ContentHash)
+	}
+	// The version did not move, so the same precondition holds again.
+	if _, err := s.Verify(ctx, id, actor, &current); err != nil {
+		t.Errorf("a repeated verify against the unmoved version: %v", err)
+	}
+
+	if err := s.SoftDelete(ctx, id, actor, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Verify(ctx, id, actor, &current); !errors.Is(err, ErrNotFound) {
+		t.Errorf("verify of a deleted entry with If-Match = %v, want ErrNotFound", err)
+	}
+}
+
 // The stored document and the columns beside it are one value written
 // twice: the columns are the index derived from the document (design doc
 // 0043 §3.1), so re-rendering what a read returns must reproduce exactly
@@ -3010,7 +3083,11 @@ func TestIntegrationStoredDocumentMatchesTheIndex(t *testing.T) {
 	k := &domain.Knowledge{
 		Type: domain.TypeComputations, ID: id, Title: "月次売上", Description: "説明",
 		Resource: "bq://p.d.t", Tags: []string{"finance", "core"},
-		Status: domain.StatusStable, StatusNote: "checked", StaleAfter: "2027-01-31",
+		// RFC 3339, the one spelling the column can hand back: a date
+		// the writer typed is kept as typed, which the index then
+		// reproduces as the same moment rather than the same bytes
+		// (TestIntegrationDateOnlyStaleAfterKeepsItsSpelling).
+		Status: domain.StatusStable, StatusNote: "checked", StaleAfter: "2027-01-31T00:00:00Z",
 		Runtime: "bigquery", Computation: "queries/rev.sql",
 		Sources: []domain.Source{{Resource: "https://example.test/policy", ID: "pol",
 			UsageCount: &count, LastModified: "2026-05-30"}},
@@ -3049,6 +3126,53 @@ func TestIntegrationStoredDocumentMatchesTheIndex(t *testing.T) {
 	}
 	if hash != read.ContentHash {
 		t.Errorf("stored hash %q does not match the document's %q", read.ContentHash, hash)
+	}
+}
+
+// A date-only stale_after is one of SPEC §5's two spellings, and ochakai
+// returns the text it has (docs/spec/okf.md, 瞬間の綴り): an entry written
+// with a date stores the date, while the column, which holds only the
+// moment, reads back as the RFC 3339 midnight. The two must still agree —
+// a row whose document and column spell one moment differently is not a
+// row whose document went stale, so storing it again keeps its bytes.
+func TestIntegrationDateOnlyStaleAfterKeepsItsSpelling(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx := context.Background()
+	s, err := New(ctx, dbURL, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	actor := domain.Actor{Kind: domain.ActorHuman, Name: "test"}
+	id := testdb.Unique(t, "it-dateonly-")
+	k := &domain.Knowledge{
+		Type: domain.TypeMetrics, ID: id, Title: "Revenue", StaleAfter: "2027-01-31",
+		Status: domain.StatusDraft, CreatedBy: actor,
+	}
+	if err := s.Create(ctx, k, false); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = s.pool.Exec(ctx, `DELETE FROM object WHERE id = $1`, id) })
+
+	read, err := s.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(read.Doc, "stale_after: \"2027-01-31\"\n") {
+		t.Errorf("stored document does not keep the writer's date:\n%s", read.Doc)
+	}
+	if read.StaleAfter != "2027-01-31T00:00:00Z" {
+		t.Errorf("column stale_after = %q, want the midnight the date opens", read.StaleAfter)
+	}
+	again, hash, err := storedDoc(read)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again != read.Doc || hash != read.ContentHash {
+		t.Errorf("storing the row again rewrote its document:\n--- stored ---\n%s\n--- again ---\n%s", read.Doc, again)
 	}
 }
 
@@ -3473,7 +3597,7 @@ func TestIntegrationProducerRidesEveryActor(t *testing.T) {
 	}
 
 	human := domain.Actor{Kind: domain.ActorHuman, Name: "na0@example.co.jp"}
-	if _, err := s.Verify(ctx, id, human); err != nil {
+	if _, err := s.Verify(ctx, id, human, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err = s.Get(ctx, id)
@@ -3649,7 +3773,7 @@ func TestIntegrationQueueCounts(t *testing.T) {
 	// The answer to a failure report is a verification, and it must land
 	// after the report to count as one: this is the entry that proves the
 	// failed count is a queue and not a ledger.
-	if _, err := s.Verify(ctx, answered, actor); err != nil {
+	if _, err := s.Verify(ctx, answered, actor, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -3749,7 +3873,7 @@ func TestIntegrationLexicalSearchBreaksTiesByVerification(t *testing.T) {
 			hits[0].ID, hits[1].ID, hits[2].ID)
 	}
 	// Confirm the one the id order puts last: recency outranks the id.
-	if _, err := s.Verify(ctx, run+"/gamma", actor); err != nil {
+	if _, err := s.Verify(ctx, run+"/gamma", actor, nil); err != nil {
 		t.Fatal(err)
 	}
 	hits, err = s.SearchLexical(ctx, "粗利", mine, 50)

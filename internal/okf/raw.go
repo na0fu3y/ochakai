@@ -30,8 +30,8 @@ import (
 
 // serverOwnedKeys are the top-level frontmatter keys ochakai writes and
 // never reads back into its ledgers: the v0.2 trust family (SPEC §5.2),
-// ochakai's own created_by / rejected_* extensions, and the v0.1
-// spellings (SPEC §13.1). Provenance is what this instance observed,
+// ochakai's own CreatedByKey extension, and the v0.1 spellings (SPEC
+// Appendix B). Provenance is what this instance observed,
 // never a document's claim (design doc 0009), so they are taken out of
 // what a writer sends and injected into what a reader gets.
 //
@@ -39,24 +39,49 @@ import (
 // kept under ClaimKey (MoveServerKeys) — a claim, held apart from the
 // observation, because a key discarded on the way in is a key no later
 // release can recover (design docs 0046 §2.2, 0043 §3.6).
+//
+// The unprefixed names ochakai used to write — created_by and
+// rejected_by / rejected_at / rejected_note — are not here. SPEC §4.1
+// asks a producer to name its own keys x-<producer>-<name>, and a key
+// without the prefix is not ochakai's to claim: one arriving in a
+// document is that document's extension key, kept where it was written
+// and never read as this instance's (decision 0164).
 var serverOwnedKeys = map[string]bool{
-	"generated": true, "verified": true, "created_by": true,
-	"rejected_by": true, "rejected_at": true, "rejected_note": true,
+	"generated": true, "verified": true, CreatedByKey: true,
 	"timestamp": true, "verified_by": true, "verified_at": true,
 }
 
+// The keys ochakai itself writes into a document, spelled the way SPEC
+// §4.1 asks a producer to spell its own: x-<producer>-<name>. OKF will
+// never define a key that starts with x-, so none of these can come to
+// mean something else under a later SPEC version (decision 0164).
+const (
+	// CreatedByKey is who first wrote the concept, as this instance
+	// observed it: OKF's generated records only who stands by the current
+	// content.
+	CreatedByKey = "x-ochakai-created-by"
+	// StatusNoteKey is the reason for the current status — the one key of
+	// ochakai's own that is read back, into a column, as well as written.
+	StatusNoteKey = domain.StatusNoteKey
+)
+
 // ClaimKey is the frontmatter key a received document's own trust family
 // is kept under. It is an ochakai extension key (SPEC §4.1), sitting
-// beside created_by and rejected_* — with the difference that it is the
-// one key here holding what the *document* asserted rather than what the
-// instance observed.
+// beside CreatedByKey — with the difference that it is the one key here
+// holding what the *document* asserted rather than what the instance
+// observed.
+//
+// A key named `received` with no prefix, which ochakai used to write,
+// is a producer's extension key like any other, and a document
+// carrying one gets no special treatment from MoveServerKeys: its trust
+// family still becomes a claim under this key (decision 0164).
 //
 // The nesting is what keeps the two apart in one file: `verified` is
-// always this instance's ledger and `received.verified` is always
+// always this instance's ledger and `x-ochakai-received.verified` is always
 // somebody else's assertion, so a reader never has to work out which of
 // two same-named keys it is looking at, and the export form can carry
 // both without colliding.
-const ClaimKey = "received"
+const ClaimKey = "x-ochakai-received"
 
 // NormalizeText is every change made to a received document's bytes
 // before they are stored: the BOM is dropped, CRLF becomes LF (OKF
@@ -674,7 +699,7 @@ func serverKeysFor(k *domain.Knowledge) *serverKeysOnly {
 type serverKeysOnly struct {
 	Generated *event  `yaml:"generated,omitempty"`
 	Verified  []event `yaml:"verified,omitempty"`
-	CreatedBy text    `yaml:"created_by,omitempty"`
+	CreatedBy text    `yaml:"x-ochakai-created-by,omitempty"` // CreatedByKey
 }
 
 // ReplaceBody swaps a stored document's body, leaving its frontmatter

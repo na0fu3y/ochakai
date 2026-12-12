@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PREVIEW_CHARS, PREVIEW_LINES, actorStr, conceptURL, crumbTrail, daysSince, dirHash, displayTitle, editedSinceVerified, entryHash, fmtAge, fmtDateTime, fmtSize, headingHash, isVerified, lastVerification, parseActorText, parseKPath, previewHead, provenanceLine, receivedLine, trustOf } from '../static/js/format.js';
+import { PREVIEW_CHARS, PREVIEW_LINES, actorStr, conceptURL, crumbTrail, daysSince, dirHash, displayTitle, editedSinceVerified, entryHash, fmtAge, fmtDateTime, fmtSize, headingHash, isVerified, lastVerification, parseActorText, parseKPath, plainSnippet, previewHead, provenanceLine, receivedLine, trustOf } from '../static/js/format.js';
 import { esc } from '../static/js/escape.js';
 
 test('an id keeps its slashes and encodes everything else', () => {
@@ -66,12 +66,12 @@ test('a breadcrumb links every directory and escapes every name', () => {
 test('an actor never loses who it was acting through', () => {
   // A person writing through an embedded application must not read like
   // one who wrote it themselves (design doc 0027).
-  assert.equal(actorStr({ kind: 'human', name: 'a@b' }), '👤 a@b');
-  assert.equal(actorStr({ kind: 'process', name: 'sa@p' }), '🤖 sa@p');
+  assert.equal(actorStr({ kind: 'human', name: 'a@b' }), 'a@b');
+  assert.equal(actorStr({ kind: 'process', name: 'sa@p' }), 'process:sa@p');
   assert.equal(actorStr({ kind: 'process', name: 'sa@p', via: 'a@b', producer: 'claude/1' }),
-    '🤖 sa@p(a@b 経由・claude/1 使用)');
-  assert.equal(actorStr({ kind: 'process', name: 'sa@p', via: 'a@b' }), '🤖 sa@p(a@b 経由)');
-  assert.equal(actorStr({ kind: 'process', name: 'sa@p', producer: 'claude/1' }), '🤖 sa@p(claude/1 使用)');
+    'process:sa@p(a@b 経由・claude/1 使用)');
+  assert.equal(actorStr({ kind: 'process', name: 'sa@p', via: 'a@b' }), 'process:sa@p(a@b 経由)');
+  assert.equal(actorStr({ kind: 'process', name: 'sa@p', producer: 'claude/1' }), 'process:sa@p(claude/1 使用)');
   assert.equal(actorStr(null), '');
   assert.equal(actorStr({ kind: 'human' }), '');
 });
@@ -86,7 +86,7 @@ test('the provenance line names an actor once, however many events it did', () =
     { created_at: '2026-08-25T00:00:00Z', updated_at: '2026-08-31T00:00:00Z' },
     { created_by: na0, generated: { by: na0, at: '2026-08-31T00:00:00Z' } });
   assert.equal(line.split('process:ui@p.iam.gserviceaccount.com').length - 1, 1);
-  assert.match(line, /^👤 na0@x\.jp\(process:ui@p\.iam\.gserviceaccount\.com 経由\) が作成 .+・更新 .+$/);
+  assert.match(line, /^na0@x\.jp\(process:ui@p\.iam\.gserviceaccount\.com 経由\) が作成 .+・更新 .+$/);
 
   // Two actors are two names: the fold is a repeat removed, not an
   // identity dropped. Each group keeps the order it first appeared in.
@@ -98,7 +98,7 @@ test('the provenance line names an actor once, however many events it did', () =
       verified: [{ by: na0, at: '2026-08-26T00:00:00Z' }],
       generated: { by: agent, at: '2026-08-31T00:00:00Z' },
     });
-  assert.match(two, /^🤖 sa@p\(claude\/1 使用\) が作成 .+・更新 .+ · 👤 na0@x\.jp\(.+ 経由\) が検証 .+$/);
+  assert.match(two, /^process:sa@p\(claude\/1 使用\) が作成 .+・更新 .+ · na0@x\.jp\(.+ 経由\) が検証 .+$/);
 });
 
 test('the provenance line says only what the ledgers say', () => {
@@ -107,7 +107,7 @@ test('the provenance line says only what the ledgers say', () => {
   // the date comes from generated.at (OKF SPEC §5.2).
   const created = { created_at: '2026-08-25T00:00:00Z', updated_at: '2026-08-31T00:00:00Z' };
   assert.match(provenanceLine(created, { created_by: { kind: 'human', name: 'a@b' }, generated: { at: '2026-08-25T00:00:00Z' } }),
-    /^👤 a@b が作成 [^·]+$/);
+    /^a@b が作成 [^·]+$/);
   // Events nobody recorded an actor for are a group of their own: the
   // dates still stand, with no name in front of them.
   assert.match(provenanceLine(created, {}), /^作成 .+・更新 .+$/);
@@ -119,7 +119,7 @@ test('the provenance line says only what the ledgers say', () => {
       { by: { kind: 'human', name: 'a@b' }, at: '2026-08-27T00:00:00Z' }],
     generated: { at: '2026-08-25T00:00:00Z' },
   });
-  assert.match(twice, /^👤 a@b が作成 .+・検証 .+\(計 2 件\)$/);
+  assert.match(twice, /^a@b が作成 .+・検証 .+\(計 2 件\)$/);
 });
 
 test('trust defaults to unverified, and the newest verification wins', () => {
@@ -213,7 +213,7 @@ test('a received claim is read like the ledger, and is empty when there is none'
     generated: { by: 'analysis_agent/claude-fable-5', at: '2026-07-25T05:40:00Z' },
     verified: [{ by: 'human:tanaka@example.co.jp', at: '2026-07-29T02:15:00Z' }],
   });
-  assert.match(line, /^🤖 analysis_agent\/claude-fable-5 が生成 .+ · 👤 tanaka@example\.co\.jp が検証 .+$/);
+  assert.match(line, /^process:analysis_agent\/claude-fable-5 が生成 .+ · tanaka@example\.co\.jp が検証 .+$/);
 
   // One actor that did both is named once, the same fold provenanceLine
   // applies to the other ledger.
@@ -232,7 +232,7 @@ test('a received claim is read like the ledger, and is empty when there is none'
       { by: 'human:b@x', at: '2026-07-29T00:00:00Z' },
     ],
   });
-  assert.match(many, /^👤 b@x が検証 .+\(計 2 件\)$/);
+  assert.match(many, /^b@x が検証 .+\(計 2 件\)$/);
 
   // A concept written here carries no claim, and the line it would fill
   // stays away entirely rather than drawing an empty rule.
@@ -266,4 +266,15 @@ test('previewHead keeps the first lines and marks a cut', () => {
   const cut = previewHead(oneLine);
   assert.equal(cut.length, PREVIEW_CHARS + 2);
   assert.ok(cut.endsWith('\n…'));
+});
+
+test('a snippet loses the markdown it was cut from and keeps its words', () => {
+  // Real snippets from examples/demo, as the search API returns them.
+  assert.equal(plainSnippet('…売れない在庫に寝ている原価を減らすための行動である。 # Computation ```sql SELECT p.id…'),
+    '…売れない在庫に寝ている原価を減らすための行動である。 Computation SELECT p.id…');
+  assert.equal(plainSnippet('書き下した。 **未検証である。** 決まっていない'), '書き下した。 未検証である。 決まっていない');
+  assert.equal(plainSnippet('返す。 | 答えられない問い | 何が無いか |…'), '返す。 答えられない問い 何が無いか …');
+  assert.equal(plainSnippet('[月次売上](/computations/monthly-revenue.md) と `min_units`'), '月次売上 と min_units');
+  // A snippet with nothing to strip comes back as it was.
+  assert.equal(plainSnippet('直近24か月の売上を暦月ごとに出す'), '直近24か月の売上を暦月ごとに出す');
 });

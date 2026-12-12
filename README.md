@@ -50,7 +50,7 @@ ochakai get insights/reading-revenue
 
 **The demo knowledge base is written in Japanese**, because that is what
 a knowledge base a Japanese team keeps looks like and this demo is one
-(the eight conditions in [docs/surface.md](docs/surface.md), C8). What
+(goal G5 in [docs/surface.md](docs/surface.md)). What
 stays English is what comes from the warehouse — `sale_price`,
 `status = 'Complete'`, the SQL in the `# Computation` fence — so
 `ochakai search traffic_source` still reaches the Japanese concepts
@@ -214,6 +214,19 @@ you would rather see them one at a time. Your knowledge keeps going the
 other way too: `ochakai export` hands back the whole base as an OKF
 bundle, which is markdown you can commit.
 
+The Terraform guide is written as a runbook a coding agent can carry out
+top to bottom, stopping where a person has to decide — the bill, and who
+can reach the deployment. To hand it over, paste this into Claude Code or
+any agent that can run commands, from a clone of this repository:
+
+```text
+Deploy ochakai to my Google Cloud project <project-id> in <region>,
+following deploy/terraform/README.md, section 使い方, from step 0.
+Stop and ask me at every point marked 人に確かめる, and before anything
+that deletes or changes a resource that already exists in the project.
+When it is done, show me `ochakai whoami`.
+```
+
 ## Connect an agent
 
 For Claude Code — and anything else with a shell (headless agents, CI) —
@@ -344,7 +357,7 @@ for what they still don't do:
   claim typed into a file; the agent proposes and never rules. A rejected
   draft keeps its reason. And the knowledge leaves whole: the base
   round-trips through
-  [OKF v0.2](https://github.com/GoogleCloudPlatform/open-knowledge-format)
+  [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format)
   bundles — plain markdown + YAML frontmatter that lives happily in git,
   with trust in the spec's own keys — and the same content serves Claude
   Code, hosted MCP agents and CI jobs over the same contract, whether or
@@ -363,7 +376,7 @@ ochakai loses, and says who should pick something else.
 
 | ochakai has no… | because |
 |---|---|
-| LLM that rules, or one on by default | a deployment can turn on its own data agent (`OCHAKAI_AGENT`, off by default — [0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md), Japanese). It answers from the knowledge and writes new drafts, and it verifies, rejects and rewrites nothing: only a ruling changes what is served — a person's, or a confirmation job's that reads as `machine-confirmed` — and search and reads return what people wrote, verbatim, whether the agent is on or not. Its model runs on Vertex AI in your own project, called as the service's identity with no API key; a bare model id runs in the deployment's region, and the recommended `gemini-3.8-flash` exists only in `global`, so naming it sends questions there. With semantic search on, concept bodies and the queries people type are sent to a Vertex AI embedding model in your own project — a deterministic encoder that returns vectors and writes no text. A base created after v0.29.0 embeds in `global` by default and an older one in the deployment's region; one variable pins either to a region ([docs/guides/operating.md](docs/guides/operating.md), Japanese). `OCHAKAI_EMBEDDINGS=off` is the switch |
+| LLM that rules without a person's delegation, or one on by default | a deployment can turn on its own data agent (`OCHAKAI_AGENT`, off by default — [0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md), Japanese). It answers from the knowledge and writes new drafts, and it verifies, rejects and rewrites nothing: only a ruling raises trust — a person's, or a confirmation job's a person delegated, which reads as `machine-confirmed` and may be an LLM run ([0160](docs/decisions/0160-ruling-is-a-tier-and-a-delegation.md), Japanese) — and search and reads return what people wrote, verbatim, whether the agent is on or not. Its model runs on Vertex AI in your own project, called as the service's identity with no API key; a bare model id runs in the deployment's region, and the recommended `gemini-3.8-flash` exists only in `global`, so naming it sends questions there. With semantic search on, concept bodies and the queries people type are sent to a Vertex AI embedding model in your own project — a deterministic encoder that returns vectors and writes no text. A base created after v0.29.0 embeds in `global` by default and an older one in the deployment's region; one variable pins either to a region ([docs/guides/operating.md](docs/guides/operating.md), Japanese). `OCHAKAI_EMBEDDINGS=off` is the switch |
 | SQL execution | it holds no warehouse credentials. A query runs as whoever asked — your agent, or a person in the web UI running what the deployment's agent proposed |
 | connector ingestion | knowledge is curated, not harvested. Trust density over volume — and a harvester would need warehouse credentials the server does not hold, so a catalog projection runs as an ordinary client under your own service account ([example](examples/bigquery-catalog) (Japanese)) |
 | dashboards | the bundled web UI is where people curate, and where a person without an agent of their own asks the deployment's agent (off by default). An answer shows the result of the query the person ran, as a table and, when the result's shape allows one reading, a chart. Nothing is saved, pinned or scheduled as a board ([0145](docs/design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.4, Japanese) |
@@ -429,10 +442,10 @@ in the version you are running.
 - **Reading it in English** — [docs/en.md](docs/en.md): what each Japanese
   page holds, in what order to read them, and the names you would
   otherwise have to hunt for inside a page you cannot skim. The manual is
-  Japanese by decision (condition C8), and this is the way in rather than
+  Japanese by decision (goal G5), and this is the way in rather than
   a translation of it
-- **Deciding** — [The surface](docs/surface.md), the eight conditions
-  ochakai exists to satisfy and everything counted against them, and
+- **Deciding** — [The surface](docs/surface.md), the properties ochakai
+  keeps, the goals it exists for, and everything counted against them, and
   [docs/spec](docs/spec/README.md), how each area works today and why
   (Japanese; [docs/en.md](docs/en.md) is the way in), with the decision
   log and the frozen design records behind it.

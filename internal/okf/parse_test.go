@@ -85,7 +85,8 @@ func TestParseRejectsGarbage(t *testing.T) {
 		"---\ntitle: x\n---\n",                  // no type at all
 		"---\ntype: \ntitle: x\n---\n",          // empty
 		"---\ntype: [a]\ntitle: x\n---\n",       // type is not a string
-		"---\ntype: \"a\\nb\"\ntitle: x\n---\n", // more than one line
+		"---\ntype: \"a\\0b\"\ntitle: x\n---\n", // a NUL: not text (decision 0167)
+		"---\ntype: \"  \"\ntitle: x\n---\n",    // whitespace only names no kind (SPEC §3.2)
 	} {
 		if _, _, err := Parse([]byte(doc)); err == nil {
 			t.Errorf("Parse(%q) succeeded, want error", doc)
@@ -138,6 +139,43 @@ func TestParseFreeTypes(t *testing.T) {
 	}
 }
 
+// A type is what YAML yields (OKF v0.3 §4.1, decision 0167): OKF sets no
+// line, length or character limit, so a block scalar keeps its lines and
+// final break, a quoted value its surrounding space, and a long value
+// every byte — and each comes back out of an export as it went in. The
+// note list stays empty: nothing was read differently than it was
+// written.
+func TestParseKeepsAnyTypeAsWritten(t *testing.T) {
+	long := strings.Repeat("型", 100) // 300 bytes
+	for _, tc := range []struct{ yaml, want string }{
+		{"type: |\n  Data\n  Contract\n", "Data\nContract\n"},
+		{"type: \"  Runbook \"\n", "  Runbook "},
+		{"type: \"a\\tb\"\n", "a\tb"},
+		{"type: " + long + "\n", long},
+		{"type:   Metric   \n", "Metric"}, // a plain scalar: YAML trims it, not ochakai
+	} {
+		k, notes, err := Parse([]byte("---\n" + tc.yaml + "title: x\n---\n"))
+		if err != nil {
+			t.Errorf("%q: %v", tc.yaml, err)
+			continue
+		}
+		if string(k.Type) != tc.want || len(notes) != 0 {
+			t.Errorf("%q: type = %q notes = %v, want %q and no notes", tc.yaml, k.Type, notes, tc.want)
+		}
+		doc, err := Document(&k.Knowledge)
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, _, err := Parse(doc)
+		if err != nil || back.Type != k.Type {
+			t.Errorf("%q: round trip = %v, %v; want %q\n%s", tc.yaml, back, err, k.Type, doc)
+		}
+		if !CarriesType([]byte("---\n" + tc.yaml + "---\n")) {
+			t.Errorf("%q: CarriesType = false, want a concept", tc.yaml)
+		}
+	}
+}
+
 // A top-level `id` is one of those producer keys and nothing more. SPEC
 // v0.2 defines no such field — a concept's id is its path (§2, design doc
 // 0075), and `sources[].id` is a different key — so the envelope does not
@@ -178,6 +216,7 @@ title: Average Pageviews
 resource: https://developers.google.com/analytics/bigquery/basic-queries
 owner: analytics-team
 timestamp: '2026-05-28T22:51:43+00:00'
+x-ochakai-created-by: 'human:mallory'
 created_by: 'agent:someone'
 ---
 
@@ -192,10 +231,15 @@ Body.
 	if k.Attrs["owner"] != "analytics-team" {
 		t.Errorf("unknown keys not kept: %v", k.Attrs)
 	}
-	for _, serverOwned := range []string{"timestamp", "created_by"} {
+	for _, serverOwned := range []string{"timestamp", CreatedByKey} {
 		if _, ok := k.Attrs[serverOwned]; ok {
 			t.Errorf("server-owned key %s leaked into attrs: %v", serverOwned, k.Attrs)
 		}
+	}
+	// The unprefixed name ochakai used to write is nobody's but this
+	// document's now (decision 0164): an extension key, kept as written.
+	if k.Attrs["created_by"] != "agent:someone" {
+		t.Errorf("created_by is a producer's key now, and was not kept: %v", k.Attrs)
 	}
 	if k.CreatedBy.Name != "" {
 		t.Errorf("created_by must come from authentication, not the payload: %v", k.CreatedBy)
@@ -208,6 +252,7 @@ Body.
 	for _, want := range []string{
 		"resource: https://developers.google.com/analytics/bigquery/basic-queries",
 		"owner: analytics-team",
+		"created_by: 'agent:someone'",
 	} {
 		if !strings.Contains(string(doc), want) {
 			t.Errorf("re-export missing %q:\n%s", want, doc)
@@ -219,15 +264,45 @@ Body.
 }
 
 func TestParseStatusNoteRoundTrip(t *testing.T) {
-	k, _, err := Parse([]byte("---\ntype: insight\ntitle: 重複\nstatus: deprecated\nstatus_note: 既存と重複\n---\n"))
+	k, _, err := Parse([]byte("---\ntype: insight\ntitle: 重複\nstatus: deprecated\nx-ochakai-status-note: 既存と重複\n---\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if k.StatusNote != "既存と重複" {
-		t.Errorf("status_note = %q", k.StatusNote)
+		t.Errorf("status note = %q", k.StatusNote)
 	}
-	if _, ok := k.Attrs["status_note"]; ok {
-		t.Errorf("status_note is an envelope key, not an attr: %v", k.Attrs)
+	if _, ok := k.Attrs[StatusNoteKey]; ok {
+		t.Errorf("%s is an envelope key, not an attr: %v", StatusNoteKey, k.Attrs)
+	}
+	doc, err := Document(&k.Knowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "\nx-ochakai-status-note: 既存と重複\n") {
+		t.Errorf("the note did not go back out under %s:\n%s", StatusNoteKey, doc)
+	}
+}
+
+// The unprefixed status_note ochakai used to write is not read as the
+// note any more (decision 0164): it is the document's own extension key,
+// kept where it was written and handed back unchanged.
+func TestParseUnprefixedStatusNoteIsAProducerKey(t *testing.T) {
+	k, notes, err := Parse([]byte("---\ntype: insight\nstatus: deprecated\nstatus_note: 既存と重複\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.StatusNote != "" || len(notes) != 0 {
+		t.Errorf("status_note was read as ochakai's note: %q, notes %v", k.StatusNote, notes)
+	}
+	if k.Attrs["status_note"] != "既存と重複" {
+		t.Errorf("status_note was not kept as an extension key: %v", k.Attrs)
+	}
+	doc, err := Document(&k.Knowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(doc), "\nstatus_note: 既存と重複\n") || strings.Contains(string(doc), StatusNoteKey) {
+		t.Errorf("status_note did not go back out as written:\n%s", doc)
 	}
 }
 
@@ -258,16 +333,26 @@ func TestParseKeepsLinksSectionAsBody(t *testing.T) {
 	}
 }
 
-// The knowledge-catalog reference bundles sometimes write tags as one
-// comma-separated string; permissive consumption (SPEC §9) accepts it.
+// One tag where a list was expected is a list of one, and OKF v0.3 says
+// not to split it at commas (SPEC §11.2) — which ochakai used to do for
+// the knowledge-catalog reference bundles. A comma in it is noted.
 func TestParseScalarTags(t *testing.T) {
-	k, _, err := Parse([]byte("---\ntype: Dataset\ntitle: SO\ntags: Stack Overflow, public data, community, Q&A\n---\n"))
+	k, notes, err := Parse([]byte("---\ntype: Dataset\ntitle: SO\ntags: Stack Overflow, public data\n---\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"Stack Overflow", "public data", "community", "Q&A"}
-	if !reflect.DeepEqual(k.Tags, want) {
+	if want := []string{"Stack Overflow, public data"}; !reflect.DeepEqual(k.Tags, want) {
 		t.Errorf("tags = %v, want %v", k.Tags, want)
+	}
+	if !slices.ContainsFunc(notes, func(n string) bool { return strings.Contains(n, "SPEC §11.2") }) {
+		t.Errorf("no note about the comma: %v", notes)
+	}
+	k, notes, err = Parse([]byte("---\ntype: Dataset\ntags: finance\n---\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"finance"}; !reflect.DeepEqual(k.Tags, want) || len(notes) != 0 {
+		t.Errorf("tags = %v notes %v, want %v and no note", k.Tags, notes, want)
 	}
 }
 
@@ -296,14 +381,31 @@ func TestParseStatusMapping(t *testing.T) {
 		{"deprecated stays deprecated", "status: deprecated\n", domain.StatusDeprecated, false, false},
 		{"an absent status stays unset for the write path to default", "", "", false, false},
 		{"an absent status with a verification stays unset too", verified, "", true, false},
-		// The values ochakai wrote before 0.16 are unrecognized: OKF's
-		// vocabulary is the three above. A 0.12 bundle's verified entries
-		// still import as verified, but through the verified key SPEC
-		// §5.3 makes authoritative, not through an ochakai-only alias.
-		{"ochakai 0.12 wrote status: verified", "status: verified\n" + verified, domain.StatusDraft, true, true},
-		{"a legacy status with no verification is an unverified draft", "status: verified\n", domain.StatusDraft, false, true},
-		{"ochakai 0.12 wrote status: rejected", "status: rejected\n", domain.StatusDraft, false, true},
-		{"an unknown value is a draft, not a rejected document", "status: retired\n", domain.StatusDraft, false, true},
+		// A value OKF does not define is kept as written and is not
+		// stable (SPEC §5.4, decision 0163), with a note — the warning a
+		// validator MAY give. The values ochakai wrote before 0.16 are
+		// such values now: a 0.12 bundle's verified entries still import
+		// as verified, but through the verified key SPEC §5.3 makes
+		// authoritative, while the status says what the document says.
+		{"ochakai 0.12 wrote status: verified", "status: verified\n" + verified, "verified", true, true},
+		{"a legacy status with no verification is kept, unverified", "status: verified\n", "verified", false, true},
+		{"ochakai 0.12 wrote status: rejected", "status: rejected\n", "rejected", false, true},
+		{"an unknown value is kept, not a rejected document", "status: retired\n", "retired", false, true},
+		{"case is part of the value", "status: Stable\n", "Stable", false, true},
+		// Written means what YAML yields (decision 0166): a quoted value
+		// keeps its spaces, which a plain one cannot carry.
+		{"quoted surrounding space is part of the value", "status: '  retired  '\n", "  retired  ", false, true},
+		{"a plain scalar is trimmed by YAML, not by ochakai", "status:   retired   \n", "retired", false, true},
+		{"whitespace alone is a value, not absence", "status: '   '\n", "   ", false, true},
+		{"a number is the status its producer wrote", "status: 3\n", "3", false, true},
+		{"an empty status is absent", "status: ''\n", "", false, false},
+		{"a null status is absent", "status: ~\n", "", false, false},
+		// OKF sets no line or length limit on a status, so a block
+		// scalar is kept with its lines and a long value whole.
+		{"a block scalar spanning lines is kept as written", "status: |\n  in\n  review\n", "in\nreview\n", false, true},
+		{"a long value is kept whole", "status: " + strings.Repeat("x", 300) + "\n", domain.Status(strings.Repeat("x", 300)), false, true},
+		// A mapping where a scalar belongs has no text to keep.
+		{"a mapping is dropped", "status: {a: b}\n", "", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			d, notes, err := Parse([]byte("---\ntype: Insight\n" + tc.frontmatter + "---\n"))
@@ -344,7 +446,6 @@ type: Insight
 title: 売上の季節性
 status: verified
 timestamp: '2026-05-28T22:51:43+00:00'
-created_by: 'process:claude-code'
 verified_by: 'human:na0'
 verified_at: '2026-06-01T00:00:00Z'
 ---
@@ -354,15 +455,15 @@ Body.
 	if err != nil {
 		t.Fatal(err)
 	}
-	// "verified" was never an OKF lifecycle value, so it reads as a draft
-	// — but verified_at is v0.1's spelling of the trust key, and SPEC
-	// §5.3 keeps the two signals independent, so the document still
-	// arrives confirmed.
-	if k.Status != domain.StatusDraft || !k.Verified {
+	// "verified" was never an OKF lifecycle value, so it is kept as
+	// written and is not stable (SPEC §5.4) — but verified_at is v0.1's
+	// spelling of the trust key, and SPEC §5.3 keeps the two signals
+	// independent, so the document still arrives confirmed.
+	if k.Status != "verified" || !k.Verified {
 		t.Errorf("status = %q verified = %v", k.Status, k.Verified)
 	}
 	claim, _ := k.Attrs[ClaimKey].(map[string]any)
-	if len(k.Attrs) != 1 || len(claim) != 4 {
+	if len(k.Attrs) != 1 || len(claim) != 3 {
 		t.Errorf("v0.1 trust keys must be a claim and nothing else: %v", k.Attrs)
 	}
 	doc, err := Document(&k.Knowledge)
@@ -393,9 +494,9 @@ func TestParseStaleAfter(t *testing.T) {
 		t.Errorf("stale_after is an envelope key, not an attr: %v", k.Attrs)
 	}
 	// The export is the document as written, so the writer's own bare
-	// date comes back (design doc 0046 §2.2) — while the canonical
-	// rendering, which composes a date rather than passing one through,
-	// quotes it so YAML does not type it as a timestamp on the way back
+	// date comes back (design doc 0046 §2.2) — and the canonical
+	// rendering, which composes a document rather than passing one
+	// through, quotes it so YAML does not type it as a timestamp on the way back
 	// in (design doc 0036 §3.7).
 	doc, err := Document(&k.Knowledge)
 	if err != nil {
@@ -408,22 +509,50 @@ func TestParseStaleAfter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The canonical form is ochakai composing rather than keeping, so the
-	// moment is spelled the way SPEC §5 defines one — while Document
-	// above kept the writer's bare date, its bytes being the writer's
-	// (design doc 0139 §3.2, §3.4).
-	if !strings.Contains(string(canon), "stale_after: \"2026-12-31T00:00:00Z\"") {
-		t.Errorf("stale_after not spelled as an instant in the canonical form:\n%s", canon)
+	// The canonical form composes from the fields, and the field holds
+	// the writer's date: a date is one of SPEC §5's two spellings, so
+	// ochakai has no reason to respell text it has (docs/spec/okf.md,
+	// 瞬間の綴り). Only the column, which holds a moment and no text, is
+	// spelled RFC 3339.
+	if !strings.Contains(string(canon), "stale_after: \"2026-12-31\"\n") {
+		t.Errorf("stale_after not kept as the writer's date in the canonical form:\n%s", canon)
+	}
+	// The two spellings of one moment are one claim, so a document that
+	// writes the date agrees with the row whose column hands it back as
+	// a midnight datetime.
+	col := k.Knowledge
+	col.StaleAfter = "2026-12-31T00:00:00Z"
+	if !k.SameContent(&col) {
+		t.Error("a date and the midnight it opens compare as different content")
 	}
 
-	// A malformed date is dropped with a note — the document still imports
-	// (SPEC §11).
+	// A value that is not an instant is never fresh (SPEC §5.5): it reads
+	// as malformed, with a note, and the document still imports (SPEC
+	// §11) with the writer's text kept in its bytes.
 	k, notes, err = Parse([]byte("---\ntype: Insight\nstale_after: soon\n---\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k.StaleAfter != "" || len(notes) != 1 {
+	if k.StaleAfter != domain.StaleAfterMalformed || len(notes) != 1 {
 		t.Errorf("stale_after = %q, notes = %v", k.StaleAfter, notes)
+	}
+	if !strings.Contains(k.Doc, "stale_after: soon\n") {
+		t.Errorf("the writer's stale_after is not in the stored document:\n%s", k.Doc)
+	}
+	// What ochakai composes from it reads back the same, so a document
+	// that says malformed agrees with the index derived from it.
+	canon, err = Canonical(&k.Knowledge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, _, err := Parse(canon)
+	if err != nil || back.StaleAfter != domain.StaleAfterMalformed {
+		t.Errorf("canonical round trip: %q, %v\n%s", back.StaleAfter, err, canon)
+	}
+	// Empty is absent (SPEC §11.2), not malformed.
+	k, notes, err = Parse([]byte("---\ntype: Insight\nstale_after: \"\"\n---\n"))
+	if err != nil || k.StaleAfter != "" || len(notes) != 0 {
+		t.Errorf("empty stale_after = %q, %v, %v", k.StaleAfter, notes, err)
 	}
 }
 
@@ -727,7 +856,7 @@ func TestStableWithoutVerificationRoundTrips(t *testing.T) {
 // SPEC §11 lists exactly three conformance conditions, and says a
 // consumer "MUST NOT reject a bundle because of" unknown keys, unknown
 // types, missing optional fields, broken links or a missing index.md.
-// SPEC §4.1 gives title, description, resource, status, status_note,
+// SPEC §4.1 gives title, description, resource, status,
 // stale_after, runtime and computation no YAML type at all, so an
 // unquoted 2026 is a title a producer wrote, not a broken document.
 //
@@ -744,7 +873,7 @@ func TestParseTakesNonStringScalars(t *testing.T) {
 			func(d *Doc) string { return d.Title }},
 		{"a float is a description", "---\ntype: Metric\ndescription: 3.14\n---\n", `description is not a string`,
 			func(d *Doc) string { return d.Description }},
-		{"a bool is a status_note", "---\ntype: Metric\nstatus_note: true\n---\n", `status_note is not a string`,
+		{"a bool is a status note", "---\ntype: Metric\nx-ochakai-status-note: true\n---\n", `x-ochakai-status-note is not a string`,
 			func(d *Doc) string { return d.StatusNote }},
 		{"a number is a runtime", "---\ntype: Metric\nruntime: 3\n---\n", `runtime is not a string`,
 			func(d *Doc) string { return d.Runtime }},
@@ -846,7 +975,7 @@ func TestZeroActorWritesNoCreatedBy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(out), "created_by:") {
+	if strings.Contains(string(out), "x-ochakai-created-by:") {
 		t.Errorf("an actorless entry must write no created_by:\n%s", out)
 	}
 }
@@ -870,6 +999,37 @@ func TestFrontmatterIndexesTheSpellingTheDocumentWrote(t *testing.T) {
 			if got := fm[key]; got != written {
 				t.Errorf("document wrote %s: %s, index holds %#v", key, written, got)
 			}
+		}
+	}
+}
+
+// SPEC §3.2 rule 2: a `.md` with no frontmatter, or with no `type` in it,
+// is not a concept, and a consumer keeps it as a file (decision 0162).
+// A frontmatter that does not parse is not that case: §11.1 makes it the
+// non-conformant one, and a write refuses it rather than storing it.
+func TestNotAConcept(t *testing.T) {
+	for doc, want := range map[string]bool{
+		"# README\n\nNo frontmatter.\n":  true,
+		"":                               true,
+		"\x89PNG\r\n\x1a\n":              true,
+		"---\ntitle: notes\n---\nbody\n": true,
+		"---\nname: skill\ndescription: x\n---\n":            true,
+		"---\n---\nbody\n":                                   true,
+		"---\ntype:\n---\n":                                  true,
+		"---\ntype: \"  \"\n---\n":                           true,
+		"---\ntype: []\n---\n":                               true,
+		"\ufeff---\r\ntitle: notes\r\n---\r\n":               true,
+		"---\ntitle: x\n---\n\n```yaml\ntype: Metric\n```\n": true,
+		"---\ntype: Metric\n---\n":                           false,
+		"---\ntype: 2026\n---\n":                             false,
+		"---\ntype: {a: 1}\n---\n":                           false,
+		"---\ntype: Metric\n---":                             false,
+		"---\ntitle: never closed\n":                         false,
+		"---\ntype: [unclosed\n---\n":                        false,
+		"---\n- a list\n- not a mapping\n---\n":              false,
+	} {
+		if got := NotAConcept([]byte(doc)); got != want {
+			t.Errorf("NotAConcept(%q) = %v, want %v", doc, got, want)
 		}
 	}
 }

@@ -14,7 +14,8 @@ import { $ } from './dom.js';
 import { esc } from './escape.js';
 import { displayTitle, entryHash } from './format.js';
 import { highlightIn, terms } from './highlight.js';
-import { icon } from './vocab.js';
+import { statusClass } from './vocab.js';
+import { tierMark } from './cards.js';
 import { debounce, explore, viewExplore } from './views/explore.js';
 
 const dialog = () => $('#palette');
@@ -32,14 +33,13 @@ function render() {
   const attrs = i => `class="palette-row${i === active ? ' active' : ''}"${i === active ? ' id="palette-active"' : ''} role="option" aria-selected="${i === active}" data-i="${i}"`;
   const items = rows.map((r, i) => r.search
     ? `<div ${attrs(i)}>
-         <span class="type-ico" aria-hidden="true">🔍</span>
          <span class="palette-title">「${esc(q)}」を検索</span><span class="palette-id">結果の一覧と絞り込みを開きます</span>
        </div>`
     : `<div ${attrs(i)} data-hit>
-         <span class="type-ico" aria-hidden="true">${icon(r.hit.type)}</span>
          <span class="palette-title">${esc(displayTitle(r.hit))}</span>
          <span class="palette-id mono">${esc(r.hit.id)}</span>
-         <span class="badge ${esc(r.hit.status)}">${esc(r.hit.status)}</span>
+         ${r.hit.status === 'stable' ? '' : `<span class="badge ${statusClass(r.hit.status)}" title="${esc(r.hit.status)}">${esc(r.hit.status)}</span>`}
+         ${tierMark(r.hit)}
        </div>`).join('');
   list.innerHTML = items || `<div class="empty">${q ? '一致するナレッジが見つかりません。' : 'まだナレッジがありません。'}</div>`;
   // The typed words, marked in the titles and ids they matched. The
@@ -78,7 +78,7 @@ async function load() {
     render();
   } catch (e) {
     if (my !== load._seq || !dialog().open) return;
-    $('#palette-list').innerHTML = `<div class="error-banner" role="alert">検索に失敗しました: ${esc(e.message)}</div>`;
+    $('#palette-list').innerHTML = `<div class="error-banner" role="alert">検索できませんでした: ${esc(e.message)}</div>`;
   }
 }
 

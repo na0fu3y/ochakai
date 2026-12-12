@@ -25,7 +25,7 @@ Cortex Agents、BigQuery Conversational Analytics、Hex Threads である。
 [README](../README.md#what-it-refuses) と
 [ROADMAP](../ROADMAP.md#considered-and-deliberately-not-doing) にあり、
 表面が小さいまま保たれる理由は [docs/surface.md](surface.md) にある。
-以下で使う語彙はその**八つの条件**である。
+以下で使う語彙はその**性質(P1〜P5)と目的(G1〜G5)**である。
 
 ## 一行で
 
@@ -156,14 +156,16 @@ Anthropic と Vercel は人が書いた層が効くと言い、過去のクエ�
 | 比較対象 | あちらが持つもの | あちらが持たないもの | 判定 |
 |---|---|---|---|
 | **[Google Cloud Knowledge Catalog](https://cloud.google.com/products/knowledge-catalog)(旧 Dataplex)** | 同じ Google Cloud の IAM、立てるものが無いこと、自動収集、lineage、品質、用語集、Gemini が生成する説明と example query、Context API と remote MCP | 人の裁定が中核であること、却下の理由が履歴に残ること、OKF での丸ごとの出口、収集ではなくキュレーションであること、**一つのテーブルに二つ目の読み方を並べられること** | 同じ雲で正面から重なる — 下記参照 |
-| ウェアハウス native の semantic layer(dbt MCP、Cube、Lightdash、Snowflake Semantic Views、Databricks Metric Views)と、その標準([Apache Ossie](https://github.com/apache/ossie) — 旧 OSI) | メトリクス定義、ディメンション、コンパイルされた SQL | 解釈、用語集、書き戻し、ウェアハウスをまたぐもの、そして誰が確認したか | 両立 — 下記参照 |
+| ウェアハウス native の semantic layer(dbt MCP、Cube、Lightdash、Snowflake Semantic Views、Databricks Metric Views)と、その標準([Apache Ossie](https://github.com/apache/ossie) — 旧 OSI) | メトリクス定義、ディメンション、コンパイルされた SQL。Snowflake は上に Business Ontology(owner・承認状態・用語集、public preview 前)を置く | 解釈、書き戻し、ウェアハウスをまたぐもの、承認されていないものを段付きで配ること、誰がいつ確認したかの台帳 | 両立 — 下記参照 |
 | 「コンテキスト層」になったカタログ(OpenMetadata、DataHub、Atlan) | 技術メタデータ、リネージ、オーナーシップ、大規模な収集 | キュレーションされた側が OSS であること — 解釈とレビューループは商用ティアに置かれがち | 両立、あるいは既に運用しているなら ochakai の代わりになる |
 | エージェントのメモリ層(mem0、Zep / Graphiti、Letta、[MemPalace](https://github.com/mempalace/mempalace)、[remnic](https://github.com/joshuaswarren/remnic)) | ユーザーごと・エージェントごとの記憶、自動抽出・自動注入、チームで共有する形。**MemPalace は書き込みに LLM を使わず、Letta はメモリが git 管理の markdown + frontmatter、remnic は人の承認の門と provenance と訂正ループを持つ** | 認証された呼び出し元を観測する台帳としての裁定、secret を置かないこと(remnic は bearer token) | 両立 — 下記参照 |
 | 自分の文書に対する RAG | 他の理由で書かれた文書からの断片 | 単位としてのレビュー済みの主張、provenance、著者の向き | 両立 |
 | **データエージェント製品**([Genie One / Ontology / Agents](https://www.databricks.com/blog/introducing-genie-one-genie-ontology-and-genie-agents)、Cortex Agents + [Cortex Sense](https://www.snowflake.com/en/blog/enterprise-ai-agents-grounded-context/)、[BigQuery Conversational Analytics](https://docs.cloud.google.com/gemini/docs/conversational-analytics-api/data-agent-system-instructions)、[Hex Threads](https://learn.hex.tech/docs/explore-data/threads)) | 完成したエージェント — チャートと表、Slack / Teams / モバイル、スケジュールと行動、初日から答える自動収集の文脈、その中の検証済みクエリ | 人の裁定を台帳に残す根拠、却下の理由、OKF での丸ごとの出口、他のクライアントへ同じ中身を配ること | **正面から競合する**、そしていまは機能で負ける — 下記参照 |
 | FDE 型オントロジー([Palantir Foundry Ontology](https://www.palantir.com/docs/foundry/ontology/overview)) | 組織のデジタルツイン — オブジェクトとリンク、Action と write-back、ライブデータへの接続、プラットフォーム内のガバナンス | 出口(オントロジーはプラットフォームのもの)、FDE 無しの立ち上げ、テナントごとの安価なセルフホスト | 約束は同じ、買い方を拒む — 下記参照 |
 | OSS の「Palantir 代替」([semantica](https://github.com/semantica-agi/semantica)) | 数十ソースの取り込みと自動抽出、ポリグロットなグラフ・ベクトルストア、OWL/SHACL、PROV-O、エージェントの決定の因果記録、セルフホスト | 人の裁定が中核であること(decision の記録は verify ではない)、secret-zero、単一形式の往復、キュレーションが買う小ささ | 約束の語彙は重なる、軸が違う — 下記参照 |
+| ローカルファーストのデータワークスペース([helix-foundry](https://github.com/HelixDB/helix-foundry)) | コーディングエージェントに任せる導入、SaaS とデータベースのコネクタ、ソースをまたいで決定的に提案されるオントロジーと一度の確認、実行した SQL とスナップショットの引用つきの答え、ローカルのモデル | チームと、誰が確かめたかの記録(アカウントが無い)、secret を置かないこと、OKF での丸ごとの出口 | 同じ No FDE を狙い、払うものが違う — 下記参照 |
 | グラフ DB ネイティブのオントロジー基盤([NebulaGraph](https://nebula-graph.io/posts/ontology-and-graph-databases-enterprise-ai-from-theory-to-production-reality)、Neo4j + GraphRAG) | 型システムと書き込み時のスキーマ強制、型間のリレーション制約、数十億ノードへのスケール、多段トラバーサルとグラフアルゴリズム | 検証のループが中核であること(あちらでは成熟モデルの最終段)、markdown での出口、キュレーションされた規模が買う単純さ | 規模が前提から違う — 下記参照 |
+| **日本で比べられるもの**(BigQuery の会話型分析、primeNumber COMETA、Quollio、DataCurrent OwnSight Agent、Markdown 用語集を Claude Code に読ませる社内の運用) | 東京での保存と処理、承認した集計を「認証済み」にする流れ、国内の伴走と日本語の解説、立てるものが無いこと | 誰がいつ確かめたかの台帳、配るときの段、OKF での丸ごとの出口、セルフホストの OSS | 代替と需要の両方がある — 下記参照 |
 | **OKF ネイティブのローカルツール群と、MCP サーバー付きの markdown vault**([okf-skills](https://github.com/scaccogatto/okf-skills)、[okfcli](https://github.com/okfcli/okf)、[serradura/okf](https://github.com/serradura/okf)、[kaut](https://github.com/yurgeno/kaut)、LLM Wiki 系の [llm-wiki-compiler](https://github.com/atomicstrata/llm-wiki-compiler)、Obsidian、ノートの git リポジトリ) | 同じ OKF v0.2 の markdown + frontmatter、リンク、ローカルな所有、エージェントが読み書きすること、一部は draft キューと書き込みの門、**一部は rationale 付きの approve / reject の記録**([KL4A](https://github.com/CogniSwitch/KL4A)) | 認証された呼び出し元を**観測**する台帳としての検証(あちらの `verified` は誰かがタイプした一行である)、outcome と miss の計測 | 両立 — 下記参照 |
 
 ### Google Cloud Knowledge Catalog(旧 Dataplex)
@@ -172,10 +174,10 @@ Anthropic と Vercel は人が書いた層が効くと言い、過去のクエ�
 
 このページで最も重要な隣人である。理由は機能ではなく足場で、他のどの
 隣人とも違って**同じ Google Cloud の IAM の上に立つ**。ochakai の
-secret-zero(C2)は Cloud Run IAM と Cloud SQL IAM で無設定に買われて
+secret-zero(P5)は Cloud Run IAM と Cloud SQL IAM で無設定に買われて
 いるが、あちらは立てるものが何も無い — プロジェクトで API を有効にすれば
 済み、Cloud Run も Postgres も月 $10 も要らない。Claude Code から使える
-こと(C5)も、`https://dataplex.googleapis.com/mcp` のリモート MCP
+こと(G2)も、`https://dataplex.googleapis.com/mcp` のリモート MCP
 サーバー(OAuth 2.0 + IAM、read-only と read-write のスコープ)が同じ
 ように満たす。**失格要件で落とせない隣人はここだけである。**
 
@@ -200,7 +202,7 @@ aspect — 本文と、`verified` / `stale_after` / `generated` / `attester` /
 `ochakai export` のバンドルはその入口の形をしている(下の「export は
 第三者の検証器を通る」)。**あちらが写すのは主張である**: `verified` は
 文書の frontmatter から写され、カタログ自身は検証を行わず、行為者の
-identity で記録もしない — ochakai が import で `received` に置くもの
+identity で記録もしない — ochakai が import で `x-ochakai-received` に置くもの
 (0009 §3.2、0046 §2.2)と同じ扱いで、逆向きも同じである。Knowledge
 Catalog から来た `verified` を ochakai は裁定として読まない。OKF への
 書き戻し、レビューキュー、却下、outcome の報告は記事に無い。concept が
@@ -210,13 +212,13 @@ Catalog から来た `verified` を ochakai は裁定として読まない。OKF
 起点は機械で、data steward の仕事はあちらの use case の言葉で「AI が
 生成したメタデータをレビューし、キュレーションし、昇格させる」ことで
 ある。ochakai の起点は人か、人の裁定を待つ draft を書くエージェントで
-あり、**却下は理由ごと履歴に残る**(C7、[ループ](loop.md)) — 次の
+あり、**却下は理由ごと履歴に残る**(G4、[ループ](loop.md)) — 次の
 書き手が読めるところに残るのであって、読ませる強制力は無い
 ([0135](design/0135-a-rejection-is-a-deletion.md) §3)。「誰がいつ確かめたか」は status ではなく別立ての
 台帳であって([0065](design/0065-identity-and-provenance.md))、監査ログは
 その代わりにならない。出口も向きが違う: メタデータは Cloud Storage へ
 export して BigQuery から読めるが、形式はカタログのものであって、丸ごと
-出て丸ごと戻る OKF v0.2 バンドルではない(C1・C3、
+出て丸ごと戻る OKF v0.2 バンドルではない(P2・P3、
 [0075](design/0075-the-bundle-is-the-address-space.md))。収集で
 はなくキュレーションであることの意味は、下の「コンテキスト層としての
 カタログ」と「OSS の『Palantir 代替』」の二節が言うとおりである。
@@ -289,7 +291,7 @@ revenue = `SUM(price)` の側で、ochakai が持つのは 100 が良いのか�
 いないから、両方置ける。
 
 **いま実装はしない。** これは立場の表明であって計画ではない。Ossie を
-読み書きすることは OKF の横に第二の形式を持つことであり、C3 がそれを
+読み書きすることは OKF の横に第二の形式を持つことであり、P3 がそれを
 断っている。ウェアハウス側の semantic model を ochakai の `Metric`
 concept に投影したいなら、その形は既にある — 自分のサービスアカウントで
 動く普通のクライアント([例](../examples/bigquery-catalog))であって、
@@ -299,6 +301,51 @@ ochakai が持つコネクタではない([0142](design/0142-ochakai-carries-a-d
 なるので、OKF との対応を書く価値がある。2026-09-12 の時点で、その方向の
 提案は Discussion #267(モデルごとに `verified` / `inferred` / `proposed` の
 evidence grade を置く外部キット)が一つあるだけで、maintainer の返信は無い。
+
+**この層は、誰が確認したかを持ち始めた(2026-11-04)。** Snowflake は
+2026-11-03 に Business Ontology を発表した
+([発表](https://www.snowflake.com/en/blog/business-ontology-context/)、
+public preview は「soon」で、まだ触れない)。semantic view の上に置く
+定義の層で、用語ごとに **owner・承認状態・ドメインの範囲・同義語・
+関連する用語・意図した変種**を持ち、計算している semantic view の
+メトリクスへ結び付ける。AI の提案と import した用語集は draft で、
+owner が承認したものだけがエージェントに配られ、推論した文脈
+(Cortex Sense)と衝突すれば承認済みの定義が勝つ。上の表が semantic
+layer に無いと書いていた「用語集」と「誰が確認したか」は、Snowflake の
+中ではもう言えない。**違いとして残るのは四つである。**
+
+- **関門か、段か。** あちらは承認されていないものを配らない。ochakai は
+  全部を、いまの段と来歴を付けて配り、人の裁定と委任された確認ジョブを
+  `human-reviewed` と `machine-confirmed` に言い分ける
+  ([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))。
+- **台帳と却下の理由。** 発表が言うのは owner と承認状態という**いまの
+  状態**までで、誰がいつ承認したかの履歴と、却下の理由には触れていない。
+- **出口に承認が乗るか。** Ossie と RDF で concept・定義・関係を出し入れ
+  できるが、owner と承認状態が載るかは書いていない。上の見直す条件は、
+  これでは満たされない。
+- **一つのプラットフォームの中。** 承認の権限は Horizon Catalog が決め、
+  配る先は Snowflake のエージェントである(外のエージェントは MCP で
+  semantic view を引ける)。
+
+逆に、**import した定義を draft として受け、人が承認して初めて効かせる**
+という形は、ROADMAP の Next が二番目に置いている「Ossie・dbt・semantic
+view を draft の材料として読む」と同じである。ベンダーが同じ形を選んだ
+ことは、その項目を進める理由になる。
+
+**そして Ossie は、道具どうしが定義を渡す形になった(2026-11-13)。**
+Hex の CLI は Ossie のモデルを Hex の semantic YAML に変換し
+([changelog](https://learn.hex.tech/changelog)、2026-10-22)、
+[WrenAI](https://github.com/Canner/WrenAI) は v0.17 で Ossie に書き出す。
+[NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology)
+(Apache-2.0、Postgres + pgvector)はウェアハウスを調べて draft を作り、
+人が名前・説明・SQL を certify し、Ossie で出し入れし、MCP は読み取り
+だけに絞っている — 形はこの枠に最も近い新顔だが、誰がいつ certify したか
+の記録はリポジトリに書かれていない。一方で規格そのものは動いていない —
+`spec.yaml` は `0.3.0.dev0` の draft、GitHub release は無く、owner・
+certified・provenance を運ぶ欄は ROADMAP の将来項目にとどまる。上の見直す
+条件は満たされていない。**読み手が増えたことが変えたのは、draft の材料と
+して読む価値のほうである** — ROADMAP はこの日、その項目を四番目から二番目
+に上げた。
 
 ### コンテキスト層としてのカタログ
 
@@ -329,6 +376,19 @@ LLM に知識を編纂させることとサーバーで SQL を実行するこ�
 中核に置く。ochakai が同じ
 問題に置いた答えは、編纂の出口を OKF で import すること
 (下の LLM Wiki の実測)であって、編纂そのものではない。
+
+**エージェントの痕跡を curator に返す形が、この棚に揃った(2026-11-13)。**
+Fivetran の Context Layer(2026-09-16 発表、限定プレビュー)は Notion・
+Confluence・Salesforce・dbt を取り込んでウェアハウスに表として書き、
+エージェントのセッションを答え・根拠の SQL や文書・置いた仮定ごと書き
+戻して、curator に自信の低い答えと穴を見せる
+([発表](https://www.fivetran.com/blog/announcing-fivetran-context-layer))。
+DataHub Cloud 2.3 は Context Evals を持ち、エージェントの変更は提案として
+出す一方、MCP の `save_document` / `update_document` で文書を直接書き
+換えもできる([release notes](https://docs.datahub.com/docs/managed-datahub/release-notes/v_2_3_0))。
+**痕跡を返す半分は ochakai の `report_outcome` と答えの無かった問いと
+同じ形であり、取り込みと直接編集の半分は ochakai が断っている側である** —
+エージェントの書き込みは draft のままで、裁定だけが段を上げる。
 
 ### エージェントのメモリ層
 
@@ -431,7 +491,10 @@ ochakai をその下に置く置き場として扱ってきた。2026-09-25 に 
   掘り、衝突は Web 検索のように relevance・authority・popularity・
   freshness で順位を付ける(private preview、2026-06-30 の発表)。**ただし
   人を外してはいない** — 二つの定義が衝突すると builder に訊き、訂正は
-  会話で渡す。人は衝突を裁く役として残り、起点ではない。
+  会話で渡す。人は衝突を裁く役として残り、起点ではない。**2026-11-03
+  には、その上に人が承認する定義の層(Business Ontology)を足すと発表した**
+  — 承認済みの定義があれば推論より先に効く(上の「ウェアハウス native の
+  semantic layer」)。定義については、人が起点の側へ一歩戻ったことになる。
 - **Google** の Conversational Analytics は逆に、テーブルと列の説明・
   同義語・example query・system instructions を**開発者が書く** authored
   context を持ち、staging と published の版を分けて戻せる
@@ -445,6 +508,22 @@ endorse し、Endorsed Mode ではエージェントが「endorse された資�
 のを既定にできる([docs](https://learn.hex.tech/docs/explore-data/threads))。
 **人が認めたものだけから答える、は ochakai だけのものではない。**
 
+**七週間後(2026-11-13)に確かめると、向きは変わっていなかった。**
+Genie は per-user の Memory を GA にし(09-29)、Ontology は dbt など外部の
+道具で走ったクエリからも断片を拾うようになった(10-22)。審査の門は
+足されていない([release notes](https://docs.databricks.com/gcp/en/ai-bi/release-notes/2026))。
+Snowflake の verified query suggestions は、どの verified query にも当たら
+なかったよくある問いから候補を作るが、**採るには人の承認が要る**
+([docs](https://docs.snowflake.com/en/user-guide/views-semantic/verified-query-suggestions))。
+Hex は Endorsed の先に Governed mode を置き、エージェントが使ってよい
+semantic model・テーブル・プロジェクトを管理者が列挙する(10-30、
+[changelog](https://learn.hex.tech/changelog))。Google は Looker の
+verified queries を GA にし(08-28)、Conversational Analytics の応答は
+verified query を使ったときにそれを `matchedQuery` で言う。**機械は提案し
+人が採る、と、認めたものだけから答える、はこの棚の表の掛け金になった。**
+誰もしていないのは、どの答えについても**誰が**いつ確かめたかを台帳で
+言うことと、人の確認と機械の確認を別の段として配ることである。
+
 **違いは三つある。** 自動収集へ動いた二つの発表は、三つのどれにも
 触れていない。
 
@@ -452,15 +531,19 @@ endorse し、Endorsed Mode ではエージェントが「endorse された資�
   それを人が確かめたかどうかを言う。確かめたことは status ではなく、
   認証された呼び出し元を名指す台帳の行である
   ([0065](design/0065-identity-and-provenance.md))。エージェントは裁定
-  しない — 提案するだけで、配る中身を変えるのは裁定だけである(人の
-  裁定か、CI の確認ジョブが `process:` として残す `machine-confirmed`)
+  しない — 提案するだけで、信頼の段を上げるのは裁定だけである(人の
+  裁定か、人が委任した確認ジョブが `process:` として残す
+  `machine-confirmed` — ジョブの中身は LLM でもよい、
+  [0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))
   ([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3)。
-  Genie の重みも Cortex Sense の順位も、どの読み方を採るかを機械が決める。
+  Genie の重みも Cortex Sense の順位も、どの読み方を採るかを機械が決める
+  — Business Ontology で承認された定義がある用語を除けば、であり、その
+  承認は配るかどうかの関門であって、台帳から導く段ではない。
 - **却下が理由ごと残る。** 答えへの 👎 と一言は失敗の結果報告として
   棚卸しに届き、それから書かれた draft を人が却下すれば、理由ごと履歴に
   残る([ループ](loop.md))。👎 を診断にして draft まで運ぶのは、まだ
   ROADMAP の二段目である。
-- **中身が丸ごと出る。** ナレッジは OKF v0.2 のバンドルとして往復し
+- **中身が丸ごと出る。** ナレッジは OKF v0.3 のバンドルとして往復し
   ([0075](design/0075-the-bundle-is-the-address-space.md) §1)、同じ中身を
   Claude Code にも、ホストされた MCP エージェントにも、CI にも同じ契約で
   配る。自分のエージェントを持っても、他人のエージェントは同じナレッジを
@@ -474,6 +557,60 @@ endorse し、Endorsed Mode ではエージェントが「endorse された資�
 を運ばない([ROADMAP](../ROADMAP.md#where-the-data-agent-is-going))。
 だからこの節の競合は、上の三つが持っているもののうち、この線の内側で
 作れるものだけに向いている。
+
+### 日本で比べられるもの
+
+*G5 は「日本語話者が類似サービスと比べたとき」と言うのに、このページは
+2026-11 まで日本のサービスを一つも名指していなかった。* 以下は 2026-11-13
+に調べた範囲である([調査記録](https://github.com/na0fu3y/ochakai/issues/997))。
+価格と、国産 SaaS の LLM の推論がどこで走るかは、どれも確かめられて
+いない。
+
+- **[BigQuery の会話型分析](https://docs.cloud.google.com/bigquery/docs/conversational-analytics?hl=ja)
+  が、日本では最大の代替である。** エージェントの保存と ML 処理を
+  asia-northeast1 に置け(2026-06-04 より前に作ったものは global のまま、
+  保存後に変えられない)、検証済みクエリが文脈の最優先で、問いに合えば
+  決定的に走る。立てるものが無く、国内の Google Cloud パートナーの日本語の
+  解説が厚い。ochakai と両立はする — 検証済みクエリの原本を ochakai に
+  置き、台帳ごと持つ — が、その三つが要らなければこちらで足りる。
+- **primeNumber の [COMETA](https://it.impress.co.jp/articles/-/29878)
+  が、考え方で最も近い。** 現場が AI で作った集計をシステム部門が承認
+  すると、その計算が「認証済み」としてセマンティックレイヤーに入り、
+  以後 AI もその定義で計算する(2026-10-08 の報道、同時に BI 機能)。
+  誰がいつ承認したかの履歴と、配るときに段を言うかは確かめていない。
+  SaaS で、専門スタッフの支援が付く。
+- **[Quollio](https://it.impress.co.jp/articles/-/29717)** は国内の
+  データカタログで、2026-08-26 に MCP サーバーを足し、Claude Code などから
+  メタデータを読み書きできる。上の「コンテキスト層としてのカタログ」と
+  同じ位置に立つ。
+- **DataCurrent の [OwnSight Agent](https://www.datacurrent.co.jp/releases/20260630/)**
+  (2026-06-30)は、**顧客の Google Cloud の中**に BigQuery と Looker に
+  つないで建て、セマンティックレイヤー・用語集・過去の分析知見を持たせる。
+  構成は ochakai に最も近く、買い方はコンサルティングとの組み合わせで
+  ある。人の承認の仕組みは発表に書かれていない。
+- **大手の汎用エージェント。** ChatGPT の Data agent は BigQuery などに
+  つないで接続アカウントの権限を引き継ぐ(2026-09 の報道)。
+  [ThoughtSpot](https://docs.thoughtspot.com/cloud/latest/spotter-localization)
+  は ja-JP を公式に持つ唯一の大手で、coaching は言語ごとに効く。
+  ソフトバンクの WithData、NTT データの対話型の可視化 AI など、SIer と
+  通信会社の製品は PoC と伴走を売る。
+
+**社内で作った二つの事例は、この枠の需要そのものだった。** ニーリーは
+Claude Code に Markdown と Git の用語集を読ませ、指標を Tier 1(重要
+KPI に使える)・Tier 2(レビュー済み)・Tier 3(作っただけ)に分けて
+運用している([2026-07-29 の登壇](https://speakerdeck.com/nealle/data-democratization-with-claude-code))。
+タイミーは約 4,400 行の Markdown を持つ Claude Code の skill が、分析系
+skill の利用の 95% を占めたと報告している(2026-08 の登壇、二次情報で
+読んだ)。どちらも、段と台帳を手で持っている形である — ochakai が製品と
+して持っているのはその段を上げる行為の記録で、移行の道は ROADMAP の Next
+に置いた。
+
+**日本の評価者が重く見るもの**は、正確さ(生成 AI の懸念の一位)、情報
+漏えい、**保存と推論の所在地を分けて**言えること、伴走、日本語の解説の
+厚さ、予測できる価格である。ochakai が言えるのは、自分の Google Cloud
+プロジェクトの中で完結し、長期の secret を持たず、ソースが読めることと、
+所在地を変数一つで東京に留められること — ただし既定では留まらない
+(G5)。言えないのは伴走と、日本語で書かれた導入事例である。
 
 ### FDE 型オントロジー
 
@@ -498,7 +635,7 @@ concept として検証と provenance の下に置かれ、他の知識と同じ
 ([architecture](architecture.md))。残る建設対象は semantic の中核と
 kinetic の定義、それだけである。書き起こす労働は消えない — 担い手が
 FDE からエージェントに変わり、人には判断の要る中核の検証だけが残る
-(README の C4、[ループ](loop.md))。
+([surface.md](surface.md) の G1、[ループ](loop.md))。
 
 この意味で ochakai は**最小のオントロジー**と呼べる: concept とリンクが
 オブジェクトとリンクに、`verified` の台帳と provenance がガバナンスに
@@ -529,11 +666,11 @@ Source Palantir for AI Agents")は上の節の二つの支払いを両方とも�
 やるための ML を中に持ち、こちらは LLM(エージェント)が外にいる前提で
 抽出の実装を一行も持たない — 読む・割る・書き起こすのはエージェントの
 仕事で、ochakai は draft を受けて人の裁定を待つ。あちらの Decision
-Intelligence が記録するのはエージェントの決定の因果であり、C7 の中核で
+Intelligence が記録するのはエージェントの決定の因果であり、G4 の中核で
 ある人の verify / reject と trust tier に相当する段は、グラフ DB 節と
 同じく成熟の先にある。姿勢も同じ向きに割れる: ポリグロットなストレージ
 と環境変数に並ぶ資格情報に対して、Google Cloud 一択の secret-zero
-(C2)と OKF 一枚の往復(C3)である。
+(P5)と OKF 一枚の往復(P3)である。
 
 なお表面を数字で比べるなら、MCP だけは本数で語らないこと — ツール数は
 あちらが多いのに、実測の常駐バイトはツールが書き方を教えるこちらの方が
@@ -547,6 +684,44 @@ instructions の 1,037 を含む — [surface.md](surface.md) の `MCP-BYTES` �
 バイトである。断片化した生データから
 統治されたグラフを機械で建てたいならあちらを使う。人が確かめた少数の
 ナレッジをエージェントに小さな契約で配りたいなら、それがこの枠である。
+
+### ローカルファーストのデータワークスペース
+
+*同じ No FDE を狙い、払うものが違う。* このカテゴリの例は
+[helix-foundry](https://github.com/HelixDB/helix-foundry)(2026-10 公開、
+Apache 2.0)である。一人の人が自分のコンピュータの上で、会社のデータを
+一つのオントロジーにつないで問う。アカウントも、立てるサーバーも無い。
+最初の一時間の作りは、いまの ochakai よりはるかに短い。
+
+導入はコーディングエージェントに任せる。README は Claude Code などに
+貼るプロンプトを一つ載せていて、エージェントが手順書(`AGENTS.md`)を
+読んで Docker の構成を立て、健康診断が通るまで確かめる。立ち上がった
+ページは AI・データ・オントロジーの順に案内する。オントロジーは
+ソースをまたいで同じ顧客や記録を鍵で突き合わせて提案され、その提案は
+決定的である(モデルが書き直すのは説明と名前だけ)。人は名前を変えたり
+除いたりしてから一度だけ確かめ、そのあとはホームに主要な指標が並ぶ。
+問いへの答えは、実行した SQL とスナップショットの引用を伴う。モデルが
+出した定義は、スキーマの検査とデータでの実行を通ってからレビューに回る。
+
+この短さには代価があり、そのどれもが ochakai が性質か手段として断って
+いるものである。PostgreSQL・MySQL・Stripe・WorkOS・PostHog・REST・S3
+のコネクタと変更の取り込みを持ち(ochakai の M4 の反対)、生成した SQL を
+自分の DuckDB で実行する(M2 の反対)。コネクタとモデルの資格情報は
+暗号化して保存し、その鍵は `.env` に置く — 運用者が保管する長期の secret
+であり、P5 が持たないと決めたものである。そして一人のための設計なので、
+アカウントもサインインも無い。誰が確かめたかを区別する手段が無く、
+確かめることは「この人がそう思った」以上の記録にならない。helix-foundry
+自身も、検査に通ることは業務上の意味を証明しないと書いている。ochakai が
+P1 で持とうとしているのは、その意味を誰が確かめたかの台帳である。
+
+一人で、自分のコンピュータの上で、散らばった SaaS のデータを今日つないで
+眺めたいなら、あちらを使う。チームで同じ定義を使い、誰がそれを確かめた
+かをあとから問える必要があるなら、この枠である。ただし初日の手数の差は
+ochakai の側の課題であり、ROADMAP の *Next* が並べている見直し(エージェント
+が実行できるデプロイの手順書など)はこの差を縮めるためにある。差を縮める
+ために一度で全体を確かめる操作を真似ることはしない — 確かめる量を減らさず
+に、確かめたという記録の意味だけを減らすからである
+([0159](decisions/0159-a-ruling-is-made-one-concept-at-a-time.md))。
 
 ### グラフ DB ネイティブのオントロジー基盤
 
@@ -567,7 +742,7 @@ ochakai の前提はその逆側にある: 人を通った数千の concept(下�
 ([0136 §2](design/0136-a-concept-is-addressed-not-labelled.md))。
 書き込み時のスキーマ強制も同じ向きで断っている: 型は開いた語彙
 ([0038](design/0038-type-vocabulary-realignment.md))で、品質は制約では
-なく人の裁定で買う(C7)。
+なく人の裁定で買う(G4)。
 
 対比が最も鋭いのは成熟モデルの終点である。あちらの四段階の最終段 —
 AI が生んだ洞察を人が検証してオントロジーへ還流する閉ループ — は、
@@ -641,11 +816,11 @@ namespace による federation、`manifest.aix.yaml` を足す。この四つの
 は他のバンドルから取り込んだ concept を、向こうの `verified` を洗浄せずに
 再発行する `imported` を提案する。ochakai の答えは
 [0009](design/0009-provenance-portability.md) §3.2 で、持ち込まれた
-`verified` は `received` の下に分かれ、台帳に載るのはこのインスタンス自身の
+`verified` は `x-ochakai-received` の下に分かれ、台帳に載るのはこのインスタンス自身の
 観測だけである。#16 は型付きの関係で、上の aix と同じ穴であり
 ([0136](design/0136-a-concept-is-addressed-not-labelled.md) §2)、その上に
 #22 が `supersedes` と `contested_by` の query 時の意味を登録する提案を
-重ねている(2026-09-12)。**規格がここで別の答えを採れば C3 の綴りが動く
+重ねている(2026-09-12)。**規格がここで別の答えを採れば P3 の綴りが動く
 ので、この三つは追う。** 追うことと向こうで発言することは別で、後者は
 していない — 調査記録は
 [#849](https://github.com/na0fu3y/ochakai/issues/849)。
@@ -655,8 +830,8 @@ namespace による federation、`manifest.aix.yaml` を足す。この四つの
 `index.md` と `log.md` は予約名なので取り込まれず(SPEC §3.1)、4 concept
 が 4/4 で入り、10 ファイルで出た。**4 文書とも、provenance 以外は
 frontmatter も本文もバイト一致で戻った。** 動いたのは 0009 §3.2 の
-とおり — 文書が申告した `generated` / `verified` が `received` の下へ分かれ、
-このインスタンス自身の `generated` と `created_by` が付いた。それだけである。
+とおり — 文書が申告した `generated` / `verified` が `x-ochakai-received` の下へ分かれ、
+このインスタンス自身の `generated` と `x-ochakai-created-by` が付いた。それだけである。
 
 **AIX が足した四つは、四つとも原文のまま出てきた。** 恒久的な
 `id: payment-service-v2`、4 本の `links[].rel`(`supersedes`・
@@ -678,7 +853,7 @@ exactly as written, not asked for」)。**恒久 id を足すことは、
 
 **食い違いは三つ、どれも小さい。** `sources[0]` は `resource` ではなく
 `uri` を書くので(SPEC §5.1)、**索引からは落ちる** — `?source=` で
-引けない。**文書には残っている**ので C1 は無事で、落ちたのは向こうの
+引けない。**文書には残っている**ので P2 は無事で、落ちたのは向こうの
 非適合のほうである。`manifest.aix.yaml` は markdown でないので
 `OCHAKAI_GCS_BUCKET` の無いデプロイでは保存できない(0075 §1)。そして
 **AIX 自身の例が `stale_after: 2026-11-20` と裸の日付を書いている** —
@@ -700,7 +875,7 @@ export` のバンドルは YAML frontmatter を持つ markdown ファイルの
 53 concept のバンドルと、当時の `examples/demo` の十八文書を、okfcli v0.5.0 の
 `validate` と okf-skills の §11 conformance checker に通した。どちらも
 エラー 0 で、警告はバンドルの外のファイルを指すリンクと期限を過ぎた
-`stale_after` だけである。C3 は自分のテストではなく他人の検証器で守れる
+`stale_after` だけである。P3 は自分のテストではなく他人の検証器で守れる
 ようになった。
 
 **`kcmd push` に入れた。** 2026-09-05、`ochakai export` した
@@ -778,20 +953,20 @@ ochakai の過去のコードについては誤っている**。あの規則は�
 返し、瞬間で持っている `stale_after` の列だけを RFC 3339 で綴る。
 自分のバンドルの日付も規格の綴りにした(値は動かない)。**ただし
 他人の文書は正規化しない**(0139 §3.4): バイト列が持ち主のもので
-あることが C1 であり、規格は既に一度、版を動かさずに normative を
+あることが P2 であり、規格は既に一度、版を動かさずに normative を
 変えている。**だから push が落ちる条件は残る** — 日付で書かれた文書を
 取り込んだベースを export すれば、その三つの鍵は同じ 400 を受ける。
 直す口は書き手の側(`POST /api/v1/frontmatter`)にある。
 
 **二つ目 — 向こうが索引する `verified` 欄は、40 件すべてで空だった。**
 demo の 18 concept はどれもトップレベルの `verified:` を持たない。検証の
-申告は `received` の中にあり
-([0009](design/0009-provenance-portability.md) §3.2)、`received` は
+申告は `x-ochakai-received` の中にあり
+([0009](design/0009-provenance-portability.md) §3.2)、`x-ochakai-received` は
 modeled でないので `extra` の JSON 文字列に落ちる。
 
 **人の裁定を持つベースなら、向きは逆である。** export の `verified` は
 常にこのインスタンスの台帳であり、文書が持ち込んだ申告は
-`received.verified` に分かれている(0009 §3.2)。誰かが verify した
+`x-ochakai-received.verified` に分かれている(0009 §3.2)。誰かが verify した
 ベースを push すれば、その行は向こうの modeled な `verified` 欄に入る。
 **測ったのは裁定が一つも無いベースである** — demo は
 [サンドボックス](design/0087-a-sandbox-says-it-is-one.md)で、
@@ -805,7 +980,7 @@ ochakai の中核は人の裁定が台帳に載ることだが、その区別は
 扱うかは、渡した側が決められない**。
 
 **だから足すものは無い。** 出口が OKF v0.2 のバンドルであることが、
-そのまま Knowledge Catalog への入口になっている(C3 が買っていたものの
+そのまま Knowledge Catalog への入口になっている(P3 が買っていたものの
 一つがこれである)。上の二つは足すものの話ではなく、**バンドルを渡した
 先で何が読めるかの話**である。
 
@@ -816,7 +991,7 @@ README がそう書いており、[0131](design/0131-a-deployment-says-what-it-c
 ([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)に当たるものは
 向こうに無い。そして **`synonyms` は `extra` の JSON に入る** — ochakai では
 索引が読む鍵([0105](design/0105-a-concept-answers-to-its-other-names.md))
-だが、向こうでは検索できる欄ではなくなる。C8 の機構は、バンドルと一緒には
+だが、向こうでは検索できる欄ではなくなる。G5 の機構は、バンドルと一緒には
 旅をしない。
 
 **LLM Wiki にも入れた。** Karpathy が 2026-04 に gist で書いた LLM Wiki
@@ -825,9 +1000,10 @@ README がそう書いており、[0131](design/0131-a-deployment-says-what-it-c
 ページを拾う — は、この節が言う vault の中で最も速く増えた形であり、
 上の pi-llm-wiki と aws-samples/sample-okf-llm-wiki はその実装である。
 **前提が ochakai と正反対である**: 向こうは LLM が wiki を維持することが
-本体で、こちらは LLM に裁定させない — 自分のエージェントを入れた
-デプロイでも、そのエージェントは提案するだけで、配る中身を変えるのは人の
-裁定だけである([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))。
+本体で、こちらは LLM が人の段を名乗らない — 自分のエージェントを入れた
+デプロイでも、そのエージェントは提案するだけで、`human-reviewed` を立てる
+のは人の裁定だけである(人が委任した LLM の確認は `machine-confirmed` に
+留まる、[0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))。
 その代表実装 [llm-wiki-compiler](https://github.com/atomicstrata/llm-wiki-compiler)
 (2.0k、MIT、OKF の producer と consumer、レビューキュー、MCP サーバー)
 の v1.1.0 に、2026-09-05、当時の `examples/demo` の十八文書と `kb/bundle` の
@@ -862,7 +1038,7 @@ README がそう書いており、[0131](design/0131-a-deployment-says-what-it-c
   した時刻(2026-09-05)になり、文書は持たなかった時刻を得る。`index.md`
   は `okf_version: "0.1"` を名乗る。**それでも ochakai の側は戻りを
   18/18 で読む**: 二重化したリンクは本文のまま入り、`verified` と
-  `generated` と `timestamp` は 0009 §3.2 のとおり `received` に分かれ、
+  `generated` と `timestamp` は 0009 §3.2 のとおり `x-ochakai-received` に分かれ、
   `x-llmwiki` は producer のキーとして残る。壊れたのは本文であって、
   形式ではない。
 
@@ -892,7 +1068,7 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   ファイルには観測者がいない。vault の中の何一つ、その台帳に追記も
   しなければ、そこから trust tier を導きも、それに反する書き込みを
   拒みも、最後の確認が古びた concept を浮かせもしない。
-- **ループ(C7)。** **この項は 2026-09 に狭くなった。** 大半には今も
+- **ループ(G4)。** **この項は 2026-09 に狭くなった。** 大半には今も
   対応するものが無いが、*no* の記憶は KL4A が rationale ごとバンドルに
   持ち、失敗から訂正へ戻す経路は remnic が人の承認付きで持つ — どちらも
   「これが最も鋭い違い」ではもう無い。残るのは**測る側**である: 利用回数、
@@ -910,14 +1086,14 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   持つサーバーであり、人が裁定したものをエージェントが上書きできない
   という面の規則を持つ
   ([FAQ](faq.md#can-an-agent-overwrite-or-delete-knowledge-a-human-verified))。
-- **identity、そして secret が無いこと(C2)。** vault の MCP サーバーは
+- **identity、そして secret が無いこと(P5)。** vault の MCP サーバーは
   たいてい、クライアントの設定に API キーを書いたローカル REST API
   プラグインの後ろで動く — それこそ ochakai の設計が拒んでいる当の
   トークンである([0065](design/0065-identity-and-provenance.md) §1、
   [0003](design/0003-gcp-only.md))。そして呼び出し元には記録すべき
   identity が無い: 「これを書いたのは誰か」は「誰のノート PC だったか」
   である。
-- **到達(C5、C6)。** vault は一台のマシンの上にあり、その MCP サーバー
+- **到達(G2、G3)。** vault は一台のマシンの上にあり、その MCP サーバー
   も同じである。ホストされたエージェント、CI ジョブ、そして自分の Web
   サービスに埋め込める REST API は、そこには無い。
 - **検索。** 埋め込みを既定でオンにした hybrid search
@@ -949,11 +1125,14 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   Slack もモバイルもスケジュールも無い。ダッシュボード — 保存し、ピン
   留めし、定期に走らせ、共有するボード — は、目標が動いても作らない。
 - **初日。** Genie Ontology はチームに hand-curate を求めず、Cortex Sense
-  は立ち上げが一日だったと書く。ochakai のエージェントは空のベースから
-  始まり、答えの根拠になるのは人が裁定したものである — 裁定が無ければ
-  「人が確かめた」と言える答えも無い。空のベースからウェアハウスを読んで
-  draft を書くのは ROADMAP の三段目で、まだ無い。**C4(No FDE)が
-  勝つか負けるかはここで決まる**と ROADMAP 自身が書いている。
+  は立ち上げが一日だったと書く。helix-foundry は導入をコーディング
+  エージェントに任せ、提案したオントロジーを人が一度確かめれば指標が
+  並ぶ。ochakai のエージェントは空のベースから始まり、答えの根拠になるのは
+  人が裁定したものである — 裁定が無ければ「人が確かめた」と言える答えも
+  無い。スキーマからテーブルごとの draft を作り、エージェントが説明を
+  提案するところまではある(ROADMAP の三段目、0.29.1)が、裁定は一件ずつで、
+  デプロイの手順は人が打つ。**G1(No FDE)が勝つか負けるかはここで
+  決まる**と ROADMAP 自身が書いている。
 - **人の裁定が律速になる。** 自動で集める側は、人が追いつかない量でも
   文脈を増やせる。ochakai は配る中身を人の裁定でしか変えないので、裁定
   する人の手がそのまま上限になる — エージェントを持つと決めた理由の一つ
@@ -979,7 +1158,7 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
 - **インフラ。** vault を立てるのはただである。ochakai は Google Cloud
   プロジェクトと Postgres を要る — 月 $10 ほどだが、ゼロではないし、
   5 分でもない。
-- **Google Cloud 推奨、外は認証だけ。** C2 の secret-zero という性質は
+- **Google Cloud 推奨、外は認証だけ。** P5 の secret-zero という性質は
   Cloud Run IAM と Cloud SQL IAM で無設定に買われている
   ([0003](design/0003-gcp-only.md))。外で動かす道は認証には開いた —
   OIDC 発行者を名指せば ochakai が公開鍵で自分で検証し、secret は
@@ -1013,6 +1192,10 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   からである。
 - **エコシステム。** 維持者は一人、バイナリは一つ、プラグインも
   マーケットプレイスも無い。
+- **日本での買いやすさ。** 国産のカタログと SIer の製品は伴走・契約・
+  導入支援を売り、BigQuery の会話型分析は東京で処理して立てるものが無い。
+  ochakai には伴走も日本語の導入事例も無く、手順はセルフである(上の
+  「日本で比べられるもの」)。
 
 ## 選ぶ
 
@@ -1027,6 +1210,8 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   文脈 — なら → メモリ層。
 - 一人、一台、自分で書くノートなら → OKF ネイティブのローカルツールか
   vault と、その上の MCP サーバー。
+- 一人、一台で、散らばった SaaS とデータベースを今日つないで問いたい
+  なら → helix-foundry のようなローカルファーストのデータワークスペース。
 - オントロジーの約束には頷くが、プラットフォームと FDE という買い方を
   断りたい — そして kinetic の実行(Action、write-back)をエージェントに
   任せられるなら → semantic の中核と kinetic の定義を最小に持つ、それが
@@ -1036,6 +1221,10 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   順位に任せてよいなら → そのプラットフォームのエージェント(Genie、
   Cortex Agents、Conversational Analytics)。いまの ochakai より完成して
   いる。
+- BigQuery だけを使う日本のチームで、検証済みクエリを東京で処理して
+  明日から問いたく、誰が確かめたかの記録も出口も要らないなら →
+  BigQuery の会話型分析。既に Markdown の用語集を Claude Code に読ませて
+  いて、段を手で付け始めたなら、それが下の行に入る合図である。
 - **エージェントと人が複数いて、足りないのが誰かが確かめたナレッジ** —
   どのクエリが sanctioned か、その数字が何を意味するか、何が既に試され
   却下されたか — であり、Google Cloud で動かせるなら → それがこれの
@@ -1068,7 +1257,7 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   ベンダーの中の verified フラグは、その問いに答える台帳ではない。
 - **キュレーションした資産の置き場が不安になったとき。** 定義層の
   標準化([Ossie](https://github.com/apache/ossie))は provenance を
-  運ばないので、丸ごと出て丸ごと戻ること(C1・C3)がそのまま出口になる。
+  運ばないので、丸ごと出て丸ごと戻ること(P2・P3)がそのまま出口になる。
 
 どれも起きていないなら、上で選んだものを使い続けるのが正しい。
 
@@ -1086,4 +1275,6 @@ landscape は決定ではないので、代わりにここで追う。その後�
 記録は issue にある — 41 組織の事例調査が
 [#703](https://github.com/na0fu3y/ochakai/issues/703)(2026-08-19)、
 このページの 2026-09-12 の訂正の元になった三週間分の差分が
-[#849](https://github.com/na0fu3y/ochakai/issues/849)。
+[#849](https://github.com/na0fu3y/ochakai/issues/849)、日本の比較対象を
+初めて調べ、ROADMAP のマイルストーンの元になった 2026-11-13 の差分が
+[#997](https://github.com/na0fu3y/ochakai/issues/997)。

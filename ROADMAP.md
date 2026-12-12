@@ -14,10 +14,26 @@ the last section is the load-bearing one: knowing what ochakai will not do is
 more useful than a list of what it might.
 
 What those refusals are measured against is written down in
-[docs/surface.md](docs/surface.md): eight conditions ochakai exists to satisfy,
-and every surface that serves them, counted. A request that serves none of the
-eight is one this project will decline — it is fairer to say so up front than
+[docs/surface.md](docs/surface.md): the properties ochakai keeps and the goals
+it exists for, the means that serve them today, and every surface, counted. A
+request that serves no property or goal is one this project will decline — it is fairer to say so up front than
 to leave it open.
+
+The same intent is grouped on GitHub as
+[milestones](https://github.com/na0fu3y/ochakai/milestones), one per goal
+it serves. A milestone is defined by the number that says it is reached,
+never by a date, and placing an item in one approves nothing in advance:
+each item still answers docs/surface.md's three questions in its own PR.
+The survey behind the current set is
+[issue #997](https://github.com/na0fu3y/ochakai/issues/997) (2026-11-13).
+
+| Milestone | Serves | Reached when |
+|---|---|---|
+| M1 Four numbers from real use | G4 | one deployment has taken real questions for three weeks or more, and the four numbers below were read from it by hand |
+| M2 The first day | G1 | route 1 to a first confirmed answer takes fewer steps than its 13 today, walked on a fresh project and recorded in docs/surface.md |
+| M3 OKF v0.3 and the way out | P2, P3 | the published v0.3 is pinned by commit and round-trips, and an export has been walked into Knowledge Catalog with its verifications intact |
+| M4 Chosen in a Japanese comparison | G5 | [docs/positioning.md](docs/positioning.md) places the services a Japanese team compares against, a Japanese account of a real deployment exists, and the region default is decided again |
+| M5 The 1.0 bundle | — | [issue #597](https://github.com/na0fu3y/ochakai/issues/597) is emptied |
 
 Priorities are open to input. Say what you need in
 [Discussions](https://github.com/na0fu3y/ochakai/discussions), or open an issue
@@ -50,13 +66,23 @@ ochakai competes on what they gave up:
 - the knowledge leaves whole, in OKF.
 
 **What does not move.** The goal changes what the agent does, not what the
-agent is allowed to do:
+agent is allowed to do. These are properties
+([docs/surface.md](docs/surface.md), P1–P5) and are not broken:
 
-- only a ruling changes what is served — a person's, or a confirmation
-  job's that reads as `machine-confirmed` — and no LLM rules;
+- only a ruling raises trust, and what is served says its tier — a
+  ruling is a person's, or a confirmation job's a person delegated (an
+  LLM may be one, 0160), which reads as `machine-confirmed`;
+- a query never exceeds the permissions of the person who asked;
+- no long-lived secret an operator has to store or rotate.
+
+**What is a means today.** These meet the properties now, and may be
+exchanged for a goal — No FDE (G1) first — when the side keeping them
+cannot name the property they serve or show that no cheaper means would
+do:
+
 - the server executes no SQL, and a query runs as the person who asked;
-- no secrets;
-- the agent is off by default;
+- the agent is off by default — and a deployment that turns it on should
+  reach its first confirmed answer in fewer steps than one that does not;
 - MCP does not carry an agent.
 
 **The stages.** Each stage is aimed at something a team currently builds
@@ -87,7 +113,7 @@ section says what the stages are for; it does not approve them in advance.
    person, and proposes the description, which the person applies. Asked
    what is used a lot, it reads the query history as that person and
    drafts the recurring aggregates. Nothing is harvested in bulk. This is
-   where No FDE (C4) is won or lost.
+   where No FDE (G1) is won or lost.
 4. **Where people already ask.** Assistant connectors: Claude, signed in
    with the person's Google Workspace account
    ([0151](docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)).
@@ -191,6 +217,40 @@ release reviews rather than from a plan. If something you need is missing
 from this list, say so; its absence does not mean it was already
 considered.
 
+- **Revisit the means against No FDE (G1)**, in this order, each in its
+  own PR that answers docs/surface.md's three questions
+  ([0158](docs/decisions/0158-conditions-are-properties-goals-and-means.md)):
+  1. a deployment runbook a coding agent can execute, replacing the
+     manual schema bootstrap that sets a temporary `postgres` password.
+     The runbook is `deploy/terraform/README.md`'s 使い方, which stops
+     where a person decides, and the bootstrap is a Cloud SQL import that
+     sets no password; README carries the prompt that hands it to an
+     agent. What is left is a walk of it on a fresh project;
+  2. reading Apache Ossie, dbt and semantic views as draft material.
+     Moved up from fourth on 2026-11-13: Ossie has become what tools
+     exchange definitions in — Hex reads it, WrenAI and NVIDIA Auto
+     Ontology write it — and Snowflake's Business Ontology chose the
+     same shape, imported definitions as drafts a person approves. It
+     is the shortest way to a base that is not empty on the first day,
+     and what is stored and served stays OKF;
+  3. a team that already keeps a Markdown glossary for Claude Code —
+     two Japanese companies have described running one by hand, one of
+     them with maturity tiers — loading it as drafts. The first question
+     is whether the existing `import` and a guide already cover it;
+  4. a way to run a query as the person when there is no browser (a
+     schedule, a chat), by naming a broker the operator runs; ochakai
+     holds no refresh token;
+  5. what the agent adds once it is on, so that turning it on shortens
+     the road to a first confirmed answer — it stays off by default;
+  6. the reasons behind MCP's default of no and `MCP-BYTES`.
+
+  The steps to a first confirmed answer are counted from the documents
+  in [docs/surface.md](docs/surface.md) (最初の確かめられた答えまで): 13
+  with the agent on and a browser, and 13 with Claude Code and the agent
+  off, where G1 asks for fewer with the agent on. Route 2 has been walked
+  once, on a project that forbids public IP on Cloud SQL, with its times
+  recorded there; each change above moves the count in that section.
+
 - **Spell the demand feed something other than `usage`, at 1.0.** The CLI reads
   `ochakai usage <id>` for one concept's totals and `ochakai list usage` for
   the feed ordered by them: one word, two commands, and the reader learns
@@ -237,8 +297,10 @@ it.
   Semantic Interchange).** Ossie standardizes the definition layer, and
   ochakai stands on the other side of that boundary: nothing in its core spec
   carries who wrote a definition, who confirmed it, or when it goes stale,
-  which is what OKF holds. Reading or writing it would be a second format
-  beside OKF, which C8's sibling condition C3 declines. The condition under
+  which is what OKF holds. Storing, serving or round-tripping it would be a
+  second format beside OKF, which property P3 declines. Reading its
+  definitions into drafts is not: what is stored and served stays OKF
+  (item 2 under Next). The condition under
   which this is revisited is written down
   ([docs/positioning.md](docs/positioning.md#ウェアハウス-native-の-semantic-layer)):
   Ossie leaving incubation with a place in its core for a human having
@@ -280,6 +342,18 @@ it.
   client without the CLI that actually needs it
   ([0067 §5.2](docs/design/0067-four-faces-and-what-they-decline.md)). The same reasoning
   closed the `ochakai sync` / diff-only-import-from-CI request (issue #43).
+- **Ruling in bulk.** A ruling is made on one concept at a time, and there
+  is no operation, body key or screen that confirms several at once
+  ([0159](docs/decisions/0159-a-ruling-is-made-one-concept-at-a-time.md)).
+  `human-reviewed` says a person looked at the content; a path that lets
+  it be granted without looking would say less, whatever mark the ledger
+  kept. It was briefly on *Next* after a comparison with a workspace that
+  confirms a whole suggested ontology in one click; the walk of route 2
+  then found that the first answer needed one ruling, made in a second,
+  and that the time went into deployment. Somebody who wants to confirm
+  many loops `ochakai verify`. Revisited when a person reading each
+  concept is held up by the act of confirming rather than by the
+  judgment.
 - **A one-to-one MCP mirror of REST.** Tool schemas cost the agent's context,
   so the tool count is a budget: browse, revisions, the reverse-lookup
   filter, file writes, bulk export/import, purge, and reembed stay off MCP

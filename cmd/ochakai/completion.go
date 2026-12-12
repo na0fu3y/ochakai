@@ -117,7 +117,7 @@ _ochakai() {
         '*--tag[filter by tag]:tag:' \
         '*--prefix[only concepts under this path]:prefix:' \
         '--source[only concepts citing this resource]:source:' \
-        '--links-to[only concepts whose body links at this concept]:links-to:' \
+        '--links-to[only concepts that link at this concept]:links-to:' \
         '*--created-by[only concepts created by this principal]:created-by:' \
         '*--trust[filter by who confirmed the concept (OKF SPEC §5.3)]:trust:(@TRUSTS@)' \
         '*--fm[filter by an OKF frontmatter key=value]:fm:' \
@@ -132,7 +132,7 @@ _ochakai() {
         '*--tag[filter by tag]:tag:' \
         '*--prefix[only concepts under this path]:prefix:' \
         '--source[only concepts citing this resource]:source:' \
-        '--links-to[only concepts whose body links at this concept]:links-to:' \
+        '--links-to[only concepts that link at this concept]:links-to:' \
         '*--created-by[only concepts created by this principal]:created-by:' \
         '*--trust[filter by who confirmed the concept (OKF SPEC §5.3)]:trust:(@TRUSTS@)' \
         '*--fm[filter by an OKF frontmatter key=value]:fm:' \
@@ -187,7 +187,7 @@ _ochakai() {
       _arguments '-f[input file]:file:_files' '--only-if-new[write only if the id is free]' '--if-match[write only if the concept still has this version]:version:' '--json[print the written object as JSON]' '--url[server URL]:url:'
       ;;
     verify)
-      _arguments '--json[print the concept as JSON]' '--url[server URL]:url:'
+      _arguments '--if-match[verify only if the concept still has this version]:version:' '--json[print the concept as JSON]' '--url[server URL]:url:'
       ;;
     delete)
       _arguments '--if-match[delete only if the concept still has this version]:version:' '--note[why it was not accepted]:note:' '--url[server URL]:url:'
@@ -281,7 +281,7 @@ _ochakai() {
       fi
       opts="--note --json --url" ;;
     put)           opts="-f --only-if-new --if-match --json --url" ;;
-    verify)        opts="--json --url" ;;
+    verify)        opts="--if-match --json --url" ;;
     delete)        opts="--if-match --note --url" ;;
     purge)         opts="--url" ;;
     move)          opts="--directory --url" ;;
@@ -367,7 +367,7 @@ complete -c ochakai -n '__fish_seen_subcommand_from eval' -l exit-code -d 'exit 
 complete -c ochakai -n '__fish_seen_subcommand_from eval' -l project -x -d 'project the queries are billed to'
 complete -c ochakai -n '__fish_seen_subcommand_from eval' -l limit -x -d 'replay at most this many kept questions'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l source -x -d 'only concepts citing this resource'
-complete -c ochakai -n '__fish_seen_subcommand_from search list' -l links-to -x -d 'only concepts whose body links at this concept'
+complete -c ochakai -n '__fish_seen_subcommand_from search list' -l links-to -x -d 'only concepts that link at this concept'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l created-by -x -d 'only concepts created by this principal'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l trust -x -a '@TRUSTS@' -d 'filter by who confirmed the concept (OKF SPEC §5.3)'
 complete -c ochakai -n '__fish_seen_subcommand_from search list' -l fm -x -d 'filter by an OKF frontmatter key=value'
@@ -381,6 +381,7 @@ complete -c ochakai -n '__fish_seen_subcommand_from put' -s f -r -F -d 'input fi
 complete -c ochakai -n '__fish_seen_subcommand_from put' -l only-if-new -d 'write only if the id is free'
 complete -c ochakai -n '__fish_seen_subcommand_from put' -l if-match -x -d 'write only if the concept still has this version'
 complete -c ochakai -n '__fish_seen_subcommand_from delete' -l if-match -x -d 'delete only if the concept still has this version'
+complete -c ochakai -n '__fish_seen_subcommand_from verify' -l if-match -x -d 'verify only if the concept still has this version'
 complete -c ochakai -n '__fish_seen_subcommand_from access' -l if-match -x -d 'replace only if the policy still has this version'
 complete -c ochakai -n '__fish_seen_subcommand_from use' -l name -x -d 'name to save the URL under'
 complete -c ochakai -n '__fish_seen_subcommand_from use' -a '(ochakai use 2>/dev/null | cut -c3- | cut -f1)'

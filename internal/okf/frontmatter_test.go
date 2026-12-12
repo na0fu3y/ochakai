@@ -177,7 +177,7 @@ func TestSetFrontmatterKeysRemoves(t *testing.T) {
 // that took `verified` here would be offering to write a key the write
 // path ignores.
 func TestSetFrontmatterKeysRefusesServerOwnedKeys(t *testing.T) {
-	for _, key := range []string{"generated", "verified", "created_by", "verified_at"} {
+	for _, key := range []string{"generated", "verified", CreatedByKey, "verified_at"} {
 		if _, err := SetFrontmatterKeys([]byte(fmDoc), set(key, `"x"`), nil); err == nil {
 			t.Errorf("set %s: no error", key)
 		}

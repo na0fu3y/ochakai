@@ -5,7 +5,7 @@ description: キャンセルを除く全明細の受注ベース合計(deprecate
 tags: [sales, bookings, gmv, bigquery]
 generated: { by: analysis_agent/claude-fable-5, at: 2026-07-26T07:00:00Z }
 status: deprecated
-status_note: FY2026 の売上計上ポリシーで売上は配達完了ベースになった。FY2025 のレポートはこの数字で作られているので、読み直すために残してある。
+x-ochakai-status-note: FY2026 の売上計上ポリシーで売上は配達完了ベースになった。FY2025 のレポートはこの数字で作られているので、読み直すために残してある。
 runtime: bigquery
 executor:
   resource: /skills/run-bigquery-query.md

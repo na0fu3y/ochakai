@@ -104,7 +104,7 @@ disaster-recovery の runbook はここでは動かない。
   では決してない(設計ドキュメント 0009)。
 - **検証そのものが持ち帰らない。** 文書が持つ trust family は、それを
   書いたインスタンスの観測であってこのインスタンスのものではないので、
-  台帳にも trust tier にも入らず、`received:` の下に主張として保存される
+  台帳にも trust tier にも入らず、`x-ochakai-received:` の下に主張として保存される
   (設計ドキュメント 0075 §3.1)。空のインスタンスへ import された
   concept は status を保ったまま `unverified` として着地し、取り込みは
   それを concept ごとの note で報告する。**再検証はリストア後の仕事で
@@ -115,7 +115,7 @@ disaster-recovery の runbook はここでは動かない。
 そして他のインスタンスが何を主張していたかの記録 — である。
 
 **読める記録としては残る。** export された .md は書いた側の `generated` /
-`verified` / `created_by` を frontmatter に持ったままなので、「誰がいつ
+`verified` / `x-ochakai-created-by` を frontmatter に持ったままなので、「誰がいつ
 確かめたか」はバンドルを開けば読める — リストアで復旧しないだけである。
 アーカイブとして要るのは export した木そのものであって、それを Git に
 置くかどうかは別の判断である([Git をレビュー経路にする](git-review.md))。
@@ -1095,7 +1095,7 @@ found)` と表示する。これは推測ではなく、public が全員をそ�
 (デプロイガイド §3)であり、そのままにしておくこと。
 
 **ochakai は呼び出し元ごとの回数制限を持たない。** 誰が届くかを決める
-のは Cloud Run IAM で、ochakai の中には一行も無い(C2)。どれだけの頻度で
+のは Cloud Run IAM で、ochakai の中には一行も無い(P5)。どれだけの頻度で
 届くかも同じ層の仕事であり、同じ理由で中には置かない。デモの天井は上の
 `--max-instances=1` で、インスタンスが飽和すれば Cloud Run 自身が 429 を
 返す — 課金には天井が付いているが、一つのクライアントが容量を使い切れば

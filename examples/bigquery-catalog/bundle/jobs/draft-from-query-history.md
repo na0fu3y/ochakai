@@ -84,7 +84,7 @@ whoever promotes the draft renames it to whatever the question turns out
 to be about.
 
 Nothing declares its own `generated:`. A document that does imports as a
-*claim*, kept under `received` and answering to no trust tier
+*claim*, kept under `x-ochakai-received` and answering to no trust tier
 ([0075](../../../../docs/design/0075-the-bundle-is-the-address-space.md) §3.1),
 and it would say that on every concept. The instance's own record — it
 observed this import, as you — is truer and quieter; what made them is in

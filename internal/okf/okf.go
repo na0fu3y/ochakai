@@ -1,5 +1,5 @@
 // Package okf exports the knowledge base as an Open Knowledge Format
-// bundle (https://github.com/GoogleCloudPlatform/open-knowledge-format):
+// bundle (https://github.com/open-knowledge-format/open-knowledge-format):
 // a directory of markdown files with YAML frontmatter, one concept per
 // knowledge entry at its id's path (the layout is the user's, design doc
 // 0017), with index.md files for progressive disclosure. Your knowledge
@@ -30,7 +30,7 @@ import (
 
 // Version is the OKF spec version ochakai produces, declared in the
 // bundle-root index.md (SPEC §12).
-const Version = "0.2"
+const Version = "0.3"
 
 // frontmatter is the OKF frontmatter for one concept: the required "type",
 // the recommended keys, the v0.2 trust and lifecycle families (SPEC §5),
@@ -66,14 +66,14 @@ type frontmatter struct {
 	// no status, which used to reach the store, and a third party's OKF
 	// reader, as `status: ""`.
 	Status      text        `yaml:"status,omitempty"`
-	StatusNote  text        `yaml:"status_note,omitempty"`
+	StatusNote  text        `yaml:"x-ochakai-status-note,omitempty"` // StatusNoteKey
 	StaleAfter  text        `yaml:"stale_after,omitempty"`
 	Runtime     text        `yaml:"runtime,omitempty"`
 	Parameters  []parameter `yaml:"parameters,omitempty"`
 	Computation text        `yaml:"computation,omitempty"`
 	Executor    *executor   `yaml:"executor,omitempty"`
 	Attester    *attester   `yaml:"attester,omitempty"`
-	CreatedBy   text        `yaml:"created_by,omitempty"` // ochakai extension: OKF records only who produced the current content
+	CreatedBy   text        `yaml:"x-ochakai-created-by,omitempty"` // CreatedByKey: OKF records only who produced the current content
 }
 
 // The YAML spelling of the v0.2 families lives here rather than on the
@@ -128,7 +128,9 @@ type attester struct {
 }
 
 // event is one entry of the trust family: who, when, and — as producer
-// extensions — on whose behalf and with what software. OKF's actor
+// extensions — on whose behalf and with what software, under the
+// x-ochakai- prefix SPEC §4.1 asks of a producer's keys inside OKF
+// mappings as much as at the top level. OKF's actor
 // convention (SPEC §7) has room for exactly one of those three at a time,
 // and folding "A via B" into by would leave a string that is not an
 // actor; sibling keys keep by parseable and the human: prefix intact, so
@@ -141,8 +143,8 @@ type attester struct {
 // (design doc 0052 §3.1).
 type event struct {
 	By       text `yaml:"by,omitempty"` // required by SPEC §5.2; omitted only for an entry that carries no actor at all
-	Via      text `yaml:"via,omitempty"`
-	Producer text `yaml:"producer,omitempty"`
+	Via      text `yaml:"x-ochakai-via,omitempty"`
+	Producer text `yaml:"x-ochakai-producer,omitempty"`
 	At       text `yaml:"at,omitempty"`
 }
 
@@ -254,12 +256,17 @@ func textify(v any) any {
 // path also refuses to accept inside attrs) plus the server-owned
 // provenance keys and the v0.1 trust spellings — the latter because an
 // entry that imported one into attrs before 0.13.0 must not re-emit it
-// beside the v0.2 key that replaced it.
+// beside the v0.2 key that replaced it. The server-owned part is
+// serverOwnedKeys itself, so the two lists cannot disagree.
+//
+// The unprefixed names ochakai used to write — created_by,
+// status_note, received, rejected_* — are not here: they are a
+// producer's extension keys now, and one an attr holds goes back out
+// where its writer put it (decision 0164).
 var reservedKeys = func() map[string]bool {
-	m := map[string]bool{
-		"generated": true, "verified": true,
-		"created_by": true, "rejected_by": true, "rejected_at": true, "rejected_note": true,
-		"timestamp": true, "verified_by": true, "verified_at": true,
+	m := map[string]bool{}
+	for k := range serverOwnedKeys {
+		m[k] = true
 	}
 	for _, k := range domain.EnvelopeKeys {
 		m[k] = true
@@ -281,8 +288,12 @@ var reservedKeys = func() map[string]bool {
 // Indexes generates the index.md of every directory in the bundle.
 //
 // scope names the subtree when this is an archive of one, so the root
-// index can say so (design doc 0134); "" is a whole base.
-func Indexes(entries []domain.Knowledge, files []domain.File, scope string) map[string][]byte {
+// index can say so (design doc 0134); "" is a whole base. meta is the
+// bundle's metadata for the root index's frontmatter (BundleMetadata),
+// and described what somebody wrote each directory is for, by bundle path
+// (decision 0154) — the same two things the index at an address carries,
+// so an archive's index.md says what the address's does.
+func Indexes(entries []domain.Knowledge, files []domain.File, scope, meta string, described map[string]string) map[string][]byte {
 	sort.Slice(entries, func(i, j int) bool { return entries[i].ID < entries[j].ID })
 	root := &dir{}
 	for _, k := range entries {
@@ -294,7 +305,7 @@ func Indexes(entries []domain.Knowledge, files []domain.File, scope string) map[
 		root.insertFile(strings.Split(f.Path, "/"), f)
 	}
 	out := map[string][]byte{}
-	root.writeIndexes(out, "", scope)
+	root.writeIndexes(out, "", indexInputs{scope: scope, meta: meta, described: described})
 	return out
 }
 
@@ -355,20 +366,33 @@ func (d *dir) subdirNames() []string {
 	return names
 }
 
+// indexInputs is what an archive's index.md files say beyond what the
+// tree holds: the subtree it is (scope), the bundle's metadata (meta) and
+// the directory descriptions (described).
+type indexInputs struct {
+	scope, meta string
+	described   map[string]string
+}
+
 // writeIndexes emits index.md for this directory and recurses. prefix is
 // the bundle-relative directory path, "" for the root or "a/b/" below it.
-// Index files carry no frontmatter (SPEC §6) — except the bundle root,
-// where an okf_version declaration is the one permitted block (§11) — and
-// list their entries with relative links, as in the spec's examples.
-func (d *dir) writeIndexes(files map[string][]byte, prefix, scope string) {
+// Index files carry no frontmatter (SPEC §8) — except the bundle root,
+// which carries the bundle's metadata (§8.1) — and list their entries
+// with relative links, as in the spec's examples.
+func (d *dir) writeIndexes(files map[string][]byte, prefix string, in indexInputs) {
 	var dirs, concepts []IndexLine
 	for _, name := range d.subdirNames() {
-		noun := "concepts"
-		if d.subdirs[name].count == 1 {
-			noun = "concept"
+		// What somebody wrote the directory is for, when anybody has
+		// (decision 0154); otherwise how much is in it.
+		desc := in.described[prefix+name]
+		if desc == "" {
+			noun := "concepts"
+			if d.subdirs[name].count == 1 {
+				noun = "concept"
+			}
+			desc = fmt.Sprintf("%d %s", d.subdirs[name].count, noun)
 		}
-		dirs = append(dirs, IndexLine{Text: name + "/", Target: name + "/index.md",
-			Description: fmt.Sprintf("%d %s", d.subdirs[name].count, noun)})
+		dirs = append(dirs, IndexLine{Text: name + "/", Target: name + "/index.md", Description: desc})
 	}
 	for _, e := range d.entries {
 		title := e.k.Title
@@ -386,13 +410,13 @@ func (d *dir) writeIndexes(files map[string][]byte, prefix, scope string) {
 		fileLines = append(fileLines, FileIndexLine(f.Name, f.MediaType, f.Size))
 	}
 	sections := []IndexSection{{Lines: dirs}, {Lines: concepts}, {Heading: FileSection, Lines: fileLines}}
-	if prefix == "" && scope != "" {
-		files["index.md"] = SubtreeIndexDocument(scope, sections)
+	if prefix == "" && in.scope != "" {
+		files["index.md"] = SubtreeIndexDocument(in.scope, in.meta, sections)
 	} else {
-		files[prefix+"index.md"] = IndexDocument(strings.TrimSuffix(prefix, "/"), sections)
+		files[prefix+"index.md"] = IndexDocument(strings.TrimSuffix(prefix, "/"), in.meta, sections)
 	}
 	for name, sub := range d.subdirs {
-		sub.writeIndexes(files, prefix+name+"/", scope)
+		sub.writeIndexes(files, prefix+name+"/", in)
 	}
 }
 
@@ -406,7 +430,7 @@ func (d *dir) writeIndexes(files map[string][]byte, prefix, scope string) {
 // Like the rest of the trust family, none of this is read back on import:
 // a bundle carries knowledge, and provenance is the receiving instance's
 // own observation (design doc 0009).
-// actorText renders an actor as the created_by value, and an actor that
+// actorText renders an actor as the CreatedByKey value, and an actor that
 // is no actor as nothing at all: Actor.String would write a bare ":",
 // which is a value no reader can parse back into one and which OKF's
 // convention (SPEC §7) does not have a form for. It is the guard
@@ -454,7 +478,7 @@ func sourcesOut(in []domain.Source) []source {
 
 // Document is the export form of one entry: the document as stored, plus
 // the keys this instance owns and only ever writes — generated and
-// verified (SPEC §5.2), and ochakai's created_by / rejected_* extensions.
+// verified (SPEC §5.2), and ochakai's CreatedByKey extension.
 // This is what an export writes, what a read with Accept: text/markdown
 // returns, and what a revision records.
 //
@@ -489,20 +513,21 @@ func Document(k *domain.Knowledge) ([]byte, error) {
 // handed one.
 //
 // It is a pure function of the fields SameContent compares, so two
-// entries render alike if and only if they say the same thing.
+// entries that render alike say the same thing. The converse holds but
+// for stale_after, which is written as held: SameContent reads a date and
+// the midnight datetime it opens as one moment, and they render as the
+// two spellings they are.
 func Canonical(k *domain.Knowledge) ([]byte, error) { return render(k, false) }
 
 func render(k *domain.Knowledge, serverKeys bool) ([]byte, error) {
-	// stale_after is spelled the way the column hands it back, so a
-	// document ochakai composed reads back byte-identical to what was
-	// stored and the index stays a derivation of it (design doc 0043
-	// §3.1). This is ochakai writing, not ochakai rewriting: a document
-	// it was handed keeps its own bytes and never reaches here
-	// (Document). Design doc 0139 §3.2.
+	// stale_after is written as held: the writer's text when the entry
+	// came from one (a date stays a date), and the column's RFC 3339 when
+	// it came from the row (docs/spec/okf.md, 瞬間の綴り). It used to be
+	// respelled the way the column hands it back, which turned a
+	// date-only stale_after into a midnight datetime on the way out.
+	// SameContent compares the moment, not the spelling, so the two forms
+	// of one stale_after do not read as a change.
 	staleAfter := k.StaleAfter
-	if at, ok := domain.ParseInstant(staleAfter); ok {
-		staleAfter = domain.FormatInstant(at)
-	}
 	fm := frontmatter{
 		Type:        text(k.Type),
 		Resource:    text(k.Resource),

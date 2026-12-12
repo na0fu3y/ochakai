@@ -7,18 +7,25 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, idPath } from '../format.js';
 import { browse, revealInTree } from '../tree.js';
+import { groupByType } from '../vocab.js';
 import { explore } from './explore.js';
 
 // loadDirIndex fetches one browse level and renders it into container
 // (which the caller seeded with a placeholder). Concept cards reuse the
 // search result card — browse concepts carry no attrs/files, so
-// they render as title, status, and description.
+// they render as title, status, and description. A level holding more
+// than one type groups its concepts under a heading per type; a level
+// of one type stays a plain list.
 export async function loadDirIndex(container, prefix, emptyText) {
   try {
     const res = await api(prefix ? `/api/v1/bundle/${idPath(prefix)}/index.md` : '/api/v1/bundle/index.md');
     if (!container.isConnected) return; // navigated away while loading
     const dirs = (res.dirs || []).map(d => dirCard(prefix, d)).join('');
-    const concepts = (res.concepts || []).map(hitCard).join('');
+    const groups = groupByType(res.concepts || []);
+    const concepts = groups.length > 1
+      ? groups.map(g => `<h3 class="type-group"><span class="type-name" title="${esc(g.type)}">${esc(g.type)}</span> <span class="count">${g.concepts.length} 件</span></h3>`
+        + g.concepts.map(hitCard).join('')).join('')
+      : (res.concepts || []).map(hitCard).join('');
     const files = (res.files || []).map(fileCard).join('');
     const note = res.truncated
       ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。これだけ広いディレクトリは、サブディレクトリに分けることをおすすめします。</div>` : '';
@@ -38,10 +45,10 @@ export function viewDir(rawPrefix) {
   view.innerHTML = `
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1), segs.at(-1))}</nav>
     <div class="toolbar">
-      <div class="section-title" style="margin:0"><span class="type-ico">📁</span> <span class="mono">/${esc(prefix)}</span></div>
+      <div class="section-title" style="margin:0"><span class="mono">/${esc(prefix)}</span></div>
       <span class="grow"></span>
       ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
-        title="${esc(prefix)} の下だけを検索します">🔍 ここを検索</a>` : ''}
+        title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}
       <a class="btn small write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ここにナレッジを作成</a>
     </div>
     <div id="dir-index"><div class="empty">…</div></div>`;
@@ -51,14 +58,14 @@ export function viewDir(rawPrefix) {
 export function viewHome() {
   view.innerHTML = `
     <div class="section-title" style="font-size:1.5rem">🍵 ochakai</div>
-    <p style="color:var(--muted);max-width:42rem">ナレッジはフォルダのツリーです。ナレッジの id がそのままパスになる(例: <code>metrics/revenue</code>)ので、サイドバーのツリーが入口になります。まとめて読むものは同じ場所に置き、文書をたどるように読み進めてください。どこを見ればよいか分からないときに検索を使います。</p>
+    <p style="color:var(--muted);max-width:42rem">ナレッジベースはフォルダのツリーで、ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。まとめて読むものは同じ場所に置き、サイドバーのツリーからたどってください。どこを見ればよいか分からないときは検索を使います。</p>
     <div class="searchbox" style="max-width:36rem">
-      <input type="text" id="home-q" placeholder="メトリクス・検証済みクエリ・知見・用語・テーブルを検索…" autocomplete="off">
-      <a class="btn" id="home-go" href="#/search">検索</a>
+      <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off">
+      <a class="btn" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
     </div>
     <ul class="home-links">
       <li><a href="#/review">レビューキュー</a> — エージェントが書いた draft を検証・却下します</li>
-      <li><a href="#/search/reported-wrong">再検証</a> — 検証済みなのに誤りだったナレッジ</li>
+      <li><a href="#/search/reported-wrong">失敗の報告</a> — 使った人が誤りを報告したナレッジ</li>
       <!-- Gated twice on purpose: the link is the write affordance, and the
            item around it would otherwise leave a gap in the row. -->
       <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
