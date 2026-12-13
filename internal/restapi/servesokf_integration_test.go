@@ -70,18 +70,43 @@ func TestRESTIntegrationServesTheBundleAsOKF(t *testing.T) {
 		if a.status != http.StatusOK || !strings.HasPrefix(a.contentType, "text/markdown") {
 			t.Errorf("GET %q = %d %s, want the directory's index.md", path, a.status, a.contentType)
 		}
-		// The root lists the whole shared database, which other packages'
-		// tests write to while this one runs, so the listing can move
-		// between two reads. Reading the directory again after its
-		// index.md brackets that read: with no write in between, the
-		// index matches one of the two.
 		_, index := get(path+"index.md", "")
-		_, again := get(path, "")
-		if index != body && index != again {
+		if path == "" {
+			// The root lists the whole shared database, which other
+			// packages' tests write to while this one runs, so its other
+			// directories come and go between two reads — and bracketing
+			// the read with a second one still failed when a write landed
+			// on each side. Only this test's own line is compared: it is
+			// the line a directory's address and its index.md have to
+			// agree on, and nothing else writes under dir.
+			body, index = ownLines(body, dir), ownLines(index, dir)
+			if !strings.Contains(body, "("+dir+"/index.md)") {
+				t.Errorf("GET %q does not list %s/:\n%s", path, dir, body)
+			}
+		}
+		if index != body {
 			t.Errorf("GET %q and GET %qindex.md differ:\n%s\n---\n%s", path, path, body, index)
 		}
 	}
 	if a, body := get(dir+"/", "application/json"); a.status != http.StatusOK || !strings.Contains(body, `"id":"`+id+`"`) {
 		t.Errorf("a directory's JSON listing: %d %s", a.status, body)
 	}
+}
+
+// ownLines is a root index.md with every listed entry but dir's taken
+// out: the frontmatter, the title and any note stay, and so does the one
+// line another test's write cannot move. Section headings and blank
+// lines go too, because a section appears only while it has an entry —
+// a file another test puts at the root adds one.
+func ownLines(doc, dir string) string {
+	var keep []string
+	for line := range strings.Lines(doc) {
+		listed := strings.HasPrefix(line, "* [")
+		if listed && !strings.Contains(line, "("+dir+"/") ||
+			strings.HasPrefix(line, "## ") || strings.TrimSpace(line) == "" {
+			continue
+		}
+		keep = append(keep, line)
+	}
+	return strings.Join(keep, "")
 }

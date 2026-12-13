@@ -6,6 +6,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"regexp"
@@ -1009,7 +1010,7 @@ func (s *Store) SearchVectorAttachments(ctx context.Context, vec []float32, mode
 			WHERE %[3]s
 			ORDER BY k.id, owned.dist
 		) best
-		ORDER BY score DESC LIMIT %[4]d`, vecParam, len(args), where, limit)
+		ORDER BY score DESC, id LIMIT %[4]d`, vecParam, len(args), where, limit)
 	return s.annSearch(ctx, limit, q, args)
 }
 
@@ -1089,6 +1090,19 @@ func (s *Store) annSearch(ctx context.Context, limit int, q string, args []any) 
 	if err := s.pool.SendBatch(ctx, b).Close(); err != nil {
 		return nil, err
 	}
+	// Equal distances leave the order to the scan, and the scan walks a
+	// graph every write to the table reshapes, so two concepts with one
+	// vector could change places between two asks of the same question —
+	// and a hit's place is its rank in the fusion. The id settles them
+	// here, after the fact, because naming it in the ORDER BY would stop
+	// the index from serving the query. Distances are already in order,
+	// so this moves nothing but ties.
+	slices.SortStableFunc(hits, func(a, b domain.SearchHit) int {
+		if c := cmp.Compare(b.Score, a.Score); c != 0 {
+			return c
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return hits, nil
 }
 
