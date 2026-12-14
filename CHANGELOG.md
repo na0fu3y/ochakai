@@ -35,6 +35,10 @@ last entry.
   same structure goes under the claim as the text it was written as. The
   trust tier, the ledger and every JSON representation were never
   affected. Documents already stored in such a shape are not rewritten.
+- **A body holding an unfinished link definition (`[a]: <`) no longer
+  panics the write.** Deriving the body's links read the lone `<` as an
+  angle-bracketed destination and sliced past it. It is now text, as
+  CommonMark reads it.
 
 - **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's
   standard library carries six advisories reached from this code. Five
