@@ -17,11 +17,11 @@ func TestMovePrefixCarriesDirectoryDescriptionsIntegration(t *testing.T) {
 	if err := s.Create(ctx, k, false); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetDirectoryDescriptions(ctx, map[string]string{
+	if err := s.KeepIndex(ctx, map[string]string{
 		run + "/old":       "the old tree",
 		run + "/old/sales": "revenue by channel",
 		run + "/older":     "a sibling sharing the spelling",
-	}, actor); err != nil {
+	}, nil, actor); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.MovePrefix(ctx, run+"/old", run+"/new", actor, nil); err != nil {
