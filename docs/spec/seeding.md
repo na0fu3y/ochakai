@@ -108,4 +108,5 @@
 設計記録 [0148](../design/0148-the-empty-base-fills-from-the-page-too.md)
 (それ以前は [0085](../design/0085-the-empty-base-and-what-fills-it.md))・
 [0149](../design/0149-the-agent-proposes-and-the-person-applies.md)。
+dbt の manifest は決定 [0168](../decisions/0168-dbt-descriptions-are-carried-as-written.md)。
 手順は [最初のひと月](../guides/onboarding.md)。
