@@ -11,3 +11,7 @@ dist/
 # and a bundle import would try to store them as files.
 __pycache__/
 *.pyc
+
+# The Lean checker in examples/sql-guard ships as source; `lake build`
+# leaves its build here (import skips dot-directories anyway).
+.lake/
