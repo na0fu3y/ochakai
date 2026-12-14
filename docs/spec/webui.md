@@ -32,7 +32,8 @@
   直接呼ぶ(`OCHAKAI_OAUTH_CLIENT_ID` が要る)。
 - **Content-Security-Policy の下で配る**: `script-src 'self'`、
   `connect-src` は自分と BigQuery だけ、`frame-ancestors 'none'`(他人の
-  フレームに入らない)。`style-src` は `'unsafe-inline'` を残している。
+  フレームに入らない)、`style-src 'self'`(スタイルは `app.css` だけで、
+  style 属性も `<style>` も書かない)。
 
 ## ページの作り
 

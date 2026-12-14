@@ -36,14 +36,14 @@ export function viewReview() {
   view.innerHTML = `
     <div class="section-title">draft のレビューキュー</div>
     <div class="read-only-note">この ochakai は read-only のため、レビューの操作は表示されません。キューそのものは本物です。書き込めるデプロイのレビュアーが解消していくのは、これと同じ列です。</div>
-    <div class="toolbar" style="margin:.2rem 0 .5rem">
-      <label class="check" style="white-space:nowrap">範囲
+    <div class="toolbar review-scope">
+      <label class="check nowrap">範囲
         <input type="text" id="loop-prefix" list="loop-dirs" placeholder="全体" aria-label="集計範囲のパス"
                title="このパスの下にあるナレッジだけを数えます(例: teams/growth)"
-               value="${esc(review.prefix)}" style="width:9rem"></label>
+               value="${esc(review.prefix)}"></label>
       <datalist id="loop-dirs"></datalist>
       <span class="grow"></span>
-      <span id="queue-strip" style="display:flex;gap:.35rem;flex-wrap:wrap">${queueStrip()}</span>
+      <span id="queue-strip">${queueStrip()}</span>
     </div>
     <div class="agent-only" id="triage">
       <div class="toolbar">
@@ -53,9 +53,9 @@ export function viewReview() {
     </div>
     <div id="review-results"><div class="empty">…</div></div>
     <section class="loop-numbers">
-      <div class="toolbar" style="margin:0 0 .3rem">
-        <div class="section-title" style="margin:0">集計</div>
-        <label class="check" style="white-space:nowrap">集計期間
+      <div class="toolbar review-totals">
+        <div class="section-title flush">集計</div>
+        <label class="check nowrap">集計期間
           <select id="loop-days" aria-label="集計期間">${STATS_WINDOWS.map(d =>
             `<option value="${d}"${d === review.days ? ' selected' : ''}>直近 ${d} 日</option>`).join('')}</select></label>
       </div>
@@ -192,12 +192,12 @@ export async function loadLoopStats() {
   const withheld = !!s.misses?.withheld;
   out.innerHTML = `
     <div class="tile-band">現在の件数</div>
-    <div class="stat-tiles band" style="max-width:52rem;margin:0 0 1rem">
+    <div class="stat-tiles band review-band">
       <div class="tile"><div class="num">${s.concepts?.total ?? 0}</div><div class="lbl">ナレッジ</div></div>
       <div class="tile"><div class="num">${confirmed}</div><div class="lbl">検証済み</div></div>
     </div>
     <div class="tile-band">直近 ${s.window_days} 日の動き</div>
-    <div class="stat-tiles band" style="max-width:52rem;margin:0 0 1rem">
+    <div class="stat-tiles band review-band">
       <div class="tile"><div class="num">${s.concepts?.created ?? 0}</div><div class="lbl">新規ナレッジ</div></div>
       <div class="tile"><div class="num">${s.review?.verifications ?? 0}</div><div class="lbl">検証</div></div>
       <div class="tile"><div class="num">${s.outcomes?.worked ?? 0} / ${s.outcomes?.failed ?? 0}</div>
@@ -207,14 +207,14 @@ export async function loadLoopStats() {
       <div class="tile"><div class="num">${(withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)}</div>
         <div class="lbl">該当なしの検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}</div></div>
     </div>` + sparkline(s.review?.weekly) + (dropped ? `
-    <p style="max-width:48rem;margin:0 0 1.2rem;color:var(--muted);font-size:.9rem">
+    <p class="review-note">
       この ${s.window_days} 日で、記録されたあとに失われた観測が ${dropped} 件あります。上の数値は、少なくともその分だけ実際より少なく出ています。</p>` : '') + (truncated ? `
-    <p style="max-width:48rem;margin:0 0 1.2rem;color:var(--muted);font-size:.9rem">
+    <p class="review-note">
       ${truncated} 件のナレッジは長すぎるため、<strong>後半の内容</strong>が意味での検索に載っていません(全 ${s.embedding.vectors} 件中)。語句がそのまま含まれていれば見つかります。長いナレッジは分けてください。</p>` : '') + (gaps.length ? `
-    <details style="max-width:48rem;margin:0 0 1.2rem">
-      <summary style="cursor:pointer;color:var(--muted)">該当なしの検索(次に書くべきもの)</summary>
-      <p style="color:var(--muted);font-size:.9rem;margin:.5rem 0">直近 ${s.window_days} 日で、どのナレッジの言葉にも一致しなかった検索を、多く尋ねられた順に並べています。</p>
-      ${gaps.map(g => `<div style="display:flex;gap:.6rem;align-items:baseline;padding:.25rem 0">
+    <details class="review-gaps">
+      <summary class="muted-summary">該当なしの検索(次に書くべきもの)</summary>
+      <p class="gaps-lead">直近 ${s.window_days} 日で、どのナレッジの言葉にも一致しなかった検索を、多く尋ねられた順に並べています。</p>
+      ${gaps.map(g => `<div class="gap-row">
         <span class="badge">${g.count}×</span>
         <a href="#/search" class="mono" data-gap="${esc(g.query)}">${esc(g.query)}</a></div>`).join('')}
     </details>` : '');

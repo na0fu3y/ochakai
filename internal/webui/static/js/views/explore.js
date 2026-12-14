@@ -68,14 +68,14 @@ export function viewExplore() {
       <summary>絞り込み</summary>
       <div class="fb-row">
         ${typeChips}${extraTypes}
-        <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型" style="width:6.5rem">
+        <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型">
         <span class="fb-sep"></span>
         ${statusChips}
         <span class="fb-sep"></span>
-        <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:6rem">
+        <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}">
         <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
                title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
-               value="${esc(explore.prefix)}" style="width:8rem">
+               value="${esc(explore.prefix)}">
         <span class="fb-sep"></span>
         <label class="chip" title="最後の検証が古い順に並べます"><input
           type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>

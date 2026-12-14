@@ -45,7 +45,7 @@ export function viewDir(rawPrefix) {
   view.innerHTML = `
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1), segs.at(-1))}</nav>
     <div class="toolbar">
-      <div class="section-title" style="margin:0"><span class="mono">/${esc(prefix)}</span></div>
+      <div class="section-title flush"><span class="mono">/${esc(prefix)}</span></div>
       <span class="grow"></span>
       ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
         title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}
@@ -57,9 +57,9 @@ export function viewDir(rawPrefix) {
 
 export function viewHome() {
   view.innerHTML = `
-    <div class="section-title" style="font-size:1.5rem">🍵 ochakai</div>
-    <p style="color:var(--muted);max-width:42rem">ナレッジベースはフォルダのツリーで、ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。まとめて読むものは同じ場所に置き、サイドバーのツリーからたどってください。どこを見ればよいか分からないときは検索を使います。</p>
-    <div class="searchbox" style="max-width:36rem">
+    <div class="section-title home-title">🍵 ochakai</div>
+    <p class="home-lead">ナレッジベースはフォルダのツリーで、ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。まとめて読むものは同じ場所に置き、サイドバーのツリーからたどってください。どこを見ればよいか分からないときは検索を使います。</p>
+    <div class="searchbox home-search">
       <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off">
       <a class="btn" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
     </div>
@@ -72,7 +72,7 @@ export function viewHome() {
       <li class="write-only bigquery-only"><a class="write-only" href="#/seed">BigQuery から取り込む</a> — データセットのスキーマから、テーブルの draft を作ります</li>
       <li><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
     </ul>
-    <div id="home-index" style="margin-top:1.4rem"><div class="empty">…</div></div>`;
+    <div id="home-index"><div class="empty">…</div></div>`;
   $('#home-q').addEventListener('keydown', e => {
     if (e.key === 'Enter') { explore.q = e.target.value; location.hash = '#/search'; }
   });

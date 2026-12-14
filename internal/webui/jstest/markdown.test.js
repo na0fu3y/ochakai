@@ -40,8 +40,8 @@ test('markup shown inside a code span stays an example', () => {
 
 test('a GFM table becomes a table, with its alignment', () => {
   const html = md('| a | b |\n|:--|--:|\n| 1 | 2 |');
-  assert.match(html, /<table><thead><tr><th style="text-align:left">a<\/th>/);
-  assert.match(html, /<th style="text-align:right">b<\/th>/);
+  assert.match(html, /<table><thead><tr><th class="al-left">a<\/th>/);
+  assert.match(html, /<th class="al-right">b<\/th>/);
   assert.match(html, /<tbody><tr><td[^>]*>1<\/td><td[^>]*>2<\/td><\/tr><\/tbody>/);
 });
 

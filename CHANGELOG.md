@@ -32,6 +32,12 @@ last entry.
   sixth pools an HTTP/2 connection behind an HTTPS proxy under the
   target's authority (GO-2026-7049). `golang.org/x/crypto`
   moves to v0.60.0 with `x/net`.
+- **The web UI's Content-Security-Policy no longer allows inline style**
+  (`style-src 'self'`, on both `ochakai ui` and `serve-ui`). The page's
+  forty-odd style attributes are rules in `app.css` now, and a table
+  alignment in a rendered document is a class. No attacker-controlled
+  value reached a style attribute before; this closes the kind of
+  mistake rather than a known hole. Every page looks as it did.
 
 ### Changed
 
