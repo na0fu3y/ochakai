@@ -14,7 +14,7 @@
   誰も書いていない一文を frontmatter に置けば、その後の全員がそれを信じる。
   列の説明は、BigQuery の中で誰かが書いた文なので、表の Note 列に出所の
   まま入れる。
-- **dbt のプロジェクトが書いた説明は、書かれたまま運ぶ**(下の「dbt の
+- **dbt のプロジェクトが書いた説明は、書かれたまま入れる**(下の「dbt の
   manifest」)。空にしておく理由は誰も書いていないことにあり、dbt の
   YAML には誰かが書いている。それでも draft で、確かめるのは裁定である。
 - 空の description を埋めるのは、テーブルを知っている人の言葉と、実際に
@@ -45,7 +45,7 @@
   データセットとテーブル名が同じで、BigQuery のプロジェクトだけが違う
   リレーションがあるときだけ、その二つの住所にプロジェクトが入る。
   ephemeral の model はテーブルを持たないので出さない。
-- 運ぶもの: model の description(最初の段落を frontmatter に、残りを
+- 入るもの: model の description(最初の段落を frontmatter に、残りを
   本文に)、YAML が記述した列とその説明と型(dbt が並べた順)、列ごとの
   data test(`accepted_values` は取りうる値、`relationships` は参照先
   まで)、テーブル全体への test、そして**何から作られているか**を本文の
@@ -108,5 +108,5 @@
 設計記録 [0148](../design/0148-the-empty-base-fills-from-the-page-too.md)
 (それ以前は [0085](../design/0085-the-empty-base-and-what-fills-it.md))・
 [0149](../design/0149-the-agent-proposes-and-the-person-applies.md)。
-dbt の manifest は決定 [0168](../decisions/0168-dbt-descriptions-are-carried-as-written.md)。
+dbt の manifest は決定 [0168](../decisions/0168-dbt-descriptions-go-in-as-written.md)。
 手順は [最初のひと月](../guides/onboarding.md)。

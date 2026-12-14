@@ -1,4 +1,4 @@
-# 0168: dbt の説明は、書かれたまま draft に運ぶ
+# 0168: dbt の説明は、書かれたまま draft に入れる
 
 Date: 2026-12-15
 領域: [空のベースを埋める](../spec/seeding.md)
@@ -16,7 +16,7 @@ ROADMAP の *Next* は、Apache Ossie・dbt・semantic view の定義を draft �
 
 - `ochakai seed` が manifest を読む。入力の形で見分け、コマンドもフラグも
   足さない。
-- **dbt の説明は description と本文に書かれたまま運ぶ。** 空にする理由は
+- **dbt の説明は、書かれたまま description と本文に入れる。** 空にする理由は
   「誰も書いていない」ことで、dbt の YAML には人が書いている。BigQuery の
   列の説明を表の Note に出所のまま入れるのと同じ扱いである。それでも
   draft で入り、段は上がらない — YAML の一文は書いた人の主張で、確かめる
@@ -43,6 +43,6 @@ ROADMAP の *Next* は、Apache Ossie・dbt・semantic view の定義を draft �
 
 ## 戻す条件
 
-dbt の説明をそのまま運んだ draft が、確かめられないまま信じられている
+dbt の説明をそのまま入れた draft が、確かめられないまま信じられている
 ことが実際の利用で分かったとき。または dbt が manifest の形を、
 `dbt_schema_version` で見分けられないほど変えたとき。
