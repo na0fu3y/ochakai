@@ -6,10 +6,10 @@ tags: [dogfood, runbook, environment]
 status: draft
 sources:
   - id: hook
-    resource: .claude/hooks/session-start.sh
+    resource: https://github.com/na0fu3y/ochakai/blob/main/.claude/hooks/session-start.sh
     title: この線引きをセッション開始時に注入するフック
   - id: contributing
-    resource: CONTRIBUTING.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/CONTRIBUTING.md
     title: Working with Claude Code の節
 generated:
     by: process:claude-code
