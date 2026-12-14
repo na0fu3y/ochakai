@@ -60,7 +60,9 @@ last entry.
   one-line SQL, a document with no newline — is shown as far as it fits
   instead of not at all, and a revision that only adds a row's closing
   pipe, or edits a piped command inside a code block, is no longer
-  refused as dropping a row.
+  refused as dropping a row. A concept too long to hand over whole is
+  refused a revision whichever turn read it; the guard used to cover only
+  the turn that did, and the model can propose from a cut it read earlier.
 
 ## [0.33.1] - 2026-12-02
 

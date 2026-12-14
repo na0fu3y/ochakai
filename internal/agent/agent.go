@@ -138,7 +138,7 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	r := &run{svc: svc, read: []string{}, seen: map[string]bool{}, partial: map[string]bool{}}
+	r := &run{svc: svc, read: []string{}, seen: map[string]bool{}}
 	// Every agent may propose a query. Whether the page in front can run
 	// it is the page's business — `ochakai ui` runs it itself, the team
 	// web UI needs an OAuth client, and anything else shows the SQL for
@@ -300,9 +300,6 @@ type run struct {
 	seen      map[string]bool
 	drafts    []string
 	revisions []store.TurnRevision
-	// partial are the concepts whose document did not fit in what
-	// get_concept hands back, so the model has not seen all of it.
-	partial map[string]bool
 }
 
 // call runs one tool and returns what the model is handed back. A tool's
@@ -365,10 +362,7 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		out, whole := fitView(v)
-		if !whole {
-			r.partial[k.ID] = true
-		}
+		out, _ := fitView(v)
 		return out, nil
 	case "get_stats":
 		return r.svc.Stats(ctx, a.int("days", 30), nil)
@@ -448,8 +442,15 @@ func (r *run) proposeRevision(ctx context.Context, id, document string) (any, er
 			return nil, fmt.Errorf("this turn already proposes a revision of %s; put everything into one document", id)
 		}
 	}
-	if r.partial[id] {
-		return nil, fmt.Errorf("%s is longer than get_concept could hand you, so a revision copied from what you read would drop the part you did not see; put what you would add in the answer instead, for the person to write", id)
+	// Asked of the concept as it is now, not of what this turn read: a
+	// concept too long to hand over whole could not have been read whole
+	// in an earlier turn either, and the model may propose from one.
+	if read, err := r.svc.Get(ctx, id); err == nil {
+		if v, err := okf.ViewOf(read); err == nil {
+			if _, whole := fitView(v); !whole {
+				return nil, fmt.Errorf("%s is longer than get_concept could hand you, so a revision copied from what you read would drop the part you did not see; put what you would add in the answer instead, for the person to write", id)
+			}
+		}
 	}
 	k, err := r.svc.RevisableDraft(ctx, id, document)
 	if err != nil {
