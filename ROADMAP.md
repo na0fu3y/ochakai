@@ -235,8 +235,9 @@ considered.
      and what is stored and served stays OKF. dbt is read:
      `ochakai seed` takes a `manifest.json` and carries the project's
      descriptions, tests, lineage and MetricFlow metrics into drafts
-     ([docs/spec/seeding.md](docs/spec/seeding.md)). Ossie, which has no
-     release yet, and semantic views are left;
+     ([docs/spec/seeding.md](docs/spec/seeding.md)). Ossie, whose spec
+     is still a draft past a 0.1.1 release candidate, and semantic views
+     are left;
   3. a team that already keeps a Markdown glossary for Claude Code —
      two Japanese companies have described running one by hand, one of
      them with maturity tiers — loading it as drafts. The first question
