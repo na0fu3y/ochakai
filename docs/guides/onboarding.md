@@ -101,6 +101,25 @@ bq query --max_rows=100000 --format=json --nouse_legacy_sql \
 …)は `events_` の一件に畳まれ、`events_*` として引かれる。N はその分
 少なく、畳んだ数は直前の `folded` の行に出る。
 
+**dbt を使っているなら、スキーマの代わりに manifest を渡す。** dbt が
+`target/manifest.json` に書いたものを、同じ `seed` が読む:
+
+```sh
+dbt parse
+ochakai seed target/manifest.json | ochakai import --dry-run -   # 何ができるかを見る
+ochakai seed target/manifest.json | ochakai import -
+```
+
+できる draft の住所は上のクエリと同じだが、中身が違う。model と列の説明、
+列ごとの test(取りうる値、参照先)、何から作られているかのリンクが入り、
+MetricFlow の metric は隣の `metrics/` に `Metric` の draft として入る。
+YAML に書いてあった説明を、レビューのときに打ち直さずに済む。ただし YAML の
+説明は書いた人の主張であって、確かめた事実ではない。draft のまま入るのは
+そのためである。`--project` は要らない(manifest がテーブルごとに持っている)。
+`import` は同じ住所にある concept を置き換える(前の版はリビジョンに残る)。
+誰かが書き足した後でもう一度流すなら、先に `--dry-run` で `updated` の数を
+見る。
+
 投影したものは全件 draft で入る。スキーマは骨格であって、まだナレッジではな
 い([0148](../design/0148-the-empty-base-fills-from-the-page-too.md) §2.1)。ここでで
 きるのは、まだ誰も説明を書いていないテーブルとカラムの一覧である。

@@ -817,6 +817,15 @@ Raise your client's row limit when you run that query: `bq query` prints
 the first 100 rows unless --max_rows says otherwise, and a listing cut
 there looks exactly like a small dataset from here.
 
+dbt's target/manifest.json is read too, told apart by its shape. Each
+model, seed, snapshot and source becomes the same table draft, at the
+same address, now carrying what the dbt project says — the model's and
+columns' descriptions, the data tests on each column (accepted values,
+relationships), and links to the tables it is built from. Each
+MetricFlow metric becomes a Metric draft in a metrics directory beside
+the tables (tables → metrics), linked to the table its measure reads.
+The manifest names each table's project, so --project is not taken.
+
 Flags:
   -prefix string
     	the id prefix each concept is written under, e.g. tables/shop/orders (default "tables")
@@ -830,6 +839,7 @@ Examples:
     ochakai seed - | ochakai import -
   ochakai seed columns.json > catalog.tar.gz   # look before you import
   ochakai seed --project my-proj --prefix warehouse/tables - | ochakai import -
+  dbt parse && ochakai seed target/manifest.json | ochakai import --dry-run -
 ```
 
 ## ochakai stats

@@ -2,6 +2,7 @@ package main
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -100,13 +101,22 @@ func cmdSeed(_ context.Context, args []string) error {
 			"review queue is for.\n\n"+
 			"Raise your client's row limit when you run that query: `bq query` prints\n"+
 			"the first 100 rows unless --max_rows says otherwise, and a listing cut\n"+
-			"there looks exactly like a small dataset from here.",
+			"there looks exactly like a small dataset from here.\n\n"+
+			"dbt's target/manifest.json is read too, told apart by its shape. Each\n"+
+			"model, seed, snapshot and source becomes the same table draft, at the\n"+
+			"same address, now carrying what the dbt project says — the model's and\n"+
+			"columns' descriptions, the data tests on each column (accepted values,\n"+
+			"relationships), and links to the tables it is built from. Each\n"+
+			"MetricFlow metric becomes a Metric draft in a metrics directory beside\n"+
+			"the tables (tables → metrics), linked to the table its measure reads.\n"+
+			"The manifest names each table's project, so --project is not taken.",
 		"  bq query --max_rows=100000 --format=json --nouse_legacy_sql \\\n"+
 			"    'SELECT table_schema, table_name, column_name, data_type, is_nullable\n"+
 			"       FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` ORDER BY ordinal_position' |\n"+
 			"    ochakai seed - | ochakai import -\n"+
 			"  ochakai seed columns.json > catalog.tar.gz   # look before you import\n"+
-			"  ochakai seed --project my-proj --prefix warehouse/tables - | ochakai import -\n")
+			"  ochakai seed --project my-proj --prefix warehouse/tables - | ochakai import -\n"+
+			"  dbt parse && ochakai seed target/manifest.json | ochakai import --dry-run -\n")
 	project := fs.String("project", "", "the warehouse project or account the tables live in, written into each concept's `resource` address")
 	prefix := fs.String("prefix", "tables", "the id prefix each concept is written under, e.g. tables/shop/orders")
 	pos, err := exactArgs(fs, args, 1)
@@ -122,7 +132,14 @@ func cmdSeed(_ context.Context, args []string) error {
 		defer f.Close()
 		in = f
 	}
-	cols, err := readSeedColumns(in)
+	data, err := io.ReadAll(in)
+	if err != nil {
+		return err
+	}
+	if isDBTManifest(data) {
+		return seedFromDBT(data, *project, *prefix)
+	}
+	cols, err := readSeedColumns(bytes.NewReader(data))
 	if err != nil {
 		return err
 	}

@@ -21,6 +21,24 @@ last entry.
 
 ## [Unreleased]
 
+### Added
+
+- **`ochakai seed` reads dbt's `target/manifest.json`**, told apart from
+  a schema listing by its shape, so no command or flag is added. Each
+  model, seed, snapshot and source becomes a `BigQuery Table` draft at
+  the address a schema listing gives the same table, so seeding both
+  makes the second a revision of the first. Unlike a schema projection,
+  it carries what the dbt project wrote: the model's description, the
+  documented columns in their YAML order, each column's data tests
+  (with an `accepted_values` test's values and a `relationships` test's
+  target), and links to the tables it is built from. Each MetricFlow
+  metric becomes a `Metric` draft in a `metrics` directory beside the
+  tables, linked to the table its measure reads and to the metrics a
+  ratio or derived metric is made of. Nothing is compiled to SQL, and
+  `--project` is refused for a manifest, which names each table's
+  project itself. Everything is still a draft: a description in dbt's
+  YAML is somebody's claim, and confirming it is a ruling.
+
 ### Security
 
 - **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's

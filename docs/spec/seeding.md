@@ -14,6 +14,9 @@
   誰も書いていない一文を frontmatter に置けば、その後の全員がそれを信じる。
   列の説明は、BigQuery の中で誰かが書いた文なので、表の Note 列に出所の
   まま入れる。
+- **dbt のプロジェクトが書いた説明は、書かれたまま運ぶ**(下の「dbt の
+  manifest」)。空にしておく理由は誰も書いていないことにあり、dbt の
+  YAML には誰かが書いている。それでも draft で、確かめるのは裁定である。
 - 空の description を埋めるのは、テーブルを知っている人の言葉と、実際に
   数えた事実である。デプロイ自身のエージェントがそれを手伝う — 目的を訊き、
   行数・鮮度・NULL を本人の身元で数え、次の版を**提案**し、問うた人が
@@ -29,6 +32,37 @@
   である。ウェアハウスに依らないので、同じ行を出せれば Snowflake でも
   Postgres でも使える。
 - `--prefix` で置き場所を決める(既定 `tables`)。
+
+#### dbt の manifest
+
+- **`dbt parse` などが書く `target/manifest.json` も同じ `seed` が読む。**
+  入力の形で見分ける(`metadata.dbt_schema_version` が manifest のスキーマを
+  名指すオブジェクト)ので、フラグもコマンドも増えない。
+- model・seed・snapshot・source が一つずつ `BigQuery Table` の draft に
+  なり、**住所はスキーマの一覧から作ったときと同じ**
+  (`<prefix>/<dataset>/<table>`)である。同じテーブルを両方から seed
+  すれば、二つ目は一つ目のリビジョンになり、隣に重複はできない。
+  データセットとテーブル名が同じで、BigQuery のプロジェクトだけが違う
+  リレーションがあるときだけ、その二つの住所にプロジェクトが入る。
+  ephemeral の model はテーブルを持たないので出さない。
+- 運ぶもの: model の description(最初の段落を frontmatter に、残りを
+  本文に)、YAML が記述した列とその説明と型(dbt が並べた順)、列ごとの
+  data test(`accepted_values` は取りうる値、`relationships` は参照先
+  まで)、テーブル全体への test、そして**何から作られているか**を本文の
+  リンクで。source は自分のプロジェクトの識別子で住所を持ち、source
+  全体の説明は表の説明にせず本文に引く。`resource` はアダプタが
+  `bigquery` のときだけ書く。
+- MetricFlow の metric は、テーブルの置き場所の隣の `metrics`
+  (`tables` → `metrics`、`warehouse/tables` → `warehouse/metrics`)に
+  `Metric` の draft として出る。measure は集計と式と、それを持つ
+  テーブルへのリンクで、ratio・derived の入力は他の metric へのリンク
+  で書く。一覧に出ない定義(累積の窓など)を持つ metric は、manifest の
+  定義をそのまま本文に置く。**SQL は書かない** — コンパイルするのは
+  MetricFlow で、確かめたクエリは Attested Computation に書く。
+- manifest は各テーブルのプロジェクトを持つので、`--project` は受け取らず
+  断る。
+- dbt の YAML は draft の材料であって、第二の形式ではない — 保存も
+  ワイヤも往復も OKF のままである(P3)。
 
 ### Web UI の「BigQuery から取り込む」(`#/seed`)
 
@@ -51,7 +85,8 @@
 
 **投影は Go(`ochakai seed`)と JS(ページ)の二か所にあり、一つの
 ゴールデンファイルが両方を縛る。** 二つの入口が違う draft を作ることは
-ない。
+ない。dbt の manifest を読むのは CLI だけである。manifest は dbt を
+走らせた手元のファイルで、それを持つ人はシェルも持っている。
 
 ## クエリ履歴
 
