@@ -365,7 +365,7 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		out, whole := fitView(v, maxResultBytes)
+		out, whole := fitView(v)
 		if !whole {
 			r.partial[k.ID] = true
 		}
@@ -500,7 +500,7 @@ func (r *run) proposeRevision(ctx context.Context, id, document string) (any, er
 }
 
 // fitView is what get_concept hands the model: the view whole when it
-// fits in budget, and otherwise the view with its document cut at a line.
+// fits in maxResultBytes, and otherwise the view with its document cut at a line.
 //
 // The cut used to be the generic one, over the marshalled JSON — which
 // took summary, trust and linked_from with the document's tail, and gave
@@ -509,7 +509,8 @@ func (r *run) proposeRevision(ctx context.Context, id, document string) (any, er
 // the cut dropped the columns it never saw. Here everything but the
 // document survives, the document ends on a whole line, and the model is
 // told what it is missing.
-func fitView(v domain.View, budget int) (any, bool) {
+func fitView(v domain.View) (any, bool) {
+	budget := maxResultBytes
 	if b, err := json.Marshal(v); err == nil && len(b) <= budget {
 		return v, true
 	}
@@ -525,10 +526,28 @@ func fitView(v domain.View, budget int) (any, bool) {
 		return nil, false
 	}
 	room := budget - len(b) - 16 // the digits shown_bytes grows by
+	whole := room
 	shown := 0
 	for _, line := range strings.SplitAfter(doc, "\n") {
 		q, err := json.Marshal(line)
-		if err != nil || len(q)-2 > room {
+		if err != nil {
+			break
+		}
+		if len(q)-2 > room {
+			// A line longer than everything the view can carry would never
+			// be shown whole by any cut, and ending on the line before it
+			// showed nothing of it — a one-line SQL, a document with no
+			// newline at all. That line alone is cut, at a rune, and the
+			// note says so; a table row is never that long, so the rows
+			// still end whole.
+			if len(q)-2 > whole {
+				const midLine = " 最後に見えている行は途中で切れている。"
+				nq, _ := json.Marshal(midLine)
+				if part := fitRunes(line, room-(len(nq)-2)); part != "" {
+					shown += len(part)
+					out["note"] = out["note"].(string) + midLine
+				}
+			}
 			break
 		}
 		room -= len(q) - 2
@@ -539,17 +558,31 @@ func fitView(v domain.View, budget int) (any, bool) {
 	return out, false
 }
 
+// fitRunes is the longest prefix of s, ending on a whole rune, whose
+// JSON-escaped form takes at most room bytes.
+func fitRunes(s string, room int) string {
+	used := 0
+	for i, r := range s {
+		q, err := json.Marshal(string(r))
+		if err != nil || used+len(q)-2 > room {
+			return s[:i]
+		}
+		used += len(q) - 2
+	}
+	return s
+}
+
 // droppedRows are the markdown table rows of cur that next no longer
 // has, compared cell by cell so re-padding a row does not count. A
 // revision fills in what a draft does not say; the rows are what it
 // already says, and a model copying a wide table abridges it.
 func droppedRows(cur, next string) []string {
 	have := map[string]bool{}
-	for l := range strings.SplitSeq(next, "\n") {
+	for _, l := range tableLines(next) {
 		have[tableRow(l)] = true
 	}
 	var lost []string
-	for l := range strings.SplitSeq(cur, "\n") {
+	for _, l := range tableLines(cur) {
 		row := tableRow(l)
 		if row == "" || strings.Trim(row, "|-: ") == "" || have[row] {
 			continue
@@ -559,18 +592,46 @@ func droppedRows(cur, next string) []string {
 	return lost
 }
 
+// tableLines are the lines of a body outside its fenced code blocks: a
+// `| grep` in a shell example is not a table row, and refusing a
+// revision for editing one refused a fix to the example.
+func tableLines(body string) []string {
+	var out []string
+	fence := ""
+	for l := range strings.SplitSeq(body, "\n") {
+		t := strings.TrimSpace(l)
+		switch {
+		case fence != "":
+			if strings.HasPrefix(t, fence) {
+				fence = ""
+			}
+		case strings.HasPrefix(t, "```"), strings.HasPrefix(t, "~~~"):
+			fence = t[:3]
+		default:
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
 // tableRow is a markdown table row with each cell trimmed, or "" for a
-// line that is not one.
+// line that is not one. The outer pipes are optional in GFM, so they are
+// taken off before the cells are compared: a revision that closes a row
+// with a pipe it lacked has not dropped it.
 func tableRow(line string) string {
 	line = strings.TrimSpace(line)
 	if !strings.HasPrefix(line, "|") {
 		return ""
 	}
+	line = strings.TrimPrefix(line, "|")
+	if strings.HasSuffix(line, "|") && !strings.HasSuffix(line, "\\|") {
+		line = strings.TrimSuffix(line, "|")
+	}
 	cells := strings.Split(line, "|")
 	for i, c := range cells {
 		cells[i] = strings.TrimSpace(c)
 	}
-	return strings.Join(cells, "|")
+	return "|" + strings.Join(cells, "|")
 }
 
 type args map[string]any

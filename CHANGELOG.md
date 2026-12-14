@@ -56,7 +56,11 @@ last entry.
   document is cut, on a line, with the bytes shown and a note; a
   concept cut this way cannot be revised by the agent, and no revision
   may drop a row of the draft's tables. MCP and REST never cut, and
-  are unchanged.
+  are unchanged. A single line longer than the agent can be handed — a
+  one-line SQL, a document with no newline — is shown as far as it fits
+  instead of not at all, and a revision that only adds a row's closing
+  pipe, or edits a piped command inside a code block, is no longer
+  refused as dropping a row.
 
 ## [0.33.1] - 2026-12-02
 
