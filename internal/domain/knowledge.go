@@ -1375,8 +1375,12 @@ func validSegment(s string) bool {
 	if s == "" || len(s) > 128 || strings.HasPrefix(s, ".") || !utf8.ValidString(s) {
 		return false
 	}
+	// Every control character, the C1 range (U+0080–U+009F) included:
+	// a move absolutizes a body's relative links only where the path
+	// holds none (resolveFileTarget), so an id with one was an address
+	// whose own links could not follow it.
 	for _, r := range s {
-		if r < 0x20 || r == 0x7f || r == '/' {
+		if unicode.IsControl(r) || r == '/' {
 			return false
 		}
 	}

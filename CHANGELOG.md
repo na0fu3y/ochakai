@@ -46,6 +46,16 @@ last entry.
 
 ### Fixed
 
+- **A link that names a directory stays one when its concept moves.**
+  A target ending in `/`, `/.` or `/..` names a directory, and `.md`
+  with nothing before it names no file; a move's rewrite read the first
+  as the concept beside it (`[x](orders.md/)` became a link to
+  `orders`) and the second as the directory's own concept. A percent
+  sequence that does not decode to UTF-8 is read as written, as a bare
+  `%` already was, instead of as a byte no path can hold. An id may no
+  longer hold a C1 control character (U+0080–U+009F), which the
+  addressing rules already excluded and which kept a moved concept's
+  relative links from following it.
 - **The deployment's agent no longer loses the tail of a wide table
   without knowing it.** A `get_concept` result over 24 KiB — about 150 to
   250 columns with descriptions — was cut as raw JSON, which dropped the
