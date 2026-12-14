@@ -396,6 +396,7 @@ func MoveServerKeys(raw []byte) (doc []byte, claimed []string, claim map[string]
 		return stripped, nil, nil
 	}
 	moved := map[string]any{}
+	written := map[string]any{}
 	for i := 0; i+1 < len(pairs); i += 2 {
 		if pairs[i].Value == ClaimKey {
 			return stripped, nil, nil
@@ -404,6 +405,9 @@ func MoveServerKeys(raw []byte) (doc []byte, claimed []string, claim map[string]
 			continue
 		}
 		keepTimestampText(pairs[i+1])
+		if text, err := yaml.Marshal(pairs[i+1]); err == nil {
+			written[pairs[i].Value] = strings.TrimSpace(string(text))
+		}
 		var v any
 		if err := pairs[i+1].Decode(&v); err != nil {
 			continue
@@ -414,15 +418,16 @@ func MoveServerKeys(raw []byte) (doc []byte, claimed []string, claim map[string]
 	if len(moved) == 0 {
 		return stripped, nil, nil
 	}
-	// textify for the same reason render does: a value whose shape would
-	// go out as a block scalar the parser cannot read back would turn the
-	// stored document into one that no longer parses.
-	block, err := yaml.Marshal(map[string]any{ClaimKey: textify(moved)})
-	if err != nil {
-		return stripped, nil, nil
+	out, claim := withClaim(stripped, moved)
+	if claim == nil && len(written) == len(moved) {
+		// A value YAML reads but cannot write back as the same structure
+		// — a mapping whose keys are 0 and 0.0, one key once they are
+		// text — goes in as the text it was written as. The claim is what
+		// the document asserted, and its own spelling still says that;
+		// the alternative left the key where it was, read by every OKF
+		// consumer as a confirmation this instance never made.
+		out, claim = withClaim(stripped, written)
 	}
-	out := appendFrontmatter(stripped, block, func(key string) bool { return key == ClaimKey })
-	claim = ClaimOf(out)
 	if claim == nil {
 		// The claim did not go in, so the keys do not come out: what is
 		// stored is the document as it arrived, its own trust family still
@@ -434,6 +439,53 @@ func MoveServerKeys(raw []byte) (doc []byte, claimed []string, claim map[string]
 		return raw, nil, nil
 	}
 	return out, claimed, claim
+}
+
+// withClaim appends moved under ClaimKey to a document the server-owned
+// keys have been taken off, and reads the claim back out of the result:
+// nil when it did not go in.
+func withClaim(stripped []byte, moved map[string]any) ([]byte, map[string]any) {
+	// textify for the same reason render does: a value whose shape would
+	// go out as a block scalar the parser cannot read back would turn the
+	// stored document into one that no longer parses.
+	block, err := yaml.Marshal(map[string]any{ClaimKey: textify(moved)})
+	if err != nil {
+		return stripped, nil
+	}
+	out := appendFrontmatter(stripped, block, func(key string) bool { return key == ClaimKey })
+	return out, ClaimOf(out)
+}
+
+// ServerKeyLeft names a key this instance owns that is still at the top
+// of a document's frontmatter, or "" when there is none. After
+// MoveServerKeys there is one only when the document's shape could not
+// be edited in lines — a flow mapping, `{type: Metric, verified: […]}` —
+// and such a document cannot be stored: served as written, it would tell
+// every OKF reader that somebody confirmed it (SPEC §5.3), whatever this
+// instance's ledger says.
+func ServerKeyLeft(doc []byte) string {
+	fm, _, ok := splitFrontmatter(string(doc))
+	if !ok || fm == "" {
+		return ""
+	}
+	// Every document in the block, not only the first: a `---` inside
+	// it starts another, and readers disagree on which they take.
+	dec := yaml.NewDecoder(strings.NewReader(fm))
+	for {
+		var root yaml.Node
+		if dec.Decode(&root) != nil {
+			return ""
+		}
+		if len(root.Content) == 0 || root.Content[0].Kind != yaml.MappingNode {
+			continue
+		}
+		m := root.Content[0]
+		for i := 0; i+1 < len(m.Content); i += 2 {
+			if serverOwnedKeys[m.Content[i].Value] {
+				return m.Content[i].Value
+			}
+		}
+	}
 }
 
 // keepTimestampText makes every timestamp under n decode as the text it

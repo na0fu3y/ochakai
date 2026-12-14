@@ -428,6 +428,11 @@ func parseDoc(doc []byte) (*Doc, string, []string, error) {
 	if claim != nil {
 		setAttr(ClaimKey, claim)
 	}
+	if key := ServerKeyLeft(stored); key != "" {
+		return nil, "", nil, fmt.Errorf("the frontmatter says %s in a shape ochakai cannot keep apart from its own record "+
+			"(a flow mapping, {…}): served as written it would claim a confirmation nobody here made. "+
+			"Write the frontmatter as one key per line, or leave %s out", key, key)
+	}
 
 	return &Doc{
 		Verified:    hasVerified,
