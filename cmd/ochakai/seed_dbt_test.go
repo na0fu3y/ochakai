@@ -534,3 +534,50 @@ func TestIsDBTManifestAfterAByteOrderMark(t *testing.T) {
 		t.Errorf("a manifest saved with a byte-order mark: %v", err)
 	}
 }
+
+// Whatever a manifest holds, seed either refuses it or prints a bundle
+// import reads as written: every document parses with no note, sits at
+// an address ochakai can hold, and is a draft.
+func FuzzSeedFromDBT(f *testing.F) {
+	f.Add(string(dbtFixtureBytes()))
+	f.Add(`{"metadata":{"dbt_schema_version":"https://schemas.getdbt.com/dbt/manifest/v12.json"},"nodes":{"model.p.a":{"unique_id":"model.p.a","resource_type":"model","name":"a|b` + "`" + `c","schema":"s","columns":{"x|y":{"description":"` + "``" + `"}}}}}`)
+	f.Fuzz(func(t *testing.T, raw string) {
+		if !isDBTManifest([]byte(raw)) {
+			return
+		}
+		m, err := readDBTManifest([]byte(raw))
+		if err != nil {
+			return
+		}
+		p, err := projectDBT(m, "tables")
+		if err != nil {
+			return
+		}
+		buf := &bytes.Buffer{}
+		if err := writeDBTBundle(buf, p); err != nil {
+			return
+		}
+		for name, doc := range bundleOf(t, buf.Bytes()) {
+			id := strings.TrimSuffix(name, ".md")
+			if !domain.ValidID(id) {
+				t.Errorf("%s is not an address ochakai can hold", id)
+			}
+			d, notes, err := okf.Parse([]byte(doc))
+			if err != nil {
+				t.Fatalf("%s does not parse: %v\n%s", name, err, doc)
+			}
+			if len(notes) > 0 {
+				t.Errorf("%s reads with notes %v\n%s", name, notes, doc)
+			}
+			if d.Lifecycle() != "draft" {
+				t.Errorf("%s is %q, not a draft", name, d.Lifecycle())
+			}
+		}
+	})
+}
+
+// dbtFixtureBytes is the fixture for a seed corpus, read without a T.
+func dbtFixtureBytes() []byte {
+	data, _ := os.ReadFile(filepath.Join("testdata", "dbt-manifest.json"))
+	return data
+}
