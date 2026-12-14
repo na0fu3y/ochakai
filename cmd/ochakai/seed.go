@@ -136,6 +136,9 @@ func cmdSeed(_ context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// A byte-order mark is how some editors and Windows tools begin a
+	// UTF-8 file, and JSON does not allow one.
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	if isDBTManifest(data) {
 		return seedFromDBT(data, *project, *prefix)
 	}

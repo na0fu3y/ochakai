@@ -36,7 +36,11 @@ last entry.
   tables, linked to the table its measure reads and to the metrics a
   ratio or derived metric is made of. Nothing is compiled to SQL, and
   `--project` is refused for a manifest, which names each table's
-  project itself. Everything is still a draft: a description in dbt's
+  project itself. Manifests older than schema v10 (dbt 1.6) are
+  refused, a source declared over a table the project builds becomes
+  part of that table's concept, lineage passes through ephemeral models,
+  and a table or metric whose address would end in `index` or `log` is
+  skipped by name. Everything is still a draft: a description in dbt's
   YAML is somebody's claim, and confirming it is a ruling.
 
 ### Security

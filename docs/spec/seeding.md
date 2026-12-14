@@ -44,7 +44,15 @@
   すれば、二つ目は一つ目のリビジョンになり、隣に重複はできない。
   データセットとテーブル名が同じで、BigQuery のプロジェクトだけが違う
   リレーションがあるときだけ、その二つの住所にプロジェクトが入る。
-  ephemeral の model はテーブルを持たないので出さない。
+  ephemeral の model はテーブルを持たないので出さず、lineage はそれを
+  通り抜けて、その先のテーブルを指す。このプロジェクトが作るテーブルに
+  source も宣言されているときは、一つのテーブルとして一つの concept に
+  し、本文に source の名を書く。住所の最後が `index` か `log`
+  (OKF が生成ファイルに予約している名)になるテーブルと metric は、名を
+  挙げて飛ばす。
+- 読むのは manifest のスキーマ v10 以降(dbt 1.6 以降)で、それより古い
+  ものは断る。test が対象のノードを名指さず、metric が MetricFlow の形で
+  ないからである。
 - 入るもの: model の description(最初の段落を frontmatter に、残りを
   本文に)、YAML が記述した列とその説明と型(dbt が並べた順)、列ごとの
   data test(`accepted_values` は取りうる値、`relationships` は参照先
@@ -56,7 +64,8 @@
   (`tables` → `metrics`、`warehouse/tables` → `warehouse/metrics`)に
   `Metric` の draft として出る。measure は集計と式と、それを持つ
   テーブルへのリンクで、ratio・derived の入力は他の metric へのリンク
-  で書く。一覧に出ない定義(累積の窓など)を持つ metric は、manifest の
+  で書く。measure や入力に付いた filter と alias も、数の意味を変えるので
+  必ず書く。一覧に出ない定義(累積の窓など)を持つ metric は、manifest の
   定義をそのまま本文に置く。**SQL は書かない** — コンパイルするのは
   MetricFlow で、確かめたクエリは Attested Computation に書く。
 - manifest は各テーブルのプロジェクトを持つので、`--project` は受け取らず

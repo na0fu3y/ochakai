@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -150,9 +152,10 @@ type dbtSemanticModel struct {
 		Nodes []string `json:"nodes"`
 	} `json:"depends_on"`
 	Measures []struct {
-		Name string `json:"name"`
-		Agg  string `json:"agg"`
-		Expr string `json:"expr"`
+		Name      string          `json:"name"`
+		Agg       string          `json:"agg"`
+		Expr      string          `json:"expr"`
+		AggParams json.RawMessage `json:"agg_params"`
 	} `json:"measures"`
 }
 
@@ -227,6 +230,9 @@ type dbtRelation struct {
 	// tests are the data tests attached to each column, by column name;
 	// the empty name holds the ones on the relation as a whole.
 	tests map[string][]string
+	// alsoSources are the sources declared over this same table — a
+	// package reading what a model of this project builds.
+	alsoSources []string
 }
 
 // dbtProjection is everything a manifest projects into, keyed so the two
@@ -239,6 +245,9 @@ type dbtProjection struct {
 	metricIDs map[string]string // metric name → concept id
 	measures  map[string]dbtMeasure
 	skipped   []string
+	// ephemeral maps each ephemeral model to what it is built from, so
+	// lineage through one reaches the tables behind it.
+	ephemeral map[string][]string
 	// qualified are the relations whose address names their project,
 	// because another relation has the same dataset and table name.
 	qualified []string
@@ -246,7 +255,10 @@ type dbtProjection struct {
 
 type dbtMeasure struct {
 	agg, expr string
-	relation  *dbtRelation
+	// params are the aggregation's own parameters — a percentile's
+	// fraction — compact, or empty when the aggregation has none.
+	params   string
+	relation *dbtRelation
 }
 
 // projectDBT lays the manifest out as concepts. Tables are addressed the
@@ -259,18 +271,24 @@ type dbtMeasure struct {
 // metrics, warehouse/tables → warehouse/metrics — because a metric is not
 // a table and is read beside them, not inside them.
 func projectDBT(m *dbtManifest, prefix string) (*dbtProjection, error) {
+	if v := dbtManifestVersion(m.Metadata.SchemaVersion); v > 0 && v < 10 {
+		return nil, fmt.Errorf("this manifest is schema v%d; seed reads v10 and later (dbt 1.6+), "+
+			"whose tests name the node they test and whose metrics are MetricFlow's — run `dbt parse` with a newer dbt", v)
+	}
 	p := &dbtProjection{
 		adapter:   m.Metadata.AdapterType,
 		byNode:    map[string]*dbtRelation{},
 		metricIDs: map[string]string{},
 		measures:  map[string]dbtMeasure{},
+		ephemeral: map[string][]string{},
 	}
 	add := func(n dbtNode, name string) {
 		r := &dbtRelation{node: n, database: n.Database, schema: n.Schema, name: name, tests: map[string][]string{}}
 		p.relations = append(p.relations, r)
 		p.byNode[n.UniqueID] = r
 	}
-	for _, n := range m.Nodes {
+	for _, key := range slices.Sorted(maps.Keys(m.Nodes)) {
+		n := m.Nodes[key]
 		switch n.ResourceType {
 		case "model", "seed", "snapshot":
 		default:
@@ -283,12 +301,28 @@ func projectDBT(m *dbtManifest, prefix string) (*dbtProjection, error) {
 		// it: there is no table to address, and nothing to query.
 		if n.Config.Materialized == "ephemeral" {
 			p.skipped = append(p.skipped, n.UniqueID+" (ephemeral: no table in the warehouse)")
+			p.ephemeral[n.UniqueID] = n.DependsOn.Nodes
 			continue
 		}
 		add(n, firstOf(n.Alias, n.Name))
 	}
-	for _, n := range m.Sources {
-		add(n, firstOf(n.Identifier, n.Name))
+	// A source can name a table this project also builds — a package
+	// reading a model's output. That is one table, so the source is not
+	// a second concept: the built relation stands for both, and lineage
+	// through the source reaches it.
+	built := map[[3]string]*dbtRelation{}
+	for _, r := range p.relations {
+		built[[3]string{r.database, r.schema, r.name}] = r
+	}
+	for _, key := range slices.Sorted(maps.Keys(m.Sources)) {
+		n := m.Sources[key]
+		name := firstOf(n.Identifier, n.Name)
+		if r, ok := built[[3]string{n.Database, n.Schema, name}]; ok {
+			r.alsoSources = append(r.alsoSources, n.SourceName+"."+n.Name)
+			p.byNode[n.UniqueID] = r
+			continue
+		}
+		add(n, name)
 	}
 	if len(p.relations) == 0 {
 		return nil, fmt.Errorf("the manifest names no model, seed, snapshot or source: has `dbt parse` run in this project?")
@@ -325,9 +359,27 @@ func projectDBT(m *dbtManifest, prefix string) (*dbtProjection, error) {
 		}
 		byID[r.id] = r.node.UniqueID
 	}
+	// An address ochakai cannot hold — one ending in a name OKF reserves
+	// for a generated file (index, log) — is skipped by name rather than
+	// failing the import of everything else.
+	kept := p.relations[:0]
+	for _, r := range p.relations {
+		if !domain.ValidID(r.id) {
+			p.skipped = append(p.skipped, r.node.UniqueID+" (its address "+r.id+" is not one ochakai can hold; index and log are reserved names)")
+			for uid, rr := range p.byNode {
+				if rr == r {
+					delete(p.byNode, uid)
+				}
+			}
+			continue
+		}
+		kept = append(kept, r)
+	}
+	p.relations = kept
 	sort.Slice(p.relations, func(i, j int) bool { return p.relations[i].id < p.relations[j].id })
 
-	for _, n := range m.Nodes {
+	for _, key := range slices.Sorted(maps.Keys(m.Nodes)) {
+		n := m.Nodes[key]
 		if n.ResourceType != "test" || n.TestMetadata == nil {
 			continue
 		}
@@ -343,7 +395,8 @@ func projectDBT(m *dbtManifest, prefix string) (*dbtProjection, error) {
 		}
 	}
 
-	for _, sm := range m.SemanticModels {
+	for _, key := range slices.Sorted(maps.Keys(m.SemanticModels)) {
+		sm := m.SemanticModels[key]
 		var r *dbtRelation
 		for _, dep := range sm.DependsOn.Nodes {
 			if r = p.byNode[dep]; r != nil {
@@ -351,15 +404,29 @@ func projectDBT(m *dbtManifest, prefix string) (*dbtProjection, error) {
 			}
 		}
 		for _, ms := range sm.Measures {
-			p.measures[ms.Name] = dbtMeasure{agg: ms.Agg, expr: firstOf(ms.Expr, ms.Name), relation: r}
+			params := ""
+			var v any
+			if len(ms.AggParams) > 0 && json.Unmarshal(ms.AggParams, &v) == nil {
+				if v = pruneEmpty(v); v != nil {
+					if b, err := json.Marshal(v); err == nil {
+						params = string(b)
+					}
+				}
+			}
+			p.measures[ms.Name] = dbtMeasure{agg: ms.Agg, expr: firstOf(ms.Expr, ms.Name), params: params, relation: r}
 		}
 	}
 	metricsDir := path.Join(path.Dir(strings.Trim(prefix, "/")), "metrics")
-	for _, mt := range m.Metrics {
+	for _, key := range slices.Sorted(maps.Keys(m.Metrics)) {
+		mt := m.Metrics[key]
 		if mt.Name == "" {
 			continue
 		}
 		id := path.Join(metricsDir, domain.Normalize(mt.Name))
+		if !domain.ValidID(id) {
+			p.skipped = append(p.skipped, mt.UniqueID+" (its address "+id+" is not one ochakai can hold; index and log are reserved names)")
+			continue
+		}
 		if other, ok := byID[id]; ok {
 			return nil, fmt.Errorf("%s and %s would both be written at %s", other, mt.UniqueID, id)
 		}
@@ -381,6 +448,53 @@ func firstOf(values ...string) string {
 	return ""
 }
 
+// dbtManifestVersion is the N of a manifest schema URL's /manifest/vN.json,
+// or 0 when the URL does not say.
+func dbtManifestVersion(url string) int {
+	_, rest, ok := strings.Cut(url, "/manifest/v")
+	if !ok {
+		return 0
+	}
+	n := 0
+	for _, c := range rest {
+		if c < '0' || c > '9' {
+			break
+		}
+		n = n*10 + int(c-'0')
+	}
+	return n
+}
+
+// code is s as one markdown code span. The fence is one backtick longer
+// than the longest run inside, and a value that begins or ends with a
+// backtick is padded, so an accepted value or a filter template holding
+// a backtick still reads as one span (CommonMark §6.1).
+func code(s string) string {
+	longest, run := 0, 0
+	for _, c := range s {
+		if c == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", longest+1)
+	if strings.HasPrefix(s, "`") || strings.HasSuffix(s, "`") {
+		s = " " + s + " "
+	}
+	return fence + s + fence
+}
+
+// codes is each value as its own code span, comma-separated.
+func codes(values []string) string {
+	out := make([]string, len(values))
+	for i, v := range values {
+		out[i] = code(v)
+	}
+	return strings.Join(out, ", ")
+}
+
 // dbtTestText is a data test as a reader of the column needs it: its
 // name, and for the two generic tests whose arguments are the point — the
 // values a column may hold, the key it must find — those arguments.
@@ -395,7 +509,11 @@ func dbtTestText(n dbtNode) string {
 		if vals, ok := tm.Kwargs["values"].([]any); ok {
 			parts := make([]string, len(vals))
 			for i, v := range vals {
-				parts[i] = fmt.Sprint(v)
+				if v == nil {
+					parts[i] = "null"
+				} else {
+					parts[i] = fmt.Sprint(v)
+				}
 			}
 			return name + ": " + strings.Join(parts, ", ")
 		}
@@ -437,6 +555,7 @@ func writeDBTBundle(w io.Writer, p *dbtProjection) error {
 // frontmatter carries — the first paragraph, on one line — and the rest,
 // which goes in the body, so nothing is cut that a reader cannot find.
 func dbtSummary(desc string) (summary, rest string) {
+	desc = strings.ReplaceAll(desc, "\r\n", "\n")
 	first, rest, _ := strings.Cut(strings.TrimSpace(desc), "\n\n")
 	return strings.Join(strings.Fields(first), " "), strings.TrimSpace(rest)
 }
@@ -464,18 +583,18 @@ func dbtTableConcept(p *dbtProjection, r *dbtRelation) *domain.Knowledge {
 	b := &strings.Builder{}
 	switch n.ResourceType {
 	case "source":
-		fmt.Fprintf(b, "Projected from dbt's manifest: source `%s.%s`", n.SourceName, n.Name)
+		fmt.Fprintf(b, "Projected from dbt's manifest: source %s", code(n.SourceName+"."+n.Name))
 	default:
-		fmt.Fprintf(b, "Projected from dbt's manifest: %s `%s`", n.ResourceType, n.Name)
+		fmt.Fprintf(b, "Projected from dbt's manifest: %s %s", n.ResourceType, code(n.Name))
 		if n.Config.Materialized != "" && n.ResourceType == "model" {
 			fmt.Fprintf(b, ", materialized as %s", n.Config.Materialized)
 		}
 	}
 	if n.PackageName != "" {
-		fmt.Fprintf(b, ", in package `%s`", n.PackageName)
+		fmt.Fprintf(b, ", in package %s", code(n.PackageName))
 	}
 	if n.OriginalFilePath != "" {
-		fmt.Fprintf(b, " (`%s`)", n.OriginalFilePath)
+		fmt.Fprintf(b, " (%s)", code(n.OriginalFilePath))
 	}
 	b.WriteString(".\nThe descriptions and tests here are what the dbt project says, and\n" +
 		"**nobody has confirmed them in ochakai yet**. dbt lists only the columns\n" +
@@ -486,47 +605,44 @@ func dbtTableConcept(p *dbtProjection, r *dbtRelation) *domain.Knowledge {
 	// The source's own description is about the system, not this table,
 	// so it is quoted as that rather than made the table's description.
 	if src := strings.TrimSpace(n.SourceDescription); src != "" {
-		fmt.Fprintf(b, "\nThe source `%s`, as its YAML describes it: %s\n", n.SourceName, strings.Join(strings.Fields(src), " "))
+		fmt.Fprintf(b, "\nThe source %s, as its YAML describes it: %s\n", code(n.SourceName), strings.Join(strings.Fields(src), " "))
+	}
+	if len(r.alsoSources) > 0 {
+		fmt.Fprintf(b, "\nAlso declared as the source %s.\n", codes(r.alsoSources))
 	}
 
 	var parents []string
-	for _, dep := range n.DependsOn.Nodes {
-		if pr, ok := p.byNode[dep]; ok {
-			parents = append(parents, conceptLink(pr.schema+"."+pr.name, pr.id))
-		}
+	for _, pr := range p.parents(n.DependsOn.Nodes) {
+		parents = append(parents, conceptLink(pr.schema+"."+pr.name, pr.id))
 	}
 	if len(parents) > 0 {
 		fmt.Fprintf(b, "\nBuilt from %s.\n", strings.Join(parents, ", "))
 	}
 	if tests := r.tests[""]; len(tests) > 0 {
-		fmt.Fprintf(b, "\nTests on the whole table: %s.\n", "`"+strings.Join(tests, "`, `")+"`")
+		fmt.Fprintf(b, "\nTests on the whole table: %s.\n", codes(tests))
 	}
 
-	if len(n.Columns) > 0 || len(r.tests) > 0 {
+	// A column can be tested without being documented: the test is still
+	// something somebody said about it, so it gets a row after the
+	// documented ones.
+	cols := slices.Clone([]dbtColumn(n.Columns))
+	seen := map[string]bool{}
+	for _, c := range cols {
+		seen[c.Name] = true
+	}
+	for _, col := range slices.Sorted(maps.Keys(r.tests)) {
+		if col != "" && !seen[col] {
+			cols = append(cols, dbtColumn{Name: col})
+		}
+	}
+	if len(cols) > 0 {
 		b.WriteString("\n| Column | Type | Description | Tests |\n|---|---|---|---|\n")
-		seen := map[string]bool{}
-		row := func(name, dataType, desc string) {
-			seen[name] = true
+		for _, c := range cols {
 			tests := ""
-			if ts := r.tests[name]; len(ts) > 0 {
-				tests = "`" + strings.Join(ts, "`, `") + "`"
+			if ts := r.tests[c.Name]; len(ts) > 0 {
+				tests = codes(ts)
 			}
-			fmt.Fprintf(b, "| `%s` | %s | %s | %s |\n", name, cell(dataType), cell(desc), cell(tests))
-		}
-		for _, c := range n.Columns {
-			row(c.Name, c.DataType, c.Description)
-		}
-		// A column can be tested without being documented: the test is
-		// still something somebody said about it.
-		var untested []string
-		for col := range r.tests {
-			if col != "" && !seen[col] {
-				untested = append(untested, col)
-			}
-		}
-		sort.Strings(untested)
-		for _, col := range untested {
-			row(col, "", "")
+			fmt.Fprintf(b, "| %s | %s | %s | %s |\n", cell(code(c.Name)), cell(c.DataType), cell(c.Description), cell(tests))
 		}
 	}
 	k.Body = b.String()
@@ -549,7 +665,7 @@ func dbtMetricConcept(p *dbtProjection, mt dbtMetric) *domain.Knowledge {
 		Status:      domain.StatusDraft,
 	}
 	b := &strings.Builder{}
-	fmt.Fprintf(b, "Projected from dbt's semantic layer: metric `%s`", mt.Name)
+	fmt.Fprintf(b, "Projected from dbt's semantic layer: metric %s", code(mt.Name))
 	if mt.Type != "" {
 		fmt.Fprintf(b, " (%s)", mt.Type)
 	}
@@ -571,22 +687,22 @@ func dbtMetricConcept(p *dbtProjection, mt dbtMetric) *domain.Knowledge {
 	_ = json.Unmarshal(mt.TypeParams, &tp) // an unknown shape still gets its raw definition below
 	var lines []string
 	if tp.Measure != nil {
-		lines = append(lines, "Measure: "+p.measureText(tp.Measure.Name))
+		lines = append(lines, "Measure: "+p.inputText(*tp.Measure))
 	}
 	if tp.Numerator != nil {
-		lines = append(lines, "Numerator: "+p.metricText(*tp.Numerator))
+		lines = append(lines, "Numerator: "+p.inputText(*tp.Numerator))
 	}
 	if tp.Denominator != nil {
-		lines = append(lines, "Denominator: "+p.metricText(*tp.Denominator))
+		lines = append(lines, "Denominator: "+p.inputText(*tp.Denominator))
 	}
 	if tp.Expr != "" {
-		lines = append(lines, "Expression: `"+tp.Expr+"`")
+		lines = append(lines, "Expression: "+code(tp.Expr))
 	}
 	for _, in := range tp.Metrics {
-		lines = append(lines, "Input: "+p.metricText(in))
+		lines = append(lines, "Input: "+p.inputText(in))
 	}
 	if where := dbtWhere(mt.Filter); where != "" {
-		lines = append(lines, "Filter: `"+where+"`")
+		lines = append(lines, "Filter: "+code(where))
 	}
 	if len(lines) > 0 {
 		b.WriteString("\n- " + strings.Join(lines, "\n- ") + "\n")
@@ -605,30 +721,54 @@ type dbtInput struct {
 	Filter json.RawMessage `json:"filter"`
 }
 
-func (p *dbtProjection) measureText(name string) string {
-	ms, ok := p.measures[name]
-	if !ok {
-		return "`" + name + "`"
+// parents are the relations a node is built from, reached through any
+// ephemeral model between them: an ephemeral model is inlined into its
+// child, so the tables behind it are what the child is really built
+// from.
+func (p *dbtProjection) parents(deps []string) []*dbtRelation {
+	var out []*dbtRelation
+	seen := map[string]bool{}
+	var walk func([]string)
+	walk = func(deps []string) {
+		for _, dep := range deps {
+			if seen[dep] {
+				continue
+			}
+			seen[dep] = true
+			if r, ok := p.byNode[dep]; ok {
+				if !slices.Contains(out, r) {
+					out = append(out, r)
+				}
+			} else if up, ok := p.ephemeral[dep]; ok {
+				walk(up)
+			}
+		}
 	}
-	s := fmt.Sprintf("`%s` — `%s(%s)`", name, strings.ToUpper(ms.agg), ms.expr)
-	if ms.relation != nil {
-		s += " on " + conceptLink(ms.relation.schema+"."+ms.relation.name, ms.relation.id)
-	}
-	return s
+	walk(deps)
+	return out
 }
 
-func (p *dbtProjection) metricText(in dbtInput) string {
-	s := "`" + in.Name + "`"
+// inputText is a metric's reference to a measure or to another metric,
+// with what narrows it: an alias, and a filter, which changes what the
+// number means and so is never left out.
+func (p *dbtProjection) inputText(in dbtInput) string {
+	s := code(in.Name)
 	if id, ok := p.metricIDs[in.Name]; ok {
 		s = conceptLink(in.Name, id)
-	} else if _, ok := p.measures[in.Name]; ok {
-		s = p.measureText(in.Name)
+	} else if ms, ok := p.measures[in.Name]; ok {
+		s += " — " + code(strings.ToUpper(ms.agg)+"("+ms.expr+")")
+		if ms.params != "" {
+			s += " with " + code(ms.params)
+		}
+		if ms.relation != nil {
+			s += " on " + conceptLink(ms.relation.schema+"."+ms.relation.name, ms.relation.id)
+		}
 	}
 	if in.Alias != "" {
-		s += " as `" + in.Alias + "`"
+		s += " as " + code(in.Alias)
 	}
 	if where := dbtWhere(in.Filter); where != "" {
-		s += ", filtered by `" + where + "`"
+		s += ", filtered by " + code(where)
 	}
 	return s
 }

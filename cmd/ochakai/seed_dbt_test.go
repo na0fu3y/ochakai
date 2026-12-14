@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -318,5 +319,218 @@ func TestSeedFromDBTPipesIntoImport(t *testing.T) {
 	}
 	if len(written) != 7 {
 		t.Errorf("wrote %v, want four tables and three metrics", written)
+	}
+}
+
+// manifestWith is a minimal v12 manifest holding the given nodes,
+// sources, metrics and semantic models, as JSON objects keyed by
+// unique_id.
+func manifestWith(t *testing.T, parts map[string]map[string]any) []byte {
+	t.Helper()
+	m := map[string]any{
+		"metadata": map[string]any{"dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json", "adapter_type": "bigquery"},
+	}
+	for _, key := range []string{"nodes", "sources", "metrics", "semantic_models"} {
+		m[key] = map[string]any{}
+		if p, ok := parts[key]; ok {
+			m[key] = p
+		}
+	}
+	data, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+// model is a table model in project p, dataset an.
+func model(uid, name string, extra map[string]any) map[string]any {
+	n := map[string]any{"unique_id": uid, "resource_type": "model", "name": name, "database": "p", "schema": "an",
+		"config": map[string]any{"materialized": "table"}, "columns": map[string]any{}}
+	maps.Copy(n, extra)
+	return n
+}
+
+func dataTest(uid, attached string, column any, name string, kwargs map[string]any) map[string]any {
+	return map[string]any{"unique_id": uid, "resource_type": "test", "attached_node": attached, "column_name": column,
+		"test_metadata": map[string]any{"name": name, "kwargs": kwargs}}
+}
+
+// A filter or an alias on a metric's measure changes what the number
+// is: revenue from food orders is not revenue. Neither may drop out of
+// the summary, which stands in for the definition.
+func TestSeedFromDBTKeepsAMeasuresFilter(t *testing.T) {
+	data := manifestWith(t, map[string]map[string]any{
+		"nodes": {"model.p.orders": model("model.p.orders", "orders", nil)},
+		"semantic_models": {"semantic_model.p.orders": map[string]any{"name": "orders",
+			"depends_on": map[string]any{"nodes": []string{"model.p.orders"}},
+			"measures":   []any{map[string]any{"name": "rev", "agg": "sum", "expr": "amount"}}}},
+		"metrics": {"metric.p.food_revenue": map[string]any{"name": "food_revenue", "unique_id": "metric.p.food_revenue", "type": "simple",
+			"type_params": map[string]any{"measure": map[string]any{"name": "rev", "alias": "food",
+				"filter": map[string]any{"where_filters": []any{map[string]any{"where_sql_template": "{{ Dimension('o__is_food') }} = true"}}}}}}},
+	})
+	body := dbtBundle(t, data, "tables")["metrics/food_revenue"].Body
+	for _, want := range []string{"as `food`", "filtered by `{{ Dimension('o__is_food') }} = true`", "`SUM(amount)`"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("food_revenue's body lacks %s:\n%s", want, body)
+		}
+	}
+}
+
+// What a manifest holds is somebody's text, and a backtick or a pipe in
+// it must not reshape the table it lands in.
+func TestSeedFromDBTKeepsTheTableShapeWhateverTheText(t *testing.T) {
+	data := manifestWith(t, map[string]map[string]any{
+		"nodes": {
+			"model.p.orders": model("model.p.orders", "orders", nil),
+			"test.p.u":       dataTest("test.p.u", "model.p.orders", "(country || '-' || id)", "unique", nil),
+			"test.p.av": dataTest("test.p.av", "model.p.orders", "status", "accepted_values",
+				map[string]any{"values": []any{"a`b", "c", nil, 1.5}}),
+			"model.p.bare": model("model.p.bare", "bare", nil),
+			"test.p.combo": dataTest("test.p.combo", "model.p.bare", nil, "unique_combination_of_columns", nil),
+		},
+	})
+	concepts := dbtBundle(t, data, "tables")
+	orders := concepts["tables/an/orders"].Body
+	for line := range strings.SplitSeq(orders, "\n") {
+		if !strings.HasPrefix(line, "| `") && !strings.HasPrefix(line, "| ``") {
+			continue
+		}
+		// Five unescaped pipes are four cells.
+		if n := strings.Count(line, "|") - strings.Count(line, `\|`); n != 5 {
+			t.Errorf("a row has %d cell borders, want 5:\n%s", n, line)
+		}
+	}
+	if !strings.Contains(orders, "``accepted_values: a`b, c, null, 1.5``") {
+		t.Errorf("the accepted values are not one code span, or null reads otherwise:\n%s", orders)
+	}
+	bare := concepts["tables/an/bare"].Body
+	if strings.Contains(bare, "| Column |") {
+		t.Errorf("a table with no column to show draws an empty table:\n%s", bare)
+	}
+	if !strings.Contains(bare, "Tests on the whole table: `unique_combination_of_columns`") {
+		t.Errorf("the table's own test is missing:\n%s", bare)
+	}
+}
+
+// index and log name generated files in an OKF bundle, so a table or a
+// metric called that has no address here. It is skipped by name, and
+// the rest of the manifest still seeds.
+func TestSeedFromDBTSkipsAReservedName(t *testing.T) {
+	data := manifestWith(t, map[string]map[string]any{
+		"nodes": {
+			"model.p.log":    model("model.p.log", "log", nil),
+			"model.p.orders": model("model.p.orders", "orders", map[string]any{"depends_on": map[string]any{"nodes": []string{"model.p.log"}}}),
+		},
+		"metrics": {"metric.p.index": map[string]any{"name": "index", "unique_id": "metric.p.index", "type": "simple"}},
+	})
+	m, err := readDBTManifest(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := projectDBT(m, "tables")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.relations) != 1 || p.relations[0].id != "tables/an/orders" || len(p.metrics) != 0 {
+		t.Errorf("relations %v, metrics %d: want orders alone", p.relations, len(p.metrics))
+	}
+	if len(p.skipped) != 2 {
+		t.Errorf("skipped = %v, want the table and the metric named", p.skipped)
+	}
+	if body := dbtBundle(t, data, "tables")["tables/an/orders"].Body; strings.Contains(body, "Built from") {
+		t.Errorf("orders links a table that was not written:\n%s", body)
+	}
+}
+
+// A source over a table this project builds is that table: one concept,
+// which says it is also read as the source, and lineage through the
+// source reaches it.
+func TestSeedFromDBTFoldsASourceOverABuiltTable(t *testing.T) {
+	data := manifestWith(t, map[string]map[string]any{
+		"nodes": {
+			"model.p.orders": model("model.p.orders", "orders", nil),
+			"model.p.report": model("model.p.report", "report", map[string]any{"depends_on": map[string]any{"nodes": []string{"source.p.mart.orders"}}}),
+		},
+		"sources": {"source.p.mart.orders": map[string]any{"unique_id": "source.p.mart.orders", "resource_type": "source",
+			"name": "orders", "source_name": "mart", "database": "p", "schema": "an", "columns": map[string]any{}}},
+	})
+	concepts := dbtBundle(t, data, "tables")
+	if len(concepts) != 2 {
+		t.Fatalf("concepts = %d, want the model and the report", len(concepts))
+	}
+	if body := concepts["tables/an/orders"].Body; !strings.Contains(body, "Also declared as the source `mart.orders`") {
+		t.Errorf("orders does not say it is also a source:\n%s", body)
+	}
+	if !slices.ContainsFunc(concepts["tables/an/report"].Links, func(l domain.Link) bool { return l.Target == "tables/an/orders" }) {
+		t.Errorf("lineage through the source does not reach the table: %v", concepts["tables/an/report"].Links)
+	}
+}
+
+// An ephemeral model is inlined into its child, so the child is built
+// from what the ephemeral one reads.
+func TestSeedFromDBTSeesThroughAnEphemeralModel(t *testing.T) {
+	data := manifestWith(t, map[string]map[string]any{
+		"nodes": {
+			"model.p.raw": model("model.p.raw", "raw", nil),
+			"model.p.eph": model("model.p.eph", "eph", map[string]any{
+				"config":     map[string]any{"materialized": "ephemeral"},
+				"depends_on": map[string]any{"nodes": []string{"model.p.raw"}}}),
+			"model.p.out": model("model.p.out", "out", map[string]any{"depends_on": map[string]any{"nodes": []string{"model.p.eph"}}}),
+		},
+	})
+	out := dbtBundle(t, data, "tables")["tables/an/out"]
+	if !slices.ContainsFunc(out.Links, func(l domain.Link) bool { return l.Target == "tables/an/raw" }) {
+		t.Errorf("out is not built from raw through the ephemeral model: %v\n%s", out.Links, out.Body)
+	}
+}
+
+// A manifest older than v10 spells tests and metrics in ways this does
+// not read; it is refused rather than seeded with them silently missing.
+func TestSeedFromDBTRefusesAnOldManifest(t *testing.T) {
+	data := []byte(`{"metadata":{"dbt_schema_version":"https://schemas.getdbt.com/dbt/manifest/v9.json"},"nodes":{"model.p.a":{"unique_id":"model.p.a","resource_type":"model","name":"a","schema":"s"}}}`)
+	m, err := readDBTManifest(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := projectDBT(m, "tables"); err == nil || !strings.Contains(err.Error(), "v9") {
+		t.Errorf("a v9 manifest: %v", err)
+	}
+}
+
+func TestDBTSummaryReadsCRLF(t *testing.T) {
+	summary, rest := dbtSummary("First paragraph.\r\n\r\nSecond one.")
+	if summary != "First paragraph." || rest != "Second one." {
+		t.Errorf("summary %q, rest %q", summary, rest)
+	}
+}
+
+func TestSeedFromDBTShowsAPercentilesParameters(t *testing.T) {
+	data := manifestWith(t, map[string]map[string]any{
+		"nodes": {"model.p.orders": model("model.p.orders", "orders", nil)},
+		"semantic_models": {"semantic_model.p.orders": map[string]any{"name": "orders",
+			"depends_on": map[string]any{"nodes": []string{"model.p.orders"}},
+			"measures": []any{map[string]any{"name": "p90", "agg": "percentile", "expr": "amount",
+				"agg_params": map[string]any{"percentile": 0.9, "use_discrete_percentile": false}}}}},
+		"metrics": {"metric.p.p90": map[string]any{"name": "p90_amount", "unique_id": "metric.p.p90", "type": "simple",
+			"type_params": map[string]any{"measure": map[string]any{"name": "p90"}}}},
+	})
+	if body := dbtBundle(t, data, "tables")["metrics/p90_amount"].Body; !strings.Contains(body, "with `{\"percentile\":0.9}`") {
+		t.Errorf("the percentile is not shown:\n%s", body)
+	}
+}
+
+func TestIsDBTManifestAfterAByteOrderMark(t *testing.T) {
+	in := filepath.Join(t.TempDir(), "manifest.json")
+	if err := os.WriteFile(in, append([]byte("\xef\xbb\xbf"), dbtFixture(t)...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	orig := os.Stdout
+	devnull, _ := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
+	os.Stdout = devnull
+	err := cmdSeed(context.Background(), []string{in})
+	os.Stdout = orig
+	if err != nil {
+		t.Errorf("a manifest saved with a byte-order mark: %v", err)
 	}
 }
