@@ -7,7 +7,7 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, idPath } from '../format.js';
 import { browse, revealInTree } from '../tree.js';
-import { groupByType } from '../vocab.js';
+import { groupByType, typeLabel } from '../vocab.js';
 import { explore } from './explore.js';
 
 // loadDirIndex fetches one browse level and renders it into container
@@ -23,7 +23,7 @@ export async function loadDirIndex(container, prefix, emptyText) {
     const dirs = (res.dirs || []).map(d => dirCard(prefix, d)).join('');
     const groups = groupByType(res.concepts || []);
     const concepts = groups.length > 1
-      ? groups.map(g => `<h3 class="type-group"><span class="type-name" title="${esc(g.type)}">${esc(g.type)}</span> <span class="count">${g.concepts.length} 件</span></h3>`
+      ? groups.map(g => `<h3 class="type-group"><span class="type-name" title="型: ${esc(g.type)}">${esc(typeLabel(g.type))}</span> <span class="count">${g.concepts.length} 件</span></h3>`
         + g.concepts.map(hitCard).join('')).join('')
       : (res.concepts || []).map(hitCard).join('');
     const files = (res.files || []).map(fileCard).join('');

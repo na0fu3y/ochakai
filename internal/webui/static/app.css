@@ -62,8 +62,12 @@
    faces are the OS's own Japanese gothics, named, so a Windows machine
    reaches Yu Gothic UI rather than whatever Segoe UI falls back to, and
    nothing is downloaded. Controls keep 1.55; prose below gets more. */
+/* The page a reader reads is the white one; the tree beside it sits on
+   the tinted step, a shade back, so the content leads and the rail
+   follows. It was the other way round — a white rail beside a grey page
+   — and the rail, in bold monospace, was the loudest thing on screen. */
 body {
-  margin: 0; background: var(--bg); color: var(--text);
+  margin: 0; background: var(--surface); color: var(--text);
   font: 16px/1.55 system-ui, -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "Noto Sans JP", "BIZ UDPGothic", "Yu Gothic UI", "Segoe UI", Meiryo, sans-serif;
 }
@@ -237,11 +241,14 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
   --side-col: clamp(12rem, var(--side-w, 17rem), min(34rem, 45vw));
   grid-template-columns: var(--side-col) minmax(0, 1fr);
   position: relative; /* anchors the drag handle to the column edge */
+  /* The rail's tint runs the shell's full height, under the sticky
+     sidebar, so a long page never shows the column ending part-way. */
+  background: linear-gradient(to right, var(--bg) var(--side-col), transparent var(--side-col));
 }
 /* The topbar toggle collapses the sidebar for reading room; the choice
    persists per browser. Narrow screens have their own disclosure, so
    the toggle is desktop-only. */
-.shell.side-collapsed { grid-template-columns: minmax(0, 1fr); }
+.shell.side-collapsed { grid-template-columns: minmax(0, 1fr); background: none; }
 .shell.side-collapsed .sidebar { display: none; }
 /* The handle rides the sidebar's right border for the shell's full
    height. Wider than the border so it can be grabbed; visible only on
@@ -266,7 +273,7 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 #side-toggle:hover { color: var(--text); background: var(--code-bg); }
 @media (max-width: 800px) { #side-toggle { display: none; } }
 .sidebar {
-  background: var(--surface); border-right: 1px solid var(--border);
+  background: var(--bg); border-right: 1px solid var(--border);
   position: sticky; top: 3.3rem; height: calc(100vh - 3.3rem); overflow-y: auto;
   padding: .8rem .7rem 2rem; font-size: .9rem;
 }
@@ -285,7 +292,7 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
   color: var(--muted); font-weight: 600; flex: 1;
 }
 @media (max-width: 800px) {
-  .shell { display: block; }
+  .shell { display: block; background: none; }
   .sidebar {
     position: static; height: auto; border-right: none;
     border-bottom: 1px solid var(--border); padding: .6rem 1.2rem;
@@ -316,17 +323,32 @@ main { max-width: 62rem; margin: 0 auto; width: 100%; padding: 1.4rem 1.2rem 4re
 .filterbar summary::before { content: '▸ '; }
 .filterbar[open] > summary::before { content: '▾ '; }
 @media (max-width: 760px) { .filterbar summary { display: block; } }
-.fb-row { display: flex; flex-wrap: wrap; gap: .35rem .4rem; align-items: center; }
-.fb-row .fb-sep { width: 1px; height: 1.2rem; background: var(--border); margin: 0 .3rem; }
-.fb-row input[type=text] { width: 8rem; font-size: .84rem; padding: .22rem .55rem; border-radius: 999px; }
-.chip {
-  display: inline-flex; align-items: center; gap: .3rem; cursor: pointer;
-  border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
-  padding: .16rem .65rem; font-size: .86rem; color: var(--muted); white-space: nowrap;
+/* The filters as four labelled lines — what kind, what state, where,
+   which feed — rather than one wall of twenty equal pills. The options
+   are words that light up when chosen, not outlined capsules: a row of
+   capsules is what made every option look as important as the search
+   box above it, and the chosen one is filled so it reads at a glance. */
+.fb-row {
+  display: flex; flex-direction: column; gap: .3rem;
+  padding-bottom: .8rem; border-bottom: 1px solid var(--border);
 }
-.chip:hover { border-color: var(--accent); color: var(--text); }
-.chip input { display: none; }
-.chip:has(input:checked) { background: var(--accent-weak); border-color: var(--accent); color: var(--accent-strong); }
+.fb-group { display: flex; align-items: baseline; gap: .8rem; }
+.fb-label { flex: 0 0 4.2rem; color: var(--muted); font-size: .8rem; font-weight: 600; }
+.fb-opts { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .2rem; min-width: 0; }
+.fb-row input[type=text] { font-size: .84rem; padding: .2rem .55rem; border-radius: 6px; min-height: 28px; }
+.chip {
+  display: inline-flex; align-items: center; gap: .3rem; cursor: pointer; min-height: 28px;
+  border: 1px solid transparent; border-radius: 6px; background: none;
+  padding: .1rem .55rem; font-size: .86rem; color: var(--muted); white-space: nowrap;
+}
+.chip:hover { background: var(--code-bg); color: var(--text); }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chip:has(input:checked) { background: var(--accent); color: #fff; font-weight: 600; }
+@media (max-width: 760px) {
+  .fb-group { flex-direction: column; gap: .15rem; }
+  .fb-label { flex-basis: auto; }
+}
 label.check { display: flex; align-items: center; gap: .45rem; cursor: pointer; font-size: .9rem; }
 label.check[hidden] { display: none; }
 input[type=checkbox] { accent-color: var(--accent); }
@@ -396,12 +418,24 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
   height: 4.5rem; max-width: 11rem; object-fit: cover;
   border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg);
 }
-.card .head { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; }
-.card .head a.title { font-weight: 600; font-size: 1rem; color: var(--text); }
-/* The path and type, quiet at the right edge: read when two titles are
-   alike, skipped otherwise. */
-.card .head .row-id { color: var(--muted); font-size: .78rem; margin-left: auto; overflow-wrap: anywhere; }
-.card .head .row-type { color: var(--muted); font-size: .78rem; white-space: nowrap; }
+.card .head { display: flex; align-items: baseline; gap: .55rem; }
+.card .head a.title { font-weight: 600; font-size: 1rem; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+/* The tier's column (cards.js, tierCell): the row's end, a fixed width,
+   the mark left-aligned in it so the checks line up down the list. */
+.row-tier { margin-left: auto; flex: 0 0 9.5rem; display: flex; }
+@media (max-width: 640px) { .row-tier { flex-basis: auto; } }
+.row-meta {
+  display: flex; flex-wrap: wrap; gap: 0 .7rem; margin-top: .05rem;
+  color: var(--muted); font-size: .8rem;
+}
+.row-meta .row-id { overflow-wrap: anywhere; min-width: 0; }
+.row-meta .row-type { white-space: nowrap; }
+/* A lifecycle that is not the norm, in its colour, as words. */
+.status-word { font-size: .8rem; font-weight: 600; white-space: nowrap; color: var(--muted); }
+.status-word.draft { color: var(--draft-fg); }
+.status-word.deprecated { color: var(--deprecated-fg); }
+/* A producer's own status, as written: its start on one line. */
+.status-word.other { display: inline-block; max-width: 16em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 .card .head a.title:hover { color: var(--accent-strong); }
 .type-ico { font-size: 1rem; }
 .card .meta { color: var(--muted); font-size: .8rem; margin-top: .15rem; overflow-wrap: anywhere; }
@@ -409,6 +443,14 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 /* The passage that matched, as plain text: it is cut from the body
    mid-sentence, so it is quoted rather than rendered as markdown. */
 .card .snippet { color: var(--muted); font-size: .88rem; }
+/* Under a type's own heading, the row need not say its type again. */
+#linked-sec .row-type { display: none; }
+/* The compact row (cards.js, linkCard): tighter, its description one line. */
+.card.compact { padding: .5rem .35rem; }
+.card .desc.line {
+  margin-top: .15rem; color: var(--muted); font-size: .88rem;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .card pre { margin-bottom: 0; }
 
 .badge {
@@ -735,10 +777,11 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
 
 /* ---- browse tree ---- */
 .browse details.node > summary {
-  cursor: pointer; display: flex; gap: .5rem; align-items: baseline;
-  padding: .25rem .45rem; border-radius: 6px; list-style-position: outside;
+  cursor: pointer; display: flex; gap: .5rem; align-items: center; min-height: 28px;
+  padding: .15rem .45rem; border-radius: 6px; list-style-position: outside;
+  font-weight: 400; color: var(--text);
 }
-.browse details.node > summary:hover { background: var(--code-bg); }
+.browse details.node > summary:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .browse details.node > .children {
   margin-left: .85rem; padding-left: .7rem; border-left: 1px solid var(--border);
 }
@@ -749,20 +792,21 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
 .browse a.dir-name { color: inherit; }
 .browse a.dir-name:hover { color: var(--accent-strong); }
 .browse details.node > summary.active { background: var(--accent-weak); }
-.browse .count { color: var(--muted); font-size: .78rem; }
+/* Counts in one column at the rail's edge, in figures that line up. */
+.browse .count { color: var(--muted); font-size: .78rem; margin-left: auto; font-variant-numeric: tabular-nums; }
 /* “New entry here” on a directory row — revealed on hover so the tree
    stays quiet; the router prefills the editor's ID with the prefix. */
 .browse .node-new {
-  margin-left: auto; visibility: hidden; color: var(--muted);
+  visibility: hidden; color: var(--muted);
   padding: 0 .3rem; border-radius: 4px; line-height: 1.2; align-self: center;
 }
 .browse details.node > summary:hover .node-new { visibility: visible; }
 .browse .node-new:hover { color: var(--accent-strong); background: var(--accent-weak); text-decoration: none; }
 .browse .tree-entry {
-  display: flex; gap: .45rem; align-items: baseline;
-  padding: .22rem .45rem; border-radius: 6px; color: inherit; text-decoration: none;
+  display: flex; gap: .45rem; align-items: center; min-height: 28px;
+  padding: .15rem .45rem; border-radius: 6px; color: inherit; text-decoration: none;
 }
-.browse .tree-entry:hover { background: var(--code-bg); text-decoration: none; }
+.browse .tree-entry:hover { background: color-mix(in srgb, var(--text) 6%, transparent); text-decoration: none; }
 /* Title + a short status hint: the title is the row (the id is in the
    tooltip and the URL), and only non-stable states get a colored dot
    — stable is the norm and needs no flag. */
@@ -971,7 +1015,7 @@ body:not(.reads-bigquery) .bigquery-only { display: none !important; }
 .ask-table table { border-collapse: collapse; font-size: .84rem; font-variant-numeric: tabular-nums; }
 .ask-table th, .ask-table td { padding: .3rem .6rem; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
 .ask-table .num { text-align: right; }
-.ask-table th { position: sticky; top: 0; background: var(--bg); color: var(--muted); font-weight: 500; }
+.ask-table th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 500; }
 /* A result's chart (design doc 0145 §5.4): bars only, a recessive grid,
    text in the text colours and never the series colour. */
 .ask-chart { margin: .3rem 0 .6rem; max-width: 46rem; }
@@ -989,7 +1033,7 @@ body:not(.reads-bigquery) .bigquery-only { display: none !important; }
 .swatch { display: inline-block; width: .7rem; height: .7rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; }
 .ask-revision { margin: .4rem 0; }
 .ask-revision details summary { cursor: pointer; color: var(--muted); font-size: .84rem; }
-.ask-form { position: sticky; bottom: 0; background: var(--bg); padding: .5rem 0; }
+.ask-form { position: sticky; bottom: 0; background: var(--surface); padding: .5rem 0; }
 .ask-form textarea { width: 100%; box-sizing: border-box; }
 .files-off { display: none; }
 body.no-files .files-off { display: block; }

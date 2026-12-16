@@ -6,7 +6,7 @@ import { BASE } from './api.js';
 import { esc } from './escape.js';
 import { dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
-import { statusClass } from './vocab.js';
+import { statusClass, typeLabel } from './vocab.js';
 
 // Image files as small previews on a result card. The metadata
 // rides along on REST hits; the bytes are separate GETs the browser
@@ -55,7 +55,8 @@ export function tierMark(h) {
 // list they were noise (the title link's URL still carries the id).
 //
 // A row, not a card: one line a reader scans down — the title, the state
-// that needs their attention, and the path and type quieter at the right.
+// that needs their attention, the tier at the row's end — and the type and
+// path quieter on the line under it.
 // Tags and the type's emoji stay on the detail page. On every row they
 // were the same three green pills and a picture, repeated down the list
 // until the one thing that differed, the status, was the hardest to find.
@@ -64,16 +65,54 @@ export function hitCard(h) {
   return `<article class="card" data-href="${entryHash(h)}">
     <div class="head">
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${h.status === 'stable' ? '' : `<span class="badge ${statusClass(h.status)}" title="${esc(h.status)}">${esc(h.status)}</span>`}
-      ${tierMark(h)}
-      <span class="row-id mono">${esc(h.id)}</span>
-      <span class="row-type">${esc(h.type || '')}</span>
+      ${statusWord(h.status)}
+      ${tierCell(h)}
     </div>
+    ${rowMeta(h)}
     ${h.description ? descHTML(h.description) : ''}
     ${h.snippet ? `<div class="desc snippet">${esc(plainSnippet(h.snippet))}</div>` : ''}
     ${sql}
     ${cardThumbs(h)}
   </article>`;
+}
+
+// A row for a list read to follow an edge rather than to pick a hit:
+// title, state, tier, where, and the description cut to one line. No
+// snippet and no SQL — the full row's SQL block, repeated down a list of
+// what points at a concept, buried the titles it was listing.
+export function linkCard(h) {
+  return `<article class="card compact" data-href="${entryHash(h)}">
+    <div class="head">
+      <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
+      ${statusWord(h.status)}
+      ${tierCell(h)}
+    </div>
+    ${rowMeta(h)}
+    ${h.description ? `<div class="desc line">${esc(plainSnippet(h.description))}</div>` : ''}
+  </article>`;
+}
+
+// The lifecycle beside a title, only when it is not the norm. Words in
+// the state's colour rather than a pill: the tier at the row's end is
+// the row's one mark, and two pills side by side read as equals.
+export function statusWord(status) {
+  return status === 'stable' ? ''
+    : `<span class="status-word ${statusClass(status)}" title="${esc(status)}">${esc(status)}</span>`;
+}
+
+// The tier in a column of its own at the row's end, so a list is read
+// down one edge for it — the icons line up however long the title is.
+export function tierCell(h) {
+  return `<span class="row-tier">${tierMark(h)}</span>`;
+}
+
+// What kind of thing a row is and where it lives, as one quiet line under
+// the title: read when two titles are alike, skipped otherwise. It sat at
+// the title's right edge, where a long path pushed the type to a
+// different place on every row and, on a phone, wrapped apart from it.
+export function rowMeta(h) {
+  const type = h.type ? `<span class="row-type" title="型: ${esc(h.type)}">${esc(typeLabel(h.type))}</span>` : '';
+  return `<div class="row-meta">${type}<span class="row-id mono">${esc(h.id)}</span></div>`;
 }
 
 // A directory rendered as a page: the web counterpart of the index.md

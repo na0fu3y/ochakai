@@ -7,7 +7,7 @@ import { esc } from '../escape.js';
 import { entryHash, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
-import { KNOWN_TYPES, STATUSES } from '../vocab.js';
+import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 
 // Filter state survives navigation within the session.
 // loaded and cursor are the listing walk: the hits already on screen and
@@ -24,8 +24,8 @@ matchMedia('(min-width: 761px)').addEventListener('change', e => {
 
 export function viewExplore() {
   const typeChips = KNOWN_TYPES.map(t => `
-    <label class="chip"><input type="checkbox" data-type="${t}" aria-label="型 ${t}" ${explore.types.has(t) ? 'checked' : ''}>
-      ${t}</label>`).join('');
+    <label class="chip" title="型: ${t}"><input type="checkbox" data-type="${t}" aria-label="型 ${typeLabel(t)}" ${explore.types.has(t) ? 'checked' : ''}>
+      ${typeLabel(t)}</label>`).join('');
   const extraTypes = [...explore.types].filter(t => !KNOWN_TYPES.includes(t)).map(t => `
     <label class="chip"><input type="checkbox" data-type="${esc(t)}" aria-label="型 ${esc(t)}" checked>
       <span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
@@ -37,7 +37,7 @@ export function viewExplore() {
     // any listing to filter for.
     + `
     <label class="chip" title="検証済みのナレッジだけに絞ります"><input type="checkbox" id="f-verified"
-      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>✓ 検証済み</label>
+      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>検証済み</label>
 `;
   // Filters collapse into a disclosure on narrow screens; keep it open on
   // wide ones (the summary is hidden there, so it could never be reopened).
@@ -67,24 +67,39 @@ export function viewExplore() {
     <details id="filter-details" class="filterbar" ${wide ? 'open' : ''}>
       <summary>絞り込み</summary>
       <div class="fb-row">
-        ${typeChips}${extraTypes}
-        <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型" style="width:6.5rem">
-        <span class="fb-sep"></span>
-        ${statusChips}
-        <span class="fb-sep"></span>
-        <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:6rem">
-        <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
-               title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
-               value="${esc(explore.prefix)}" style="width:8rem">
-        <span class="fb-sep"></span>
-        <label class="chip" title="最後の検証が古い順に並べます"><input
-          type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
-        <label class="chip" title="失敗の報告にまだ応えていないナレッジを並べます"><input
-          type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
-        <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
-          type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
-        <label class="chip" title="検証のあとに編集・移動されたナレッジを並べます(検証し直すと解消します)"><input
-          type="checkbox" id="f-edited" aria-label="編集後未検証のフィード" ${explore.editedFeed ? 'checked' : ''}>編集後未検証</label>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-type">
+          <span class="fb-label" id="fb-l-type">型</span>
+          <div class="fb-opts">
+            ${typeChips}${extraTypes}
+            <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型" style="width:7rem">
+          </div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-state">
+          <span class="fb-label" id="fb-l-state">状態</span>
+          <div class="fb-opts">${statusChips}</div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-where">
+          <span class="fb-label" id="fb-l-where">場所</span>
+          <div class="fb-opts">
+            <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:7rem">
+            <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
+                   title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
+                   value="${esc(explore.prefix)}" style="width:9rem">
+          </div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-feed">
+          <span class="fb-label" id="fb-l-feed">フィード</span>
+          <div class="fb-opts">
+            <label class="chip" title="最後の検証が古い順に並べます"><input
+              type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
+            <label class="chip" title="失敗の報告にまだ応えていないナレッジを並べます"><input
+              type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
+            <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
+              type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
+            <label class="chip" title="検証のあとに編集・移動されたナレッジを並べます(検証し直すと解消します)"><input
+              type="checkbox" id="f-edited" aria-label="編集後未検証のフィード" ${explore.editedFeed ? 'checked' : ''}>編集後未検証</label>
+          </div>
+        </div>
       </div>
     </details>
     <div id="results"><div class="empty">…</div></div>

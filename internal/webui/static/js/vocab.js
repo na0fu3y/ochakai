@@ -8,6 +8,25 @@
 // the page drew a picture per type; the pictures went (they were the
 // look the owner called LLM-generated), and the list is all that is left.
 export const KNOWN_TYPES = ['Metric', 'Attested Computation', 'Skill', 'Insight', 'Policy', 'Glossary Term', 'BigQuery Dataset', 'BigQuery Table', 'Reference'];
+// The name a reader sees for a recommended type. The stored type stays
+// the producer's string — it is what the frontmatter, the API and the
+// type filter carry — and the page shows it in the reader's words, with
+// the stored spelling in the tooltip. A free type has no translation and
+// is shown as written.
+const TYPE_LABELS = {
+  'metric': '指標',
+  'attested computation': '計算',
+  'skill': 'スキル',
+  'insight': '知見',
+  'policy': 'ポリシー',
+  'glossary term': '用語',
+  'bigquery dataset': 'BigQuery データセット',
+  'bigquery table': 'BigQuery テーブル',
+  'reference': '参考資料',
+};
+export function typeLabel(t) {
+  return TYPE_LABELS[String(t ?? '').trim().toLowerCase()] || String(t ?? '');
+}
 // foldType is the server's comparison key for a type (domain.FoldType):
 // case and surrounding space do not tell two types apart, though the
 // stored type keeps both as written (decision 0167).

@@ -3,7 +3,7 @@
 
 import { applyStatus, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
-import { hitCard, tierMark } from '../cards.js';
+import { hitCard, linkCard, tierMark } from '../cards.js';
 import { copyText } from '../clipboard.js';
 import { diffHTML, diffLines, diffStats } from '../diff.js';
 import { $, view } from '../dom.js';
@@ -16,7 +16,7 @@ import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
-import { STATUSES, statusClass } from '../vocab.js';
+import { STATUSES, foldType, groupByType, statusClass, typeLabel } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 
 // A resource is whatever the writer put there: an external URL, a
@@ -141,6 +141,20 @@ const provHTML = line => String(line).split(' · ')
 // it says what is copied, the icon says it is a copy and not a link.
 const COPY_ICON = '<svg class="copy-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
+// What points at a concept, a group per type, the insights first: the
+// concept that says how to read a metric is the reason a reader opens
+// this list (the MCP instructions send an agent to it for the same
+// reason), and among seventeen rows in arrival order it was the one they
+// had to hunt for. Each row is the compact one — title, tier, where — and
+// the description a line, so the list stays a list.
+function linkedGroups(hits) {
+  const groups = groupByType(hits);
+  const insight = groups.findIndex(g => foldType(g.type) === 'insight');
+  if (insight > 0) groups.unshift(...groups.splice(insight, 1));
+  return groups.map(g => `<h3 class="type-group"><span class="type-name" title="型: ${esc(g.type)}">${esc(typeLabel(g.type))}</span> <span class="count">${g.concepts.length} 件</span></h3>`
+    + g.concepts.map(linkCard).join('')).join('');
+}
+
 function rejectButton(cls) {
   return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを取り下げます">却下…</button>`;
 }
@@ -238,7 +252,7 @@ export async function viewDetail(id, heading = '') {
   const atts = entry.files || [];
 
   view.innerHTML = `
-    <nav class="crumbs"><span class="crumb-trail">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型">${esc(entry.type)}</span>
+    <nav class="crumbs"><span class="crumb-trail">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型: ${esc(entry.type)}">${esc(typeLabel(entry.type))}</span>
       <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
               data-copy-done="ochakai:// のアドレスをコピーしました。"
               title="ochakai://${esc(entry.id)} をコピーします" aria-label="アドレスをコピー">${COPY_ICON}アドレスをコピー</button></nav>
@@ -447,12 +461,15 @@ export async function viewDetail(id, heading = '') {
         // The words the body linked with are the link, as they are in the
         // body itself; the path beside them is what it resolves to, read
         // when two titles are alike rather than clicked.
-        return `<tr><td class="k">${href ? `<a href="${href}">${esc(text)}</a>` : esc(text)}</td>
-          <td><span class="mono link-path">${esc(target)}</span></td></tr>`;
+        //
+        // The same row the 参照元 list below draws, so the tab reads as one
+        // list in two directions rather than a table and then cards.
+        return `<div class="card compact"><div class="head">${href ? `<a class="title" href="${href}">${esc(text)}</a>` : `<span class="title">${esc(text)}</span>`}</div>
+          <div class="row-meta"><span class="row-id mono">${esc(target)}</span></div></div>`;
       }).join('');
       return `
         <div class="section-title">リンク先${links.length ? ` (${links.length})` : ''}</div>
-        ${rows ? `<table class="kv">${rows}</table>` : '<div class="empty">本文はまだ他のナレッジを指していません。</div>'}
+        ${rows || '<div class="empty">本文はまだ他のナレッジを指していません。</div>'}
         <div id="linked-sec">${linkedHTML || '<div class="section-title">参照元</div><div class="empty">…</div>'}</div>`;
     },
     // A deployment with no bucket holds markdown concepts only (design
@@ -750,7 +767,7 @@ export async function viewDetail(id, heading = '') {
     try {
       const { hits = [] } = await api('/api/v1/search?links_to=' + encodeURIComponent(entry.id) + '&limit=100');
       html = linkedHTML = `<div class="section-title">参照元${hits.length ? ` (${hits.length})` : ''}</div>`
-        + (hits.length ? hits.map(hitCard).join('') : '<div class="empty">このナレッジを指しているものは、まだありません。</div>');
+        + (hits.length ? linkedGroups(hits) : '<div class="empty">このナレッジを指しているものは、まだありません。</div>');
     } catch (e) {
       // Nothing is cached, so opening the tab again asks again.
       html = `<div class="section-title">参照元</div>
