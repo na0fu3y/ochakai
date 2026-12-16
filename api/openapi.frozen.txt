@@ -238,6 +238,7 @@ components/schemas/BundleListing.concepts[].description required=false type=stri
 components/schemas/BundleListing.concepts[].id required=true type=string
 components/schemas/BundleListing.concepts[].status required=true ref=Status
 components/schemas/BundleListing.concepts[].title required=false type=string
+components/schemas/BundleListing.concepts[].trust required=true ref=Trust
 components/schemas/BundleListing.concepts[].type required=true ref=Type
 components/schemas/BundleListing.concepts[].updated_at required=true type=string format="date-time"
 components/schemas/BundleListing.cursor required=false type=string

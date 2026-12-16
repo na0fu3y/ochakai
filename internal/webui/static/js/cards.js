@@ -40,7 +40,13 @@ const TIER_TITLES = {
 };
 const CHECK_FILLED = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CHECK_OUTLINE = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.9 8.3l2 2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+//
+// A row whose answer carried no tier draws none rather than the default:
+// a server older than this page lists a directory without one, and
+// "unverified" there was a claim nobody made — about a confirmed concept
+// as often as not.
 export function tierMark(h) {
+  if (!h.trust) return '';
   const t = trustOf(h);
   const known = t === 'human-reviewed' || t === 'machine-confirmed';
   const ico = t === 'human-reviewed' ? CHECK_FILLED : t === 'machine-confirmed' ? CHECK_OUTLINE : '';

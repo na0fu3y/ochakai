@@ -51,6 +51,7 @@ type BrowseConcept struct {
 	Title       string        `json:"title,omitempty"` // empty means the id's last segment (design doc 0136 §1)
 	Description string        `json:"description,omitempty"`
 	Status      domain.Status `json:"status"`
+	Trust       domain.Trust  `json:"trust"`
 	UpdatedAt   time.Time     `json:"updated_at"`
 }
 

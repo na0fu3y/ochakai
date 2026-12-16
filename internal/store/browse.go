@@ -57,13 +57,16 @@ type BrowseFile struct {
 // no body, no links, no attrs. Type rides along as display metadata
 // (the tree itself is pure path), and Description so a directory
 // listing can render as an index page — the same title-plus-description
-// lines the OKF export's index.md files carry.
+// lines the OKF export's index.md files carry. Trust rides along because
+// a listing is served like anything else (P1): without it the web UI's
+// directory page drew every row as unverified, a confirmed one included.
 type BrowseConcept struct {
 	Type        domain.Type   `json:"type"`
 	ID          string        `json:"id"`
 	Title       string        `json:"title,omitempty"` // display-name override; empty means the id's last segment (design doc 0022)
 	Description string        `json:"description,omitempty"`
 	Status      domain.Status `json:"status"`
+	Trust       domain.Trust  `json:"trust"`
 	UpdatedAt   time.Time     `json:"updated_at"`
 }
 
@@ -72,6 +75,13 @@ type BrowseConcept struct {
 // directory is listed as a file (design doc 0046 §3.7), not as an entry
 // with no title.
 const browseLive = `deleted_at IS NULL AND id IS NOT NULL`
+
+// browseTrust is SPEC §5.3's tier as one column, from the same standing
+// verifications the trust filter asks about (filter.go), so a listing and
+// a search can never disagree about one concept.
+var browseTrust = `CASE WHEN ` + standingVerification("object.", domain.ActorHuman) +
+	` THEN '` + string(domain.TrustHuman) + `' WHEN ` + standingVerification("object.", "") +
+	` THEN '` + string(domain.TrustMachine) + `' ELSE '` + string(domain.TrustUnverified) + `' END`
 
 // MaxBrowseEntries bounds one page of a directory listing. It used to
 // bound the listing itself, on the reasoning that a directory this wide
@@ -168,7 +178,7 @@ func (s *Store) Browse(ctx context.Context, prefix string, after *BrowseAfter, s
 	if resumes(after, func(a *BrowseAfter) *string { return a.Concepts }) {
 		args := []any{prefix}
 		rows, err := s.pool.Query(ctx, fmt.Sprintf(`
-			SELECT type, id, title, description, status, updated_at
+			SELECT type, id, title, description, status, `+browseTrust+`, updated_at
 			FROM object
 			WHERE `+browseLive+`
 			  AND left(id, length($1::text)) = $1
@@ -181,7 +191,7 @@ func (s *Store) Browse(ctx context.Context, prefix string, after *BrowseAfter, s
 		}
 		lvl.Concepts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (BrowseConcept, error) {
 			var e BrowseConcept
-			err := row.Scan(&e.Type, &e.ID, &e.Title, &e.Description, &e.Status, &e.UpdatedAt)
+			err := row.Scan(&e.Type, &e.ID, &e.Title, &e.Description, &e.Status, &e.Trust, &e.UpdatedAt)
 			return e, err
 		})
 		if err != nil {
