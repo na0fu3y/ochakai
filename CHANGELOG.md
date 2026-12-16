@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.33.4] - 2026-12-17
+
 ### Added
 
 - **`ochakai seed` reads dbt's `target/manifest.json`**, told apart from
@@ -73,41 +75,32 @@ last entry.
   one usage figure its order stands on.
 - **The editor's 保存 / 作成 stays at the bottom of the screen** while
   the form scrolls.
-- **The web UI sets its type on one scale** (12, 13, 14, 16, 18, 20,
-  24 and 28px) instead of twenty-two sizes, with nothing a reader needs
-  under 12px. Japanese is set the way it is printed: no line opens on a
-  small kana or closing punctuation, headings and table cells break
-  between phrases rather than inside a word (受注点数 no longer splits
-  across two lines), and a body's headings step clearly away from its
-  text. On Windows, Japanese now falls to Noto Sans JP or Meiryo rather
-  than Yu Gothic UI.
-- **On a wide screen a long concept's outline stands beside its body**,
-  pinned under the top bar and marking the section being read, in the
-  room the body's forty-character line left empty. Narrower, it stays
-  between the lead and the body as before.
-- **A panel that is loading shows bars the shape of its rows**, after a
-  moment and breathing slowly (still under reduced motion), instead of
-  a centred ellipsis that looked the same as an empty list.
-- **A concept's header ends before its tabs begin.** The tabs are set a
-  step under the body, with the open one in the text colour and weight
-  rather than the accent; when a concept carries both this instance's
-  record and an imported bundle's claim, the two are aligned as a pair
-  of labelled lines. A search hit's matched passage stops at two lines.
-- **Plainer Japanese in the web UI.** About 25 strings were rewritten to
-  drop dashes used as punchlines, design rationale in notices, and
-  translated-sounding phrasing (for example, the BigQuery import page
-  no longer says columns "lie", and a read-only notice no longer
-  explains why the policy is frozen).
+- **The web UI uses one type scale** (12, 13, 14, 16, 18, 20, 24 and
+  28px) instead of 22 sizes, and no text a reader needs is under 12px.
+  Japanese line breaking is stricter (no line starts with a small kana
+  or closing punctuation), headings and table labels break between
+  phrases, so 受注点数 no longer splits across two lines, and headings
+  in a body are larger than before. On Windows, Japanese text now uses
+  Noto Sans JP or Meiryo instead of Yu Gothic UI.
+- **On wide screens, a long concept's outline sits to the right of the
+  body**, stays visible while scrolling, and highlights the current
+  section. On narrow screens it stays above the body.
+- **Loading panels show placeholder rows** instead of "…", which looked
+  the same as an empty list.
+- **Smaller tabs on the concept page**, and a concept with both this
+  instance's record and an imported bundle's claim shows the two as
+  aligned, labelled lines. Search results show at most two lines of the
+  matched passage.
+- **Plainer Japanese in the web UI.** About 25 strings were rewritten
+  to remove phrasing that read as machine-written.
 
 ### Fixed
 
-- **A directory listing says each concept's trust tier.** The JSON
-  `index.md` (`GET /api/v1/bundle/<dir>/index.md`) carries `trust` on
-  every concept, the same tier a search hit carries, and the web UI's
-  directory page shows it. The page drew every row there as
-  `unverified` — a concept a person had confirmed included — because the
-  listing had no tier to show; against an older server it now shows no
-  tier rather than a wrong one.
+- **Directory listings include each concept's trust tier.** The JSON
+  `index.md` (`GET /api/v1/bundle/<dir>/index.md`) now has `trust` on
+  every concept, the same value a search hit has. The web UI's directory
+  page used to show every concept there as `unverified`, including ones
+  a person had verified. Against an older server it now shows no tier.
 - **A link that names a directory stays one when its concept moves.**
   A target ending in `/`, `/.` or `/..` names a directory, and `.md`
   with nothing before it names no file; a move's rewrite read the first
@@ -8651,7 +8644,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.4...HEAD
+[0.33.4]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...v0.33.1
