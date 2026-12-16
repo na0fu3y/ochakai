@@ -6,8 +6,9 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { entryHash, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
+import { queueStrip, refreshQueues } from '../queues.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
-import { KNOWN_TYPES, STATUSES } from '../vocab.js';
+import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 
 // Filter state survives navigation within the session.
 // loaded and cursor are the listing walk: the hits already on screen and
@@ -24,8 +25,8 @@ matchMedia('(min-width: 761px)').addEventListener('change', e => {
 
 export function viewExplore() {
   const typeChips = KNOWN_TYPES.map(t => `
-    <label class="chip"><input type="checkbox" data-type="${t}" aria-label="型 ${t}" ${explore.types.has(t) ? 'checked' : ''}>
-      ${t}</label>`).join('');
+    <label class="chip" title="型: ${t}"><input type="checkbox" data-type="${t}" aria-label="型 ${typeLabel(t)}" ${explore.types.has(t) ? 'checked' : ''}>
+      ${typeLabel(t)}</label>`).join('');
   const extraTypes = [...explore.types].filter(t => !KNOWN_TYPES.includes(t)).map(t => `
     <label class="chip"><input type="checkbox" data-type="${esc(t)}" aria-label="型 ${esc(t)}" checked>
       <span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
@@ -37,7 +38,7 @@ export function viewExplore() {
     // any listing to filter for.
     + `
     <label class="chip" title="検証済みのナレッジだけに絞ります"><input type="checkbox" id="f-verified"
-      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>✓ 検証済み</label>
+      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>検証済み</label>
 `;
   // Filters collapse into a disclosure on narrow screens; keep it open on
   // wide ones (the summary is hidden there, so it could never be reopened).
@@ -46,20 +47,26 @@ export function viewExplore() {
   // its banner the create button grew to the banner's height and became
   // the largest control on a page whose job is re-checking.
   const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
+  // Three of the feeds are review queues: they open under the review
+  // page's own heading and tabs, so moving between the four queues is one
+  // row of tabs rather than a banner that sent the curator back to search.
+  const queueFeed = explore.failedFeed || explore.expiredFeed || explore.editedFeed;
 
   view.innerHTML = `
   <section>
     <div class="searchbox">
       ${explore.ageFeed
         ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジを、古い順に並べています。<a href="#/search">検索に戻る</a></div>`
-        : explore.failedFeed
-        ? `<div class="feed-banner"><strong>失敗の報告</strong>のフィードです。使った人が「結果が違った」と報告し、まだ誰も検証し直していないナレッジを、報告の多い順に並べています。中身を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
         : explore.source
         ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を出典に挙げているナレッジです。<a href="#/search">検索に戻る</a></div>`
-        : explore.expiredFeed
-        ? `<div class="feed-banner"><strong>期限切れのフィード</strong>です。書き手が決めた確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>内容を確かめ、ナレッジを編集して新しい確認期限を書く(または外す)と外れます。<a href="#/search">検索に戻る</a></div>`
-        : explore.editedFeed
-        ? `<div class="feed-banner"><strong>編集後未検証のフィード</strong>です。検証はそのときの内容に対するものなので、検証のあとに編集・移動されたナレッジは未検証に戻り、ここに並びます。内容を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
+        : queueFeed
+        ? `<div class="feed-head"><h1 class="section-title">レビュー</h1>
+             <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
+             <p class="feed-lead">${explore.failedFeed
+               ? '使った人が「結果が違った」と報告したナレッジを、報告の多い順に並べています。確かめて検証し直すと外れます。'
+               : explore.expiredFeed
+               ? '確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>編集して確認期限を書き直す(または外す)と外れます。'
+               : '検証のあとに編集・移動され、未検証に戻ったナレッジです。確かめて検証し直すと外れます。'}</p></div>`
         : `<input type="text" id="q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…"
                   value="${esc(explore.q)}" autocomplete="off">`}
       ${feedOpen ? '' : '<a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>'}
@@ -67,24 +74,39 @@ export function viewExplore() {
     <details id="filter-details" class="filterbar" ${wide ? 'open' : ''}>
       <summary>絞り込み</summary>
       <div class="fb-row">
-        ${typeChips}${extraTypes}
-        <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型" style="width:6.5rem">
-        <span class="fb-sep"></span>
-        ${statusChips}
-        <span class="fb-sep"></span>
-        <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:6rem">
-        <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
-               title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
-               value="${esc(explore.prefix)}" style="width:8rem">
-        <span class="fb-sep"></span>
-        <label class="chip" title="最後の検証が古い順に並べます"><input
-          type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
-        <label class="chip" title="失敗の報告にまだ応えていないナレッジを並べます"><input
-          type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
-        <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
-          type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
-        <label class="chip" title="検証のあとに編集・移動されたナレッジを並べます(検証し直すと解消します)"><input
-          type="checkbox" id="f-edited" aria-label="編集後未検証のフィード" ${explore.editedFeed ? 'checked' : ''}>編集後未検証</label>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-type">
+          <span class="fb-label" id="fb-l-type">型</span>
+          <div class="fb-opts">
+            ${typeChips}${extraTypes}
+            <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型" style="width:7rem">
+          </div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-state">
+          <span class="fb-label" id="fb-l-state">状態</span>
+          <div class="fb-opts">${statusChips}</div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-where">
+          <span class="fb-label" id="fb-l-where">場所</span>
+          <div class="fb-opts">
+            <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:7rem">
+            <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
+                   title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
+                   value="${esc(explore.prefix)}" style="width:9rem">
+          </div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-feed" ${queueFeed ? 'hidden' : ''}>
+          <span class="fb-label" id="fb-l-feed">フィード</span>
+          <div class="fb-opts">
+            <label class="chip" title="最後の検証が古い順に並べます"><input
+              type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
+            <label class="chip" title="失敗の報告にまだ応えていないナレッジを並べます"><input
+              type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
+            <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
+              type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
+            <label class="chip" title="検証のあとに編集・移動されたナレッジを並べます(検証し直すと解消します)"><input
+              type="checkbox" id="f-edited" aria-label="編集後未検証のフィード" ${explore.editedFeed ? 'checked' : ''}>編集後未検証</label>
+          </div>
+        </div>
       </div>
     </details>
     <div id="results"><div class="empty">…</div></div>
@@ -119,6 +141,7 @@ export function viewExplore() {
     });
   }
 
+  if (queueFeed) refreshQueues().then(() => { const q = $('#queue-strip'); if (q) q.innerHTML = queueStrip(); });
   runSearch();
 }
 

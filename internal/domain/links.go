@@ -129,7 +129,10 @@ func linkDefinition(line string) (label string, span [2]int, target string, ok b
 		return "", span, "", false
 	}
 	lo, hi := m[4], m[5]
-	if line[lo] == '<' {
+	// Only a destination the regexp read as <…> has brackets to take
+	// off. A bare "<" also matches, through \S+, and stripping two bytes
+	// from one put lo past hi.
+	if hi-lo >= 2 && line[lo] == '<' && line[hi-1] == '>' {
 		lo, hi = lo+1, hi-1
 	}
 	return normLabel(line[m[2]:m[3]]), [2]int{lo, hi}, line[lo:hi], true

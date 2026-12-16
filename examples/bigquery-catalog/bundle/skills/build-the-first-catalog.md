@@ -52,11 +52,6 @@ The download brings back two files beside each other — the computation and
 the attester you will need in step 4 — because both are the job's, and a
 contract you can read without the code it names is half a contract.
 
-**That download is empty on an instance with no `OCHAKAI_GCS_BUCKET`**, and
-nothing says so: files are not stored there at all, so the concepts arrived
-without them. Take the two `.py` files from the bundle directory or the
-release archive instead.
-
 No credentials for ochakai are needed for the run itself. Read **one** of the printed
 documents completely — the columns, the partition filter, the empty
 `# Caveats` section. What you are checking is whether an agent handed this

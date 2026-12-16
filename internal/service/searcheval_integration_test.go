@@ -662,7 +662,14 @@ const (
 	// concept, and a vocabulary of variation (揺れ, 日数, 前月が外れて
 	// いないか) that the store's other questions share. recall stayed
 	// 1.00 and MRR 0.84 / 0.81 over 109 cases.
-	evalReachCeiling = 20.00
+	//
+	// Then 20.02, when kb/bundle's sources stopped naming repository
+	// files as paths OKF reads relative to the citing concept — which
+	// had made each an edge to a concept that does not exist — and
+	// named them by their GitHub URLs. Nine documents gained the words
+	// of one URL prefix, and a question that matches those words now
+	// reaches a few more of them. recall stayed 1.00 over 109 cases.
+	evalReachCeiling = 20.02
 
 	// Leak: of those, how many came from the other bundle. The two
 	// domains share nothing but the language, so a leaked hit is the

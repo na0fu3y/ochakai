@@ -24,7 +24,7 @@ SQL は、たいていここで最初につまずく。
 | `status` | STRING | その注文のすべての明細の `status` と常に同じ。状態の混ざった注文は無い |
 | `num_of_item` | INT64 | 明細の行数と常に一致する。明細側に数量列が無いので、これが個数にあたる |
 | `gender` | STRING | [users](/tables/users.md) の値の写し |
-| `created_at` | TIMESTAMP | UTC。明細の `created_at` と同じ |
+| `created_at` | TIMESTAMP | UTC。明細の `created_at` とは別の時刻で、3% の明細は別の暦月に落ちる |
 | `returned_at` / `shipped_at` / `delivered_at` | TIMESTAMP | 起きていなければ null |
 
 状態が明細と一致しているので、一部だけ返品された注文はこのデータに

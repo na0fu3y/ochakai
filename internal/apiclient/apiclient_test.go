@@ -175,10 +175,10 @@ func TestRevisionsHitsCanonicalPathAndSendsLimit(t *testing.T) {
 	}
 }
 
-// Backlinks is the links_to reverse lookup on the search face now
-// (design doc 0046 §3.5): one filter, no path of its own, and hits
-// rather than an entries array.
-func TestBacklinksAsksTheSearchFaceWithLinksTo(t *testing.T) {
+// The reverse lookup is a filter on the search face (design doc 0046
+// §3.5): one parameter, no path of its own, and hits rather than an
+// entries array.
+func TestALinksToSearchAsksNoQuery(t *testing.T) {
 	c := newTestPair(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/search" {
 			t.Errorf("path = %s", r.URL.Path)
@@ -193,12 +193,12 @@ func TestBacklinksAsksTheSearchFaceWithLinksTo(t *testing.T) {
 			{Type: domain.TypeInsights, ID: "revenue-reading", Title: "売上の読み方"},
 		}})
 	})
-	entries, err := c.Backlinks(context.Background(), "metrics/revenue", 0)
+	page, err := c.Search(context.Background(), SearchParams{LinksTo: "metrics/revenue"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].ID != "revenue-reading" {
-		t.Errorf("entries = %+v", entries)
+	if len(page.Hits) != 1 || page.Hits[0].ID != "revenue-reading" {
+		t.Errorf("hits = %+v", page.Hits)
 	}
 }
 

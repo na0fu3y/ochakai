@@ -27,7 +27,7 @@ status: stable
 | `traffic_source` | STRING | 獲得時のチャネル。下の注意を読むこと |
 | `created_at` | TIMESTAMP | 会員登録。UTC |
 | `gender` | STRING | `M` / `F`。買う商品の部門と完全に対応する([products](/tables/products.md)) |
-| `country` / `state` / `city` | STRING | 客は 15 か国にいる。スペインは `Spain` と `España` の二つの綴りに割れている |
+| `country` / `state` / `city` | STRING | 客は 13 か国にいるが、値は 15 通りある。スペインは `Spain` と `España`、ドイツは `Germany` と `Deutschland` の二つの綴りに割れている |
 | `latitude` / `longitude` / `user_geom` | FLOAT64 / GEOGRAPHY | 同じ座標 |
 
 ## traffic_source は同じ名前の列が二つある
@@ -37,8 +37,8 @@ status: stable
 
 [events](/tables/events.md) にも同じ名前の列があり、そちらは訪問ごとの
 流入元で、値は `Email` / `Adwords` / `YouTube` / `Facebook` / `Organic`。
-**値の集合も重なっていない。** 購入セッションの流入元が客の獲得チャネル
-と同じ値になっているのは、全体の数%しかない。どちらの列で割ったかを
+**重なる値は `Email`・`Facebook`・`Organic` だけである。** 購入セッションの
+流入元が客の獲得チャネルと同じ値になっているのは、全体の数%しかない。どちらの列で割ったかを
 書かない「チャネル別売上」は、読む側が自分の思っている方で読む。
 
 # Joins

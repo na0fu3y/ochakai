@@ -1,0 +1,2 @@
+go test fuzz v1
+string("---\ntype: 0\nverified: [{0,0000.}]\n---")

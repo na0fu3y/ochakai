@@ -232,7 +232,7 @@ try {
   // would still render, which is why each is asserted by its own row.
   await evalJS(tab('links'));
   await check('the links tab draws what this concept points at',
-    await waitFor(`!!document.querySelector('#tab-body table.kv a[href$="/insights/reading-revenue"]')`), shown);
+    await waitFor(`!!document.querySelector('#tab-body > .card a[href$="/insights/reading-revenue"]')`), shown);
   await check('and, under its own heading, what points at it',
     await waitFor(`${textOf('#linked-sec')}.includes('参照元')
       && ${countOf('#linked-sec .card')} > 0`), shown);

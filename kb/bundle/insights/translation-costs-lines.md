@@ -6,10 +6,10 @@ tags: [dogfood, docs]
 status: draft
 sources:
   - id: contributing
-    resource: CONTRIBUTING.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/CONTRIBUTING.md
     title: Translating a manual page の節
   - id: surface
-    resource: docs/surface.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/docs/surface.md
     title: DOC の節の実測
 generated:
     by: process:claude-code

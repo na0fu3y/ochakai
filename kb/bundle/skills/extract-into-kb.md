@@ -6,7 +6,7 @@ tags: [dogfood, runbook, extraction]
 status: draft
 sources:
   - id: loop
-    resource: kb/bundle/skills/run-the-dogfood-loop.md
+    resource: run-the-dogfood-loop.md
     title: 抽出後の draft が流れ込む先のループ
 generated:
     by: process:claude-code
@@ -30,7 +30,11 @@ concept を大量に起こすときの手順。パイプラインは要らない
 3. **複製ではなく到達経路にする。** 出典がリポジトリの文書なら、全文を
    写さない — 想起されたときに効く判断・罠・数字だけを書き、全表は
    sources と本文リンクで指す。複製された散文は必ず古びる(0071 §6 が
-   語彙について言ったことは散文にも効く)。
+   語彙について言ったことは散文にも効く)。リポジトリのファイルは
+   `https://github.com/na0fu3y/ochakai/blob/main/<path>` の URL で書く。
+   `docs/surface.md` のような相対パスは、OKF ではこの concept の
+   ディレクトリからの相対として読まれ(SPEC §6.2)、存在しない concept
+   へのリンクになる。
 4. **draft で入れて、裁定は人に残す。** 抽出した concept は自分で
    verify しない。まとめてレビューできるよう、export した diff を PR に
    して人へ渡す([Docker なしの立て方](/skills/dogfood-instance-without-docker.md)

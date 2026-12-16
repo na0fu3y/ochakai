@@ -354,11 +354,18 @@ func TestAnIndentedFrontmatterIsAppendedAtItsOwnColumn(t *testing.T) {
 }
 
 // The line surgery cuts a frontmatter into lines and takes keys out of
-// it by line. Three shapes cannot be read that way, and it declines all
-// three rather than damage them — each of them used to lose a key the
-// writer owned, which is worse than losing one of ours. What they get
-// instead is what the bundle promises anything it holds: the bytes come
-// back out (design doc 0075 §1), with no surgery in either direction.
+// it by line. Some shapes cannot be read that way, and it declines them
+// rather than damage them — each of them used to lose a key the writer
+// owned, which is worse than losing one of ours.
+//
+// Declining the surgery used to mean storing such a document as it came,
+// with its own generated or verified still at the top, where every OKF
+// reader of the export takes it as this instance's record of who stands
+// by the content and who confirmed it (SPEC §5.2, §5.3). A writer could
+// make a draft read as confirmed anywhere but here. So a document in one
+// of these shapes that carries a key this instance owns is refused, by
+// name; the same shape without one is stored and served byte for byte
+// (design doc 0075 §1), with no surgery in either direction.
 func TestTheSurgeryDeclinesAFrontmatterItCannotAddress(t *testing.T) {
 	for _, tc := range []struct{ why, in string }{
 		// A flow mapping's keys do not own their lines: one line holds two
@@ -377,30 +384,62 @@ func TestTheSurgeryDeclinesAFrontmatterItCannotAddress(t *testing.T) {
 		// keys.
 		{"an end-of-document marker", "---\ntype: Metric\ngenerated: x\ntitle: t\n...\n---\n"},
 		{"a start-of-document marker", "---\ntype: Metric\n--- \ntitle: t\n---\n"},
+		// and one whose second document holds our key, which a reader
+		// taking that document would believe.
+		{"our key past a start-of-document marker", "---\ntype: Metric\n--- \ngenerated: x\n---\n"},
 	} {
 		if got := string(StripServerKeys([]byte(tc.in))); got != tc.in {
 			t.Errorf("%s: the strip cut lines it cannot address:\n--- want ---\n%q\n--- got ---\n%q", tc.why, tc.in, got)
 		}
-		d, _, err := Parse([]byte(tc.in))
-		if err != nil {
-			t.Fatalf("%s: Parse(%q): %v", tc.why, tc.in, err)
+		// The same shape with the writer's own key where ours was.
+		own := strings.ReplaceAll(tc.in, "generated:", "x-team-generated:")
+		for _, doc := range []string{tc.in, own} {
+			d, _, err := Parse([]byte(doc))
+			if ours := strings.Contains(doc, "generated:") && !strings.Contains(doc, "x-team-"); ours {
+				if err == nil || !strings.Contains(err.Error(), "generated") {
+					t.Errorf("%s: a document that would be served claiming our generated was stored (err %v)", tc.why, err)
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatalf("%s: Parse(%q): %v", tc.why, doc, err)
+			}
+			if d.Type != domain.TypeMetrics {
+				t.Errorf("%s: the writer's own key was lost: %+v", tc.why, d.Knowledge)
+			}
+			if d.Doc != doc {
+				t.Errorf("%s: the document was rewritten:\n--- want ---\n%q\n--- got ---\n%q", tc.why, doc, d.Doc)
+			}
+			out, err := WithServerKeys([]byte(d.Doc), testEntry())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(out) != doc {
+				t.Errorf("%s: keys were appended where they cannot be taken off again:\n%q", tc.why, out)
+			}
+			if got := string(StripServerKeys(out)); got != doc {
+				t.Errorf("%s: round trip lost bytes:\n--- want ---\n%q\n--- got ---\n%q", tc.why, doc, got)
+			}
 		}
-		if d.Type != domain.TypeMetrics {
-			t.Errorf("%s: the writer's own key was lost: %+v", tc.why, d.Knowledge)
-		}
-		if d.Doc != tc.in {
-			t.Errorf("%s: the document was rewritten:\n--- want ---\n%q\n--- got ---\n%q", tc.why, tc.in, d.Doc)
-		}
-		out, err := WithServerKeys([]byte(d.Doc), testEntry())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if string(out) != tc.in {
-			t.Errorf("%s: keys were appended where they cannot be taken off again:\n%q", tc.why, out)
-		}
-		if got := string(StripServerKeys(out)); got != tc.in {
-			t.Errorf("%s: round trip lost bytes:\n--- want ---\n%q\n--- got ---\n%q", tc.why, tc.in, got)
-		}
+	}
+}
+
+// A value YAML reads and cannot write back as the same structure — the
+// keys 0 and 0.0 are one key once they are text — goes under the claim as
+// the text it was written as, rather than staying at the top of a stored
+// document as a confirmation (found by FuzzServerKeyRoundTrip).
+func TestAClaimYAMLCannotRewriteIsKeptAsText(t *testing.T) {
+	in := "---\ntype: Metric\nverified: [{by: 'human:ceo', 0: a, 0.0: b}]\n---\n"
+	d, _, err := Parse([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if key := ServerKeyLeft([]byte(d.Doc)); key != "" {
+		t.Fatalf("%s is still at the top of the stored document:\n%s", key, d.Doc)
+	}
+	claim, _ := d.Attrs[ClaimKey].(map[string]any)
+	if got, _ := claim["verified"].(string); !strings.Contains(got, "human:ceo") {
+		t.Errorf("the claim does not keep what the document said: %#v\n%s", claim, d.Doc)
 	}
 }
 
