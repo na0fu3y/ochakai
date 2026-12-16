@@ -32,6 +32,14 @@ last entry.
 - **検証 asks before it rules.** The button is no longer the page's
   filled primary action, and a dialog says which version is recorded
   under whose name before anything is written.
+- **Lists read down one column.** A row is its title, a non-stable
+  status in words, and its tier at the row's end; the type and path sit
+  on a quiet line under the title. Recommended types are shown in
+  Japanese (指標, 計算, 用語, …) — what is stored and filtered on is
+  unchanged. The search filters are four labelled lines (型, 状態, 場所,
+  フィード) instead of a wall of pills, the links tab lists both
+  directions the same way with 知見 first among what points here, and
+  the sidebar tree is set in the page's face, quieter than the page.
 
 ## [0.33.3] - 2026-12-16
 

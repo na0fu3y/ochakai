@@ -5,7 +5,7 @@
 // the first draft started a screen and a half down.
 
 import { api, toast } from '../api.js';
-import { cardThumbs } from '../cards.js';
+import { cardThumbs, rowMeta, tierCell } from '../cards.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { actorStr, daysSince, displayTitle, entryHash, fmtAge } from '../format.js';
@@ -305,10 +305,10 @@ export function reviewCard(h) {
   return `<article class="card" data-id="${esc(h.id)}" data-version="${esc(h.content_hash || '')}" data-href="${entryHash(h)}">
     <div class="head">
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索で見つかっていません(却下の候補)">未使用</span>' : ''}
-      <span class="row-id mono">${esc(h.id)}</span>
-      <span class="row-type">${esc(h.type || '')}</span>
+      ${isStaleDraft(h) ? '<span class="status-word other" title="作成から日が経っても検索で見つかっていません(却下の候補)">未使用</span>' : ''}
+      ${tierCell(h)}
     </div>
+    ${rowMeta(h)}
     <div class="meta">${meta}</div>
     ${h.description ? descHTML(h.description) : ''}
     ${cardThumbs(h)}
