@@ -6,7 +6,7 @@
 
 import { api, toast } from '../api.js';
 import { cardThumbs, rowMeta, tierCell } from '../cards.js';
-import { $, view } from '../dom.js';
+import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { actorStr, daysSince, displayTitle, entryHash, fmtAge } from '../format.js';
 import { descHTML, md } from '../markdown.js';
@@ -50,7 +50,7 @@ export function viewReview() {
       </div>
       <div id="triage-out"></div>
     </div>
-    <div id="review-results"><div class="empty">…</div></div>
+    <div id="review-results">${LOADING}</div>
     <section class="loop-numbers">
       <div class="toolbar review-totals">
         <div class="section-title flush">集計</div>
