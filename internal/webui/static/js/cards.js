@@ -125,8 +125,8 @@ export function dirCard(prefix, d) {
   const href = dirHash(prefix + d.name);
   return `<article class="card" data-href="${href}">
     <div class="head">
-      <a class="title mono" href="${href}">${esc(d.name)}/</a>
-      <span class="count">ナレッジ ${d.count} 件</span>
+      <a class="title" href="${href}">${esc(d.name)}</a>
+      <span class="count">${d.count} 件</span>
     </div>
     ${d.description ? descHTML(d.description) : ''}
   </article>`;
