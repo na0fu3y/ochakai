@@ -157,7 +157,7 @@ export function md(src, resolveFile, resolveEntry) {
         return left && right ? 'center' : right ? 'right' : left ? 'left' : '';
       });
       const row = (cells, tag) => '<tr>' + cells.map((c, ci) =>
-        `<${tag}${aligns[ci] ? ` style="text-align:${aligns[ci]}"` : ''}>${inline(c)}</${tag}>`).join('') + '</tr>';
+        `<${tag}${aligns[ci] ? ` class="al-${aligns[ci]}"` : ''}>${inline(c)}</${tag}>`).join('') + '</tr>';
       out += '<table><thead>' + row(splitRow(line), 'th') + '</thead><tbody>';
       i += 2;
       for (; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) out += row(splitRow(lines[i]), 'td');

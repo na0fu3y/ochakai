@@ -36,10 +36,9 @@ func TestUIHandlerServesIndex(t *testing.T) {
 // enforces. Both serving paths get it, because both serve the same page
 // to the same kind of reader (design doc 0006).
 //
-// What is pinned is the half that matters: no inline script, and nothing
-// reachable that is not named. `style-src` keeps 'unsafe-inline' for the
-// page's literal style attributes and says so out loud — the test would
-// otherwise pass a policy that had quietly given up on scripts too.
+// What is pinned: no inline script, no inline style, and nothing
+// reachable that is not named. The 'unsafe-inline' check is spelled out
+// because a policy can name both directives and still give either up.
 func TestTheUIPageCarriesASecurityPolicy(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -67,6 +66,7 @@ func TestTheUIPageCarriesASecurityPolicy(t *testing.T) {
 			for _, want := range []string{
 				"default-src 'none'",     // nothing that is not named below
 				"script-src 'self'",      // the modules, and nothing inline
+				"style-src 'self'",       // app.css, and nothing inline
 				"frame-ancestors 'none'", // not somebody else's frame
 				"base-uri 'none'",
 			} {
@@ -79,6 +79,9 @@ func TestTheUIPageCarriesASecurityPolicy(t *testing.T) {
 			if strings.Contains(csp, "script-src 'self' 'unsafe-inline'") ||
 				strings.Contains(csp, "script-src 'unsafe-inline'") {
 				t.Errorf("script-src allows inline again, which is what the policy is for:\n%s", csp)
+			}
+			if strings.Contains(csp, "'unsafe-inline'") {
+				t.Errorf("the policy allows something inline again; the page carries no inline script or style:\n%s", csp)
 			}
 			if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
 				t.Errorf("X-Content-Type-Options = %q, want nosniff", got)

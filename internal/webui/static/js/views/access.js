@@ -55,18 +55,18 @@ export async function viewAccess() {
 function ruleRow(r) {
   const where = r.prefix
     ? `<code class="mono">${esc(r.prefix)}/</code>`
-    : `<span style="color:var(--muted)">ナレッジベース全体</span>`;
+    : `<span class="muted">ナレッジベース全体</span>`;
   const who = r.principal === '*'
-    ? `<code class="mono">*</code> <span style="color:var(--muted)">認証された全員</span>`
+    ? `<code class="mono">*</code> <span class="muted">認証された全員</span>`
     : `<code class="mono">${esc(r.principal)}</code>`;
   const by = [r.granted_by ? esc(r.granted_by) : '', fmtDate(r.granted_at)].filter(Boolean).join(' · ');
   return `<tr>
     <td>${where}</td>
     <td>${who}</td>
     <td class="flag">✓</td>
-    <td class="flag">${r.may_write ? '✓' : '<span style="color:var(--muted)">—</span>'}</td>
-    <td class="flag">${r.may_admin ? '✓' : '<span style="color:var(--muted)">—</span>'}</td>
-    <td style="color:var(--muted);font-size:.86rem">${by}</td>
+    <td class="flag">${r.may_write ? '✓' : '<span class="muted">—</span>'}</td>
+    <td class="flag">${r.may_admin ? '✓' : '<span class="muted">—</span>'}</td>
+    <td class="granted-by">${by}</td>
   </tr>`;
 }
 
@@ -128,10 +128,10 @@ export function renderAccess(rules, version = '') {
         <tbody>${rules.map(ruleRow).join('')}</tbody>
       </table>
     </div>
-    <p style="color:var(--muted);max-width:48rem;font-size:.9rem">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」はそのディレクトリ以下の<em>規則そのもの</em>を編集できるという意味で、その相手には他のディレクトリの規則は見えず、保存しても消えません。ナレッジベース全体への「付与」は置けません。全体の管理者は、運用者が <code>OCHAKAI_ADMINS</code> で決めます。ディレクトリは名前の単位で照合するため、
+    <p class="access-note">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」はそのディレクトリ以下の<em>規則そのもの</em>を編集できるという意味で、その相手には他のディレクトリの規則は見えず、保存しても消えません。ナレッジベース全体への「付与」は置けません。全体の管理者は、運用者が <code>OCHAKAI_ADMINS</code> で決めます。ディレクトリは名前の単位で照合するため、
     <code>sales</code> は <code>sales/orders</code> に当たり、<code>sales-legacy/orders</code> には当たりません。深い行が浅い行を打ち消すことはなく足し算になるので、<code>sales</code> を書ける人は
     <code>sales/sample</code> も書けます。表に無いところは、その人には存在しないものとして扱われます。</p>
-    <p style="color:var(--muted);max-width:48rem;font-size:.9rem">ナレッジベース全体にまたがる操作
+    <p class="access-note">ナレッジベース全体にまたがる操作
     (集計・書き出し・ディレクトリの移動・このポリシー自身)は管理者のものです。塞げないものが一つあります。読めるナレッジの本文が隠したパスを名指していれば、そのパスは本文の中で読めてしまいます。この表が約束するのは、一覧・検索・取得・書き出し・履歴から<em>出てこない</em>ことまでです。</p>`
     : '';
 
@@ -147,10 +147,10 @@ export function renderAccess(rules, version = '') {
         </table>
       </div>
       <datalist id="access-dirs">${knownDirs().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
-      <div id="access-empty" class="empty" style="padding:.8rem 0"${rules.length ? ' hidden' : ''}>付与が 1 件も無いあいだは、誰でもすべてを読み書きできます。1 件でも付与すると、全員に同時にアクセス制限がかかります。</div>
+      <div id="access-empty" class="empty"${rules.length ? ' hidden' : ''}>付与が 1 件も無いあいだは、誰でもすべてを読み書きできます。1 件でも付与すると、全員に同時にアクセス制限がかかります。</div>
       <div class="toolbar"><button class="btn small" id="access-add" type="button">＋ 行を追加</button></div>
       <div id="access-error"></div>
-      <div class="toolbar" style="justify-content:flex-end">
+      <div class="toolbar end">
         <button class="btn primary" id="access-save" type="button">保存</button>
       </div>
     </div>`;

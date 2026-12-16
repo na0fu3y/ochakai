@@ -1092,3 +1092,47 @@ body:not(.reads-bigquery) .bigquery-only { display: none !important; }
 .ask-form textarea { width: 100%; box-sizing: border-box; }
 .files-off { display: none; }
 body.no-files .files-off { display: block; }
+
+/* What the views' templates once said in style attributes. The page's
+   policy allows no inline style (style-src 'self', design doc 0094 §5),
+   so each is a rule here, with the declarations it had. An inline style
+   outranked every rule, so where an element has an id the rule is keyed
+   by it: `input[type=text]` and `.fb-row input[type=text]` set a width,
+   and a class alone would lose to them where the attribute won. The
+   rest are compound selectors, last in the file, over rules of one
+   class. */
+.muted { color: var(--muted); }
+.nowrap { white-space: nowrap; }
+.toolbar.end { justify-content: flex-end; }
+.section-title.flush { margin: 0; }
+th.al-left, td.al-left { text-align: left; }
+th.al-center, td.al-center { text-align: center; }
+th.al-right, td.al-right { text-align: right; }
+summary.muted-summary { cursor: pointer; color: var(--muted); }
+summary.muted-summary.small { font-size: .84rem; }
+/* Review */
+#loop-prefix { width: 9rem; }
+.toolbar.review-totals { margin: 0 0 .3rem; }
+.stat-tiles.band.review-band { max-width: 52rem; margin: 0 0 1rem; }
+p.review-note { max-width: 48rem; margin: 0 0 1.2rem; color: var(--muted); font-size: .9rem; }
+details.review-gaps { max-width: 48rem; margin: 0 0 1.2rem; }
+p.gaps-lead { color: var(--muted); font-size: .9rem; margin: .5rem 0; }
+.gap-row { display: flex; gap: .6rem; align-items: baseline; padding: .25rem 0; }
+/* Access */
+table.rules td.granted-by { color: var(--muted); font-size: .86rem; }
+p.access-note { color: var(--muted); max-width: 48rem; font-size: .9rem; }
+#access-empty { padding: .8rem 0; }
+/* Home, seeding, search, asking */
+p.seed-lead { color: var(--muted); max-width: 44rem; }
+#f-type-extra { width: 7rem; }
+#f-tag { width: 7rem; }
+#f-prefix { width: 9rem; }
+#ask-project { width: 12rem; }
+/* A concept */
+#missing-near { margin-top: 1.2rem; }
+#move-panel { margin-top: .7rem; }
+#move-panel .toolbar { margin-bottom: 0; }
+#move-to { max-width: 28rem; }
+#move-panel .provenance { margin-top: .3rem; }
+#att-bar { margin-top: 1rem; }
+#att-chosen { margin: 0; }

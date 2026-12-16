@@ -78,7 +78,7 @@ export function viewExplore() {
           <span class="fb-label" id="fb-l-type">型</span>
           <div class="fb-opts">
             ${typeChips}${extraTypes}
-            <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型" style="width:7rem">
+            <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型">
           </div>
         </div>
         <div class="fb-group" role="group" aria-labelledby="fb-l-state">
@@ -88,10 +88,10 @@ export function viewExplore() {
         <div class="fb-group" role="group" aria-labelledby="fb-l-where">
           <span class="fb-label" id="fb-l-where">場所</span>
           <div class="fb-opts">
-            <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}" style="width:7rem">
+            <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}">
             <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
                    title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
-                   value="${esc(explore.prefix)}" style="width:9rem">
+                   value="${esc(explore.prefix)}">
           </div>
         </div>
         <div class="fb-group" role="group" aria-labelledby="fb-l-feed" ${queueFeed ? 'hidden' : ''}>

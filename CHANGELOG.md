@@ -52,6 +52,15 @@ last entry.
 - **The editor's 保存 / 作成 stays at the bottom of the screen** while
   the form scrolls.
 
+### Security
+
+- **The web UI's Content-Security-Policy no longer allows inline style**
+  (`style-src 'self'`, on both `ochakai ui` and `serve-ui`). The page's
+  forty-odd style attributes are rules in `app.css` now, and a table
+  alignment in a rendered document is a class. No attacker-controlled
+  value reached a style attribute before; this closes the kind of
+  mistake rather than a known hole. Every page looks as it did.
+
 ## [0.33.3] - 2026-12-16
 
 ### Fixed

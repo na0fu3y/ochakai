@@ -245,7 +245,7 @@ function proposalHTML(sql, open) {
       <div class="hint">エージェントはこの SQL の実行を提案しています。${esc(how)}</div>
       <textarea id="ask-sql" rows="${Math.min(14, sql.query.split('\n').length + 1)}" aria-label="提案された SQL">${esc(sql.query)}</textarea>
       ${runs ? `<div class="toolbar">
-        ${AGENT_PROJECT ? '' : `<label class="check">課金するプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project" style="width:12rem"></label>`}
+        ${AGENT_PROJECT ? '' : `<label class="check">課金するプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project"></label>`}
         ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、以後の SQL も確かめずに実行する</label>'}
         <button type="button" id="ask-run" class="btn primary">実行</button>
       </div>` : ''}

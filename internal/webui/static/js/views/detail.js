@@ -108,7 +108,7 @@ export async function viewMissing(id) {
       <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
       <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
     </div>
-    <div id="missing-near" style="margin-top:1.2rem"></div>`;
+    <div id="missing-near"></div>`;
   $('#missing-search').addEventListener('click', () => {
     explore.q = name;
     explore.ageFeed = explore.failedFeed = explore.expiredFeed = false;
@@ -289,15 +289,15 @@ export async function viewDetail(id, heading = '') {
     </div>
     <div class="provenance" id="prov-line">${provHTML(prov)}</div>
     <div class="provenance received-claim" id="received-line" hidden></div>
-    <div id="move-panel" style="display:none;margin-top:.7rem">
-      <div class="toolbar" style="margin-bottom:0">
+    <div id="move-panel" hidden>
+      <div class="toolbar">
         <input type="text" id="move-to" class="mono" list="move-dirs" value="${esc(entry.id)}"
-               style="max-width:28rem" aria-label="新しいパス">
+               aria-label="新しいパス">
         <datalist id="move-dirs"></datalist>
         <button class="btn small primary" id="move-go">移動</button>
         <button class="btn small" id="move-cancel">キャンセル</button>
       </div>
-      <p class="provenance" style="margin-top:.3rem">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、履歴・利用回数・ファイルもナレッジに付いていきます。</p>
+      <p class="provenance">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、履歴・利用回数・ファイルもナレッジに付いていきます。</p>
     </div>
     ${entry.status_note ? `<div class="status-note">${esc(entry.status_note)}</div>` : ''}
     ${staleNote}
@@ -518,10 +518,10 @@ export async function viewDetail(id, heading = '') {
         <div class="empty files-off">このデプロイはファイルを保存しません。${FILES_VARIABLE
           ? `<br><code>${esc(FILES_VARIABLE)}</code> にバケットを設定すると添付できるようになります。`
           : ''}</div>
-        <div class="toolbar write-only files-only" style="margin-top:1rem">
+        <div class="toolbar write-only files-only" id="att-bar">
           <input type="file" id="att-file" multiple hidden>
           <button class="btn small" id="att-choose">ファイルを選択…</button>
-          <span class="provenance" id="att-chosen" style="margin:0"></span>
+          <span class="provenance" id="att-chosen"></span>
           <button class="btn small primary" id="att-upload">ファイルを追加</button>
         </div>
         <p class="provenance write-only files-only">本文から参照しておくと
@@ -746,9 +746,9 @@ export async function viewDetail(id, heading = '') {
               <span class="diffstat"><span class="add">+${stats.added}</span> <span class="del">−${stats.removed}</span></span></div>
             ${r.note ? `<div class="status-note">理由: ${esc(r.note)}</div>` : ''}
             ${diff
-              ? `<details${i === 0 ? ' open' : ''}><summary style="cursor:pointer;color:var(--muted);font-size:.84rem">差分</summary>${diff}</details>`
+              ? `<details${i === 0 ? ' open' : ''}><summary class="muted-summary small">差分</summary>${diff}</details>`
               : `<div class="provenance">ドキュメントに変更はありません。</div>`}
-            <details><summary style="cursor:pointer;color:var(--muted);font-size:.84rem">ドキュメント</summary>
+            <details><summary class="muted-summary small">ドキュメント</summary>
               <pre>${esc(r.document || '')}</pre></details>
           </td>
         </tr>`;
@@ -929,12 +929,12 @@ export async function viewDetail(id, heading = '') {
   });
   $('#act-move').addEventListener('click', () => {
     closeMenu();
-    $('#move-panel').style.display = '';
+    $('#move-panel').hidden = false;
     const last = entry.id.split('/').pop();
     $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + last)}">`).join('');
     $('#move-to').focus();
   });
-  $('#move-cancel').addEventListener('click', () => { $('#move-panel').style.display = 'none'; });
+  $('#move-cancel').addEventListener('click', () => { $('#move-panel').hidden = true; });
   $('#move-go').addEventListener('click', () => moveEntry(entry.id, $('#move-to').value.trim()));
   $('#move-to').addEventListener('keydown', e => {
     if (e.key === 'Enter') moveEntry(entry.id, $('#move-to').value.trim());

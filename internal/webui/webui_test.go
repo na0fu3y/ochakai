@@ -778,3 +778,31 @@ func TestTheTopbarNamesBothBuildsWhenTheyDisagree(t *testing.T) {
 		t.Error("a mismatch is drawn as quietly as agreement, which is the one time it is not scenery")
 	}
 }
+
+// The page is served under style-src 'self' (cmd/ochakai's
+// contentSecurityPolicy), which refuses a style attribute and a <style>
+// element wherever one appears — in index.html, and in every template a
+// view writes with innerHTML. The browser smoke would see the refusal
+// as a console error, but only on the routes it walks; this reads all of
+// them. A rule belongs in app.css, and a value script computes goes
+// through element.style, which the policy does not govern.
+func TestNoInlineStyle(t *testing.T) {
+	inline := regexp.MustCompile(`(?i)\sstyle\s*=\s*["'$\x60]|<style[\s>]`)
+	if err := fs.WalkDir(Files, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(p, ".css") {
+			return err
+		}
+		c, err := fs.ReadFile(Files, p)
+		if err != nil {
+			return err
+		}
+		for i, line := range strings.Split(string(c), "\n") {
+			if inline.MatchString(line) {
+				t.Errorf("%s:%d writes an inline style, which the page's policy refuses:\n%s", p, i+1, strings.TrimSpace(line))
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

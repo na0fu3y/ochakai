@@ -45,7 +45,7 @@ export function viewDir(rawPrefix) {
   view.innerHTML = `
     <nav class="crumbs">${crumbTrail(segs.slice(0, -1))}</nav>
     <div class="toolbar">
-      <h1 class="section-title" style="margin:0">${esc(segs.at(-1) || '/')}</h1>
+      <h1 class="section-title flush">${esc(segs.at(-1) || '/')}</h1>
       <span class="grow"></span>
       ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
         title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}

@@ -29,7 +29,7 @@ export function viewSeed() {
   const runs = AGENT_CLIENT || PROXY_RUNS;
   view.innerHTML = `
     <div class="section-title">BigQuery から取り込む</div>
-    <p style="color:var(--muted);max-width:44rem">データセットのスキーマ(<code>INFORMATION_SCHEMA</code>)を<strong>あなた自身の権限で</strong>読み、テーブル一つにつき <code>BigQuery Table</code> の <strong>draft</strong> を一つ作ります。列は表になり、テーブルが何のためにあるか・どの列が嘘をつくかは空のままです — それを書くのがレビューです。日付でシャードされたテーブル(<code>events_20260101</code>…)は一つにまとまります。<code>ochakai seed</code> と同じ結果です。</p>
+    <p class="seed-lead">データセットのスキーマ(<code>INFORMATION_SCHEMA</code>)を<strong>あなた自身の権限で</strong>読み、テーブル一つにつき <code>BigQuery Table</code> の <strong>draft</strong> を一つ作ります。列は表になり、テーブルが何のためにあるか・どの列が嘘をつくかは空のままです — それを書くのがレビューです。日付でシャードされたテーブル(<code>events_20260101</code>…)は一つにまとまります。<code>ochakai seed</code> と同じ結果です。</p>
     ${runs ? '' : `<div class="error-banner" role="alert">このデプロイでは、このページから BigQuery を読めません。運用者が <code>OCHAKAI_OAUTH_CLIENT_ID</code> を設定するか、手元で <code>ochakai ui</code> を使ってください。CLI なら <code>ochakai seed</code> が同じことをします。</div>`}
     <form id="seed-form" class="seed-form">
       <label>取り込み元 <input type="text" id="seed-source" required placeholder="bigquery-public-data.thelook_ecommerce" autocomplete="off" spellcheck="false"></label>
