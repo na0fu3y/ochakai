@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.33.3] - 2026-12-16
+
 ### Fixed
 
 - **`sort=usage` and `sort=failed` no longer slow down with search
@@ -33,17 +35,6 @@ last entry.
   reporter's reproduction the same query went from 3.6 s to 28 ms. The
   recent counts on `GET /api/v1/usage/{id}` and the outcome notes beside
   them read it too. No count or order changes.
-
-### Migrations
-
-0064 adds that index (`knowledge_event_target_no_hits`, partial and
-covering). It is built at start without `CONCURRENTLY`, because the
-runner applies each migration in a transaction: writes to the event
-table wait for the build and reads do not. Measured at about 0.4 s on
-five million events; usage events keep buffering in memory meanwhile.
-
-### Fixed
-
 - **The schema query the CLI path documents keeps BigQuery's column
   descriptions.** README, onboarding, `ochakai seed --help` and the
   BigQuery catalog example listed `INFORMATION_SCHEMA.COLUMNS` alone,
@@ -60,6 +51,14 @@ five million events; usage events keep buffering in memory meanwhile.
   the monthly revenue computation returns the current month too.
 - The BigQuery catalog example no longer says its files need a GCS
   bucket; since 0156 they are stored in PostgreSQL without one.
+
+### Migrations
+
+0064 adds the index the usage feeds now read
+(`knowledge_event_target_no_hits`, partial and covering). It is built at start without `CONCURRENTLY`, because the
+runner applies each migration in a transaction: writes to the event
+table wait for the build and reads do not. Measured at about 0.4 s on
+five million events; usage events keep buffering in memory meanwhile.
 
 ## [0.33.2] - 2026-12-16
 
@@ -8545,7 +8544,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...HEAD
+[0.33.3]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...v0.33.0
