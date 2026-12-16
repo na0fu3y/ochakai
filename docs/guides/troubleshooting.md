@@ -169,10 +169,6 @@ type はパスから推測されることは無いので(design doc 0075 §2)、
 
 ## ファイル
 
-**ファイルの `put` で 501。** そのインスタンスには `OCHAKAI_GCS_BUCKET` が無く、
-markdown の concept しか保存できない。デプロイ全体の設定であり、**打つ前に分かる**
-— `ochakai stats` の `files off` の一行と、面を描かない Web UI がそう言う([0131](../design/0131-a-deployment-says-what-it-cannot-do.md))。
-
 **ファイルが拒否される。** 理由は三つしか無い: 空であること、1 ファイル
 あたり 5 MiB の上限を超えること、そして ochakai が住所にできない名前
 (パスの一区切りでない名前、あるいは `*.md`)であること。件数に上限は
@@ -250,10 +246,7 @@ import すると、書き込み先は隣のインスタンスである。
 導出されるものだからである(design doc
 [0147](../design/0147-search-and-the-default-a-base-was-made-with.md) §3)。
 `ochakai reembed` を実行して埋め直す、これがお金を使う工程である。
-それが終わるまでランキングは lexical のみになる。**0.18.0 へ上げた
-直後にこれが起きたなら**、原因は退役した `OCHAKAI_VERTEX_MODEL` /
-`OCHAKAI_EMBEDDING_DIM` が無視されて既定に戻ったことである
-([Upgrades](operating.md#upgrades))。
+それが終わるまでランキングは lexical のみになる。
 
 **`pgvector is required for semantic search, and this role may not
 create it`。** 管理者として一度 `vector` を作成する — デプロイガイドの

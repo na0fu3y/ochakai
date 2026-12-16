@@ -294,7 +294,7 @@ Examples:
   ochakai export ./knowledge
   ochakai export - > ochakai-okf.tar.gz
   ochakai export --prefix teams/growth - > growth.tar.gz   # one directory, not a backup of the base
-  ochakai export --no-files - > concepts.tar.gz   # bytes are in GCS; copy them from there
+  ochakai export --no-files - > concepts.tar.gz   # the concepts, without the files' bytes
 ```
 
 ## ochakai get
@@ -664,8 +664,7 @@ As a file: any bytes, up to 5 MiB, and the media type is sniffed from
 them rather than taken from the name. Nothing derives the file's
 concept from where it sits, so the hint printed afterwards is the
 relative markdown link to paste into a body — a file no concept links
-is a file nobody finds. Non-markdown bytes need the server to have GCS
-configured (OCHAKAI_GCS_BUCKET).
+is a file nobody finds.
 
 Flags:
   -f string
