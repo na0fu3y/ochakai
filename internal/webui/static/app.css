@@ -484,6 +484,12 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 /* The passage that matched, as plain text: it is cut from the body
    mid-sentence, so it is quoted rather than rendered as markdown. */
 .card .snippet { color: var(--muted); font-size: var(--fs-md); }
+/* Two lines of it at most: it is there to show where the words matched,
+   and at four it was the longest thing in the row, longer than the
+   description that says what the concept is. */
+.card .desc.snippet {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
 /* Under a type's own heading, the row need not say its type again. */
 #linked-sec .row-type { display: none; }
 /* The compact row (cards.js, linkCard): tighter, its description one line. */
@@ -645,7 +651,21 @@ body.read-only .badge.status-pick::after { content: none; }
 /* The claim an imported document made about itself, under the ledger's
    own line. The rule marks it as the quoted thing it is: what the bundle
    said, not what this instance saw or ruled. */
-.received-claim { margin-top: .25rem; border-left: 2px solid var(--border); padding-left: .55rem; }
+/* When there are two records, each line is its source and then what it
+   says, with the sources in one column so the two read as a pair of
+   properties. The claim used to be indented behind a rule, which made
+   the bundle's word look like a note on ours rather than its equal in
+   form. What tells them apart is the label, which says outright that it
+   is unconfirmed here. */
+.provenance:has(> .prov-src) { display: grid; grid-template-columns: 12.5em minmax(0, 1fr); column-gap: .6rem; }
+.provenance:has(> .prov-src) > .prov-src { grid-row: 1 / span 9; margin-right: 0; }
+/* One actor to a line there, so the separator between them goes. */
+.provenance:has(> .prov-src) .prov-group:not(:last-child)::after { content: none; }
+.received-claim { margin-top: .2rem; }
+@media (max-width: 640px) {
+  .provenance:has(> .prov-src) { display: block; }
+  .provenance:has(> .prov-src) > .prov-src { display: block; }
+}
 .status-note {
   margin-top: .7rem; border-left: 3px solid var(--border); padding: .1rem .8rem;
   color: var(--muted); font-size: var(--fs-md);
@@ -653,17 +673,20 @@ body.read-only .badge.status-pick::after { content: none; }
 .status-note.failed-note { border-left-color: var(--rejected-bd); color: var(--text); }
 .status-note.failed-note .provenance { display: inline; margin-left: .3rem; }
 .card .failed-note { margin-top: .45rem; font-size: var(--fs-md); }
-.tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); margin: 1.1rem 0 1rem; overflow-x: auto; }
+/* The tabs are the page's chrome, set a step under the body they open
+   onto: at the body's own size and weight they were as loud as the
+   document's first line, and the header above them had no room to end. */
+.tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); margin: 1.5rem 0 1.25rem; overflow-x: auto; }
 /* On a phone the seven tabs wrap instead of scrolling: scrolled, the row
    stopped at 「ファ」 with nothing to say three more were off the edge. */
 @media (max-width: 640px) { .tabs { flex-wrap: wrap; overflow-x: visible; } }
 .tabs button {
-  font: inherit; font-weight: 500; background: none; border: none; cursor: pointer;
-  color: var(--muted); padding: .45rem .8rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  font: inherit; font-size: var(--fs-md); font-weight: 500; background: none; border: none; cursor: pointer;
+  color: var(--muted); padding: .6rem .8rem; border-bottom: 2px solid transparent; margin-bottom: -1px;
   white-space: nowrap;
 }
 .tabs button:hover { color: var(--text); }
-.tabs button.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
+.tabs button.active { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
 /* The links tab holds both directions of one graph, so its second
    heading follows the first section's own last rule. The gap is the
    heading's, not the table's: what separates the two is that the reader

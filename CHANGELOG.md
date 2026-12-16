@@ -88,6 +88,11 @@ last entry.
 - **A panel that is loading shows bars the shape of its rows**, after a
   moment and breathing slowly (still under reduced motion), instead of
   a centred ellipsis that looked the same as an empty list.
+- **A concept's header ends before its tabs begin.** The tabs are set a
+  step under the body, with the open one in the text colour and weight
+  rather than the accent; when a concept carries both this instance's
+  record and an imported bundle's claim, the two are aligned as a pair
+  of labelled lines. A search hit's matched passage stops at two lines.
 
 ### Fixed
 
