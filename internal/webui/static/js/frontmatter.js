@@ -47,7 +47,7 @@ export const FIELDS = [
   { key: 'tags', kind: 'list', label: 'タグ', placeholder: 'sales' },
   {
     key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を追加',
-    hint: 'このナレッジが何から導かれたかです。',
+    hint: 'このナレッジの元になった資料です。',
     columns: [
       { name: 'resource', label: '場所', placeholder: 'bigquery://project/dataset/table' },
       { name: 'title', label: '見出し' },
@@ -59,7 +59,7 @@ export const FIELDS = [
   },
   {
     key: 'usage_window', kind: 'object', label: '参照回数を数えた期間', onlyIfPresent: true,
-    hint: '上の参照回数が、いつからいつまでを数えたものかです。',
+    hint: '上の参照回数を数えた期間です。',
     columns: [
       { name: 'from', label: '開始', kind: 'date' },
       { name: 'to', label: '終了', kind: 'date' },
@@ -103,7 +103,7 @@ export const FIELDS = [
   {
     key: 'attester', kind: 'object', label: '実行結果の照合',
     types: ['Attested Computation'],
-    hint: '実行が正しく行われたかを機械的に確かめるコードの場所です。',
+    hint: '実行結果が正しいかを確かめるコードの場所です。',
     columns: [{ name: 'resource', label: 'コードの場所' }],
   },
 ];

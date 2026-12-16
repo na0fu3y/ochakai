@@ -93,6 +93,11 @@ last entry.
   rather than the accent; when a concept carries both this instance's
   record and an imported bundle's claim, the two are aligned as a pair
   of labelled lines. A search hit's matched passage stops at two lines.
+- **Plainer Japanese in the web UI.** About 25 strings were rewritten to
+  drop dashes used as punchlines, design rationale in notices, and
+  translated-sounding phrasing (for example, the BigQuery import page
+  no longer says columns "lie", and a read-only notice no longer
+  explains why the policy is frozen).
 
 ### Fixed
 

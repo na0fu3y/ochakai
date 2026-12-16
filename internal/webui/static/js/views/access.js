@@ -128,17 +128,17 @@ export function renderAccess(rules, version = '') {
         <tbody>${rules.map(ruleRow).join('')}</tbody>
       </table>
     </div>
-    <p class="access-note">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」はそのディレクトリ以下の<em>規則そのもの</em>を編集できるという意味で、その相手には他のディレクトリの規則は見えず、保存しても消えません。ナレッジベース全体への「付与」は置けません。全体の管理者は、運用者が <code>OCHAKAI_ADMINS</code> で決めます。ディレクトリは名前の単位で照合するため、
-    <code>sales</code> は <code>sales/orders</code> に当たり、<code>sales-legacy/orders</code> には当たりません。深い行が浅い行を打ち消すことはなく足し算になるので、<code>sales</code> を書ける人は
+    <p class="access-note">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」を持つ人は、そのディレクトリ以下の<em>規則</em>も編集できます。他のディレクトリの規則は見えず、保存しても消えません。ナレッジベース全体への「付与」は置けません。全体の管理者は、運用者が <code>OCHAKAI_ADMINS</code> で決めます。ディレクトリは名前の単位で照合するため、
+    <code>sales</code> は <code>sales/orders</code> に当たり、<code>sales-legacy/orders</code> には当たりません。権限は深い行と浅い行の足し算で、深い行が浅い行を打ち消すことはありません。たとえば<code>sales</code> を書ける人は
     <code>sales/sample</code> も書けます。表に無いところは、その人には存在しないものとして扱われます。</p>
     <p class="access-note">ナレッジベース全体にまたがる操作
-    (集計・書き出し・ディレクトリの移動・このポリシー自身)は管理者のものです。塞げないものが一つあります。読めるナレッジの本文が隠したパスを名指していれば、そのパスは本文の中で読めてしまいます。この表が約束するのは、一覧・検索・取得・書き出し・履歴から<em>出てこない</em>ことまでです。</p>`
+    (集計・書き出し・ディレクトリの移動・このポリシー自身)は管理者だけが行えます。なお、読めるナレッジの本文に隠したパスが書かれていれば、そのパスは本文の中で読めます。この表で隠せるのは、一覧・検索・取得・書き出し・履歴に<em>出てくること</em>までです。</p>`
     : '';
 
   view.innerHTML = `
     <div class="section-title">アクセス</div>
     ${table}
-    <div class="read-only-note">この ochakai は read-only のため、ポリシーは表示のみです。ナレッジベースだけが凍結されて境界は動かせる、という状態を作らないためです。</div>
+    <div class="read-only-note">この ochakai は read-only のため、ポリシーは表示だけです。</div>
     <div class="write-only" id="access-edit">
       <div class="scroll-x">
         <table class="rules edit" id="access-rows">
@@ -269,7 +269,7 @@ async function saveAccess(rules, version) {
     if (e.code === 'precondition_failed') {
       message = 'このページを開いたあとに、別の誰かがポリシーを保存しました。上書きせずに止めています。書いたものは残っているので、ページを読み込み直して編集をやり直してください。';
     } else if (e.code === 'forbidden') {
-      message = 'アクセスポリシーを編集できるのは <code>OCHAKAI_ADMINS</code> が名指す管理者だけです。付与が一つも無いあいだは誰でもこのページを読めますが、最初の一行を置けるのは管理者だけで、何も書き込んでいません。';
+      message = 'アクセスポリシーを編集できるのは <code>OCHAKAI_ADMINS</code> が名指す管理者だけです。付与が一つも無いあいだは誰でもこのページを読めますが、最初の一行を置けるのは管理者だけです。保存はしていません。';
     } else {
       message = `保存できませんでした: ${esc(e.message)}`;
     }

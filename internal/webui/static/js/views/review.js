@@ -35,7 +35,7 @@ export const review = { loaded: [], cursor: '', days: 30, prefix: '' };
 export function viewReview() {
   view.innerHTML = `
     <h1 class="section-title">レビュー</h1>
-    <div class="read-only-note">この ochakai は read-only のため、レビューの操作は表示されません。キューそのものは本物です。書き込めるデプロイのレビュアーが解消していくのは、これと同じ列です。</div>
+    <div class="read-only-note">この ochakai は read-only のため、検証・却下のボタンは出ません。並んでいるキューは、書き込めるデプロイで見るものと同じです。</div>
     <div class="queue-bar">
       <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
       <label class="check queue-scope">範囲
@@ -84,12 +84,12 @@ export function viewReview() {
 async function runTriage() {
   const btn = $('#triage-run'), out = $('#triage-out');
   btn.disabled = true;
-  out.innerHTML = '<div class="empty">エージェントが読んでいます — 一、二分かかることがあります…</div>';
+  out.innerHTML = '<div class="empty">エージェントが読んでいます。1〜2 分かかることがあります…</div>';
   const scope = review.prefix ? `範囲は ${review.prefix} の下だけにして。` : '';
   try {
     const ans = await api('/api/v1/agent', {
       method: 'POST',
-      body: { messages: [{ role: 'user', text: `棚卸しをして、裁定の一枚を出して。${scope}` }] },
+      body: { messages: [{ role: 'user', text: `棚卸しをして、裁定が必要なものを一覧にして。${scope}` }] },
     });
     const read = (ans.read || []).map(id =>
       `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
@@ -195,7 +195,7 @@ export async function loadLoopStats() {
       <div class="tile"><div class="num">${s.concepts?.total ?? 0}</div><div class="lbl">ナレッジ</div></div>
       <div class="tile"><div class="num">${confirmed}</div><div class="lbl">検証済み</div></div>
     </div>
-    ${(s.concepts?.total && !confirmed) ? '<p class="tile-note">まだ検証されたナレッジはありません。上のキューから draft を開き、読んでから検証します。</p>' : ''}
+    ${(s.concepts?.total && !confirmed) ? '<p class="tile-note">まだ検証されたナレッジはありません。上のキューから draft を開き、読んでから検証してください。</p>' : ''}
     <div class="tile-band">直近 ${s.window_days} 日の動き</div>
     <div class="stat-tiles band review-band">
       <div class="tile"><div class="num">${s.concepts?.created ?? 0}</div><div class="lbl">新規ナレッジ</div></div>
@@ -208,7 +208,7 @@ export async function loadLoopStats() {
         <div class="lbl">該当なしの検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}</div></div>
     </div>` + sparkline(s.review?.weekly) + (dropped ? `
     <p class="review-note">
-      この ${s.window_days} 日で、記録されたあとに失われた観測が ${dropped} 件あります。上の数値は、少なくともその分だけ実際より少なく出ています。</p>` : '') + (truncated ? `
+      この ${s.window_days} 日で、記録できなかった利用が ${dropped} 件あります。上の数値は、少なくともその分だけ実際より小さくなっています。</p>` : '') + (truncated ? `
     <p class="review-note">
       ${truncated} 件のナレッジは長すぎるため、<strong>後半の内容</strong>が意味での検索に載っていません(全 ${s.embedding.vectors} 件中)。語句がそのまま含まれていれば見つかります。長いナレッジは分けてください。</p>` : '') + (gaps.length ? `
     <details class="review-gaps">

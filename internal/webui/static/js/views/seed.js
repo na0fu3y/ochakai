@@ -29,13 +29,13 @@ export function viewSeed() {
   const runs = AGENT_CLIENT || PROXY_RUNS;
   view.innerHTML = `
     <div class="section-title">BigQuery から取り込む</div>
-    <p class="seed-lead">データセットのスキーマ(<code>INFORMATION_SCHEMA</code>)を<strong>あなた自身の権限で</strong>読み、テーブル一つにつき <code>BigQuery Table</code> の <strong>draft</strong> を一つ作ります。列は表になり、テーブルが何のためにあるか・どの列が嘘をつくかは空のままです — それを書くのがレビューです。日付でシャードされたテーブル(<code>events_20260101</code>…)は一つにまとまります。<code>ochakai seed</code> と同じ結果です。</p>
+    <p class="seed-lead">データセットのスキーマ(<code>INFORMATION_SCHEMA</code>)を<strong>自分の権限で</strong>読み、テーブル一つにつき <code>BigQuery Table</code> の <strong>draft</strong> を一つ作ります。列の一覧は表として入ります。テーブルの用途や列の注意点は空のままなので、レビューで書き足してください。日付でシャードされたテーブル(<code>events_20260101</code>…)は一つにまとまります。<code>ochakai seed</code> と同じ結果です。</p>
     ${runs ? '' : `<div class="error-banner" role="alert">このデプロイでは、このページから BigQuery を読めません。運用者が <code>OCHAKAI_OAUTH_CLIENT_ID</code> を設定するか、手元で <code>ochakai ui</code> を使ってください。CLI なら <code>ochakai seed</code> が同じことをします。</div>`}
     <form id="seed-form" class="seed-form">
       <label>取り込み元 <input type="text" id="seed-source" required placeholder="bigquery-public-data.thelook_ecommerce" autocomplete="off" spellcheck="false"></label>
-      <div class="hint">データセット(<code>project.dataset</code>)か、テーブル一つ(<code>project.dataset.table</code>)。末尾の <code>*</code> は名前の先頭で絞ります — 日付シャードなら <code>events_*</code>。</div>
+      <div class="hint">データセット(<code>project.dataset</code>)か、テーブル一つ(<code>project.dataset.table</code>)。末尾に <code>*</code> を付けると名前の先頭で絞れます(日付シャードなら <code>events_*</code>)。</div>
       ${AGENT_PROJECT ? '' : `<label>課金するプロジェクト <input type="text" id="seed-billing" required placeholder="my-project" value="${esc(billing())}" spellcheck="false"></label>
-      <div class="hint">クエリのジョブを作るあなたのプロジェクトです。パブリックデータを読むときも要ります。</div>`}
+      <div class="hint">クエリのジョブを作るプロジェクトです。パブリックデータを読むときも要ります。</div>`}
       <label>置き場所 <input type="text" id="seed-prefix" value="tables" spellcheck="false"></label>
       <div class="hint">ナレッジは <code>&lt;置き場所&gt;/&lt;データセット&gt;/&lt;テーブル&gt;</code> に作られます。</div>
       <div><button class="btn" type="submit" id="seed-read" ${runs ? '' : 'disabled'}>スキーマの読み込み</button></div>
@@ -63,7 +63,7 @@ async function read() {
     const concepts = project(res.rows, { project: source.project, prefix });
     if (!out.isConnected) return;
     if (!concepts.length) {
-      out.innerHTML = '<div class="empty">テーブルが見つかりませんでした。名前と、あなたにそのデータセットを読む権限があるかを確かめてください。</div>';
+      out.innerHTML = '<div class="empty">テーブルが見つかりませんでした。名前と、そのデータセットを読む権限があるかを確かめてください。</div>';
       return;
     }
     pending = { source, concepts };

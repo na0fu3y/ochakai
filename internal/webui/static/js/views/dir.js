@@ -28,7 +28,7 @@ export async function loadDirIndex(container, prefix, emptyText) {
       : (res.concepts || []).map(hitCard).join('');
     const files = (res.files || []).map(fileCard).join('');
     const note = res.truncated
-      ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。これだけ広いディレクトリは、サブディレクトリに分けることをおすすめします。</div>` : '';
+      ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。件数が多いときは、サブディレクトリに分けてください。</div>` : '';
     container.innerHTML = (dirs + concepts + files + note) || `<div class="empty">${emptyText}</div>`;
   } catch (e) {
     if (!container.isConnected) return;
@@ -52,14 +52,14 @@ export function viewDir(rawPrefix) {
       <a class="btn small write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ここにナレッジを作成</a>
     </div>
     <div id="dir-index">${LOADING}</div>`;
-  loadDirIndex($('#dir-index'), prefix, 'ここには何もありません。ディレクトリは、その中にナレッジがあってはじめて存在します。');
+  loadDirIndex($('#dir-index'), prefix, 'このパスの下にはナレッジがありません。');
 }
 
 export function viewHome() {
   view.innerHTML = `
     <div class="home-head">
       <h1 class="home-title">🍵 ochakai</h1>
-      <p class="home-lead">ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。サイドバーのツリーからたどるか、検索してください。</p>
+      <p class="home-lead">ナレッジは <code>metrics/revenue</code> のようなパスで整理されています。左のツリーから開くか、検索してください。</p>
     </div>
     <div class="searchbox home-search">
       <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off" aria-label="検索語">

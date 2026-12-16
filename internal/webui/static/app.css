@@ -32,21 +32,17 @@
      against --bg in both modes; three light slots sit under 3:1, and the
      table drawn under every chart is the relief for that. */
   --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
-  /* One type scale, and every size on the page is a step of it. There
-     were twenty-two sizes, most within a pixel of a neighbour — .84,
-     .86, .88 and .9rem side by side — which is what a page assembled
-     rule by rule looks like, and the eye reads near-equal sizes as a
-     mistake rather than as a level. 12px is the floor: DADS allows
-     nothing smaller for text a reader needs, and the kanji in a 11.5px
-     count closed up. Steps above the body are for headings only. */
-  --fs-xs: .75rem;    /* 12 — counts, keyboard hints, captions */
-  --fs-sm: .8125rem;  /* 13 — the quiet line under a title: type, path, who and when */
-  --fs-md: .875rem;   /* 14 — controls, the tree, a row's description */
-  --fs-base: 1rem;    /* 16 — what a reader reads */
-  --fs-lg: 1.125rem;  /* 18 — a concept's lead, a dialog's question */
-  --fs-xl: 1.25rem;   /* 20 — a section of a page or a body */
-  --fs-2xl: 1.5rem;   /* 24 — a page's own title */
-  --fs-3xl: 1.75rem;  /* 28 — a concept's title, the one thing the page is about */
+  /* The type scale. Every font-size in this file is one of these steps;
+     there used to be 22 sizes, several within a pixel of each other.
+     12px is the minimum for text a reader needs (DADS). */
+  --fs-xs: .75rem;    /* 12: counts, keyboard hints, captions */
+  --fs-sm: .8125rem;  /* 13: type, path, author and date under a title */
+  --fs-md: .875rem;   /* 14: controls, the tree, a row's description */
+  --fs-base: 1rem;    /* 16: body text */
+  --fs-lg: 1.125rem;  /* 18: a concept's lead, a dialog's heading */
+  --fs-xl: 1.25rem;   /* 20: section headings */
+  --fs-2xl: 1.5rem;   /* 24: a page title */
+  --fs-3xl: 1.75rem;  /* 28: a concept's title */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -81,36 +77,32 @@
    the tinted step, a shade back, so the content leads and the rail
    follows. It was the other way round — a white rail beside a grey page
    — and the rail, in bold monospace, was the loudest thing on screen. */
-/* system-ui is not first: on a Japanese Windows it resolves to Yu
-   Gothic UI, a face cut for menus that reads thin and cramped across a
-   paragraph. Segoe UI sets the Latin and has no kana, so Japanese falls
-   through to Noto Sans JP, which Windows has shipped since its 2025
-   update, and to Meiryo before that. A Mac reaches Hiragino by name. */
+/* system-ui is not first: on Japanese Windows it resolves to Yu Gothic
+   UI, which is hard to read in paragraphs. Segoe UI has no kana, so
+   Japanese falls back to Noto Sans JP (bundled with Windows since 2025)
+   and then Meiryo. Macs get Hiragino. */
 body {
   margin: 0; background: var(--surface); color: var(--text);
   font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "Segoe UI", "Noto Sans JP", "BIZ UDPGothic", Meiryo, sans-serif;
-  /* No line opens on a small kana, a long-vowel mark or closing
-     punctuation — 禁則 at its strict setting, as printed Japanese does. */
+  /* Strict kinsoku: no line starts with a small kana, a long-vowel mark
+     or closing punctuation. */
   line-break: strict;
   -webkit-font-smoothing: antialiased;
 }
 /* Proportional kana in headings only, as Japanese typesetting does: body
    text is set solid, and palt there makes long passages uneven. */
 h1, h2, h3, .section-title { font-feature-settings: "palt"; }
-/* A heading or a title breaks between phrases, not inside a word: 「売上の
-   定義」 rather than 「売上の定 / 義」, and a two-line heading balanced
-   rather than one word left alone on the second. Both are ignored where
-   unsupported, which leaves the line as it was. In a table only the
-   labels — the header row and the first column — break this way: a
-   phrase is the narrowest a cell can then get, and across five columns
-   of sentences that squeezed the rest into a word per line. */
+/* Break headings, titles and table labels between phrases rather than
+   inside a word, and balance two-line headings. Browsers without
+   support ignore both. In tables this applies only to the header row and
+   the first column: on every cell it made wide tables wrap one word per
+   line. */
 h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child {
   word-break: auto-phrase; text-wrap: balance;
 }
 .md p, .md li { text-wrap: pretty; }
-/* Numbers that sit in a column or beside a label line up digit for
-   digit, so a count that changes does not shift what follows it. */
+/* Tabular figures, so counts line up and don't shift when they change. */
 .count, .waiting, .tile { font-variant-numeric: tabular-nums; }
 ::selection { background: var(--mark-bg); color: var(--mark-fg); }
 a { color: var(--accent-strong); text-decoration: none; }
@@ -484,9 +476,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 /* The passage that matched, as plain text: it is cut from the body
    mid-sentence, so it is quoted rather than rendered as markdown. */
 .card .snippet { color: var(--muted); font-size: var(--fs-md); }
-/* Two lines of it at most: it is there to show where the words matched,
-   and at four it was the longest thing in the row, longer than the
-   description that says what the concept is. */
+/* At most two lines of the matched passage. */
 .card .desc.snippet {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
@@ -571,11 +561,9 @@ body.read-only .badge.status-pick::after { content: none; }
   background: var(--accent-weak); color: var(--accent-strong);
 }
 .empty { color: var(--muted); text-align: center; padding: 2.5rem 0; }
-/* A panel waiting for its answer (dom.js, LOADING): bars at the height
-   and rhythm of the rows that will replace them. They fade in after
-   300ms, so an answer that arrives sooner flashes nothing, and they
-   breathe slowly rather than shimmer — unless the reader asked for less
-   motion, where they simply sit there. */
+/* Loading placeholder (dom.js, LOADING): grey bars roughly the size of
+   the rows that replace them. Shown after 300ms so fast responses don't
+   flash it; the pulse is off under prefers-reduced-motion. */
 .loading { padding: .9rem .35rem; animation: loading-in .2s ease-out .3s both; }
 .loading span {
   display: block; height: .8rem; border-radius: 4px; background: var(--code-bg);
@@ -651,15 +639,11 @@ body.read-only .badge.status-pick::after { content: none; }
 /* The claim an imported document made about itself, under the ledger's
    own line. The rule marks it as the quoted thing it is: what the bundle
    said, not what this instance saw or ruled. */
-/* When there are two records, each line is its source and then what it
-   says, with the sources in one column so the two read as a pair of
-   properties. The claim used to be indented behind a rule, which made
-   the bundle's word look like a note on ours rather than its equal in
-   form. What tells them apart is the label, which says outright that it
-   is unconfirmed here. */
+/* With two provenance records (ours and an imported bundle's claim),
+   lay them out as label + value rows so the labels line up. */
 .provenance:has(> .prov-src) { display: grid; grid-template-columns: 12.5em minmax(0, 1fr); column-gap: .6rem; }
 .provenance:has(> .prov-src) > .prov-src { grid-row: 1 / span 9; margin-right: 0; }
-/* One actor to a line there, so the separator between them goes. */
+/* One actor per line here, so no separator. */
 .provenance:has(> .prov-src) .prov-group:not(:last-child)::after { content: none; }
 .received-claim { margin-top: .2rem; }
 @media (max-width: 640px) {
@@ -673,9 +657,8 @@ body.read-only .badge.status-pick::after { content: none; }
 .status-note.failed-note { border-left-color: var(--rejected-bd); color: var(--text); }
 .status-note.failed-note .provenance { display: inline; margin-left: .3rem; }
 .card .failed-note { margin-top: .45rem; font-size: var(--fs-md); }
-/* The tabs are the page's chrome, set a step under the body they open
-   onto: at the body's own size and weight they were as loud as the
-   document's first line, and the header above them had no room to end. */
+/* Tabs are one step smaller than body text so they don't compete with
+   the document. */
 .tabs { display: flex; gap: .2rem; border-bottom: 1px solid var(--border); margin: 1.5rem 0 1.25rem; overflow-x: auto; }
 /* On a phone the seven tabs wrap instead of scrolling: scrolled, the row
    stopped at 「ファ」 with nothing to say three more were off the edge. */
@@ -832,15 +815,12 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
 .toc summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .toc a { color: var(--muted); }
 .toc a:hover { color: var(--accent-strong); }
-/* The section the reader is in (outline.js, spyOutline). */
+/* The section currently in view (outline.js, spyOutline). */
 .toc a[aria-current] { color: var(--text); font-weight: 600; }
-/* A body long enough for an outline, on a screen wide enough to spare
-   the room: the outline leaves the column and stands beside the body,
-   pinned under the top bar, the way documentation sites keep a reader's
-   place (Stripe, Mintlify, GitBook). The body holds its 42em line either
-   way; what it used was the third of the pane that line left empty.
-   Measured on the pane rather than the window, so collapsing the tree
-   is what makes room on a laptop. */
+/* When the pane is wide enough, the outline moves to a sticky column to
+   the right of the body, which is otherwise empty because the body is
+   capped at 42em. This is a container query on the pane, so collapsing
+   the tree also triggers it. */
 main { container-type: inline-size; }
 @container (min-width: 58rem) {
   .overview.has-toc {
@@ -852,8 +832,7 @@ main { container-type: inline-size; }
     grid-column: 2; grid-row: 1 / span 3; margin: .2rem 0 0;
     position: sticky; top: 4.5rem; max-height: calc(100vh - 6rem); overflow-y: auto;
   }
-  /* Beside the body it is always open: there is no column to save by
-     folding it, and a fold there would leave a hole beside the text. */
+  /* In the side column the outline can't be collapsed. */
   .overview.has-toc > .toc summary { pointer-events: none; list-style: none; }
   .overview.has-toc > .toc summary::-webkit-details-marker { display: none; }
 }
@@ -861,13 +840,10 @@ main { container-type: inline-size; }
 .toc li { padding: .12rem 0; }
 .toc li.lv1 { padding-left: 1rem; }
 .toc li.lv2 { padding-left: 2rem; }
-/* Headings step clearly away from the body (16 → 18 → 20): at 1.15× the
-   second level read as bold body text, and a long insight had no visible
-   sections. A body's top level is a section of the page, never a second
-   title — the concept's own title above is 28px — and a body that starts
-   at ## is read the same way as one that starts at #, by whichever level
-   its writer opened with. The space above a heading is more than the
-   space below it, so it belongs to what follows. */
+/* Body heading sizes: 20 / 18 / 16, starting from whichever level the
+   document uses first (# or ##). The top level is a section heading,
+   smaller than the concept's 28px title. More space above a heading
+   than below. */
 .md h1 { font-size: var(--fs-xl); margin-top: 1.8em; }
 .md h2 { font-size: var(--fs-lg); margin-top: 1.5em; }
 .md h3 { font-size: var(--fs-base); margin-top: 1.3em; }

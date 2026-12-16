@@ -262,8 +262,8 @@ export async function viewDetail(id, heading = '') {
       ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">編集後未検証</span>` : ''}
       <span class="actions write-only">
         <button class="btn small" id="act-verify" title="${isVerified(entry)
-          ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
-          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
+          ? 'いまの内容を確かめて、検証を追記します'
+          : '表示中の内容を、確かめたものとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
         ${entry.status === 'draft' ? rejectButton('btn small danger') : ''}
         <a class="btn small" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
@@ -417,11 +417,10 @@ export async function viewDetail(id, heading = '') {
       // Each heading also gains a link to itself, so a section can be
       // sent as an address rather than described.
       const bodyHTML = body_.html ? permalinks(body_.html, entry.id) : '';
-      // One wrapper, so that on a screen wide enough the outline can
-      // leave the column and stand beside the body it maps (app.css,
-      // .overview) — the space a 40-character line leaves empty. In
-      // source order it stays between the lead and the body, which is
-      // where a narrow screen and a screen reader meet it.
+      // Wrapped so that, on a wide pane, CSS can move the outline into
+      // a column beside the body (app.css, .overview). Source order stays
+      // lead, outline, body, which is what narrow screens and screen
+      // readers get.
       const toc = tocHTML(body_.headings);
       return `<div class="overview${toc ? ' has-toc' : ''}">
       ${entry.description ? descHTML(entry.description, 'lead') : ''}
@@ -908,7 +907,7 @@ export async function viewDetail(id, heading = '') {
     // and says what it records: this version, under the person's name.
     const again = isVerified(entry);
     if (!await askConfirm(again ? '再検証しますか？' : '検証しますか？',
-      `いま表示している ${entry.id} の内容を、あなたが確かめたものとして記録します。記録はあなたの名前で履歴に残ります。`
+      `いま表示している ${entry.id} の内容を、確かめたものとして記録します。記録はあなたの名前で履歴に残ります。`
         + (entry.status === 'draft' ? 'draft は stable になります。' : ''),
       again ? '再検証する' : '検証する')) return;
     try {
