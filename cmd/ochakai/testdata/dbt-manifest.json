@@ -1,0 +1,254 @@
+{
+  "metadata": {
+    "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+    "dbt_version": "1.10.4",
+    "generated_at": "2026-12-01T00:00:00.000000Z",
+    "invocation_id": "00000000-0000-0000-0000-000000000000",
+    "env": {},
+    "project_name": "jaffle_shop",
+    "project_id": "06e5b98c2db46f8a72cc4f66410e9b3b",
+    "user_id": null,
+    "send_anonymous_usage_stats": false,
+    "adapter_type": "bigquery"
+  },
+  "nodes": {
+    "model.jaffle_shop.orders": {
+      "database": "acme-analytics",
+      "schema": "marts",
+      "name": "orders",
+      "resource_type": "model",
+      "package_name": "jaffle_shop",
+      "path": "marts/orders.sql",
+      "original_file_path": "models/marts/orders.sql",
+      "unique_id": "model.jaffle_shop.orders",
+      "fqn": ["jaffle_shop", "marts", "orders"],
+      "alias": "orders",
+      "config": {"enabled": true, "materialized": "table", "tags": []},
+      "tags": [],
+      "description": "One row per order, after returns are netted out.\n\nAn order that was placed and then fully returned still has a row, with `status = 'returned'` and an `amount` of zero.",
+      "columns": {
+        "order_id": {"name": "order_id", "description": "Primary key.", "meta": {}, "data_type": "string", "constraints": [], "quote": null, "tags": []},
+        "customer_id": {"name": "customer_id", "description": "Null for a guest checkout.", "meta": {}, "data_type": null, "constraints": [], "quote": null, "tags": []},
+        "status": {"name": "status", "description": "Where the order is | its latest state.", "meta": {}, "data_type": "string", "constraints": [], "quote": null, "tags": []},
+        "amount": {"name": "amount", "description": "Net of returns, in JPY, tax excluded.", "meta": {}, "data_type": "numeric", "constraints": [], "quote": null, "tags": []}
+      },
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.stg_orders", "model.jaffle_shop.stg_payments_ephemeral"]},
+      "relation_name": "`acme-analytics`.`marts`.`orders`"
+    },
+    "model.jaffle_shop.stg_orders": {
+      "database": "acme-analytics",
+      "schema": "staging",
+      "name": "stg_orders",
+      "resource_type": "model",
+      "package_name": "jaffle_shop",
+      "original_file_path": "models/staging/stg_orders.sql",
+      "unique_id": "model.jaffle_shop.stg_orders",
+      "alias": "stg_orders",
+      "config": {"enabled": true, "materialized": "view"},
+      "description": "",
+      "columns": {},
+      "depends_on": {"macros": [], "nodes": ["source.jaffle_shop.raw.orders"]}
+    },
+    "model.jaffle_shop.stg_payments_ephemeral": {
+      "database": "acme-analytics",
+      "schema": "staging",
+      "name": "stg_payments_ephemeral",
+      "resource_type": "model",
+      "package_name": "jaffle_shop",
+      "original_file_path": "models/staging/stg_payments_ephemeral.sql",
+      "unique_id": "model.jaffle_shop.stg_payments_ephemeral",
+      "alias": "stg_payments_ephemeral",
+      "config": {"enabled": true, "materialized": "ephemeral"},
+      "description": "",
+      "columns": {},
+      "depends_on": {"macros": [], "nodes": []}
+    },
+    "seed.jaffle_shop.country_codes": {
+      "database": "acme-analytics",
+      "schema": "staging",
+      "name": "country_codes",
+      "resource_type": "seed",
+      "package_name": "jaffle_shop",
+      "original_file_path": "seeds/country_codes.csv",
+      "unique_id": "seed.jaffle_shop.country_codes",
+      "alias": "country_codes",
+      "config": {"enabled": true, "materialized": "seed"},
+      "description": "ISO 3166 codes.",
+      "columns": {},
+      "depends_on": {"macros": [], "nodes": []}
+    },
+    "test.jaffle_shop.unique_orders_order_id.fed3b4a0b9": {
+      "database": "acme-analytics",
+      "schema": "marts_dbt_test__audit",
+      "name": "unique_orders_order_id",
+      "resource_type": "test",
+      "package_name": "jaffle_shop",
+      "unique_id": "test.jaffle_shop.unique_orders_order_id.fed3b4a0b9",
+      "config": {"enabled": true, "materialized": "test", "severity": "ERROR"},
+      "column_name": "order_id",
+      "attached_node": "model.jaffle_shop.orders",
+      "test_metadata": {"name": "unique", "kwargs": {"column_name": "order_id", "model": "{{ get_where_subquery(ref('orders')) }}"}, "namespace": null},
+      "depends_on": {"macros": ["macro.dbt.test_unique"], "nodes": ["model.jaffle_shop.orders"]}
+    },
+    "test.jaffle_shop.not_null_orders_order_id.81cfe2fe64": {
+      "database": "acme-analytics",
+      "schema": "marts_dbt_test__audit",
+      "name": "not_null_orders_order_id",
+      "resource_type": "test",
+      "package_name": "jaffle_shop",
+      "unique_id": "test.jaffle_shop.not_null_orders_order_id.81cfe2fe64",
+      "config": {"enabled": true, "materialized": "test"},
+      "column_name": "order_id",
+      "attached_node": "model.jaffle_shop.orders",
+      "test_metadata": {"name": "not_null", "kwargs": {"column_name": "order_id"}, "namespace": null},
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.orders"]}
+    },
+    "test.jaffle_shop.accepted_values_orders_status.be6b5b5ec3": {
+      "database": "acme-analytics",
+      "schema": "marts_dbt_test__audit",
+      "name": "accepted_values_orders_status",
+      "resource_type": "test",
+      "package_name": "jaffle_shop",
+      "unique_id": "test.jaffle_shop.accepted_values_orders_status.be6b5b5ec3",
+      "config": {"enabled": true, "materialized": "test"},
+      "column_name": "status",
+      "attached_node": "model.jaffle_shop.orders",
+      "test_metadata": {"name": "accepted_values", "kwargs": {"column_name": "status", "values": ["placed", "shipped", "completed", "returned"]}, "namespace": null},
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.orders"]}
+    },
+    "test.jaffle_shop.relationships_orders_customer_id.c6ec7f58f2": {
+      "database": "acme-analytics",
+      "schema": "marts_dbt_test__audit",
+      "name": "relationships_orders_customer_id",
+      "resource_type": "test",
+      "package_name": "jaffle_shop",
+      "unique_id": "test.jaffle_shop.relationships_orders_customer_id.c6ec7f58f2",
+      "config": {"enabled": true, "materialized": "test"},
+      "column_name": "customer_id",
+      "attached_node": "model.jaffle_shop.orders",
+      "test_metadata": {"name": "relationships", "kwargs": {"column_name": "customer_id", "to": "ref('customers')", "field": "customer_id"}, "namespace": null},
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.orders"]}
+    },
+    "test.jaffle_shop.dbt_utils_expression_is_true_orders.0a1b2c3d4e": {
+      "database": "acme-analytics",
+      "schema": "marts_dbt_test__audit",
+      "name": "dbt_utils_expression_is_true_orders",
+      "resource_type": "test",
+      "package_name": "jaffle_shop",
+      "unique_id": "test.jaffle_shop.dbt_utils_expression_is_true_orders.0a1b2c3d4e",
+      "config": {"enabled": true, "materialized": "test"},
+      "column_name": null,
+      "attached_node": "model.jaffle_shop.orders",
+      "test_metadata": {"name": "expression_is_true", "kwargs": {"expression": "amount >= 0"}, "namespace": "dbt_utils"},
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.orders"]}
+    },
+    "test.jaffle_shop.not_null_orders_ordered_at.1234567890": {
+      "database": "acme-analytics",
+      "schema": "marts_dbt_test__audit",
+      "name": "not_null_orders_ordered_at",
+      "resource_type": "test",
+      "package_name": "jaffle_shop",
+      "unique_id": "test.jaffle_shop.not_null_orders_ordered_at.1234567890",
+      "config": {"enabled": true, "materialized": "test"},
+      "column_name": "ordered_at",
+      "attached_node": "model.jaffle_shop.orders",
+      "test_metadata": {"name": "not_null", "kwargs": {"column_name": "ordered_at"}, "namespace": null},
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.orders"]}
+    }
+  },
+  "sources": {
+    "source.jaffle_shop.raw.orders": {
+      "database": "acme-raw",
+      "schema": "shop_db",
+      "name": "orders",
+      "resource_type": "source",
+      "package_name": "jaffle_shop",
+      "original_file_path": "models/staging/sources.yml",
+      "unique_id": "source.jaffle_shop.raw.orders",
+      "source_name": "raw",
+      "source_description": "The shop's production database, replicated nightly.",
+      "loader": "datastream",
+      "identifier": "orders_v2",
+      "description": "",
+      "columns": {},
+      "config": {"enabled": true}
+    }
+  },
+  "macros": {},
+  "docs": {},
+  "exposures": {},
+  "metrics": {
+    "metric.jaffle_shop.revenue": {
+      "name": "revenue",
+      "resource_type": "metric",
+      "package_name": "jaffle_shop",
+      "unique_id": "metric.jaffle_shop.revenue",
+      "description": "Net order revenue.",
+      "label": "Revenue",
+      "type": "simple",
+      "type_params": {
+        "measure": {"name": "order_total", "filter": null, "alias": null, "join_to_timespine": false, "fill_nulls_with": null},
+        "input_measures": [{"name": "order_total", "filter": null, "alias": null, "join_to_timespine": false, "fill_nulls_with": null}],
+        "numerator": null, "denominator": null, "expr": null, "window": null, "grain_to_date": null, "metrics": [], "conversion_type_params": null, "cumulative_type_params": null
+      },
+      "filter": {"where_filters": [{"where_sql_template": "{{ Dimension('order__status') }} != 'returned'"}]},
+      "metadata": null,
+      "meta": {},
+      "tags": [],
+      "depends_on": {"macros": [], "nodes": ["semantic_model.jaffle_shop.orders"]}
+    },
+    "metric.jaffle_shop.order_count": {
+      "name": "order_count",
+      "resource_type": "metric",
+      "package_name": "jaffle_shop",
+      "unique_id": "metric.jaffle_shop.order_count",
+      "description": "",
+      "label": "Orders",
+      "type": "simple",
+      "type_params": {"measure": {"name": "order_count", "filter": null, "alias": null}, "metrics": []},
+      "filter": null,
+      "depends_on": {"macros": [], "nodes": ["semantic_model.jaffle_shop.orders"]}
+    },
+    "metric.jaffle_shop.average_order_value": {
+      "name": "average_order_value",
+      "resource_type": "metric",
+      "package_name": "jaffle_shop",
+      "unique_id": "metric.jaffle_shop.average_order_value",
+      "description": "Revenue per order.",
+      "label": "AOV",
+      "type": "ratio",
+      "type_params": {
+        "measure": null,
+        "numerator": {"name": "revenue", "filter": null, "alias": null, "offset_window": null, "offset_to_grain": null},
+        "denominator": {"name": "order_count", "filter": null, "alias": null, "offset_window": null, "offset_to_grain": null},
+        "expr": null, "metrics": []
+      },
+      "filter": null,
+      "depends_on": {"macros": [], "nodes": ["metric.jaffle_shop.revenue", "metric.jaffle_shop.order_count"]}
+    }
+  },
+  "semantic_models": {
+    "semantic_model.jaffle_shop.orders": {
+      "name": "orders",
+      "resource_type": "semantic_model",
+      "package_name": "jaffle_shop",
+      "unique_id": "semantic_model.jaffle_shop.orders",
+      "model": "ref('orders')",
+      "node_relation": {"alias": "orders", "schema_name": "marts", "database": "acme-analytics", "relation_name": "`acme-analytics`.`marts`.`orders`"},
+      "description": null,
+      "measures": [
+        {"name": "order_total", "agg": "sum", "description": "", "expr": "amount", "agg_params": null, "non_additive_dimension": null, "agg_time_dimension": "ordered_at"},
+        {"name": "order_count", "agg": "count", "description": "", "expr": "order_id"}
+      ],
+      "depends_on": {"macros": [], "nodes": ["model.jaffle_shop.orders"]}
+    }
+  },
+  "saved_queries": {},
+  "unit_tests": {},
+  "selectors": {},
+  "disabled": {},
+  "parent_map": {},
+  "child_map": {},
+  "group_map": {},
+  "groups": {}
+}
