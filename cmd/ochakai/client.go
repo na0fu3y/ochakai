@@ -219,15 +219,6 @@ func typeList() string {
 	return strings.Join(ss, "|")
 }
 
-// optBool turns an opt-in boolean flag into the tri-state the filters
-// take: unset stays unasked rather than becoming an explicit false.
-func optBool(v bool) *bool {
-	if !v {
-		return nil
-	}
-	return &v
-}
-
 func statusList() string {
 	ss := make([]string, len(domain.Statuses))
 	for i, s := range domain.Statuses {

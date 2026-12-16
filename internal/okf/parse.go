@@ -195,8 +195,9 @@ func Frontmatter(doc []byte) map[string]any {
 // document's claim rather than this instance's observation
 // (MoveServerKeys). Everything else is a producer-defined extension key (OKF SPEC
 // §4.1) and is kept as-is in attrs, so a foreign key survives a round-trip
-// at its original top-level position. A nested "attrs" map (the shape
-// older ochakai exports wrote) is folded in for backward compatibility.
+// at its original top-level position — a key named attrs included,
+// which older ochakai exports wrote and which is read as any other key
+// since 0.9.0.
 //
 // No id is read here. A concept's id is its path (SPEC §2, design doc
 // 0075) and every caller has one — the bundle path, or the address a

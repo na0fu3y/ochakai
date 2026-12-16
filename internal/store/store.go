@@ -567,25 +567,6 @@ func scanKnowledgeDoc(row pgx.CollectableRow) (domain.Knowledge, error) {
 	return k, finish()
 }
 
-func actorFrom(kind, name *string, via, producer string) *domain.Actor {
-	if kind == nil || name == nil {
-		return nil
-	}
-	return &domain.Actor{Kind: *kind, Name: *name, Via: via, Producer: producer}
-}
-
-// actorPtrs splits an optional actor into its columns. Kind and name are
-// nullable together (no actor at all); via and producer are plain columns
-// because an absent delegation and an empty one are the same thing, and so
-// are an unnamed producer and an empty one (design docs 0027 §5.3, 0052
-// §3.4).
-func actorPtrs(a *domain.Actor) (kind, name *string, via, producer string) {
-	if a == nil {
-		return nil, nil, "", ""
-	}
-	return &a.Kind, &a.Name, a.Via, a.Producer
-}
-
 // queryKnowledge runs a query selecting knowledgeCols and collects the
 // entries it returns.
 func (s *Store) queryKnowledge(ctx context.Context, sql string, args ...any) ([]domain.Knowledge, error) {
@@ -664,27 +645,14 @@ func (s *Store) GetTombstone(ctx context.Context, id string) (*domain.Knowledge,
 	return s.getOne(ctx, id, true)
 }
 
-// StatementCount reports how many times a statement has taken a
-// connection from the pool since the store opened — one per query, and
-// one per transaction however many statements it runs.
-//
-// It exists so that a caller's cost in round trips can be read from
-// outside rather than reasoned about (design doc 0035). The context pack
-// is the case: it used to read once per hit and once per link, and
-// nothing about its result said so. The difference across a call is what
-// TestContextReadsDoNotGrowWithThePack asserts against.
-func (s *Store) StatementCount() int64 { return s.pool.Stat().AcquireCount() }
-
 // GetManyDocs returns the live entries holding these ids, with their
 // documents, keyed by id. Ids that name nothing live are absent rather
 // than an error: the caller asked about several, and one deleted target
 // is not a failed read of the others.
 //
-// The context pack is why this exists. It used to call Get once per hit
-// and once per link, which is one round trip each — up to sixty for the
-// one call an agent is told to make before a data question, all of them
-// waiting on the previous one. The rows are the same rows; only the
-// number of times the server asks for them changes.
+// One round trip for all of them, where a Get per id would be one each,
+// every one waiting on the last: an agent turn reads back every concept
+// it consulted, and the rows are the same rows either way.
 func (s *Store) GetManyDocs(ctx context.Context, ids []string) (map[string]*domain.Knowledge, error) {
 	out := map[string]*domain.Knowledge{}
 	if len(ids) == 0 {
@@ -703,67 +671,6 @@ func (s *Store) GetManyDocs(ctx context.Context, ids []string) (map[string]*doma
 		out[found[i].ID] = &found[i]
 	}
 	return out, nil
-}
-
-// LinkersByTargetDocs returns, for several ids at once, the live entries
-// whose links point at each one, most recently updated first, with their
-// documents — the context pack's reverse edge: a pack delivers its
-// companions as documents, and a companion read without one would come
-// back rendered while the entries beside it came back as written (design
-// doc 0046 §2.2). Grouped by the id linked at, each group ordered and
-// capped as a single-id lookup would be.
-//
-// The reverse lookup a caller can ask for directly is the LinksTo filter
-// instead — a row there is a projection, and the document would be paid
-// for and dropped.
-//
-// The lateral join is what makes it the same answer rather than a
-// cheaper approximation: a union ordered globally would let one id's
-// linkers crowd out another's, and the caller reads the groups in rank
-// order precisely because the first id's companions matter most. An
-// entry linking at two of the ids appears in both groups, as it did when
-// each id was asked separately.
-func (s *Store) LinkersByTargetDocs(ctx context.Context, ids []string, perID int) (map[string][]domain.Knowledge, error) {
-	out := map[string][]domain.Knowledge{}
-	if len(ids) == 0 || perID <= 0 {
-		return out, nil
-	}
-	rows, err := s.pool.Query(ctx,
-		`SELECT `+knowledgeSelectDoc+`, t.target
-		 FROM unnest($1::text[]) AS t(target)
-		 CROSS JOIN LATERAL (
-			SELECT * FROM object o
-			WHERE o.deleted_at IS NULL
-			  AND o.links @> jsonb_build_array(jsonb_build_object('target', t.target))
-			ORDER BY o.updated_at DESC LIMIT $2
-		 ) object`, ids, perID)
-	if err != nil {
-		return nil, err
-	}
-	linkers, err := pgx.CollectRows(rows, scanKnowledgeDocForTarget)
-	if err != nil {
-		return nil, err
-	}
-	for _, l := range linkers {
-		out[l.target] = append(out[l.target], l.knowledge)
-	}
-	return out, nil
-}
-
-// targetedKnowledge is one row of LinkersByTargetDocs: the entry, and
-// which of the asked-for ids its links pointed at.
-type targetedKnowledge struct {
-	target    string
-	knowledge domain.Knowledge
-}
-
-func scanKnowledgeDocForTarget(row pgx.CollectableRow) (targetedKnowledge, error) {
-	var t targetedKnowledge
-	dests, finish := knowledgeDestWithDoc(&t.knowledge)
-	if err := row.Scan(append(dests, &t.target)...); err != nil {
-		return t, err
-	}
-	return t, finish()
 }
 
 // Create inserts a new entry. A live entry with the same id is
