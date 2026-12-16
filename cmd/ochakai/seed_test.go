@@ -357,3 +357,33 @@ func TestSeedGolden(t *testing.T) {
 		}
 	}
 }
+
+// Every page that hands somebody the BigQuery schema query hands them the
+// one that keeps the column descriptions. The pages once listed COLUMNS
+// alone, which seeds the same tables with every note silently empty, while
+// the web UI joined COLUMN_FIELD_PATHS — two entrances, two different
+// drafts, and nothing failing.
+func TestDocumentedSeedQueryKeepsColumnDescriptions(t *testing.T) {
+	pages := []string{
+		"../../README.md",
+		"../../docs/cli.md",
+		"../../docs/guides/onboarding.md",
+		"../../examples/bigquery-catalog/README.md",
+	}
+	for _, p := range pages {
+		raw, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		blocks := strings.Split(string(raw), "INFORMATION_SCHEMA.COLUMNS`")
+		if len(blocks) < 2 {
+			t.Errorf("%s: no schema query found; drop it from this list if the page stopped carrying one", p)
+			continue
+		}
+		for _, after := range blocks[1:] {
+			if before, _, ok := strings.Cut(after, "ochakai seed"); !ok || !strings.Contains(before, "COLUMN_FIELD_PATHS") {
+				t.Errorf("%s: a schema query reads INFORMATION_SCHEMA.COLUMNS without joining COLUMN_FIELD_PATHS, so the drafts lose the column descriptions", p)
+			}
+		}
+	}
+}

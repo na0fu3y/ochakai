@@ -32,9 +32,18 @@ import (
 // writes like any other bundle:
 //
 //	bq query --max_rows=100000 --format=json --nouse_legacy_sql \
-//	  'SELECT table_schema, table_name, column_name, data_type, is_nullable
-//	     FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` ORDER BY ordinal_position' |
-//	  ochakai seed - | ochakai import -
+//	  'SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, f.description
+//	     FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` c
+//	     LEFT JOIN `proj.dataset.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` f
+//	       ON f.table_name = c.table_name AND f.column_name = c.column_name AND f.field_path = c.column_name
+//	    ORDER BY c.table_name, c.ordinal_position' |
+//	  ochakai seed --project proj - | ochakai import -
+//
+// The join is for the column descriptions. BigQuery keeps them in
+// COLUMN_FIELD_PATHS, not COLUMNS, and they are the only prose in a
+// schema somebody wrote — "cash tips generally will not be recorded" is
+// what a draft is for, and a listing of COLUMNS alone drops it without a
+// word. The web UI runs the same query (internal/webui/static/js/seed.js).
 //
 // The row limit in that first line is not decoration. `bq query` prints
 // the first 100 rows and says nothing about the rest, so a dataset with
@@ -88,7 +97,8 @@ func cmdSeed(_ context.Context, args []string) error {
 			"with its columns as a markdown table and its address as `resource`.\n"+
 			"Reads JSON rows (an array, or one object per line) with the\n"+
 			"INFORMATION_SCHEMA.COLUMNS column names: table_schema, table_name,\n"+
-			"column_name, data_type, is_nullable, and description where there is one.\n"+
+			"column_name, data_type, is_nullable, and description where there is one —\n"+
+			"BigQuery keeps that in COLUMN_FIELD_PATHS, which the example below joins.\n"+
 			"Rows for the same table are gathered however they arrive, and a\n"+
 			"date-sharded table (events_20260101, events_20260102, …) comes out as one\n"+
 			"concept, events_, addressed as the wildcard events_* it is\n"+
@@ -102,9 +112,12 @@ func cmdSeed(_ context.Context, args []string) error {
 			"the first 100 rows unless --max_rows says otherwise, and a listing cut\n"+
 			"there looks exactly like a small dataset from here.",
 		"  bq query --max_rows=100000 --format=json --nouse_legacy_sql \\\n"+
-			"    'SELECT table_schema, table_name, column_name, data_type, is_nullable\n"+
-			"       FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` ORDER BY ordinal_position' |\n"+
-			"    ochakai seed - | ochakai import -\n"+
+			"    'SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, f.description\n"+
+			"       FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` c\n"+
+			"       LEFT JOIN `proj.dataset.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` f\n"+
+			"         ON f.table_name = c.table_name AND f.column_name = c.column_name AND f.field_path = c.column_name\n"+
+			"      ORDER BY c.table_name, c.ordinal_position' |\n"+
+			"    ochakai seed --project proj - | ochakai import -\n"+
 			"  ochakai seed columns.json > catalog.tar.gz   # look before you import\n"+
 			"  ochakai seed --project my-proj --prefix warehouse/tables - | ochakai import -\n")
 	project := fs.String("project", "", "the warehouse project or account the tables live in, written into each concept's `resource` address")

@@ -87,11 +87,19 @@
 
 ```sh
 bq query --max_rows=100000 --format=json --nouse_legacy_sql \
-  'SELECT table_schema, table_name, column_name, data_type, is_nullable
-     FROM `your-project.your_dataset.INFORMATION_SCHEMA.COLUMNS`
-    ORDER BY ordinal_position' \
+  'SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, f.description
+     FROM `your-project.your_dataset.INFORMATION_SCHEMA.COLUMNS` c
+     LEFT JOIN `your-project.your_dataset.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` f
+       ON f.table_name = c.table_name AND f.column_name = c.column_name AND f.field_path = c.column_name
+    ORDER BY c.table_name, c.ordinal_position' \
   | ochakai seed --project your-project - | ochakai import -
 ```
+
+`COLUMN_FIELD_PATHS` を結ぶのは列の説明のためである。BigQuery は列の説明を
+`COLUMNS` ではなくそちらに持ち、それはスキーマの中で人が書いた唯一の文で
+ある(公開データの `chicago_taxi_trips` なら、`tips` の「現金のチップは
+たいてい記録されない」)。結ばなければ、draft の Note 列は何も言わずに空になる。
+Web UI が撃つのも同じ一本である。
 
 **`--max_rows` は省けない。** `bq query` が既定で表示するのは先頭 100 行だけ
 で、打ち切ったことは表示しない。カラムが合計 100 本を超えるデータセットでは、
