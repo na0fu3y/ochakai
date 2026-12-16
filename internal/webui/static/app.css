@@ -941,6 +941,13 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
    two thirds of nothing beside it. */
 #fm-fields .row-trio { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
 #fm-other { color: var(--muted); font-size: .78rem; }
+/* 保存 / 作成 stays in reach while the form scrolls: it sat under a
+   thirty-line document pane, a screen below the fields being filled. */
+.editor-actions {
+  position: sticky; bottom: 0; z-index: 5; justify-content: flex-end;
+  background: var(--surface); border-top: 1px solid var(--border);
+  margin: 0; padding: .7rem 0;
+}
 
 /* A repeated string — one tag, one receipt field — is an input with the
    button that takes it out, so a list reads as rows rather than as a
