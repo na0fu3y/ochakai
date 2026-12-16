@@ -81,6 +81,10 @@ last entry.
   across two lines), and a body's headings step clearly away from its
   text. On Windows, Japanese now falls to Noto Sans JP or Meiryo rather
   than Yu Gothic UI.
+- **On a wide screen a long concept's outline stands beside its body**,
+  pinned under the top bar and marking the section being read, in the
+  room the body's forty-character line left empty. Narrower, it stays
+  between the lead and the body as before.
 
 ### Fixed
 

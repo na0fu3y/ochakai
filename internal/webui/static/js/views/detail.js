@@ -12,7 +12,7 @@ import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, edit
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets, targetPath } from '../links.js';
 import { descHTML, md } from '../markdown.js';
-import { headingAnchors, permalinks, tocHTML } from '../outline.js';
+import { headingAnchors, permalinks, spyOutline, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
@@ -417,11 +417,18 @@ export async function viewDetail(id, heading = '') {
       // Each heading also gains a link to itself, so a section can be
       // sent as an address rather than described.
       const bodyHTML = body_.html ? permalinks(body_.html, entry.id) : '';
-      return `
+      // One wrapper, so that on a screen wide enough the outline can
+      // leave the column and stand beside the body it maps (app.css,
+      // .overview) — the space a 40-character line leaves empty. In
+      // source order it stays between the lead and the body, which is
+      // where a narrow screen and a screen reader meet it.
+      const toc = tocHTML(body_.headings);
+      return `<div class="overview${toc ? ' has-toc' : ''}">
       ${entry.description ? descHTML(entry.description, 'lead') : ''}
-      ${tocHTML(body_.headings)}
+      ${toc}
       ${docBody ? `<div class="md prose">${bodyHTML}</div>` : ''}
-      ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}`;
+      ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}
+      </div>`;
     },
     // The document, whole and unrendered. It replaced tabs that each
     // redrew a slice of the frontmatter in some other shape — which is
@@ -798,9 +805,12 @@ export async function viewDetail(id, heading = '') {
     }
   }
 
+  let spy = null;
   async function showTab(name) {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    spy?.disconnect();
     body.innerHTML = tabs[name]();
+    if (name === 'overview') spy = spyOutline(body);
     if (name === 'files') wireFiles();
     if (name === 'links') fillLinked();
     if (lazy[name]) {

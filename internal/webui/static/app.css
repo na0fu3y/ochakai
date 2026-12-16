@@ -787,6 +787,33 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
   margin: 1rem 0 1.2rem; font-size: var(--fs-md); max-width: 30rem;
 }
 .toc summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+.toc a { color: var(--muted); }
+.toc a:hover { color: var(--accent-strong); }
+/* The section the reader is in (outline.js, spyOutline). */
+.toc a[aria-current] { color: var(--text); font-weight: 600; }
+/* A body long enough for an outline, on a screen wide enough to spare
+   the room: the outline leaves the column and stands beside the body,
+   pinned under the top bar, the way documentation sites keep a reader's
+   place (Stripe, Mintlify, GitBook). The body holds its 42em line either
+   way; what it used was the third of the pane that line left empty.
+   Measured on the pane rather than the window, so collapsing the tree
+   is what makes room on a laptop. */
+main { container-type: inline-size; }
+@container (min-width: 58rem) {
+  .overview.has-toc {
+    display: grid; grid-template-columns: minmax(0, 42em) minmax(11rem, 15rem);
+    column-gap: 3rem; align-items: start;
+  }
+  .overview.has-toc > :not(.toc) { grid-column: 1; }
+  .overview.has-toc > .toc {
+    grid-column: 2; grid-row: 1 / span 3; margin: .2rem 0 0;
+    position: sticky; top: 4.5rem; max-height: calc(100vh - 6rem); overflow-y: auto;
+  }
+  /* Beside the body it is always open: there is no column to save by
+     folding it, and a fold there would leave a hole beside the text. */
+  .overview.has-toc > .toc summary { pointer-events: none; list-style: none; }
+  .overview.has-toc > .toc summary::-webkit-details-marker { display: none; }
+}
 .toc ol { list-style: none; margin: .35rem 0 .3rem; padding: 0; }
 .toc li { padding: .12rem 0; }
 .toc li.lv1 { padding-left: 1rem; }
