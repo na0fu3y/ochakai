@@ -167,13 +167,12 @@ func indexPageFor(version string, runsQueries bool) []byte {
 //
 //   - default-src 'none' — nothing is allowed that is not named below.
 //   - script-src 'self' — the modules under js/, and nothing inline.
-//   - style-src keeps 'unsafe-inline'. The page carries about forty
-//     literal style attributes, and converting them would trade a real
-//     stylesheet for three dozen utility classes for a small gain: the
-//     danger CSP is here for is script, and no attacker-controlled value
-//     reaches a style attribute (the one computed style, a table's
-//     alignment, is one of four constants). Dropping it is a tidy-up
-//     somebody can do later; the strict half is the half that matters.
+//   - style-src 'self' — app.css, and no style attribute or element.
+//     The page carried about forty literal style attributes until they
+//     became rules in app.css; no attacker-controlled value reached one,
+//     so what this closes is the class of mistake rather than a known
+//     hole. Script setting a property through element.style (the
+//     sidebar's width) is not governed by it and keeps working.
 //   - img-src allows https: because a body may legitimately show a
 //     picture that lives elsewhere, and silently blanking those while
 //     shipping a header would be breaking documents to look secure.
@@ -197,7 +196,7 @@ func indexPageFor(version string, runsQueries bool) []byte {
 // route lives in the fragment and a fragment is never sent. A header
 // that buys that little does not get counted for.
 const contentSecurityPolicy = "default-src 'none'; " +
-	"script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+	"script-src 'self'; style-src 'self'; " +
 	"img-src 'self' https:; connect-src 'self' https://bigquery.googleapis.com; font-src 'self'; " +
 	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
