@@ -73,6 +73,14 @@ last entry.
   one usage figure its order stands on.
 - **The editor's 保存 / 作成 stays at the bottom of the screen** while
   the form scrolls.
+- **The web UI sets its type on one scale** (12, 13, 14, 16, 18, 20,
+  24 and 28px) instead of twenty-two sizes, with nothing a reader needs
+  under 12px. Japanese is set the way it is printed: no line opens on a
+  small kana or closing punctuation, headings and table cells break
+  between phrases rather than inside a word (受注点数 no longer splits
+  across two lines), and a body's headings step clearly away from its
+  text. On Windows, Japanese now falls to Noto Sans JP or Meiryo rather
+  than Yu Gothic UI.
 
 ### Fixed
 
