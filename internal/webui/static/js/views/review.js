@@ -35,7 +35,7 @@ export const review = { loaded: [], cursor: '', days: 30, prefix: '' };
 export function viewReview() {
   view.innerHTML = `
     <h1 class="section-title">レビュー</h1>
-    <div class="read-only-note">この ochakai は read-only のため、検証・却下のボタンは出ません。並んでいるキューは、書き込めるデプロイで見るものと同じです。</div>
+    <div class="read-only-note">この ochakai は read-only のため、ここでは検証・却下できません。</div>
     <div class="queue-bar">
       <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
       <label class="check queue-scope">範囲
