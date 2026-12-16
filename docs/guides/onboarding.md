@@ -180,6 +180,32 @@ MCP の instructions は、書く前に `Skill` を探し、human-reviewed の�
 ([0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。拒否のメッセー
 ジも同じことを言う。
 
+**Claude Code 向けの Markdown 用語集が既にあるなら、それを draft にする。**
+`CLAUDE.md` や Skill の参照ファイルに用語と注意を書き溜めているチームは、
+§2 の 2・3・6 の材料を既に持っている。足りないのは frontmatter の `type`
+だけである。`type` の無い `.md` は、取り込んでもその住所のファイルとして
+置かれ(決定 [0162](../decisions/0162-a-md-without-type-is-a-file.md))、
+concept ではないので検索には出ない。一つの `glossary.md` に `type` を
+付けて一件にすると、どの語を引いてもその一件が返り、どの語を誰が確かめた
+かも分けられない。一語を一つの concept にする。
+
+分けるのはエージェントに頼む。決まった変換を用意していないのは、用語集の
+形がチームごとに違うからである。
+
+> `docs/glossary.md` の見出しごとに、`kb/glossary/<語>.md` を一つ作って。
+> frontmatter は `type: Glossary Term`、`title` に語、`description` に定義の
+> 一文、`status: draft`。本文は元の文を書き換えずに写す。数字を決める規則
+> (締め日、税の扱い)は `type: Policy`、数字の読み方は `type: Insight`
+> にする。テーブル名が出てきたら、`/tables/<dataset>/<table>.md` への
+> リンクにする。
+
+できたディレクトリを `ochakai import --dry-run kb/` で確かめてから取り込む。
+`created` の数が語の数と合い、`loose` が 0 で `warn:` の行が出なければ、
+全部が concept として読まれている。元の用語集に Tier のような成熟度を手で付けていたなら、
+`tags: [tier1]` のように残すと、`ochakai list usage --status draft --tag tier1`
+でその順にレビューできる。成熟度そのものは移らない。ochakai での段は、
+ここで誰かが確かめたかで決まる。
+
 一ヶ月で verified が 20〜30 個あれば、十分に育ったベースである。骨格のまま残
 る draft は誰の邪魔もしない。検索では verified が上に来るので、裁定が追いつ
 かなくても影響は小さい。全部を verify する計画に見合う成果は、たいてい無い。
