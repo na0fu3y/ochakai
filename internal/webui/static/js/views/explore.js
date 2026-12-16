@@ -259,11 +259,11 @@ export async function runSearch(append = false) {
     // belongs to whoever is reading it — here, a Japanese-speaking
     // curator wondering why a search they have run before came back thin.
     if (page.degraded) {
-      html = `<div class="truncation-note">意味での検索が一時的に使えないため、語の一致だけで並べています。意味が近くても語が異なるナレッジは含まれていません。しばらくしてから、もう一度お試しください。</div>` + html;
+      html = `<div class="truncation-note">意味検索が一時的に使えないため、語の一致だけで並べています。言い方の違うナレッジは出てきません。しばらくしてから、もう一度お試しください。</div>` + html;
     }
     if (weak.length) {
       html += `<details class="weak-matches"><summary>弱い一致 ${weak.length} 件
-        (ほとんど関係がなく、ノイズの可能性が高いものです)</summary>${weak.map(hitCard).join('')}</details>`;
+        (関係の薄いものです)</summary>${weak.map(hitCard).join('')}</details>`;
     }
     if (explore.cursor) {
       html += `<div class="truncation-note">ナレッジ ${hits.length} 件を表示 ·

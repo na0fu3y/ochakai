@@ -141,7 +141,7 @@ export function loadNode(d) {
       const res = await api(`/api/v1/bundle/${idPath(prefix)}/index.md`);
       const body = levelHTML(res, prefix);
       const note = res.truncated
-        ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。これだけ広いディレクトリは、サブディレクトリに分けることをおすすめします。</div>` : '';
+        ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。件数が多いときは、サブディレクトリに分けてください。</div>` : '';
       box.innerHTML = (body + note) || '<div class="empty">空です。</div>';
       wireNodes(box);
       markTreeSelection();
