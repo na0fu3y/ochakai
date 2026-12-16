@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.33.2] - 2026-12-16
+
 ### Security
 
 - **A document can no longer be served claiming a confirmation nobody
@@ -39,7 +41,6 @@ last entry.
   panics the write.** Deriving the body's links read the lone `<` as an
   angle-bracketed destination and sliced past it. It is now text, as
   CommonMark reads it.
-
 - **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's
   standard library carries six advisories reached from this code. Five
   let a request spend excessive CPU or memory: media type parsing
@@ -8504,7 +8505,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...HEAD
+[0.33.2]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/na0fu3y/ochakai/compare/v0.31.3...v0.32.0
