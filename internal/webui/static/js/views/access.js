@@ -15,7 +15,7 @@
 
 import { api, toast } from '../api.js';
 import { askConfirm } from '../dialog.js';
-import { $, view } from '../dom.js';
+import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { fmtDate } from '../format.js';
 import {
@@ -37,7 +37,7 @@ export async function markAccessTab() {
 }
 
 export async function viewAccess() {
-  view.innerHTML = `<div class="section-title">アクセス</div><div class="empty">…</div>`;
+  view.innerHTML = `<div class="section-title">アクセス</div>${LOADING}`;
   let rules, version;
   try {
     const got = await api('/api/v1/access');

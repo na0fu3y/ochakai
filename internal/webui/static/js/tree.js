@@ -3,7 +3,7 @@
 
 import { READ_ONLY, api } from './api.js';
 import { descendSingleRoad } from './descend.js';
-import { $ } from './dom.js';
+import { $, LOADING } from './dom.js';
 import { esc } from './escape.js';
 import { dirHash, displayTitle, idPath } from './format.js';
 import { statusClass } from './vocab.js';
@@ -88,7 +88,7 @@ export function nodeHTML(prefix, label, count) {
     <summary draggable="${READ_ONLY ? 'false' : 'true'}">${label}<span class="count">${count}</span><a class="node-new write-only"
       href="#/new/${prefix.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/"
       title="${esc(prefix)} にナレッジを作成します">＋</a></summary>
-    <div class="children"><div class="empty">…</div></div>
+    <div class="children">${LOADING}</div>
   </details>`;
 }
 

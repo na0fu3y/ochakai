@@ -6,7 +6,7 @@ import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard, tierMark } from '../cards.js';
 import { copyText } from '../clipboard.js';
 import { diffHTML, diffLines, diffStats } from '../diff.js';
-import { $, view } from '../dom.js';
+import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
@@ -161,7 +161,7 @@ function rejectButton(cls) {
 
 export async function viewDetail(id, heading = '') {
   revealInTree(id); // in parallel with the entry fetch; harmless on 404
-  view.innerHTML = '<div class="empty">…</div>';
+  view.innerHTML = LOADING;
   let entry, observed, document_, version;
   try {
     // A read is {id, document, summary, observed, files} (design
@@ -446,7 +446,7 @@ export async function viewDetail(id, heading = '') {
     // body cites them by `sources[].id` in a footnote whose text is the
     // writer's own line — so the address the citation stands on, and when
     // anybody last touched it, were on the page and unreadable.
-    sources: () => '<div class="empty">…</div>',
+    sources: () => LOADING,
     // Both directions of one graph, in one tab. They were two, and the
     // reader who wanted "what is this connected to" had to know which of
     // two words named the direction they meant before they could look;
@@ -477,7 +477,7 @@ export async function viewDetail(id, heading = '') {
       return `
         <div class="section-title">リンク先${links.length ? ` (${links.length})` : ''}</div>
         ${rows || '<div class="empty">本文はまだ他のナレッジを指していません。</div>'}
-        <div id="linked-sec">${linkedHTML || '<div class="section-title">参照元</div><div class="empty">…</div>'}</div>`;
+        <div id="linked-sec">${linkedHTML || '<div class="section-title">参照元</div>' + LOADING}</div>`;
     },
     // A deployment with no bucket holds markdown concepts only (design
     // doc 0075 §1), so everything that would add a file can only be
@@ -534,8 +534,8 @@ export async function viewDetail(id, heading = '') {
         <p class="provenance write-only files-only">本文から参照しておくと
         (<code>![alt](${esc(lastSeg)}/name.png)</code> または <code>[name](${esc(lastSeg)}/name.txt)</code>)、埋め込みできるようになります。</p>`;
     },
-    usage: () => '<div class="empty">…</div>',
-    history: () => '<div class="empty">…</div>',
+    usage: () => LOADING,
+    history: () => LOADING,
   };
 
   // What the cards gain after they are drawn: which frontmatter key

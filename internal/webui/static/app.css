@@ -565,6 +565,26 @@ body.read-only .badge.status-pick::after { content: none; }
   background: var(--accent-weak); color: var(--accent-strong);
 }
 .empty { color: var(--muted); text-align: center; padding: 2.5rem 0; }
+/* A panel waiting for its answer (dom.js, LOADING): bars at the height
+   and rhythm of the rows that will replace them. They fade in after
+   300ms, so an answer that arrives sooner flashes nothing, and they
+   breathe slowly rather than shimmer — unless the reader asked for less
+   motion, where they simply sit there. */
+.loading { padding: .9rem .35rem; animation: loading-in .2s ease-out .3s both; }
+.loading span {
+  display: block; height: .8rem; border-radius: 4px; background: var(--code-bg);
+  margin-bottom: 1.1rem; animation: loading-breathe 1.6s ease-in-out .5s infinite;
+}
+.loading span:nth-child(1) { width: 38%; height: 1rem; }
+.loading span:nth-child(2) { width: 82%; }
+.loading span:nth-child(3) { width: 64%; }
+.browse .loading { padding: .3rem .45rem; }
+.browse .loading span { height: .6rem; margin-bottom: .7rem; }
+@keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes loading-breathe { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .loading, .loading span { animation: none; }
+}
 .weak-matches > summary {
   cursor: pointer; color: var(--muted); font-size: var(--fs-md); padding: .6rem 0;
 }

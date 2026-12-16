@@ -3,7 +3,7 @@
 
 import { api, downloadBundle } from '../api.js';
 import { dirCard, fileCard, hitCard } from '../cards.js';
-import { $, view } from '../dom.js';
+import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, idPath } from '../format.js';
 import { browse, revealInTree } from '../tree.js';
@@ -51,7 +51,7 @@ export function viewDir(rawPrefix) {
         title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}
       <a class="btn small write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ここにナレッジを作成</a>
     </div>
-    <div id="dir-index"><div class="empty">…</div></div>`;
+    <div id="dir-index">${LOADING}</div>`;
   loadDirIndex($('#dir-index'), prefix, 'ここには何もありません。ディレクトリは、その中にナレッジがあってはじめて存在します。');
 }
 
@@ -76,7 +76,7 @@ export function viewHome() {
       <li class="write-only bigquery-only"><a class="write-only" href="#/seed" title="データセットのスキーマから、テーブルの draft を作ります">BigQuery から取り込む</a></li>
       <li><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
     </ul>
-    <div id="home-index"><div class="empty">…</div></div>`;
+    <div id="home-index">${LOADING}</div>`;
   $('#home-q').addEventListener('keydown', e => {
     if (e.key === 'Enter') { explore.q = e.target.value; location.hash = '#/search'; }
   });

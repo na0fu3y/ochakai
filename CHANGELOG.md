@@ -85,6 +85,9 @@ last entry.
   pinned under the top bar and marking the section being read, in the
   room the body's forty-character line left empty. Narrower, it stays
   between the lead and the body as before.
+- **A panel that is loading shows bars the shape of its rows**, after a
+  moment and breathing slowly (still under reduced motion), instead of
+  a centred ellipsis that looked the same as an empty list.
 
 ### Fixed
 

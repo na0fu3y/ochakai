@@ -2,7 +2,7 @@
 
 import { api } from '../api.js';
 import { hitCard } from '../cards.js';
-import { $, view } from '../dom.js';
+import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { entryHash, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
@@ -109,7 +109,7 @@ export function viewExplore() {
         </div>
       </div>
     </details>
-    <div id="results"><div class="empty">…</div></div>
+    <div id="results">${LOADING}</div>
   </section>`;
 
   const rerun = () => runSearch();
