@@ -32,12 +32,6 @@ func (s *Store) DirectoryDescriptions(ctx context.Context, prefixes []string) (m
 	return out, rows.Err()
 }
 
-// SetDirectoryDescriptions writes each directory's description; an empty
-// one removes it.
-func (s *Store) SetDirectoryDescriptions(ctx context.Context, set map[string]string, actor domain.Actor) error {
-	return s.KeepIndex(ctx, set, nil, actor)
-}
-
 // KeepIndex writes what one index.md said that ochakai keeps, in one
 // transaction: each directory's description (an empty one removes it),
 // and, when meta is not nil, the bundle's metadata (an empty one removes

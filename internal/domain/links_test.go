@@ -303,3 +303,15 @@ func TestRewriteBodyFileLinks(t *testing.T) {
 		t.Errorf("no moves rewrote %q", got)
 	}
 }
+
+// A definition whose destination is an unfinished angle bracket is text,
+// and reading it must not take the write down with it (found by
+// FuzzLinksFromBody: "[0]:<" indexed past the end of the line).
+func TestAnUnfinishedLinkDefinitionIsNoLink(t *testing.T) {
+	for _, body := range []string{"[0]:<", "[a]: <", "[a]: <b", "[a]: <>\n[a]"} {
+		_ = LinksFromBody("a/b", body)
+	}
+	if got := LinksFromBody("a/b", "[x]: <c.md>\n\nSee [x]."); len(got) != 1 || got[0].Target != "a/c" {
+		t.Errorf("a bracketed destination no longer reads: %+v", got)
+	}
+}

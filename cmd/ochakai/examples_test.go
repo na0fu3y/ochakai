@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/okf"
 )
 
@@ -189,4 +190,37 @@ func exampleProgramFiles(t *testing.T) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// TestBundleLinksResolve is the graph half of reading a bundle cleanly:
+// every edge a concept makes to another concept — a body link, or a path
+// field such as sources[].resource (OKF SPEC §6.4) — lands on a concept
+// the bundle holds. A target that is not there still imports, and shows
+// up in the concept's links as a concept nobody can open.
+//
+// kb/bundle is walked too. It is where this was found: its sources named
+// repository files as `docs/surface.md`, which OKF reads relative to the
+// concept's own directory (§6.2), so each became an edge to a concept
+// like insights/docs/surface that never existed.
+func TestBundleLinksResolve(t *testing.T) {
+	for _, root := range append(exampleBundleRoots(t), "../../kb/bundle") {
+		t.Run(strings.TrimPrefix(root, "../../"), func(t *testing.T) {
+			files, err := readBundle(root)
+			if err != nil {
+				t.Fatalf("read %s: %v", root, err)
+			}
+			entries, _, _, _, _ := okf.FromBundle(files)
+			ids := map[string]bool{}
+			for _, e := range entries {
+				ids[e.ID] = true
+			}
+			for _, e := range entries {
+				for _, l := range domain.DeriveLinks(&e.Knowledge) {
+					if !ids[l.Target] {
+						t.Errorf("%s: %s points at %s, which is no concept in this bundle", e.ID, l.Text, l.Target)
+					}
+				}
+			}
+		})
+	}
 }

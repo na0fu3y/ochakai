@@ -6,7 +6,7 @@ tags: [dogfood, testing]
 status: draft
 sources:
   - id: contributing
-    resource: CONTRIBUTING.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/CONTRIBUTING.md
     title: Tests and checks の節
 generated:
     by: process:claude-code

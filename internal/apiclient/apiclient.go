@@ -359,23 +359,6 @@ func reservedPath(prefix, name string) string {
 	return escapedPath("/api/v1/bundle/", strings.TrimSuffix(prefix, "/")+"/"+name)
 }
 
-// Backlinks fetches live entries whose links point at the given entry —
-// the links_to reverse lookup on the search face, which is where the
-// question lives now (design doc 0046 §3.5). limit 0 uses the server
-// default. The rows come back in address order rather than by recency,
-// which is what a listing that can be resumed costs (design doc 0050).
-func (c *Client) Backlinks(ctx context.Context, id string, limit int) ([]domain.Summary, error) {
-	page, err := c.Search(ctx, SearchParams{LinksTo: id, Limit: limit})
-	if err != nil {
-		return nil, err
-	}
-	rows := make([]domain.Summary, len(page.Hits))
-	for i, h := range page.Hits {
-		rows[i] = h.Summary
-	}
-	return rows, nil
-}
-
 // limitQuery renders an optional limit as query parameters (nil when
 // unset, so the server default applies).
 func limitQuery(limit int) url.Values {

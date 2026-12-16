@@ -47,7 +47,7 @@ unit: USD
   このデータセットのモデルに税も送料も存在しない。
 - **受注ベース(GMV)とは別物である。** 受注点数に単価を掛けた合計は
   [月次受注額](/computations/monthly-bookings.md)で、deprecated だが
-  FY2025 の資料を読むために残してある。売上は常にその 4 分の 1 ほどになる。
+  FY2025 の資料を読むために残してある。売上はその 3 割ほどになる。
 - **過去の月も動く。** 理由は返品ではなく、データセットが履歴ごと毎日
   作り直されることである([thelook_ecommerce](/datasets/thelook-ecommerce.md))。
 

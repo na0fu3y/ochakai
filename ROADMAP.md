@@ -240,8 +240,12 @@ considered.
      are left;
   3. a team that already keeps a Markdown glossary for Claude Code —
      two Japanese companies have described running one by hand, one of
-     them with maturity tiers — loading it as drafts. The first question
-     is whether the existing `import` and a guide already cover it;
+     them with maturity tiers — loading it as drafts. The existing
+     `import` covers it once each term is a file with a `type` line, and
+     that split is a coding agent's job rather than a converter's, since
+     no two glossaries are shaped alike; the onboarding guide's §2 now
+     carries the prompt. Nothing is added unless a team that follows it
+     gets stuck;
   4. a way to run a query as the person when there is no browser (a
      schedule, a chat), by naming a broker the operator runs; ochakai
      holds no refresh token;

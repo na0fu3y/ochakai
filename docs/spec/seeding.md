@@ -31,6 +31,9 @@
   で、出力は OKF バンドルの tar.gz。書き込むのは既存の `ochakai import`
   である。ウェアハウスに依らないので、同じ行を出せれば Snowflake でも
   Postgres でも使える。
+- 文書とヘルプに載せる BigQuery のクエリは、Web UI と同じ一本である —
+  `COLUMNS` に `COLUMN_FIELD_PATHS` の列の説明を結ぶ。`COLUMNS` だけでは
+  列の説明が落ち、二つの入口が違う draft を作る。
 - `--prefix` で置き場所を決める(既定 `tables`)。
 
 #### dbt の manifest

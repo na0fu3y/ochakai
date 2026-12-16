@@ -1,0 +1,63 @@
+package agent
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"strings"
+	"testing"
+
+	"github.com/na0fu3y/ochakai/internal/config"
+	"github.com/na0fu3y/ochakai/internal/domain"
+	"github.com/na0fu3y/ochakai/internal/httpauth"
+	"github.com/na0fu3y/ochakai/internal/service"
+	"github.com/na0fu3y/ochakai/internal/store"
+	"github.com/na0fu3y/ochakai/internal/testdb"
+)
+
+// A concept too long to hand the model whole cannot be revised, whether
+// or not this turn read it: earlier turns reach the model as text, so it
+// can propose from a cut it read before, and a revision copied from a cut
+// drops what came after it.
+func TestAConceptTooLongToReadWholeIsNotRevisedIntegration(t *testing.T) {
+	dbURL := testdb.URL(t)
+	ctx := context.Background()
+	s, err := store.New(ctx, dbURL, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	svc := &service.Service{Store: s, Log: slog.New(slog.DiscardHandler), Config: &config.Config{Version: "v9"}}
+	ns := testdb.Unique(t, "agentit-wide-")
+	asker := domain.Actor{Kind: domain.ActorHuman, Name: ns + "@example.com"}
+	askerCtx := httpauth.WithActor(ctx, asker)
+
+	var body strings.Builder
+	body.WriteString("| Column | Type |\n|---|---|\n")
+	for i := range 2000 {
+		fmt.Fprintf(&body, "| `col_%04d` | STRING |\n", i)
+	}
+	body.WriteString("\n# 注意\n\n最後の段落は、切った読みには見えない。\n")
+	wide := ns + "/wide"
+	if err := s.Create(ctx, &domain.Knowledge{Type: domain.TypeTables, ID: wide, Status: domain.StatusDraft,
+		CreatedBy: asker, Body: body.String()}, false); err != nil {
+		t.Fatal(err)
+	}
+	small := ns + "/small"
+	if err := s.Create(ctx, &domain.Knowledge{Type: domain.TypeTables, ID: small, Status: domain.StatusDraft,
+		CreatedBy: asker, Body: "| Column | Type |\n|---|---|\n| `id` | INT64 |\n"}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	r := &run{svc: svc, read: []string{}, seen: map[string]bool{}}
+	doc := "---\ntype: BigQuery Table\ndescription: 幅の広い表\n---\n\n" + body.String()
+	if _, err := r.proposeRevision(askerCtx, wide, doc); err == nil || !strings.Contains(err.Error(), "longer than get_concept") {
+		t.Errorf("a revision of a concept never handed over whole was taken: %v", err)
+	}
+	if _, err := r.proposeRevision(askerCtx, small, "---\ntype: BigQuery Table\ndescription: 小さい表\n---\n\n| Column | Type |\n|---|---|\n| `id` | INT64 |\n"); err != nil {
+		t.Errorf("a short draft could not be revised: %v", err)
+	}
+}

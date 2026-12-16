@@ -331,9 +331,28 @@ done
 # against a database while a local run without --db does not. "ok" alone
 # would let a run that never touched the store read as the run CI will do
 # — and so would a run against a PostgreSQL that is not the one CI runs.
+#
+# A skipped store test is only a gap when the change is one it reads.
+# The four packages are the obvious half; kb/ and examples/ are the
+# other, because the search evaluation loads both as its corpus and
+# holds reach and leak to ceilings a few more words in one document can
+# move — which a run without --db reports as green and CI does not.
+needs_db() {
+	base=$(git merge-base HEAD origin/main 2>/dev/null) || return 0
+	{
+		git diff --name-only "$base"
+		git ls-files --others --exclude-standard
+	} | grep -E '^(kb/|examples/|internal/(store|service|restapi|mcpserver)/)' |
+		sed 's#^\([^/]*/[^/]*\)/.*#\1/#' | sort -u | tr '\n' ' ' | sed 's/ $//'
+}
 note=""
 if [ "$skipped_store" = yes ]; then
-	note=" — the tests needing PostgreSQL skipped (rerun with --db; CI runs them)"
+	touched=$(needs_db)
+	if [ -n "$touched" ]; then
+		note=" — the tests needing PostgreSQL skipped, and this change touches what they read ($touched): rerun with --db before pushing"
+	else
+		note=" — the tests needing PostgreSQL skipped (rerun with --db; CI runs them)"
+	fi
 elif [ -n "$db_note" ]; then
 	note=" — the tests needing PostgreSQL ran against $db_note"
 fi
