@@ -23,6 +23,27 @@ last entry.
 
 ### Fixed
 
+- **`sort=usage` and `sort=failed` no longer slow down with search
+  traffic** ([#1070](https://github.com/na0fu3y/ochakai/issues/1070)).
+  The recent counts they rank by walked every event a concept had in
+  the 90-day window to count its fetches and failures, and nearly every
+  one of those events is a search hit: a base at about 1,700 searches a
+  day saw the first `sort=usage` call of the morning take close to a
+  minute. They now read an index that leaves search hits out; on the
+  reporter's reproduction the same query went from 3.6 s to 28 ms. The
+  recent counts on `GET /api/v1/usage/{id}` and the outcome notes beside
+  them read it too. No count or order changes.
+
+### Migrations
+
+0064 adds that index (`knowledge_event_target_no_hits`, partial and
+covering). It is built at start without `CONCURRENTLY`, because the
+runner applies each migration in a transaction: writes to the event
+table wait for the build and reads do not. Measured at about 0.4 s on
+five million events; usage events keep buffering in memory meanwhile.
+
+### Fixed
+
 - **The schema query the CLI path documents keeps BigQuery's column
   descriptions.** README, onboarding, `ochakai seed --help` and the
   BigQuery catalog example listed `INFORMATION_SCHEMA.COLUMNS` alone,
