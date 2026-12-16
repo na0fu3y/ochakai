@@ -267,3 +267,39 @@ func normalized(doc []byte) []byte {
 		doc = next
 	}
 }
+
+// A move rewrites the path fields of every document that names what it
+// carried. Whatever the document looks like, a rewrite that changes
+// nothing hands back the same bytes, and one that changes every path
+// leaves a document that still parses as the concept it was, with the
+// new values where the old ones were.
+func FuzzRewritePathFields(f *testing.F) {
+	f.Add("---\ntype: Metric\nresource: ../tables/orders.md\nsources:\n  - resource: /a/b.md\n    title: t\n---\nbody\n")
+	f.Add("---\ntype: Attested Computation\nruntime: bigquery\nexecutor: {resource: x.md}\nattester:\n  resource: 'y.md' # c\n---\n")
+	f.Add("---\ntype: Metric\nsuperseded_by: \"/metrics/new.md\"\ncomputation: q.sql\n---\n")
+	f.Add("---\n{type: Metric, resource: a.md}\n---\n")
+	f.Fuzz(func(t *testing.T, raw string) {
+		d, _, err := Parse([]byte(raw))
+		if err != nil {
+			t.Skip()
+		}
+		same, changed, err := RewritePathFields([]byte(d.Doc), func(string) (string, bool) { return "", false })
+		if err != nil || changed || string(same) != d.Doc {
+			t.Fatalf("a rewrite that changes nothing changed %q: changed %v err %v\n%q", d.Doc, changed, err, same)
+		}
+		out, changed, err := RewritePathFields([]byte(d.Doc), func(v string) (string, bool) { return "/moved/x.md", v != "/moved/x.md" })
+		if err != nil || !changed {
+			return
+		}
+		back, _, err := Parse(out)
+		if err != nil {
+			t.Fatalf("the rewritten document no longer parses: %v\n--- in ---\n%q\n--- out ---\n%q", err, d.Doc, out)
+		}
+		if back.Type != d.Type || back.Title != d.Title || back.Body != d.Body {
+			t.Errorf("the rewrite changed more than paths:\n--- in ---\n%q\n--- out ---\n%q", d.Doc, out)
+		}
+		if back.Resource != "" && d.Resource != "" && back.Resource != "/moved/x.md" {
+			t.Errorf("resource %q was not rewritten:\n%q", back.Resource, out)
+		}
+	})
+}

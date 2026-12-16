@@ -314,6 +314,11 @@ func resolveTarget(id, target string) string {
 	if !ok {
 		return "" // a non-markdown file is a file, not an entry (design doc 0008)
 	}
+	// ".md" alone, or after a slash, names a file with no name, and
+	// resolving the empty rest read it as the directory's own concept.
+	if rest == "" || strings.HasSuffix(rest, "/") {
+		return ""
+	}
 	p, ok := resolvePath(id, rest)
 	if !ok || strings.ContainsFunc(p, unicode.IsControl) {
 		return ""
@@ -347,7 +352,9 @@ var schemeRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*:`)
 // names: CommonMark's backslash escapes removed, then percent-decoded
 // (SPEC §6: a target is a URI reference). A value whose percent signs do
 // not decode is read as written — a bundle that put a bare "%" in a path
-// meant a "%".
+// meant a "%" — and so is one that decodes to bytes that are not UTF-8,
+// which no path ochakai holds can be: "%80" read as the byte 0x80 named
+// nothing, and written back out became U+FFFD, another nothing.
 func DecodeTarget(s string) string {
 	if strings.IndexByte(s, '\\') >= 0 {
 		var b strings.Builder
@@ -362,7 +369,7 @@ func DecodeTarget(s string) string {
 	if strings.IndexByte(s, '%') < 0 {
 		return s
 	}
-	if d, err := url.PathUnescape(s); err == nil {
+	if d, err := url.PathUnescape(s); err == nil && utf8.ValidString(d) {
 		return d
 	}
 	return s
@@ -651,7 +658,16 @@ func resolveFileTarget(id, target string) string {
 	if target == "" || schemeRe.MatchString(target) {
 		return ""
 	}
-	p, ok := resolvePath(id, DecodeTarget(target))
+	decoded := DecodeTarget(target)
+	// A path whose last segment is empty, "." or ".." names a directory
+	// (RFC 3986 §5.2.4 keeps the trailing slash those leave), which is
+	// neither a file nor a concept. Resolving cleaned that slash away, so
+	// a move turned [x](orders.md/) and [x](orders.md/.) into links to the
+	// concept orders.
+	if last := decoded[strings.LastIndexByte(decoded, '/')+1:]; last == "" || last == "." || last == ".." {
+		return ""
+	}
+	p, ok := resolvePath(id, decoded)
 	if !ok || strings.ContainsFunc(p, unicode.IsControl) {
 		return ""
 	}

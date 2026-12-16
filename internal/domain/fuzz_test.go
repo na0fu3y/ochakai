@@ -8,6 +8,7 @@ package domain
 import (
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // FuzzNormalizeIsStable pins the two things every boundary assumes when
@@ -134,4 +135,21 @@ func TestOKFStatusRoundTrip(t *testing.T) {
 			t.Errorf("our own %q does not read back as itself", s)
 		}
 	}
+}
+
+// A target is written percent-encoded and read decoded; the two have to
+// be inverses on every path ochakai can hold, or a link written by a
+// move would name a different concept than the one it was written for.
+func FuzzEncodeTargetRoundTrips(f *testing.F) {
+	f.Add("metrics/revenue.md")
+	f.Add("用語/売上 高.md")
+	f.Add("a/b%20c/d#e?f.md")
+	f.Fuzz(func(t *testing.T, p string) {
+		if !utf8.ValidString(p) {
+			t.Skip()
+		}
+		if got := DecodeTarget(EncodeTarget(p)); got != p {
+			t.Errorf("DecodeTarget(EncodeTarget(%q)) = %q", p, got)
+		}
+	})
 }

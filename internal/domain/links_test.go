@@ -304,6 +304,46 @@ func TestRewriteBodyFileLinks(t *testing.T) {
 	}
 }
 
+// Targets that name a directory, a file with no name, or bytes that are
+// not text name no concept and no file — and a move that absolutizes the
+// body must not turn one into a link (found fuzzing the move's rewrite).
+func TestTargetsThatNameNothingStayThatWay(t *testing.T) {
+	for _, target := range []string{"orders.md/", "orders.md/.", "orders.md/..", ".md", "sub/.md"} {
+		body := "[x](" + target + ")"
+		if got := LinksFromBody("tables/shop", body); len(got) != 0 {
+			t.Errorf("%s: an edge %+v", target, got)
+		}
+		abs := AbsolutizeBodyLinks("tables/shop", body)
+		if got := LinksFromBody("elsewhere/deeper/shop", abs); len(got) != 0 {
+			t.Errorf("%s: absolutized to %q, it links %+v", target, abs, got)
+		}
+	}
+	// A percent sequence that does not decode to text is read as written,
+	// as a bare "%" is, and names the same concept from wherever the body
+	// moves.
+	if got := DecodeTarget("%80.md"); got != "%80.md" {
+		t.Errorf("a percent sequence that is not UTF-8 decoded to %q", got)
+	}
+	before := LinksFromBody("tables/shop", "[x](%80.md)")
+	after := LinksFromBody("elsewhere/deeper/shop", AbsolutizeBodyLinks("tables/shop", "[x](%80.md)"))
+	if len(before) != 1 || len(after) != 1 || before[0].Target != after[0].Target {
+		t.Errorf("%%80.md: %+v before, %+v after a move", before, after)
+	}
+}
+
+// An id holds no control character, the C1 range included: a move could
+// not carry the relative links of a concept whose address held one.
+func TestAnIDHoldsNoControlCharacter(t *testing.T) {
+	for _, id := range []string{"a/\u0084b", "\u009f", "a/\u0085"} {
+		if ValidID(id) {
+			t.Errorf("%q is a valid id", id)
+		}
+	}
+	if !ValidID("用語/売上") {
+		t.Error("a Japanese id is no longer valid")
+	}
+}
+
 // A definition whose destination is an unfinished angle bracket is text,
 // and reading it must not take the write down with it (found by
 // FuzzLinksFromBody: "[0]:<" indexed past the end of the line).
