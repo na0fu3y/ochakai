@@ -6,10 +6,10 @@ tags: [dogfood, runbook, environment]
 status: draft
 sources:
   - id: loop
-    resource: kb/bundle/skills/run-the-dogfood-loop.md
+    resource: run-the-dogfood-loop.md
     title: 正規の手順(compose 版)
   - id: check
-    resource: scripts/check
+    resource: https://github.com/na0fu3y/ochakai/blob/main/scripts/check
     title: ローカル PostgreSQL から使い捨てクラスタを組む先例
 generated:
     by: process:claude-code

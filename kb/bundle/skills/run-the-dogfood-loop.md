@@ -6,10 +6,10 @@ tags: [dogfood, runbook]
 status: draft
 sources:
   - id: compose
-    resource: deploy/compose.yaml
+    resource: https://github.com/na0fu3y/ochakai/blob/main/deploy/compose.yaml
     title: ローカル開発ハーネス
   - id: hooks
-    resource: examples/claude-code/README.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/examples/claude-code/README.md
     title: 想起と書き戻しのループの原型
 ---
 

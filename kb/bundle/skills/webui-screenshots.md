@@ -6,7 +6,7 @@ tags: [dogfood, runbook]
 status: draft
 sources:
   - id: contributing
-    resource: CONTRIBUTING.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/CONTRIBUTING.md
     title: Web UI screenshots の節(ルート・高さ・縮小の全表)
 generated:
     by: process:claude-code
