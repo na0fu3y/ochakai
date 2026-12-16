@@ -20,16 +20,34 @@ export function cardThumbs(h) {
     `<img src="${src(a)}" alt="${esc(a.name)}" title="${esc(a.name)}" loading="lazy">`).join('')}</div>`;
 }
 
-// The trust tier, on every row that has one to say (P1: what is served
-// says its tier). The same mark the detail page draws, and like it, no
-// mark is the answer for unverified: a row of "unverified" on most of a
-// base would be the noise the mark exists to stand out from. A status
-// alone could not say it — stable is the lifecycle, and a stable concept
-// nobody confirmed read exactly like one somebody had.
+// The trust tier, on every row and on the detail page alike (P1: what is
+// served says its tier). It used to be drawn only once somebody had
+// confirmed a concept, on the reasoning that a row of "unverified" is
+// noise — and a stable concept nobody confirmed then read exactly like
+// one somebody had, beside a bundle's own line saying "検証". Absence
+// is not a statement a reader can see.
+//
+// Three marks, unequal on purpose: a person's confirmation is a filled
+// check, a delegated job's is an outline one in another hue (it is read
+// as machine-confirmed and never as human-reviewed, 0160), and
+// unverified is plain muted words — the default, so it is the quietest.
+// The words are the tier's own, which a reader also meets in the API and
+// the CLI; the shape and colour only repeat them.
+const TIER_TITLES = {
+  'human-reviewed': '人が内容を確かめて検証したナレッジです',
+  'machine-confirmed': '人が任せた確認ジョブによる検証で、人の確認ではありません',
+  unverified: 'まだ誰も検証していないナレッジです',
+};
+const CHECK_FILLED = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHECK_OUTLINE = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.9 8.3l2 2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export function tierMark(h) {
-  return isVerified(h)
-    ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${esc(trustOf(h))}</span>`
-    : '';
+  const t = trustOf(h);
+  const known = t === 'human-reviewed' || t === 'machine-confirmed';
+  const ico = t === 'human-reviewed' ? CHECK_FILLED : t === 'machine-confirmed' ? CHECK_OUTLINE : '';
+  // verified-mark names every confirmed tier, whatever its kind: it is
+  // what a check reads to ask "does this page claim a confirmation".
+  const cls = isVerified(h) ? `tier ${known ? t : 'other'} verified-mark` : 'tier unverified';
+  return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${ico}${esc(t)}</span>`;
 }
 
 // The card leads with what the entry says (title, status, description,

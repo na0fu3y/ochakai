@@ -21,6 +21,18 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The web UI says every concept's trust tier, including
+  `unverified`.** The detail page and every list row show one of
+  `human-reviewed` (a filled check), `machine-confirmed` (an outline
+  check in its own colour) or `unverified` (muted words). An unverified
+  concept used to show nothing, which read the same as a confirmed one
+  beside a bundle's own claim of a verification.
+- **検証 asks before it rules.** The button is no longer the page's
+  filled primary action, and a dialog says which version is recorded
+  under whose name before anything is written.
+
 ## [0.33.3] - 2026-12-16
 
 ### Fixed

@@ -3,12 +3,12 @@
 
 import { applyStatus, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
-import { hitCard } from '../cards.js';
+import { hitCard, tierMark } from '../cards.js';
 import { copyText } from '../clipboard.js';
 import { diffHTML, diffLines, diffStats } from '../diff.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine, trustOf } from '../format.js';
+import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets, targetPath } from '../links.js';
 import { descHTML, md } from '../markdown.js';
@@ -131,6 +131,16 @@ export async function viewMissing(id) {
 // Rejecting is a ruling, like verifying, and on a draft it is the other
 // of the two answers the reader came to give — so there it stands beside
 // 検証する, and on anything else it waits in the menu.
+// A provenance line as its groups — one actor and what they did — each
+// kept whole, so a narrow column breaks between two people rather than
+// leaving a date's last character on a line of its own.
+const provHTML = line => String(line).split(' · ')
+  .map(g => `<span class="prov-group">${esc(g)}</span>`).join('');
+
+// Two squares offset, the shape every copy control uses: the word beside
+// it says what is copied, the icon says it is a copy and not a link.
+const COPY_ICON = '<svg class="copy-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+
 function rejectButton(cls) {
   return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを取り下げます">却下…</button>`;
 }
@@ -228,18 +238,18 @@ export async function viewDetail(id, heading = '') {
   const atts = entry.files || [];
 
   view.innerHTML = `
-    <nav class="crumbs"><span class="mono">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型">${esc(entry.type)}</span>
+    <nav class="crumbs"><span class="crumb-trail">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型">${esc(entry.type)}</span>
       <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
               data-copy-done="ochakai:// のアドレスをコピーしました。"
-              title="このナレッジのアドレスをコピーします" aria-label="このナレッジのアドレスをコピー">ochakai://</button></nav>
+              title="ochakai://${esc(entry.id)} をコピーします" aria-label="アドレスをコピー">${COPY_ICON}アドレスをコピー</button></nav>
     <div class="detail-head">
       <h1>${esc(displayTitle(entry))}</h1>
-      ${isVerified(entry) ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${trustOf(entry)}</span>` : ''}
+      ${tierMark(entry)}
       ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">編集後未検証</span>` : ''}
       <span class="actions write-only">
-        <button class="btn small${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
+        <button class="btn small" id="act-verify" title="${isVerified(entry)
           ? 'いまの内容を読み直したうえで、あなたの検証を追記します'
-          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証' : '検証'}</button>
+          : 'いま表示している内容を、あなたが確かめたものとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
         ${entry.status === 'draft' ? rejectButton('btn small danger') : ''}
         <a class="btn small" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
@@ -263,7 +273,7 @@ export async function viewDetail(id, heading = '') {
       </span>
       ${tags}
     </div>
-    <div class="provenance" id="prov-line">${esc(prov)}</div>
+    <div class="provenance" id="prov-line">${provHTML(prov)}</div>
     <div class="provenance received-claim" id="received-line" hidden></div>
     <div id="move-panel" style="display:none;margin-top:.7rem">
       <div class="toolbar" style="margin-bottom:0">
@@ -308,8 +318,8 @@ export async function viewDetail(id, heading = '') {
     // each says whose record it is, and the claim says outright that it
     // has not been confirmed here.
     const own = $('#prov-line');
-    if (own) own.textContent = 'この ochakai の記録: ' + own.textContent;
-    el.textContent = 'バンドルの申告(この ochakai では未確認): ' + line;
+    if (own) own.innerHTML = '<span class="prov-src">この ochakai の記録</span>' + provHTML(prov);
+    el.innerHTML = '<span class="prov-src">バンドルの申告(この ochakai では未確認)</span>' + provHTML(line);
     el.title = '取り込んだバンドルの自己申告で、検証には数えません';
     el.hidden = false;
   });
@@ -865,6 +875,15 @@ export async function viewDetail(id, heading = '') {
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
   $('#act-verify')?.addEventListener('click', async () => {
+    // A ruling is the one act that raises trust (P1), and it was a single
+    // click on the page's only filled button — the control a reader who
+    // opened the page to read met first. It asks now, the way 却下 does,
+    // and says what it records: this version, under the person's name.
+    const again = isVerified(entry);
+    if (!await askConfirm(again ? '再検証しますか？' : '検証しますか？',
+      `いま表示している ${entry.id} の内容を、あなたが確かめたものとして記録します。記録はあなたの名前で履歴に残ります。`
+        + (entry.status === 'draft' ? 'draft は stable になります。' : ''),
+      again ? '再検証する' : '検証する')) return;
     try {
       // The version this page shows, so the ruling stands on what the
       // person read and not on an edit that landed while it was open.
