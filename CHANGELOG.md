@@ -23,6 +23,23 @@ last entry.
 
 ### Security
 
+- **A document can no longer be served claiming a confirmation nobody
+  made here.** A write moves the document's own `generated` and
+  `verified` under `x-ochakai-received`, but a frontmatter the line
+  surgery cannot edit — a flow mapping, a stray document marker, a line
+  break only YAML counts — was stored as it came, with those keys still
+  at the top, and `GET` as markdown, `ochakai get` and export served it
+  that way: every OKF reader took it as this instance's record. Such a
+  document is now refused (400, naming the key); the same shape without
+  those keys is stored as before. A value YAML cannot write back as the
+  same structure goes under the claim as the text it was written as. The
+  trust tier, the ledger and every JSON representation were never
+  affected. Documents already stored in such a shape are not rewritten.
+- **A body holding an unfinished link definition (`[a]: <`) no longer
+  panics the write.** Deriving the body's links read the lone `<` as an
+  angle-bracketed destination and sliced past it. It is now text, as
+  CommonMark reads it.
+
 - **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's
   standard library carries six advisories reached from this code. Five
   let a request spend excessive CPU or memory: media type parsing
