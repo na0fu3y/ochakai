@@ -49,6 +49,11 @@ export function queueStrip(counts = waiting) {
     // the current content, so the tier reads unverified until somebody
     // re-confirms it (design doc 0138).
     ['#/search/edited', counts.edited || 0, '編集後未検証'],
-  ].map(([href, n, label]) =>
-    `<a class="badge${n ? ' draft' : ''}" href="${href}">${label} ${n}</a>`).join(' ');
+  ].map(([href, n, label]) => {
+    // A tab for each queue, the one on screen marked as current; the
+    // count is a figure beside the word, muted when it is zero so the
+    // queues with work in them are the ones the eye lands on.
+    const here = location.hash === href || (href === '#/review' && location.hash.startsWith('#/review'));
+    return `<a class="qtab${here ? ' active' : ''}${n ? '' : ' empty-q'}" href="${href}"${here ? ' aria-current="page"' : ''}>${label}<span class="qn">${n}</span></a>`;
+  }).join('');
 }

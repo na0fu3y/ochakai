@@ -44,6 +44,11 @@ last entry.
   characters) with its outline unboxed, and the home page leads with the
   search box: one line on where things are, and its shortcuts as a quiet
   row whose explanations moved into tooltips.
+- **The review page is one place with four tabs** — draft, 失敗の
+  報告, 期限切れ, 編集後未検証 — each with its count; the three feeds
+  open under the same tabs instead of a search page with a banner. A row
+  past its `stale_after` says by how many days, and a queue row shows the
+  one usage figure its order stands on.
 
 ## [0.33.3] - 2026-12-16
 

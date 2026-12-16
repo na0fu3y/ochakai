@@ -6,6 +6,7 @@ import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { entryHash, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
+import { queueStrip, refreshQueues } from '../queues.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 
@@ -46,20 +47,26 @@ export function viewExplore() {
   // its banner the create button grew to the banner's height and became
   // the largest control on a page whose job is re-checking.
   const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
+  // Three of the feeds are review queues: they open under the review
+  // page's own heading and tabs, so moving between the four queues is one
+  // row of tabs rather than a banner that sent the curator back to search.
+  const queueFeed = explore.failedFeed || explore.expiredFeed || explore.editedFeed;
 
   view.innerHTML = `
   <section>
     <div class="searchbox">
       ${explore.ageFeed
         ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジを、古い順に並べています。<a href="#/search">検索に戻る</a></div>`
-        : explore.failedFeed
-        ? `<div class="feed-banner"><strong>失敗の報告</strong>のフィードです。使った人が「結果が違った」と報告し、まだ誰も検証し直していないナレッジを、報告の多い順に並べています。中身を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
         : explore.source
         ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を出典に挙げているナレッジです。<a href="#/search">検索に戻る</a></div>`
-        : explore.expiredFeed
-        ? `<div class="feed-banner"><strong>期限切れのフィード</strong>です。書き手が決めた確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>内容を確かめ、ナレッジを編集して新しい確認期限を書く(または外す)と外れます。<a href="#/search">検索に戻る</a></div>`
-        : explore.editedFeed
-        ? `<div class="feed-banner"><strong>編集後未検証のフィード</strong>です。検証はそのときの内容に対するものなので、検証のあとに編集・移動されたナレッジは未検証に戻り、ここに並びます。内容を確かめて検証し直すと外れます。<a href="#/search">検索に戻る</a></div>`
+        : queueFeed
+        ? `<div class="feed-head"><h1 class="section-title">レビュー</h1>
+             <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
+             <p class="feed-lead">${explore.failedFeed
+               ? '使った人が「結果が違った」と報告したナレッジを、報告の多い順に並べています。確かめて検証し直すと外れます。'
+               : explore.expiredFeed
+               ? '確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>編集して確認期限を書き直す(または外す)と外れます。'
+               : '検証のあとに編集・移動され、未検証に戻ったナレッジです。確かめて検証し直すと外れます。'}</p></div>`
         : `<input type="text" id="q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…"
                   value="${esc(explore.q)}" autocomplete="off">`}
       ${feedOpen ? '' : '<a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>'}
@@ -87,7 +94,7 @@ export function viewExplore() {
                    value="${esc(explore.prefix)}" style="width:9rem">
           </div>
         </div>
-        <div class="fb-group" role="group" aria-labelledby="fb-l-feed">
+        <div class="fb-group" role="group" aria-labelledby="fb-l-feed" ${queueFeed ? 'hidden' : ''}>
           <span class="fb-label" id="fb-l-feed">フィード</span>
           <div class="fb-opts">
             <label class="chip" title="最後の検証が古い順に並べます"><input
@@ -134,6 +141,7 @@ export function viewExplore() {
     });
   }
 
+  if (queueFeed) refreshQueues().then(() => { const q = $('#queue-strip'); if (q) q.innerHTML = queueStrip(); });
   runSearch();
 }
 
