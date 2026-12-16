@@ -16,11 +16,12 @@ import (
 
 // Files (design docs 0008, 0013, 0046 §§3.3, 3.13). A file is an object
 // in the bundle, at a path, beside the concepts — not a property of an
-// entry. Bytes stay content-addressed and immutable in the external blob
-// store (GCS): attaching the same file twice stores it once, and a
-// revision can name any historical content by hash. Blobs are never
-// deleted, so the bucket only grows. Without a configured blob store,
-// files are unsupported — writes fail with ErrNoBlobStore.
+// entry. Bytes stay content-addressed and immutable in the blob store —
+// a GCS bucket when one is named, PostgreSQL otherwise (decision 0156):
+// attaching the same file twice stores it once, and a revision can name
+// any historical content by hash. Blobs are never deleted, so the store
+// only grows. `serve` always configures one; a Store opened without one,
+// as some tests do, refuses file writes with ErrNoBlobStore.
 //
 // Which entry a file belongs to is derived rather than recorded (0046
 // §3.3): it is the entry whose <id>/ namespace the file sits directly

@@ -340,13 +340,15 @@ func (s *Store) Usage(ctx context.Context, id string) (*domain.Usage, error) {
 	// The same window the feeds rank in, on the same shape, so `recent`
 	// never means one thing in a listing and another here. A concept read
 	// through this endpoint is usually one a curator is looking at
-	// *because* a feed put it in front of them.
+	// *because* a feed put it in front of them — and, like recentLateral,
+	// it names the events so the walk skips the search hits (issue 1070).
 	u.Recent.Days = domain.RecentUsageDays
 	if err := s.pool.QueryRow(ctx, `
 		SELECT count(*) FILTER (WHERE event = 'fetched'),
 		       count(*) FILTER (WHERE event = 'failed')
 		  FROM knowledge_event
-		 WHERE knowledge_id = $1 AND at >= now() - $2::interval`,
+		 WHERE knowledge_id = $1 AND at >= now() - $2::interval
+		   AND event IN ('fetched', 'failed')`,
 		id, recentWindow()).Scan(&u.Recent.Fetches, &u.Recent.Failed); err != nil {
 		return nil, err
 	}
@@ -367,14 +369,20 @@ func (s *Store) Usage(ctx context.Context, id string) (*domain.Usage, error) {
 // than leave to be discovered. Only noted reports are selected: a report
 // with nothing to say is already counted in the totals and would only
 // pad a list a person is meant to read.
+//
+// The events are written into the statement rather than bound: a cached
+// statement's generic plan cannot see a parameter's value, so it could
+// not prove event IN ($2, $3) excludes search hits, and would walk them
+// on knowledge_event_target instead of the index that skips them
+// (migration 0064).
 func (s *Store) outcomeReports(ctx context.Context, id string) ([]domain.OutcomeReport, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT event, at, actor_kind, actor_name, note
 		  FROM knowledge_event
-		 WHERE knowledge_id = $1 AND event IN ($2, $3) AND note <> ''
+		 WHERE knowledge_id = $1 AND event IN ('worked', 'failed') AND note <> ''
 		 ORDER BY at DESC
-		 LIMIT $4`,
-		id, domain.EventWorked, domain.EventFailed, domain.OutcomeReportLimit)
+		 LIMIT $2`,
+		id, domain.OutcomeReportLimit)
 	if err != nil {
 		return nil, err
 	}

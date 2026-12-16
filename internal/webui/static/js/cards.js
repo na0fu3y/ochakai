@@ -4,9 +4,9 @@
 
 import { BASE } from './api.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
+import { daysSince, dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
-import { statusClass } from './vocab.js';
+import { statusClass, typeLabel } from './vocab.js';
 
 // Image files as small previews on a result card. The metadata
 // rides along on REST hits; the bytes are separate GETs the browser
@@ -20,16 +20,34 @@ export function cardThumbs(h) {
     `<img src="${src(a)}" alt="${esc(a.name)}" title="${esc(a.name)}" loading="lazy">`).join('')}</div>`;
 }
 
-// The trust tier, on every row that has one to say (P1: what is served
-// says its tier). The same mark the detail page draws, and like it, no
-// mark is the answer for unverified: a row of "unverified" on most of a
-// base would be the noise the mark exists to stand out from. A status
-// alone could not say it — stable is the lifecycle, and a stable concept
-// nobody confirmed read exactly like one somebody had.
+// The trust tier, on every row and on the detail page alike (P1: what is
+// served says its tier). It used to be drawn only once somebody had
+// confirmed a concept, on the reasoning that a row of "unverified" is
+// noise — and a stable concept nobody confirmed then read exactly like
+// one somebody had, beside a bundle's own line saying "検証". Absence
+// is not a statement a reader can see.
+//
+// Three marks, unequal on purpose: a person's confirmation is a filled
+// check, a delegated job's is an outline one in another hue (it is read
+// as machine-confirmed and never as human-reviewed, 0160), and
+// unverified is plain muted words — the default, so it is the quietest.
+// The words are the tier's own, which a reader also meets in the API and
+// the CLI; the shape and colour only repeat them.
+const TIER_TITLES = {
+  'human-reviewed': '人が内容を確かめて検証したナレッジです',
+  'machine-confirmed': '人が任せた確認ジョブによる検証で、人の確認ではありません',
+  unverified: 'まだ誰も検証していないナレッジです',
+};
+const CHECK_FILLED = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="var(--surface)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHECK_OUTLINE = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.9 8.3l2 2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export function tierMark(h) {
-  return isVerified(h)
-    ? `<span class="badge verified-mark" title="このナレッジを誰かが検証したことを示します">✓ ${esc(trustOf(h))}</span>`
-    : '';
+  const t = trustOf(h);
+  const known = t === 'human-reviewed' || t === 'machine-confirmed';
+  const ico = t === 'human-reviewed' ? CHECK_FILLED : t === 'machine-confirmed' ? CHECK_OUTLINE : '';
+  // verified-mark names every confirmed tier, whatever its kind: it is
+  // what a check reads to ask "does this page claim a confirmation".
+  const cls = isVerified(h) ? `tier ${known ? t : 'other'} verified-mark` : 'tier unverified';
+  return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${ico}${esc(t)}</span>`;
 }
 
 // The card leads with what the entry says (title, status, description,
@@ -37,7 +55,8 @@ export function tierMark(h) {
 // list they were noise (the title link's URL still carries the id).
 //
 // A row, not a card: one line a reader scans down — the title, the state
-// that needs their attention, and the path and type quieter at the right.
+// that needs their attention, the tier at the row's end — and the type and
+// path quieter on the line under it.
 // Tags and the type's emoji stay on the detail page. On every row they
 // were the same three green pills and a picture, repeated down the list
 // until the one thing that differed, the status, was the hardest to find.
@@ -46,16 +65,69 @@ export function hitCard(h) {
   return `<article class="card" data-href="${entryHash(h)}">
     <div class="head">
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${h.status === 'stable' ? '' : `<span class="badge ${statusClass(h.status)}" title="${esc(h.status)}">${esc(h.status)}</span>`}
-      ${tierMark(h)}
-      <span class="row-id mono">${esc(h.id)}</span>
-      <span class="row-type">${esc(h.type || '')}</span>
+      ${statusWord(h.status)}
+      ${staleWord(h)}
+      ${tierCell(h)}
     </div>
+    ${rowMeta(h)}
     ${h.description ? descHTML(h.description) : ''}
     ${h.snippet ? `<div class="desc snippet">${esc(plainSnippet(h.snippet))}</div>` : ''}
     ${sql}
     ${cardThumbs(h)}
   </article>`;
+}
+
+// A row for a list read to follow an edge rather than to pick a hit:
+// title, state, tier, where, and the description cut to one line. No
+// snippet and no SQL — the full row's SQL block, repeated down a list of
+// what points at a concept, buried the titles it was listing.
+export function linkCard(h) {
+  return `<article class="card compact" data-href="${entryHash(h)}">
+    <div class="head">
+      <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
+      ${statusWord(h.status)}
+      ${tierCell(h)}
+    </div>
+    ${rowMeta(h)}
+    ${h.description ? `<div class="desc line">${esc(plainSnippet(h.description))}</div>` : ''}
+  </article>`;
+}
+
+// The lifecycle beside a title, only when it is not the norm. Words in
+// the state's colour rather than a pill: the tier at the row's end is
+// the row's one mark, and two pills side by side read as equals.
+export function statusWord(status) {
+  return status === 'stable' ? ''
+    : `<span class="status-word ${statusClass(status)}" title="${esc(status)}">${esc(status)}</span>`;
+}
+
+// A passed stale_after, on the row: due for a re-check, not wrong (OKF
+// SPEC §5.5). The expired feed listed its rows with nothing to say why
+// each was there or how long ago it fell due.
+export function staleWord(h) {
+  if (!h.stale_after) return '';
+  if (h.stale_after === 'malformed') {
+    return '<span class="status-word deprecated" title="確認期限が日時として読めません">期限が不正</span>';
+  }
+  const at = Date.parse(h.stale_after);
+  if (Number.isNaN(at) || at > Date.now()) return '';
+  const days = daysSince(h.stale_after);
+  return `<span class="status-word deprecated" title="確認期限 ${esc(h.stale_after.slice(0, 10))} を過ぎています">${days > 0 ? `期限 ${days} 日超過` : '期限切れ'}</span>`;
+}
+
+// The tier in a column of its own at the row's end, so a list is read
+// down one edge for it — the icons line up however long the title is.
+export function tierCell(h) {
+  return `<span class="row-tier">${tierMark(h)}</span>`;
+}
+
+// What kind of thing a row is and where it lives, as one quiet line under
+// the title: read when two titles are alike, skipped otherwise. It sat at
+// the title's right edge, where a long path pushed the type to a
+// different place on every row and, on a phone, wrapped apart from it.
+export function rowMeta(h) {
+  const type = h.type ? `<span class="row-type" title="型: ${esc(h.type)}">${esc(typeLabel(h.type))}</span>` : '';
+  return `<div class="row-meta">${type}<span class="row-id mono">${esc(h.id)}</span></div>`;
 }
 
 // A directory rendered as a page: the web counterpart of the index.md
@@ -68,8 +140,8 @@ export function dirCard(prefix, d) {
   const href = dirHash(prefix + d.name);
   return `<article class="card" data-href="${href}">
     <div class="head">
-      <a class="title mono" href="${href}">${esc(d.name)}/</a>
-      <span class="count">ナレッジ ${d.count} 件</span>
+      <a class="title" href="${href}">${esc(d.name)}</a>
+      <span class="count">${d.count} 件</span>
     </div>
     ${d.description ? descHTML(d.description) : ''}
   </article>`;

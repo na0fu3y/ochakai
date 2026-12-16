@@ -104,13 +104,13 @@ export function nodeHTML(prefix, label, count) {
 // the time this runs; the drag handlers check it again at drag time.
 export function levelHTML(res, prefix) {
   const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/',
-    `<a class="dir-name mono" href="${dirHash(prefix + dir.name)}"
-       title="${esc(prefix + dir.name)}/ の索引を開きます">${esc(dir.name)}/</a>`, dir.count)).join('');
+    `<a class="dir-name" href="${dirHash(prefix + dir.name)}"
+       title="${esc(prefix + dir.name)}/ の索引を開きます">${esc(dir.name)}</a>`, dir.count)).join('');
   const concepts = (res.concepts || []).map(e => `
     <a class="tree-entry" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
        title="${esc(e.id)} · ${esc(e.status)}">
       <span class="entry-title">${esc(displayTitle(e))}</span>
-      ${e.status === 'stable' ? '' : `<span class="status-dot ${statusClass(e.status)}" title="${esc(e.status)}"></span>`}
+      ${e.status === 'stable' ? '' : `<span class="status-dot ${statusClass(e.status)}" role="img" aria-label="${esc(e.status)}" title="${esc(e.status)}"></span>`}
     </a>`).join('');
   return dirs + concepts;
 }

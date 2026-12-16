@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
@@ -146,7 +147,7 @@ func TestAWideConceptIsCutAtALineAndSaysSo(t *testing.T) {
 	}
 	v := domain.View{ID: "tables/shop/wide", Document: doc.String(),
 		LinkedFrom: []domain.Backlink{{ID: "insights/wide-joins"}}}
-	out, whole := fitView(v, maxResultBytes)
+	out, whole := fitView(v)
 	if whole {
 		t.Fatal("a 2,000-column table fit whole")
 	}
@@ -164,7 +165,7 @@ func TestAWideConceptIsCutAtALineAndSaysSo(t *testing.T) {
 	}
 
 	small := domain.View{ID: "tables/shop/orders", Document: "---\ntype: BigQuery Table\n---\n"}
-	if out, whole := fitView(small, maxResultBytes); !whole || out.(domain.View).Document != small.Document {
+	if out, whole := fitView(small); !whole || out.(domain.View).Document != small.Document {
 		t.Errorf("a short concept was not handed back whole: %+v", out)
 	}
 }
@@ -323,5 +324,48 @@ func TestQueryHistoryIsTheAskersOwn(t *testing.T) {
 	}
 	if strings.Contains(systemDraft, "INFORMATION_SCHEMA.JOBS_BY_PROJECT") {
 		t.Error("the query-history procedure reads JOBS_BY_PROJECT")
+	}
+}
+
+// A line longer than everything the view can carry — a one-line SQL, a
+// document with no newline — is shown as far as it fits, cut at a rune,
+// rather than not at all; a cut that ends between lines showed the
+// frontmatter of the one and nothing of the other.
+func TestALineLongerThanTheViewIsShownAsFarAsItFits(t *testing.T) {
+	for name, doc := range map[string]string{
+		"one long line after the frontmatter": "---\ntype: Attested Computation\n---\nSELECT " + strings.Repeat("col_x, ", 5000),
+		"no newline at all":                   strings.Repeat("あ", 12000),
+	} {
+		v := domain.View{ID: "computations/wide", Document: doc}
+		out, whole := fitView(v)
+		if whole {
+			t.Fatalf("%s: fit whole", name)
+		}
+		b, _ := json.Marshal(out)
+		if len(b) > maxResultBytes {
+			t.Errorf("%s: %d bytes, over %d", name, len(b), maxResultBytes)
+		}
+		m := out.(map[string]any)
+		got := m["concept"].(domain.View).Document
+		if len(got) < maxResultBytes/4 || !utf8.ValidString(got) || m["shown_bytes"] != len(got) {
+			t.Errorf("%s: shown %d bytes (valid UTF-8 %v)", name, len(got), utf8.ValidString(got))
+		}
+		if !strings.Contains(m["note"].(string), "途中で切れている") {
+			t.Errorf("%s: the note does not say the last line is cut: %s", name, m["note"])
+		}
+	}
+}
+
+// GFM's outer pipes are optional, and a code fence is not a table: a
+// revision that closes a row with a pipe, or edits a shell example that
+// pipes, has dropped no row.
+func TestARowIsTheSameRowWithOrWithoutItsOuterPipe(t *testing.T) {
+	cur := "| Column | Type\n|---|---\n| `user_id` | STRING\n\n```sh\nbq ls | grep orders\n```\n"
+	next := "| Column | Type |\n|---|---|\n| `user_id` | STRING |\n\n```sh\nbq ls | grep -i orders\n```\n"
+	if lost := droppedRows(cur, next); len(lost) != 0 {
+		t.Errorf("rows reported dropped: %q", lost)
+	}
+	if lost := droppedRows(cur, "| Column | Type |\n|---|---|\n"); len(lost) != 1 {
+		t.Errorf("a dropped row went unnoticed: %q", lost)
 	}
 }

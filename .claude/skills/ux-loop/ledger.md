@@ -134,3 +134,55 @@ notes:
   A task that types into the editor ends there.
 - With no user signal, the loop is now polishing its own earlier output.
   The next round should wait for one.
+
+## 2026-12-16 (round 4)
+
+signal: the owner — survey comparable software (ochakai's and its web
+UI's) and reach the quality of a page a UI/UX designer worked on. New
+this round: two research passes before the walk, one on comparable
+products (Guru, Notion verified pages, Atlan, Alation, Snowflake
+verified queries, Genie, Hex, dbt Catalog, Quollio, COMETA) and one on
+design-system guidance (DADS, SmartHR, Radix, Linear, Geist). The second
+became eleven extra checks (D1–D11) handed to the evaluators beside the
+rubric.
+
+tasks: reader-finds-metric ✓ 3/3 (but the tier was not visible — the
+success condition failed silently) · reader-reads-the-insight ✓ 2/2 ·
+curator-clears-a-draft ✓ up to 検証 · curator-finds-stale ✓ 2/2 ·
+writer-adds-a-term ✓ up to 作成 · reader-on-a-phone ✓ ·
+curator-handles-a-failure not walked (nothing reported in the demo
+load).
+
+| method | proposed | accepted | fixed | needs a real case |
+|---|---|---|---|---|
+| signals | 1 | 1 | 1 | 0 |
+| walk | 1 | 1 | 1 | 0 |
+| mechanical | 0 | 0 | 0 | 0 |
+| judged | 21 | 21 | 17 | 3 |
+
+judged: 84 raw findings from three evaluators, 21 kept at two of three,
+one dropped after a look (the sidebar "ending" at 900px is the
+full-page capture of a sticky element). The owner accepted all 21 and
+reversed two earlier decisions: no mark for unverified, and English type
+names. Left as they were, with the reasons in #1077: the editor's two
+panes and the tabs wrapping on a phone. Waiting on a real case: type
+inferred from the path, ruling buttons on queue rows (the spec rules
+them out), recent items on the home page.
+
+PRs: #1073 (tier everywhere, verify asks first) ← #1074 (lists, filters,
+tree, Japanese type names) ← #1075 (line length, home) ← #1076 (review
+tabs, stale days) ← #1077 (editor actions).
+
+notes:
+- The design-guidance checks (D1–D11) gave the evaluators numbers to
+  hold the page to, and most of the kept findings cite one. Keep them
+  next to the rubric if the next round agrees.
+- Three walk misses were the harness's or the step writer's: a
+  full-width ＋ typed as a half-width +, a tab named 「期限切れ 1」 typed
+  without its space, and a walk run from the wrong directory reading a
+  stale stop. Copy a name from the outline; never retype it.
+- The mechanical list now flags the filter chips' visually hidden
+  checkboxes (1×1). The label is the target; walk.mjs should measure the
+  label, not the input.
+- Nothing here came from a person who uses the page. The next round
+  should wait for one.

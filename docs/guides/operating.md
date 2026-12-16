@@ -53,7 +53,7 @@ example インスタンスは `--no-backup` を付けて出荷されており、
 ```sh
 ochakai export ./knowledge          # ディレクトリへ
 ochakai export - > okf.tar.gz       # あるいはストリームへ
-ochakai export --no-files -   # concept のみ; バイト列はすでに GCS にある
+ochakai export --no-files -   # concept だけ。ファイルのバイト列は入れない
 ochakai export --prefix teams/growth -   # 一つのディレクトリだけ(バックアップではない)
 ```
 

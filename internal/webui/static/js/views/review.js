@@ -5,7 +5,7 @@
 // the first draft started a screen and a half down.
 
 import { api, toast } from '../api.js';
-import { cardThumbs } from '../cards.js';
+import { cardThumbs, rowMeta, tierCell } from '../cards.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { actorStr, daysSince, displayTitle, entryHash, fmtAge } from '../format.js';
@@ -34,16 +34,15 @@ export const review = { loaded: [], cursor: '', days: 30, prefix: '' };
 
 export function viewReview() {
   view.innerHTML = `
-    <div class="section-title">draft のレビューキュー</div>
+    <h1 class="section-title">レビュー</h1>
     <div class="read-only-note">この ochakai は read-only のため、レビューの操作は表示されません。キューそのものは本物です。書き込めるデプロイのレビュアーが解消していくのは、これと同じ列です。</div>
-    <div class="toolbar review-scope">
-      <label class="check nowrap">範囲
+    <div class="queue-bar">
+      <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
+      <label class="check queue-scope">範囲
         <input type="text" id="loop-prefix" list="loop-dirs" placeholder="全体" aria-label="集計範囲のパス"
                title="このパスの下にあるナレッジだけを数えます(例: teams/growth)"
                value="${esc(review.prefix)}"></label>
       <datalist id="loop-dirs"></datalist>
-      <span class="grow"></span>
-      <span id="queue-strip">${queueStrip()}</span>
     </div>
     <div class="agent-only" id="triage">
       <div class="toolbar">
@@ -196,12 +195,13 @@ export async function loadLoopStats() {
       <div class="tile"><div class="num">${s.concepts?.total ?? 0}</div><div class="lbl">ナレッジ</div></div>
       <div class="tile"><div class="num">${confirmed}</div><div class="lbl">検証済み</div></div>
     </div>
+    ${(s.concepts?.total && !confirmed) ? '<p class="tile-note">まだ検証されたナレッジはありません。上のキューから draft を開き、読んでから検証します。</p>' : ''}
     <div class="tile-band">直近 ${s.window_days} 日の動き</div>
     <div class="stat-tiles band review-band">
       <div class="tile"><div class="num">${s.concepts?.created ?? 0}</div><div class="lbl">新規ナレッジ</div></div>
       <div class="tile"><div class="num">${s.review?.verifications ?? 0}</div><div class="lbl">検証</div></div>
-      <div class="tile"><div class="num">${s.outcomes?.worked ?? 0} / ${s.outcomes?.failed ?? 0}</div>
-        <div class="lbl">結果報告(成功 / 失敗)</div></div>
+      <div class="tile"><div class="num"><span class="unit">成功</span> ${s.outcomes?.worked ?? 0} <span class="unit">失敗</span> ${s.outcomes?.failed ?? 0}</div>
+        <div class="lbl">結果報告</div></div>
       <div class="tile"><div class="num">${s.outcomes?.concepts_reported ?? 0} / ${s.outcomes?.concepts_used ?? 0}</div>
         <div class="lbl">結果報告 / 利用</div></div>
       <div class="tile"><div class="num">${(withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)}</div>
@@ -290,8 +290,12 @@ export function reviewCard(h) {
   // its days and calls the rest 累計 — read beside a 30-day selector, a
   // bare 「直近 90 日」 looked like a mistake.
   const r = u.recent || {};
+  //
+  // One figure on the row, the one the order stands on; the lifetime
+  // totals are its tooltip. Three counts in a run read as a sentence a
+  // curator had to parse before deciding whether to open the draft.
   const usageBits = (u.search_hits || u.fetches)
-    ? `直近 ${r.days || 0} 日の取得 ${r.fetches || 0} 回 · 累計: 取得 ${u.fetches || 0} 回・検索ヒット ${u.search_hits || 0} 回`
+    ? `<span title="累計: 取得 ${u.fetches || 0} 回・検索ヒット ${u.search_hits || 0} 回">直近 ${r.days || 0} 日の取得 ${r.fetches || 0} 回</span>`
     : 'まだ使われていません';
   const outcomeBits = (u.worked || u.failed)
     ? `成功 ${u.worked || 0} · 失敗 ${u.failed || 0}`
@@ -305,10 +309,10 @@ export function reviewCard(h) {
   return `<article class="card" data-id="${esc(h.id)}" data-version="${esc(h.content_hash || '')}" data-href="${entryHash(h)}">
     <div class="head">
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${isStaleDraft(h) ? '<span class="badge" title="作成から日が経っても検索で見つかっていません(却下の候補)">未使用</span>' : ''}
-      <span class="row-id mono">${esc(h.id)}</span>
-      <span class="row-type">${esc(h.type || '')}</span>
+      ${isStaleDraft(h) ? '<span class="status-word other" title="作成から日が経っても検索で見つかっていません(却下の候補)">未使用</span>' : ''}
+      ${tierCell(h)}
     </div>
+    ${rowMeta(h)}
     <div class="meta">${meta}</div>
     ${h.description ? descHTML(h.description) : ''}
     ${cardThumbs(h)}

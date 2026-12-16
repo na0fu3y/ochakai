@@ -211,12 +211,15 @@ const usageLateral = `
 // counters in knowledge_usage only ever grow, so a windowed number cannot
 // be read off them at all — and a stored decay would need something to
 // run on a schedule, which is a moving part this product does not have.
-// knowledge_event already holds the rows with their timestamps, indexed
-// on (knowledge_id, at), which is exactly this range scan.
+// knowledge_event already holds the rows with their timestamps.
 //
-// The cost is bounded by the same pruning: events older than the
-// retention are gone, so the table this walks is a bounded window of a
-// curated base's activity rather than its history.
+// Pruning alone does not bound the cost: nearly every row in the window
+// is a search hit, which this never counts, and walking them is what
+// made the feeds slow down with search traffic rather than with the
+// queue (issue 1070). The event IN (...) is what lets the planner take
+// knowledge_event_target_no_hits (migration 0064), which holds only the
+// rows that are not search hits and covers event, so the counts are read
+// off the index. It changes no count: the FILTERs already drop the rest.
 const recentLateral = `
 	LEFT JOIN LATERAL (
 		SELECT
@@ -224,6 +227,7 @@ const recentLateral = `
 			count(*) FILTER (WHERE event = 'failed')  AS failed
 		FROM knowledge_event
 		WHERE knowledge_id = k.id AND at >= now() - $%d::interval
+		  AND event IN ('fetched', 'failed')
 	) r ON true`
 
 // recentWindow is the lateral's interval argument, in the spelling

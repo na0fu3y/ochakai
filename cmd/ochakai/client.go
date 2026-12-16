@@ -219,15 +219,6 @@ func typeList() string {
 	return strings.Join(ss, "|")
 }
 
-// optBool turns an opt-in boolean flag into the tri-state the filters
-// take: unset stays unasked rather than becoming an explicit false.
-func optBool(v bool) *bool {
-	if !v {
-		return nil
-	}
-	return &v
-}
-
 func statusList() string {
 	ss := make([]string, len(domain.Statuses))
 	for i, s := range domain.Statuses {
@@ -1137,7 +1128,7 @@ func getConcept(ctx context.Context, c *apiclient.Client, id string, asJSON bool
 func cmdPut(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"put",
-		"Usage: ochakai put [flags] <path>\n\nWrite one object of the bundle from -f or stdin, creating it or\nreplacing what is there. The bytes decide which kind it is, as they do\non the wire: an OKF document (--- frontmatter with type, markdown body\n— the format `ochakai get` prints) is a concept, and the argument is\nits id; anything else is a file, and the argument is the path it lives\nat, extension included. Every change is kept as a revision.\n\nAs a concept: title is optional (the id's last segment is the display\nname when it is absent), JSON input is accepted at a concept's address\ntoo (see api/openapi.yaml), the argument is the id — an OKF document\ncarries none, and an `id` key in its frontmatter is a producer's own,\nkept as written and never read as an address — new concepts default\nto draft, and provenance is recorded from your Google identity.\nWith --only-if-new the write lands only if the id is free, and fails\ninstead of replacing. With --if-match it lands only if the concept still\nhas the version you read, and fails instead of overwriting someone\nelse's edit.\n\nPick the type by what the concept holds. These are the recommended\nvocabulary; any other value works as a type, and one of your own\nis first-class:\n\n"+domain.TypesGuide()+"\n\nAs a file: any bytes, up to 5 MiB, and the media type is sniffed from\nthem rather than taken from the name. Nothing derives the file's\nconcept from where it sits, so the hint printed afterwards is the\nrelative markdown link to paste into a body — a file no concept links\nis a file nobody finds. Non-markdown bytes need the server to have GCS\nconfigured (OCHAKAI_GCS_BUCKET).",
+		"Usage: ochakai put [flags] <path>\n\nWrite one object of the bundle from -f or stdin, creating it or\nreplacing what is there. The bytes decide which kind it is, as they do\non the wire: an OKF document (--- frontmatter with type, markdown body\n— the format `ochakai get` prints) is a concept, and the argument is\nits id; anything else is a file, and the argument is the path it lives\nat, extension included. Every change is kept as a revision.\n\nAs a concept: title is optional (the id's last segment is the display\nname when it is absent), JSON input is accepted at a concept's address\ntoo (see api/openapi.yaml), the argument is the id — an OKF document\ncarries none, and an `id` key in its frontmatter is a producer's own,\nkept as written and never read as an address — new concepts default\nto draft, and provenance is recorded from your Google identity.\nWith --only-if-new the write lands only if the id is free, and fails\ninstead of replacing. With --if-match it lands only if the concept still\nhas the version you read, and fails instead of overwriting someone\nelse's edit.\n\nPick the type by what the concept holds. These are the recommended\nvocabulary; any other value works as a type, and one of your own\nis first-class:\n\n"+domain.TypesGuide()+"\n\nAs a file: any bytes, up to 5 MiB, and the media type is sniffed from\nthem rather than taken from the name. Nothing derives the file's\nconcept from where it sits, so the hint printed afterwards is the\nrelative markdown link to paste into a body — a file no concept links\nis a file nobody finds.",
 		"  ochakai put runbook/restore -f concept.md\n  ochakai get insights/revenue-seasonality | sed s/40%/45%/ | ochakai put insights/revenue-seasonality-v2 --only-if-new\n  ochakai put insights/reading-revenue/weekly.png -f weekly.png\n  for f in *.csv; do ochakai put \"tables/orders/$f\" -f \"$f\"; done\n")
 	file := fs.String("f", "", "input file (default: stdin)")
 	onlyIfNew := fs.Bool("only-if-new", false, "write only if the id is free; a taken id fails instead of being replaced")
@@ -1677,7 +1668,7 @@ func cmdExport(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"export",
 		"Usage: ochakai export [flags] <dir | ->\n\nDownload the whole knowledge base as an OKF bundle (markdown + YAML\nfrontmatter) into dir, or stream the tar.gz to stdout with \"-\".\nYour knowledge is yours.\n\nWith --prefix it is one directory of the base instead, which anyone\nwho may read that directory can take. A subtree bundle says so in its\nroot index.md and in the name it streams under, because a part of a\nbase and the whole of one are otherwise the same shape — and the day\nthat matters is the day somebody restores it.",
-		"  ochakai export ./knowledge\n  ochakai export - > ochakai-okf.tar.gz\n  ochakai export --prefix teams/growth - > growth.tar.gz   # one directory, not a backup of the base\n  ochakai export --no-files - > concepts.tar.gz   # bytes are in GCS; copy them from there\n")
+		"  ochakai export ./knowledge\n  ochakai export - > ochakai-okf.tar.gz\n  ochakai export --prefix teams/growth - > growth.tar.gz   # one directory, not a backup of the base\n  ochakai export --no-files - > concepts.tar.gz   # the concepts, without the files' bytes\n")
 	noFiles := fs.Bool("no-files", false, "export the markdown only, skipping file bytes")
 	prefix := fs.String("prefix", "", "export one `directory` of the bundle rather than the whole base: the archive carries that subtree, says so in its root index.md, and is not a backup of the base. Anyone who may read the directory may take it; the whole base stays with the administrators")
 	pos, err := exactArgs(fs, args, 1)

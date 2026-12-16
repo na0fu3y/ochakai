@@ -9,7 +9,7 @@ sources:
     resource: https://github.com/semantica-agi/semantica
     title: 比較対象(mcp/schemas.py + mcp/tools から静的算出)
   - id: surface
-    resource: docs/surface.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/docs/surface.md
     title: MCP の節(MCP-BYTES の定義)
 generated:
     by: process:claude-code

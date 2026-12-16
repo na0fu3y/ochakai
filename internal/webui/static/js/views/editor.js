@@ -83,7 +83,7 @@ export async function viewEditor(id, prefix = '') {
         </div>
       </div>
       <div id="editor-error"></div>
-      <div class="toolbar end">
+      <div class="toolbar editor-actions">
         <a class="btn" href="${editing ? '#/k/' + idPath(entryID) : '#/search'}">キャンセル</a>
         <button class="btn primary write-only" type="submit">${editing ? '保存' : '作成'}</button>
       </div>

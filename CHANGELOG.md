@@ -21,8 +21,96 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The web UI says every concept's trust tier, including
+  `unverified`.** The detail page and every list row show one of
+  `human-reviewed` (a filled check), `machine-confirmed` (an outline
+  check in its own colour) or `unverified` (muted words). An unverified
+  concept used to show nothing, which read the same as a confirmed one
+  beside a bundle's own claim of a verification.
+- **検証 asks before it rules.** The button is no longer the page's
+  filled primary action, and a dialog says which version is recorded
+  under whose name before anything is written.
+- **Lists read down one column.** A row is its title, a non-stable
+  status in words, and its tier at the row's end; the type and path sit
+  on a quiet line under the title. Recommended types are shown in
+  Japanese (指標, 計算, 用語, …) — what is stored and filtered on is
+  unchanged. The search filters are four labelled lines (型, 状態, 場所,
+  フィード) instead of a wall of pills, the links tab lists both
+  directions the same way with 知見 first among what points here, and
+  the sidebar tree is set in the page's face, quieter than the page.
+- **A concept's body is held to a readable line** (about forty Japanese
+  characters) with its outline unboxed, and the home page leads with the
+  search box: one line on where things are, and its shortcuts as a quiet
+  row whose explanations moved into tooltips.
+- **The review page is one place with four tabs** — draft, 失敗の
+  報告, 期限切れ, 編集後未検証 — each with its count; the three feeds
+  open under the same tabs instead of a search page with a banner. A row
+  past its `stale_after` says by how many days, and a queue row shows the
+  one usage figure its order stands on.
+- **The editor's 保存 / 作成 stays at the bottom of the screen** while
+  the form scrolls.
+
+## [0.33.3] - 2026-12-16
+
+### Fixed
+
+- **`sort=usage` and `sort=failed` no longer slow down with search
+  traffic** ([#1070](https://github.com/na0fu3y/ochakai/issues/1070)).
+  The recent counts they rank by walked every event a concept had in
+  the 90-day window to count its fetches and failures, and nearly every
+  one of those events is a search hit: a base at about 1,700 searches a
+  day saw the first `sort=usage` call of the morning take close to a
+  minute. They now read an index that leaves search hits out; on the
+  reporter's reproduction the same query went from 3.6 s to 28 ms. The
+  recent counts on `GET /api/v1/usage/{id}` and the outcome notes beside
+  them read it too. No count or order changes.
+- **The schema query the CLI path documents keeps BigQuery's column
+  descriptions.** README, onboarding, `ochakai seed --help` and the
+  BigQuery catalog example listed `INFORMATION_SCHEMA.COLUMNS` alone,
+  while BigQuery keeps column descriptions in `COLUMN_FIELD_PATHS`: a
+  dataset that has them (the public `chicago_taxi_trips` describes every
+  column) seeded drafts with every note empty, where the web UI's import
+  of the same dataset kept them. The documented query now joins them, as
+  the web UI's does, and a test holds the pages to it.
+- **Five claims in the demo bundle that the data contradicts are
+  corrected**, found by running them against `thelook_ecommerce`:
+  revenue is about 30% of bookings (not a quarter), an order's
+  `created_at` is not its items', `users` and `events` traffic sources
+  share three values, customers are in 13 countries spelled 15 ways, and
+  the monthly revenue computation returns the current month too.
+- The BigQuery catalog example no longer says its files need a GCS
+  bucket; since 0156 they are stored in PostgreSQL without one.
+
+### Migrations
+
+0064 adds the index the usage feeds now read
+(`knowledge_event_target_no_hits`, partial and covering). It is built at start without `CONCURRENTLY`, because the
+runner applies each migration in a transaction: writes to the event
+table wait for the build and reads do not. Measured at about 0.4 s on
+five million events; usage events keep buffering in memory meanwhile.
+
+## [0.33.2] - 2026-12-16
+
 ### Security
 
+- **A document can no longer be served claiming a confirmation nobody
+  made here.** A write moves the document's own `generated` and
+  `verified` under `x-ochakai-received`, but a frontmatter the line
+  surgery cannot edit — a flow mapping, a stray document marker, a line
+  break only YAML counts — was stored as it came, with those keys still
+  at the top, and `GET` as markdown, `ochakai get` and export served it
+  that way: every OKF reader took it as this instance's record. Such a
+  document is now refused (400, naming the key); the same shape without
+  those keys is stored as before. A value YAML cannot write back as the
+  same structure goes under the claim as the text it was written as. The
+  trust tier, the ledger and every JSON representation were never
+  affected. Documents already stored in such a shape are not rewritten.
+- **A body holding an unfinished link definition (`[a]: <`) no longer
+  panics the write.** Deriving the body's links read the lone `<` as an
+  angle-bracketed destination and sliced past it. It is now text, as
+  CommonMark reads it.
 - **Built with Go 1.27.5 and `golang.org/x/net` v0.64.0.** Go 1.27.4's
   standard library carries six advisories reached from this code. Five
   let a request spend excessive CPU or memory: media type parsing
@@ -62,7 +150,13 @@ last entry.
   document is cut, on a line, with the bytes shown and a note; a
   concept cut this way cannot be revised by the agent, and no revision
   may drop a row of the draft's tables. MCP and REST never cut, and
-  are unchanged.
+  are unchanged. A single line longer than the agent can be handed — a
+  one-line SQL, a document with no newline — is shown as far as it fits
+  instead of not at all, and a revision that only adds a row's closing
+  pipe, or edits a piped command inside a code block, is no longer
+  refused as dropping a row. A concept too long to hand over whole is
+  refused a revision whichever turn read it; the guard used to cover only
+  the turn that did, and the model can propose from a cut it read earlier.
 
 ## [0.33.1] - 2026-12-02
 
@@ -8487,7 +8581,9 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...HEAD
+[0.33.3]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...v0.33.3
+[0.33.2]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...v0.33.2
 [0.33.1]: https://github.com/na0fu3y/ochakai/compare/v0.33.0...v0.33.1
 [0.33.0]: https://github.com/na0fu3y/ochakai/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/na0fu3y/ochakai/compare/v0.31.3...v0.32.0
