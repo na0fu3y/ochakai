@@ -420,7 +420,7 @@ export async function viewDetail(id, heading = '') {
       return `
       ${entry.description ? descHTML(entry.description, 'lead') : ''}
       ${tocHTML(body_.headings)}
-      ${docBody ? `<div class="md">${bodyHTML}</div>` : ''}
+      ${docBody ? `<div class="md prose">${bodyHTML}</div>` : ''}
       ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}`;
     },
     // The document, whole and unrendered. It replaced tabs that each

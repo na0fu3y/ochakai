@@ -708,9 +708,12 @@ a.dead { color: var(--rejected-fg); border-bottom: 1px dashed var(--rejected-bd)
 mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; padding: 0 .08em; }
 /* The outline (outline.js): the document's own shape, above the body,
    for the documents long enough to need a map. */
+/* A map, not a panel: the list under its word, set off by a hairline on
+   its left like a quotation, rather than a bordered box that weighed as
+   much as the document it summarises. */
 .toc {
-  border: 1px solid var(--border); border-radius: 10px; background: var(--surface);
-  padding: .45rem .95rem; margin: .9rem 0; font-size: .9rem; max-width: 30rem;
+  border-left: 2px solid var(--border); padding: .1rem 0 .1rem .9rem;
+  margin: 1rem 0 1.2rem; font-size: .9rem; max-width: 30rem;
 }
 .toc summary { cursor: pointer; font-weight: 600; color: var(--muted); }
 .toc ol { list-style: none; margin: .35rem 0 .3rem; padding: 0; }
@@ -725,6 +728,10 @@ mark { background: var(--mark-bg); color: var(--mark-fg); border-radius: 3px; pa
    Japanese text wants (1.7; DADS sets its body at 170%). With no spaces
    between words, the space between lines is what the eye travels on. */
 .md:not(.desc) { line-height: 1.75; }
+/* A body a reader reads through is held to a line the eye can return
+   from — about forty Japanese characters — and its tables and code keep
+   to the same edge. Across the full column a line ran near sixty. */
+.prose, .desc.lead { max-width: 42em; }
 .md p { margin: .5em 0; }
 .md ul, .md ol { margin: .4em 0; padding-left: 1.5em; }
 /* A nested list sits inside its item, so it needs no margin of its own
@@ -932,9 +939,18 @@ input[type=checkbox].check { width: auto; height: 1.15rem; margin: .5rem 0 0; }
    split "link — what it is" across two. */
 .home-links {
   display: flex; flex-wrap: wrap; gap: .35rem 1.4rem;
-  list-style: none; margin: .9rem 0 0; padding: 0;
+  list-style: none; margin: .9rem 0 2.2rem; padding: 0;
   color: var(--muted); font-size: .9rem;
 }
+/* The home page leads with the search box: a name, one line on where
+   things are, the box, and the rest a quiet row under it. */
+.home-head { margin: .6rem 0 1rem; }
+.home-title { font-size: 1.5rem; margin: 0 0 .3rem; font-feature-settings: "palt"; }
+.home-lead { color: var(--muted); margin: 0; max-width: 42em; }
+.home-search { max-width: 40rem; }
+.home-search input { font-size: 1.05rem; padding: .65rem .9rem; }
+/* A directory row's count, in figures that line up down the list. */
+.card .head .count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .toolbar { display: flex; align-items: center; gap: .6rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .toolbar .grow { flex: 1; }
 

@@ -43,9 +43,9 @@ export function viewDir(rawPrefix) {
   const newHref = '#/new/' + (clean ? idPath(clean) + '/' : '');
   const segs = clean ? clean.split('/') : [];
   view.innerHTML = `
-    <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1), segs.at(-1))}</nav>
+    <nav class="crumbs">${crumbTrail(segs.slice(0, -1))}</nav>
     <div class="toolbar">
-      <div class="section-title" style="margin:0"><span class="mono">/${esc(prefix)}</span></div>
+      <h1 class="section-title" style="margin:0">${esc(segs.at(-1) || '/')}</h1>
       <span class="grow"></span>
       ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
         title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}
@@ -57,22 +57,26 @@ export function viewDir(rawPrefix) {
 
 export function viewHome() {
   view.innerHTML = `
-    <div class="section-title" style="font-size:1.5rem">🍵 ochakai</div>
-    <p style="color:var(--muted);max-width:42rem">ナレッジベースはフォルダのツリーで、ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。まとめて読むものは同じ場所に置き、サイドバーのツリーからたどってください。どこを見ればよいか分からないときは検索を使います。</p>
-    <div class="searchbox" style="max-width:36rem">
-      <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off">
+    <div class="home-head">
+      <h1 class="home-title">🍵 ochakai</h1>
+      <p class="home-lead">ナレッジはパス(例: <code>metrics/revenue</code>)で置かれています。サイドバーのツリーからたどるか、検索してください。</p>
+    </div>
+    <div class="searchbox home-search">
+      <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off" aria-label="検索語">
       <a class="btn" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
     </div>
+    <!-- What each link does is its tooltip: a gloss after every link made
+         the row a paragraph, and the five read as one sentence. -->
     <ul class="home-links">
-      <li><a href="#/review">レビューキュー</a> — エージェントが書いた draft を検証・却下します</li>
-      <li><a href="#/search/reported-wrong">失敗の報告</a> — 使った人が誤りを報告したナレッジ</li>
+      <li><a href="#/review" title="エージェントが書いた draft を検証・却下します">レビューキュー</a></li>
+      <li><a href="#/search/reported-wrong" title="使った人が誤りを報告したナレッジを並べます">失敗の報告</a></li>
       <!-- Gated twice on purpose: the link is the write affordance, and the
            item around it would otherwise leave a gap in the row. -->
       <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
-      <li class="write-only bigquery-only"><a class="write-only" href="#/seed">BigQuery から取り込む</a> — データセットのスキーマから、テーブルの draft を作ります</li>
+      <li class="write-only bigquery-only"><a class="write-only" href="#/seed" title="データセットのスキーマから、テーブルの draft を作ります">BigQuery から取り込む</a></li>
       <li><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
     </ul>
-    <div id="home-index" style="margin-top:1.4rem"><div class="empty">…</div></div>`;
+    <div id="home-index"><div class="empty">…</div></div>`;
   $('#home-q').addEventListener('keydown', e => {
     if (e.key === 'Enter') { explore.q = e.target.value; location.hash = '#/search'; }
   });

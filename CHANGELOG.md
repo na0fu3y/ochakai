@@ -40,6 +40,10 @@ last entry.
   フィード) instead of a wall of pills, the links tab lists both
   directions the same way with 知見 first among what points here, and
   the sidebar tree is set in the page's face, quieter than the page.
+- **A concept's body is held to a readable line** (about forty Japanese
+  characters) with its outline unboxed, and the home page leads with the
+  search box: one line on where things are, and its shortcuts as a quiet
+  row whose explanations moved into tooltips.
 
 ## [0.33.3] - 2026-12-16
 
