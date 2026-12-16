@@ -1,7 +1,7 @@
 ---
 type: Attested Computation
 title: 月次売上
-description: 直近24か月の売上を暦月ごとに出す
+description: 直近24か月と未完の当月の売上を暦月ごとに出す
 tags: [sales, revenue, bigquery]
 sources:
   - id: rev-policy
