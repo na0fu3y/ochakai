@@ -186,3 +186,66 @@ notes:
   label, not the input.
 - Nothing here came from a person who uses the page. The next round
   should wait for one.
+
+## 2026-12-17 (round 5)
+
+signal: the owner, the same ask as round 4 — survey comparable software
+and reach a designer's quality, the web UI first. Two research passes
+again, on what round 4 had not covered: Japanese typesetting and tokens
+(DADS, ics.media's 2026 font-family guidance, SmartHR, Radix) and
+products with recent redesigns (DataHub, Collate, Secoda, Coalesce,
+esa, Mintlify, GitBook, Stripe docs).
+
+tasks: the tour (home, search, concept, review, new, directory) at both
+widths, plus metrics/revenue and insights/why-revenue-falls.
+reader-finds-metric would have failed on the directory path: the
+directory page drew every row as `unverified`, a verified one included.
+
+| method | proposed | accepted | fixed | needs a real case |
+|---|---|---|---|---|
+| signals | 1 | 1 | 1 | 0 |
+| walk | 6 | — | 6 | 0 |
+| mechanical | 1 | — | 1 | 0 |
+| research | 12 | — | 4 | 0 |
+
+No three-evaluator pass this round: the findings came from reading the
+walk's stops against the two research reports. Accepted is blank
+because the PRs are the triage. Each is one theme the owner can take
+or decline.
+
+walk: the directory listing had no tier (P1, severity 4; the wire
+carried none, and the page turned the absence into `unverified`), a
+table's first column split 受注点数 across two lines, body headings only
+1.15× the body text, an empty third of the pane beside every long body,
+a loading panel that looked like an empty one, and tabs as loud as the
+document's first line.
+mechanical: text under 12px at every stop. Twenty-two font sizes
+became eight tokens, and it is now 0.
+research, taken: one type scale, phrase-boundary breaking, the outline
+in a right column (Mintlify, GitBook), skeletons (DataHub, GitBook).
+research, left for a later round or a real case: who ruled and when
+beside the tier (Tableau, Coalesce), draft titles greyed as esa does WIP
+(it would mute the rows a curator is there for), a metadata column on
+the concept page (DataHub, Coalesce), a header strip on SQL blocks,
+empty tabs collapsed to one line, relative dates in the Japanese
+convention.
+
+PRs: #1078 (a listing says its tier: store, wire, page) and the stack
+#1079 (type scale) ← #1080 (outline column) ← #1081 (loading) ← #1082
+(header and rows).
+
+notes:
+- The P1 defect was found by looking at one stop beside another, the
+  directory row against the same concept's page. Neither stop alone
+  showed anything wrong. A task that reaches one concept by two paths
+  would catch this class of defect. Add one.
+- `word-break: auto-phrase` on every table cell made a five-column
+  table worse: a phrase is then the narrowest a cell can get. Look at a
+  wide table before applying a typesetting rule to all cells.
+- smoke.mjs writes. Run against the walk's database, it took
+  metrics/revenue out of human-reviewed (an edit after the verify).
+  Reload the database before walking again.
+- The research report's twenty screenshot checks (D1–D20: one scale,
+  two weights, one accent, badges of one height, tabular figures, …)
+  overlap round 4's D1–D11. If the next round agrees, merge them into
+  rubric.md as one list rather than keeping two lists beside it.
