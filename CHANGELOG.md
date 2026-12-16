@@ -49,6 +49,8 @@ last entry.
   open under the same tabs instead of a search page with a banner. A row
   past its `stale_after` says by how many days, and a queue row shows the
   one usage figure its order stands on.
+- **The editor's 保存 / 作成 stays at the bottom of the screen** while
+  the form scrolls.
 
 ## [0.33.3] - 2026-12-16
 
