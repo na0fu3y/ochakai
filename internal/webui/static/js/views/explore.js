@@ -65,7 +65,7 @@ export function viewExplore() {
              <p class="feed-lead">${explore.failedFeed
                ? '使った人が「結果が違った」と報告したナレッジを、報告の多い順に並べています。確かめて検証し直すと外れます。'
                : explore.expiredFeed
-               ? '確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。検証では外れず、編集して確認期限を書き直す(または外す)と外れます。'
+               ? '確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>編集して確認期限を書き直す(または外す)と外れます。'
                : '検証のあとに編集・移動され、未検証に戻ったナレッジです。確かめて検証し直すと外れます。'}</p></div>`
         : `<input type="text" id="q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…"
                   value="${esc(explore.q)}" autocomplete="off">`}
