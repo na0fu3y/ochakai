@@ -4,7 +4,7 @@
 
 import { BASE } from './api.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
+import { daysSince, dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
 import { statusClass, typeLabel } from './vocab.js';
 
@@ -66,6 +66,7 @@ export function hitCard(h) {
     <div class="head">
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
       ${statusWord(h.status)}
+      ${staleWord(h)}
       ${tierCell(h)}
     </div>
     ${rowMeta(h)}
@@ -98,6 +99,20 @@ export function linkCard(h) {
 export function statusWord(status) {
   return status === 'stable' ? ''
     : `<span class="status-word ${statusClass(status)}" title="${esc(status)}">${esc(status)}</span>`;
+}
+
+// A passed stale_after, on the row: due for a re-check, not wrong (OKF
+// SPEC §5.5). The expired feed listed its rows with nothing to say why
+// each was there or how long ago it fell due.
+export function staleWord(h) {
+  if (!h.stale_after) return '';
+  if (h.stale_after === 'malformed') {
+    return '<span class="status-word deprecated" title="確認期限が日時として読めません">期限が不正</span>';
+  }
+  const at = Date.parse(h.stale_after);
+  if (Number.isNaN(at) || at > Date.now()) return '';
+  const days = daysSince(h.stale_after);
+  return `<span class="status-word deprecated" title="確認期限 ${esc(h.stale_after.slice(0, 10))} を過ぎています">${days > 0 ? `期限 ${days} 日超過` : '期限切れ'}</span>`;
 }
 
 // The tier in a column of its own at the row's end, so a list is read

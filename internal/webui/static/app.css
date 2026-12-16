@@ -333,6 +333,8 @@ main { max-width: 62rem; margin: 0 auto; width: 100%; padding: 1.4rem 1.2rem 4re
   padding-bottom: .8rem; border-bottom: 1px solid var(--border);
 }
 .fb-group { display: flex; align-items: baseline; gap: .8rem; }
+/* Under the review tabs the feed line would repeat them. */
+.fb-group[hidden] { display: none; }
 .fb-label { flex: 0 0 4.2rem; color: var(--muted); font-size: .8rem; font-weight: 600; }
 .fb-opts { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .2rem; min-width: 0; }
 .fb-row input[type=text] { font-size: .84rem; padding: .2rem .55rem; border-radius: 6px; min-height: 28px; }
@@ -666,6 +668,36 @@ table.rules.edit tr.invalid > td { background: var(--rejected-bg); }
 .tile .num { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .loop-numbers { margin-top: 2rem; }
 .tile .lbl { color: var(--muted); font-size: .82rem; }
+/* A word inside a figure — 成功 3 失敗 1 — says which number is which
+   where a bare "3 / 1" left the label to decode it. */
+.tile .num .unit { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.tile-note { color: var(--muted); font-size: .9rem; margin: -.4rem 0 1rem; }
+/* The review page's queues, as tabs under its heading (queues.js). The
+   scope field rides the same line at its end. They were four small
+   outlined pills at the far right, under a heading that named only one
+   of the four. */
+.queue-bar {
+  display: flex; align-items: flex-end; gap: .8rem; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border); margin: .2rem 0 .8rem;
+}
+.queue-tabs { display: flex; gap: .2rem; overflow-x: auto; }
+.feed-head .queue-tabs { border-bottom: 1px solid var(--border); margin-bottom: .6rem; }
+.qtab {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 36px;
+  padding: .3rem .75rem; color: var(--muted); font-weight: 500; white-space: nowrap;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.qtab:hover { color: var(--text); text-decoration: none; }
+.qtab.active { color: var(--accent-strong); border-bottom-color: var(--accent); }
+.qtab .qn {
+  font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  background: var(--draft-bg); color: var(--draft-fg); border-radius: 999px; padding: 0 .45rem;
+}
+.qtab.empty-q .qn { background: none; color: var(--muted); font-weight: 400; }
+.queue-scope { margin-left: auto; padding-bottom: .35rem; white-space: nowrap; color: var(--muted); font-size: .86rem; }
+.queue-scope input { width: 9rem; font-size: .86rem; padding: .25rem .5rem; }
+.searchbox .feed-head { flex: 1 1 100%; }
+.feed-lead { color: var(--muted); font-size: .9rem; margin: 0; max-width: 46em; }
 /* The loop's numbers are of two kinds and are read differently: a state
    is how the base stands now, a flow is what happened inside the window
    the reader picked (design doc 0069 §5). One band each, so the window
