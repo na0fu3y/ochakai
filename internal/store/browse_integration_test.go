@@ -98,6 +98,31 @@ func TestIntegrationBrowse(t *testing.T) {
 		t.Errorf("underscore prefix: dirs=%+v concepts=%+v", lvl.Dirs, lvl.Concepts)
 	}
 
+	// A listing says each concept's tier, read off the same standing
+	// verifications a search reads: unverified until somebody confirms
+	// it, then the confirmer's tier.
+	if lvl.Concepts[0].Trust != domain.TrustUnverified {
+		t.Errorf("trust before a verify = %q, want unverified", lvl.Concepts[0].Trust)
+	}
+	for _, v := range []struct {
+		by   domain.Actor
+		want domain.Trust
+	}{
+		{domain.Actor{Kind: domain.ActorProcess, Name: "canary"}, domain.TrustMachine},
+		{actor, domain.TrustHuman},
+	} {
+		if _, err := s.Verify(ctx, "it-br_x/deep", v.by, nil); err != nil {
+			t.Fatal(err)
+		}
+		lvl, err = s.Browse(ctx, "it-br_x/", nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := lvl.Concepts[0].Trust; got != v.want {
+			t.Errorf("trust after a %s verify = %q, want %q", v.by.Kind, got, v.want)
+		}
+	}
+
 	// Root level: the rejected entry is invisible.
 	lvl, err = s.Browse(ctx, "", nil, nil)
 	if err != nil {

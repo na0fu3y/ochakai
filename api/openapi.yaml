@@ -833,12 +833,14 @@ paths:
                         id: metrics/average-order-value
                         description: Revenue divided by completed orders, over the same window.
                         status: stable
+                        trust: unverified
                         updated_at: "2026-07-02T05:26:44.712009Z"
                       - type: Metric
                         id: metrics/revenue
                         title: Revenue
                         description: Net revenue from completed orders, excluding tax and shipping.
                         status: stable
+                        trust: human-reviewed
                         updated_at: "2026-07-14T02:33:41.019778Z"
                 log:
                   summary: "GET /api/v1/bundle/metrics/log.md (Accept: application/json)"
@@ -4224,8 +4226,9 @@ components:
               title: { type: string, description: "The concept's own title, absent when the document declared none — a reader derives one from the id's last segment (OKF SPEC §4.1, design doc 0074 §1)." }
               description: { type: string, description: The one-line summary, so a directory listing can render as an index page. }
               status: { $ref: "#/components/schemas/Status" }
+              trust: { $ref: "#/components/schemas/Trust" }
               updated_at: { type: string, format: date-time }
-            required: [type, id, status, updated_at]
+            required: [type, id, status, trust, updated_at]
         files:
           description: >
             The files sitting directly in this directory, in path order.

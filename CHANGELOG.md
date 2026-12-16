@@ -76,6 +76,13 @@ last entry.
 
 ### Fixed
 
+- **A directory listing says each concept's trust tier.** The JSON
+  `index.md` (`GET /api/v1/bundle/<dir>/index.md`) carries `trust` on
+  every concept, the same tier a search hit carries, and the web UI's
+  directory page shows it. The page drew every row there as
+  `unverified` — a concept a person had confirmed included — because the
+  listing had no tier to show; against an older server it now shows no
+  tier rather than a wrong one.
 - **A link that names a directory stays one when its concept moves.**
   A target ending in `/`, `/.` or `/..` names a directory, and `.md`
   with nothing before it names no file; a move's rewrite read the first
