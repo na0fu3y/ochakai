@@ -33,9 +33,12 @@ draft の OKF バンドルになって出てくる([0085](../../docs/design/0085
 
 ```sh
 bq query --max_rows=100000 --format=json --nouse_legacy_sql \
-  'SELECT table_schema, table_name, column_name, data_type, is_nullable
-     FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` ORDER BY ordinal_position' |
-  ochakai seed --project proj - | ochakai import -
+  'SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, f.description
+     FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` c
+     LEFT JOIN `proj.dataset.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` f
+       ON f.table_name = c.table_name AND f.column_name = c.column_name AND f.field_path = c.column_name
+    ORDER BY c.table_name, c.ordinal_position' \
+  | ochakai seed --project proj - | ochakai import -
 ```
 
 `--max_rows` はここでは飾りではない。`bq query` は既定で先頭 100 行しか
@@ -49,24 +52,16 @@ ochakai が受け取るのはその出力だけである。出てくる draft �
 
 ## スクリプトの入ったフォルダではなく、ナレッジとして出荷される
 
-`bundle/` は 3 concept の OKF バンドルである。これを import すると、
-ジョブは自分が書き込むナレッジベースの中で自分自身を説明する:
+`bundle/` は 5 concept と、それが名指す 3 つの `.py` ファイルの OKF バンドルで
+ある。これを import すると、ジョブは自分が書き込むナレッジベースの中で
+自分自身を説明する:
 
 ```sh
 ochakai import examples/bigquery-catalog/bundle
 ```
 
-**2 つのファイルはバケットを要る。** `OCHAKAI_GCS_BUCKET` の無い
-インスタンスは、どのファイルにも `501` を返す
-([0075](../../docs/design/0075-the-bundle-is-the-address-space.md) §1)
-ので、上の import は 3 つの concept を書いた後、最初の `.py` で失敗する。
-Cloud Run にはバケットがあるが `deploy/compose.yaml` には無く、そちらで
-読む価値があるのは concept のほうである — コードは既に目の前にある:
-
-```sh
-tar czf - -C examples/bigquery-catalog/bundle --exclude='*.py' . |
-  ochakai import -
-```
+ファイルは `OCHAKAI_GCS_BUCKET` が無いデプロイでも入る — そのときバイトは
+PostgreSQL に置かれる([0156](../../docs/decisions/0156-files-live-in-postgres-without-a-bucket.md))。
 
 | Concept | 型 | |
 |---|---|---|

@@ -21,6 +21,19 @@ last entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The schema query the CLI path documents keeps BigQuery's column
+  descriptions.** README, onboarding, `ochakai seed --help` and the
+  BigQuery catalog example listed `INFORMATION_SCHEMA.COLUMNS` alone,
+  while BigQuery keeps column descriptions in `COLUMN_FIELD_PATHS`: a
+  dataset that has them (the public `chicago_taxi_trips` describes every
+  column) seeded drafts with every note empty, where the web UI's import
+  of the same dataset kept them. The documented query now joins them, as
+  the web UI's does, and a test holds the pages to it.
+- The BigQuery catalog example no longer says its files need a GCS
+  bucket; since 0156 they are stored in PostgreSQL without one.
+
 ## [0.33.2] - 2026-12-16
 
 ### Security

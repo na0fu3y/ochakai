@@ -800,7 +800,8 @@ printed as a tar.gz on stdout. One `BigQuery Table` concept per table,
 with its columns as a markdown table and its address as `resource`.
 Reads JSON rows (an array, or one object per line) with the
 INFORMATION_SCHEMA.COLUMNS column names: table_schema, table_name,
-column_name, data_type, is_nullable, and description where there is one.
+column_name, data_type, is_nullable, and description where there is one —
+BigQuery keeps that in COLUMN_FIELD_PATHS, which the example below joins.
 Rows for the same table are gathered however they arrive, and a
 date-sharded table (events_20260101, events_20260102, …) comes out as one
 concept, events_, addressed as the wildcard events_* it is
@@ -824,9 +825,12 @@ Flags:
 
 Examples:
   bq query --max_rows=100000 --format=json --nouse_legacy_sql \
-    'SELECT table_schema, table_name, column_name, data_type, is_nullable
-       FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` ORDER BY ordinal_position' |
-    ochakai seed - | ochakai import -
+    'SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, f.description
+       FROM `proj.dataset.INFORMATION_SCHEMA.COLUMNS` c
+       LEFT JOIN `proj.dataset.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` f
+         ON f.table_name = c.table_name AND f.column_name = c.column_name AND f.field_path = c.column_name
+      ORDER BY c.table_name, c.ordinal_position' |
+    ochakai seed --project proj - | ochakai import -
   ochakai seed columns.json > catalog.tar.gz   # look before you import
   ochakai seed --project my-proj --prefix warehouse/tables - | ochakai import -
 ```

@@ -177,11 +177,19 @@ seeds only the tables the first 100 rows reached.
 
 ```sh
 bq query --max_rows=100000 --format=json --nouse_legacy_sql \
-  'SELECT table_schema, table_name, column_name, data_type, is_nullable
-     FROM `your-project.your_dataset.INFORMATION_SCHEMA.COLUMNS`
-    ORDER BY ordinal_position' \
-  | ochakai seed - | ochakai import -
+  'SELECT c.table_schema, c.table_name, c.column_name, c.data_type, c.is_nullable, f.description
+     FROM `your-project.your_dataset.INFORMATION_SCHEMA.COLUMNS` c
+     LEFT JOIN `your-project.your_dataset.INFORMATION_SCHEMA.COLUMN_FIELD_PATHS` f
+       ON f.table_name = c.table_name AND f.column_name = c.column_name AND f.field_path = c.column_name
+    ORDER BY c.table_name, c.ordinal_position' \
+  | ochakai seed --project your-project - | ochakai import -
 ```
+
+The join is for the column descriptions: BigQuery keeps them in
+`COLUMN_FIELD_PATHS`, not `COLUMNS`, and they are the only prose in a
+schema somebody wrote — `tips` in the public `chicago_taxi_trips` says
+cash tips generally will not be recorded. Without it the drafts' notes
+come out empty.
 
 The web UI does the same without a shell: **BigQuery から取り込む** on
 its home page takes `project.dataset` — a public one such as
