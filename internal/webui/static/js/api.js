@@ -126,6 +126,9 @@ function markCapabilities(s) {
   // here — the operator's OAuth client, or `ochakai ui`'s proxy — agent
   // or no agent: seeding from a schema asks no model (design doc 0148).
   document.body.classList.toggle('reads-bigquery', !!AGENT_CLIENT || PROXY_RUNS);
+  // A caller who reads part of the bundle is told so by a scope on the
+  // statistics; the root archive is beyond them (design doc 0134).
+  document.body.classList.toggle('reads-whole-bundle', !s.scope);
   const files = s.files;
   if (!files || files.enabled !== false) return;
   document.body.classList.add('no-files');

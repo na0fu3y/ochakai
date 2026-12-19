@@ -266,6 +266,35 @@ func TestTheAccessTabWaitsForTheServerToAnswer(t *testing.T) {
 	}
 }
 
+// Once a policy exists the archive of the whole bundle is an
+// administrator's (design doc 0134), so the home page's export link is
+// another control that can only ever 403 for most callers. It is offered
+// where both halves of the server's answer allow it: the policy read
+// succeeded, and the statistics name no scope.
+func TestTheBundleExportWaitsForTheServerToAnswer(t *testing.T) {
+	dir := asset(t, "js/views/dir.js")
+	link := indexOf(t, dir, `id="home-export"`)
+	if item := dir[strings.LastIndex(dir[:link], "<li"):link]; !strings.Contains(item, "archive-only") {
+		t.Errorf("the export link ships to every caller: %s", item)
+	}
+	css := asset(t, "app.css")
+	for _, rule := range []string{
+		"body:not(.reads-policy) .archive-only",
+		"body:not(.reads-whole-bundle) .archive-only",
+	} {
+		if !strings.Contains(css, rule) {
+			t.Errorf("app.css does not hide the export link without %q", rule)
+		}
+	}
+	access := section(t, asset(t, "js/views/access.js"), "export async function markAccessTab", "\n}")
+	if !strings.Contains(access, "classList.add('reads-policy')") {
+		t.Errorf("a successful policy read does not mark the page:\n%s", access)
+	}
+	if !strings.Contains(asset(t, "js/api.js"), "classList.toggle('reads-whole-bundle', !s.scope)") {
+		t.Error("the statistics' scope does not mark the page")
+	}
+}
+
 // A deployment with no bucket stores markdown concepts only (design doc
 // 0075 §1), so every way of adding a file on it can only be refused —
 // the same lie as a write affordance on a read-only deployment, and

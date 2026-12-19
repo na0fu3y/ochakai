@@ -944,6 +944,11 @@ func Handler(svc *service.Service) http.Handler {
 	// value written. That is one operation with a parameter, spelled as
 	// three because they arrived at three different times.
 	//
+	// Leaving the document alone has since stopped being true of one
+	// case: verifying a draft publishes it, rewriting its status line to
+	// stable before the verification is recorded, so its ETag moves
+	// (decision 0157).
+	//
 	// One value is left. A rejection is a deletion carrying a reason
 	// (design doc 0135), so the other ruling a curator makes is spelled
 	// `DELETE ...?note=`, and "withdrawn" went with it: taking a ruling

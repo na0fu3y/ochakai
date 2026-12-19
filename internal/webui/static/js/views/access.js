@@ -33,6 +33,10 @@ export async function markAccessTab() {
   try {
     await api('/api/v1/access');
     $('#nav-access').hidden = false;
+    // The same answer half-decides the bundle's archive: the root export
+    // is an administrator's (design doc 0134). The other half is the
+    // statistics' scope, which leaves out a prefix administrator.
+    document.body.classList.add('reads-policy');
   } catch (e) { /* not an administrator: the tab stays away */ }
 }
 

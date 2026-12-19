@@ -65,8 +65,10 @@
 - **裁定は一つの面から、一つの語で下す。** `POST /api/v1/review/{id}` が
   `{"ruling": "verified"}` を記録する(CLI `ochakai verify`、Web UI の確認)。
   **却下は削除である** — `DELETE` に `note` を添えると、理由がリビジョンと
-  `log.md` に載る(CLI `ochakai delete --note`)。裁定は文書にも ETag にも
-  触れない。
+  `log.md` に載る(CLI `ochakai delete --note`)。stable と deprecated への
+  裁定は文書にも ETag にも触れない。draft への検証はそれを公開する —
+  `status` の一行だけを `stable` に書き換えてから検証を記録するので、
+  ETag が変わる([loop.md](loop.md)、決定 [0157](../decisions/0157-verify-publishes-a-draft.md))。
 - **書き込みは何をしたかを本文で言う。** `plan: created | updated |
   unchanged`(ヘッダ `Ochakai-Plan` と同じ三語)。MCP にはヘッダが無いので
   本文が要る。

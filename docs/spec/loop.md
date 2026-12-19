@@ -82,7 +82,9 @@
 - `stale_after` は期限が今日(UTC)以前のものを、超過の大きい順に返す。
   **verify では空にならない** — 書き手の宣言をサーバーが書き換えることに
   なる。解消は期限を引き直す編集である。
-- `edited` は台帳に行があり、立っている行が無い concept。MCP には出さない。
+- `edited` は台帳に行があり、立っている行が無い concept。MCP にキューの
+  名前と数は無い(`stats` を載せないので)が、同じ一覧は `list_concepts` に
+  `sort=verified_at` と `trusts=[unverified]` を渡せば引ける。
 - `sort=verified_at` は確認が古い順のランキングで、キューではない(件数は
   ベースの大きさそのもので、0 にできない)。
 - `sort=usage` と `sort=failed` は**直近 90 日の数**で並び、生涯累積は同点を
@@ -127,6 +129,7 @@ lexical の一覧が空だったかで決め、ベクトルは見ない(床が�
 | `concepts.total` / `.status` / `.trust` | `concepts.created` |
 | `queues.drafts` / `.failed` / `.stale_after` / `.edited` | `review.verifications` / `review.weekly` |
 | `misses.recording` | `outcomes.worked` / `.failed` / `misses.count` / `.queries` |
+| | `agent.turns.count` / `.good` / `.bad` |
 
 - キューの数は、そのキューを一覧するフィードと同じ述語で数える。
 - `status` と `trust` は語彙の全値を 0 込みで返す。
@@ -137,8 +140,8 @@ lexical の一覧が空だったかで決め、ベクトルは見ない(床が�
   (CLI は `-`)。`queries` は最大 10 件。
 - `prefix` はミス以外のすべてを絞る(ミスには属する id が無い)。範囲を
   持つ呼び出し元は自分の範囲を数え、答えの `scope` がそう言う
-  ([identity.md](identity.md))。範囲を持つ呼び出し元には `misses` を
-  返さない。
+  ([identity.md](identity.md))。範囲を持つ呼び出し元には `misses` も
+  `agent.turns` も返さない(どちらも属する id が無い)。
 - ほかに、このデプロイについて読む人に要ること — `embedding.vectors` /
   `.truncated`([search.md](search.md))、`files`、`sandbox` — も載る。
 - ロールアップを持たず、すべてその場で数える。
