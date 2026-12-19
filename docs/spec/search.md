@@ -34,7 +34,8 @@ Web UI の検索)は、**問いに答える concept の順位**を返す。
   `list_concepts` と `search_concepts` の二本に分けている。
 - 住所で絞る `prefix`、`type`・`status`・`trust`・`tag`・`source`・
   `links_to`・`created_by`・`fm.<key>` の絞り込みは検索と一覧で共通である
-  (`fm.` は MCP には載せない)。範囲を持つ呼び出し元の結果は、フィルタの
+  (`fm.`・`links_to`・`created_by` は MCP には載せない — `links_to` の
+代わりは取得が運ぶ `linked_from` である。[faces.md](faces.md))。範囲を持つ呼び出し元の結果は、フィルタの
   段階で読める範囲に絞られる([identity.md](identity.md))。
 
 ## 三本のリストを融合する

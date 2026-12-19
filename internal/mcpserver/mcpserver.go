@@ -611,11 +611,10 @@ func parseKnowledgeURI(uri string) (id string, ok bool) {
 // The jsonschema tags spell out the numeric contracts (defaults, maxima,
 // out-of-range refusal) that api/openapi.yaml and the CLI help already
 // document — MCP agents only see the tool schema.
-// filters are the seven fields search_concepts and list_concepts both
+// filters are the six fields search_concepts and list_concepts both
 // take, in one embedded struct rather than repeated per tool: they are
 // the same question everywhere, and a schema written twice is a schema
-// that starts differing. get_context has its own contextIn instead,
-// without source.
+// that starts differing.
 // A list-valued filter is OR-ed within itself and AND-ed with the others.
 // That rule is the same on all four, so it is here rather than repeated in
 // four schema strings an agent holds all conversation (MCP-BYTES).

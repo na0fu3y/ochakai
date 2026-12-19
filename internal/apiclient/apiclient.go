@@ -287,24 +287,6 @@ func (c *Client) Search(ctx context.Context, p SearchParams) (*SearchResult, err
 	return &out, err
 }
 
-// Queues returns how much work each review queue is holding — the three
-// feeds counted rather than listed (design doc 0049). Prefixes scopes it
-// to a subtree, as it scopes a search.
-//
-// It reads the stats face, which carries the same three numbers from the
-// same query: GET /api/v1/queues was a second address over them and is
-// gone (design doc 0049 §3.1). The convenience stays here rather than at
-// the endpoint, which is where a convenience belongs — `ochakai queues`
-// and the web UI's banner both want the three numbers alone, and neither
-// is a reason for the server to offer a second way to ask.
-func (c *Client) Queues(ctx context.Context, prefixes []string) (domain.QueueCounts, error) {
-	st, err := c.Stats(ctx, 0, prefixes)
-	if err != nil {
-		return domain.QueueCounts{}, err
-	}
-	return st.Queues, nil
-}
-
 // Browse lists one level of the ID hierarchy: the JSON representation of
 // that directory's index.md (design docs 0014, 0016, and 0046 §3.7 for
 // where it now lives). The subdirectories and entries directly under

@@ -21,6 +21,15 @@ last entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The web UI offers the whole bundle's export only to a caller who can
+  take it.** Once a deployment has an access policy, the archive of the
+  bundle root is an administrator's, and the home page's *OKF の書き出し*
+  link answered everybody else with a 403. It now shows where the policy
+  read succeeds and `stats` names no scope, the two answers the page
+  already asks for.
+
 ## [0.33.4] - 2026-12-17
 
 ### Added

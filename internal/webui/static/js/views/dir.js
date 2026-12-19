@@ -74,7 +74,7 @@ export function viewHome() {
            item around it would otherwise leave a gap in the row. -->
       <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
       <li class="write-only bigquery-only"><a class="write-only" href="#/seed" title="データセットのスキーマから、テーブルの draft を作ります">BigQuery から取り込む</a></li>
-      <li><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
+      <li class="archive-only"><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
     </ul>
     <div id="home-index">${LOADING}</div>`;
   $('#home-q').addEventListener('keydown', e => {

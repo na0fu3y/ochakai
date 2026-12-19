@@ -1143,6 +1143,11 @@ body.no-files .files-only { display: none !important; }
 /* The agent is off unless the deployment says on (design doc 0142 §5). */
 body:not(.has-agent) .agent-only { display: none !important; }
 body:not(.reads-bigquery) .bigquery-only { display: none !important; }
+/* The whole bundle's archive is an administrator's once a policy exists
+   (design doc 0134): offered where the policy read was answered and the
+   statistics name no scope, which is where the root export succeeds. */
+body:not(.reads-policy) .archive-only,
+body:not(.reads-whole-bundle) .archive-only { display: none !important; }
 .seed-form { display: flex; flex-direction: column; gap: .35rem; max-width: 36rem; margin: 1rem 0; }
 .seed-form label { display: flex; flex-direction: column; gap: .2rem; font-weight: 600; }
 .seed-form .hint { margin: 0 0 .5rem; }
