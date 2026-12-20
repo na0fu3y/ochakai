@@ -72,7 +72,7 @@ func TestReembedPassAccountingIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	svc.Embedder = &windowEmbedder{fixedEmbedder: fixedEmbedder{model: "reembed-test", dim: 4}, window: 2000, refuseOver: 1000}
+	svc.Embedder = &windowEmbedder{model: "reembed-test", dim: 4, window: 2000, refuseOver: 1000}
 
 	pass := func(cursor string, limit int) *ReembedResult {
 		t.Helper()
