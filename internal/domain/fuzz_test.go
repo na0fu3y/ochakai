@@ -86,6 +86,18 @@ func FuzzLinksFromBody(f *testing.F) {
 	f.Add("a/b", "![img](b/weekly.png) is a file, not a link.")
 	f.Add("a/b", "```\n[fenced](ochakai://x/y)\n```\nand `[code](ochakai://z)`.")
 	f.Add("", "")
+	// Links left open at the very end of the input, where a scanner that
+	// reads one byte too far indexes past the line.
+	for _, body := range []string{
+		"[a](b.md", "[a](", "[a](   ", `[a](b.md "t`, "[a](<b.md", "x [a",
+		"[a](<b.md>", `[a](b.md "t"`, "[a][r", `[a](b.md\`, "[r]: <a.md", "[r]: a(.md",
+	} {
+		f.Add("m/x", body)
+	}
+	// CommonMark's fences: only the same character, as long or longer,
+	// with no info string, closes one.
+	f.Add("m/x", "````md\n```\n[x](a.md)\n```\n````")
+	f.Add("m/x", "```sql\n```js\n[x](a.md)\n```")
 
 	f.Fuzz(func(t *testing.T, id, body string) {
 		// Every write path validates the id before deriving links (the
