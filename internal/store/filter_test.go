@@ -107,14 +107,55 @@ func TestBuildWhereFrontmatterTriesTypedValues(t *testing.T) {
 			`{"delta":"-1.5"}`, `{"delta":["-1.5"]}`,
 			`{"delta":-1.5}`, `{"delta":[-1.5]}`,
 		}},
-		// Text keeps the two forms it always had. A value that is not a
-		// number or a boolean has no second reading to try, and a code
-		// with a leading zero is text however much it looks like a number.
+		// Every spelling the document's YAML reads as a boolean or a
+		// number reaches the index typed, so the filter asks for the value
+		// that spelling means (okf.TypedScalar) — not only the two JSON
+		// spells. `flag: True` was unaskable while only `true` was tried.
+		{"a capitalized boolean", "flag", "True", []string{
+			`{"flag":"True"}`, `{"flag":["True"]}`,
+			`{"flag":true}`, `{"flag":[true]}`,
+		}},
+		{"an upper-case boolean", "flag", "FALSE", []string{
+			`{"flag":"FALSE"}`, `{"flag":["FALSE"]}`,
+			`{"flag":false}`, `{"flag":[false]}`,
+		}},
+		{"a signed number", "n", "+5", []string{
+			`{"n":"+5"}`, `{"n":["+5"]}`, `{"n":5}`, `{"n":[5]}`,
+		}},
+		{"a hexadecimal number", "n", "0x1F", []string{
+			`{"n":"0x1F"}`, `{"n":["0x1F"]}`, `{"n":31}`, `{"n":[31]}`,
+		}},
+		{"a fraction with no leading digit", "n", ".5", []string{
+			`{"n":".5"}`, `{"n":[".5"]}`, `{"n":0.5}`, `{"n":[0.5]}`,
+		}},
+		// `code: 007` is indexed as the number 7, so asking for 007 asks
+		// for 7 as well as for the text a quoted "007" left.
+		{"a leading zero is the number YAML reads", "code", "007", []string{
+			`{"code":"007"}`, `{"code":["007"]}`, `{"code":7}`, `{"code":[7]}`,
+		}},
+		{"an integer past int64 keeps its digits", "n", "12345678901234567890", []string{
+			`{"n":"12345678901234567890"}`, `{"n":["12345678901234567890"]}`,
+			`{"n":12345678901234567890}`, `{"n":[12345678901234567890]}`,
+		}},
+		// Text keeps the two forms it always had. A value the YAML reads
+		// as text, or as nothing JSON can hold, has no second reading.
 		{"a string", "owner", "finance", []string{
 			`{"owner":"finance"}`, `{"owner":["finance"]}`,
 		}},
-		{"a leading zero is not a number", "code", "007", []string{
-			`{"code":"007"}`, `{"code":["007"]}`,
+		{"yes is text in this YAML", "flag", "yes", []string{
+			`{"flag":"yes"}`, `{"flag":["yes"]}`,
+		}},
+		{"infinity has no JSON spelling", "n", ".inf", []string{
+			`{"n":".inf"}`, `{"n":[".inf"]}`,
+		}},
+		{"a comment is not part of a value", "n", "5 # five", []string{
+			`{"n":"5 # five"}`, `{"n":["5 # five"]}`,
+		}},
+		{"a quoted number is text", "n", `"5"`, []string{
+			`{"n":"\"5\""}`, `{"n":["\"5\""]}`,
+		}},
+		{"surrounding space is not a number", "n", " 5", []string{
+			`{"n":" 5"}`, `{"n":[" 5"]}`,
 		}},
 		{"a date stays text", "stale_after", "2026-12-31", []string{
 			`{"stale_after":"2026-12-31"}`, `{"stale_after":["2026-12-31"]}`,
@@ -129,6 +170,9 @@ func TestBuildWhereFrontmatterTriesTypedValues(t *testing.T) {
 		}},
 		{"null is not read as JSON", "owner", "null", []string{
 			`{"owner":"null"}`, `{"owner":["null"]}`,
+		}},
+		{"nor is a tilde", "owner", "~", []string{
+			`{"owner":"~"}`, `{"owner":["~"]}`,
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

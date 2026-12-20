@@ -206,8 +206,10 @@ paths:
             also matches the typed value a document wrote: YAML types
             frontmatter, so `fm.required=true` finds `required: true` and
             `fm.usage_count=5` finds `usage_count: 5`, as well as the
-            concepts that quoted them. Text that only looks numeric stays
-            text — `fm.code=007` finds `code: "007"`.
+            concepts that quoted them. Which text is a number or a boolean
+            is YAML's answer, the same one the document's frontmatter
+            gets: `fm.flag=True` finds `flag: True`, and `fm.code=007`
+            finds `code: "007"` and `code: 007`, which YAML reads as 7.
 
             This is the filter that does not need a migration. A key OKF
             adds in a later version is askable as soon as ochakai knows
@@ -1286,6 +1288,9 @@ paths:
             then purge) and a 400 at a file's path (a file carries no
             ruling). Both are refusals rather than a note quietly going
             nowhere.
+
+            At most 2000 bytes of UTF-8, not characters (about 666 of
+            Japanese), as for an outcome report's note.
           schema: { type: string, maxLength: 2000 }
       responses:
         "204":
@@ -2363,7 +2368,9 @@ paths:
                     event and read back as `reports` on this concept's
                     usage, where a reviewer working the failed feed sees
                     it (design doc 0141 §3.1). Pruned with the event after
-                    180 days.
+                    180 days. At most 2000 bytes of UTF-8, not characters
+                    (about 666 of Japanese); one more is a 400 and nothing
+                    is recorded.
             examples:
               worked:
                 summary: The golden query gave the right answer

@@ -1,7 +1,9 @@
 package okf
 
 import (
+	"encoding/json"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -74,6 +76,7 @@ func frontmatterMap(fm []byte) (map[string]any, error) {
 		return nil, err
 	}
 	keepTimestampText(&n)
+	keepNonFiniteText(&n)
 	var raw map[string]any
 	if n.Kind == 0 { // an empty block decodes to nothing, not to an error
 		return map[string]any{}, nil
@@ -85,6 +88,69 @@ func frontmatterMap(fm []byte) (map[string]any, error) {
 		raw = map[string]any{}
 	}
 	return raw, nil
+}
+
+// keepNonFiniteText makes every infinity and not-a-number under n decode
+// as the text it was written as (`.inf`, `-.Inf`, `.NaN`), by retagging
+// it a string in place.
+//
+// YAML reads those as floats, and nothing downstream can hold one: the
+// attributes and the fm. index are JSON, which has no spelling for them,
+// so a document that said `threshold: .inf` — valid YAML, and an OKF
+// document a consumer may refuse only for unparseable frontmatter or a
+// missing type (SPEC §11) — failed its write on the encoder. Kept as the
+// producer's text instead, the way keepTimestampText keeps a date: the
+// document's bytes still say what they said, and the index says it too.
+func keepNonFiniteText(n *yaml.Node) {
+	if n.Kind == yaml.ScalarNode && n.ShortTag() == "!!float" {
+		var f float64
+		if err := n.Decode(&f); err == nil && (math.IsInf(f, 0) || math.IsNaN(f)) {
+			n.Tag = "!!str"
+		}
+	}
+	for _, c := range n.Content {
+		keepNonFiniteText(c)
+	}
+}
+
+// TypedScalar reads text the way a frontmatter value spelled the same way
+// is read into the index Frontmatter builds, and returns that value as
+// JSON when it is a boolean or a number — the two kinds of scalar that
+// reach the index as something other than text. It reports false for
+// everything else: a string, a date (kept as text, frontmatterMap), null,
+// a value JSON cannot carry (.inf, .nan), and anything that is not one
+// plain scalar spelled exactly as given (a quoted string, a comment,
+// surrounding space, a list or a mapping).
+//
+// It exists so the `fm.` filter and the index agree by construction: a
+// document that wrote `flag: True` or `code: 0x1F` is indexed by what
+// this YAML parser resolves those to, and a filter asking for the same
+// text has to ask for the same value. Spelling that rule out twice — once
+// here, once in a hand-written grammar — is how they came to disagree.
+func TypedScalar(text string) ([]byte, bool) {
+	var n yaml.Node
+	if err := yaml.Unmarshal([]byte(text), &n); err != nil || n.Kind != yaml.DocumentNode || len(n.Content) != 1 {
+		return nil, false
+	}
+	s := n.Content[0]
+	if s.Kind != yaml.ScalarNode || s.Style != 0 || s.Value != text ||
+		s.LineComment != "" || s.HeadComment != "" || s.FootComment != "" || n.HeadComment != "" {
+		return nil, false
+	}
+	switch s.ShortTag() {
+	case "!!bool", "!!int", "!!float":
+	default:
+		return nil, false
+	}
+	var v any
+	if err := s.Decode(&v); err != nil {
+		return nil, false
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, false
+	}
+	return b, true
 }
 
 // yamlScalar renders decoded YAML values back as text, recursing into

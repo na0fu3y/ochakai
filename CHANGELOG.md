@@ -114,6 +114,19 @@ last entry.
   a parenthesis unpaired (`[r]: <a.md`, `[r]: a(.md`) no longer defines
   a link. A concept already stored keeps the edges it was read with
   until it is next written.
+- **`fm.<key>=<value>` finds every boolean and number the way the
+  document's YAML reads it.** The index holds what the YAML parser
+  resolves, so `flag: True`, `n: +5`, `mask: 0x1F`, `ratio: .5` and
+  `code: 007` are a boolean and numbers there — but the filter tried a
+  typed reading only for `true`, `false` and JSON numbers, and
+  `fm.flag=True` missed `flag: True` with zero rows rather than an error.
+  A filter value is now read by the same parser, so it matches the value
+  the same text means in a frontmatter (and still the text itself).
+- **A document whose frontmatter says `.inf`, `-.Inf` or `.NaN` can be
+  written.** YAML reads those as floats, which the JSON attributes and
+  index cannot hold, so the write failed on the encoder — an OKF document
+  ochakai may not refuse (SPEC §11). They are kept as the text the
+  producer wrote, as a timestamp is; the stored document is unchanged.
 
 ### Security
 

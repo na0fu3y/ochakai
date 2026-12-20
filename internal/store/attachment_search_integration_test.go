@@ -309,7 +309,8 @@ func TestIntegrationAttachmentVectorsAreKeyedByPath(t *testing.T) {
 // So the holders are read back here too: a function that calls PutFile
 // takes the lock, itself or through a helper that does (several tests
 // share one store constructor, and the lock belongs with the blob fake
-// that constructor installs).
+// that constructor installs) — or writes into a database of its own
+// (testdb.Private), which no other package scans.
 func TestEveryLiveAttachmentTestTakesTheLock(t *testing.T) {
 	names, err := filepath.Glob("*_test.go")
 	if err != nil {
@@ -329,7 +330,9 @@ func TestEveryLiveAttachmentTestTakesTheLock(t *testing.T) {
 		for _, body := range strings.Split(string(src), "\nfunc ")[1:] {
 			f, _, _ := strings.Cut(body, "(")
 			fns = append(fns, fn{name, f, body})
-			if strings.Contains(body, "lockLiveAttachments(t") {
+			// A database of its own is the other way out: no other
+			// package's scan reads it, so there is nothing to lock against.
+			if strings.Contains(body, "lockLiveAttachments(t") || strings.Contains(body, "testdb.Private(t") {
 				locks[f] = true
 			}
 		}
