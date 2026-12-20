@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,6 +30,11 @@ type fakeIssuer struct {
 	kid    string
 	signer jose.Signer
 	client *http.Client
+
+	// jwksAsked counts requests for the key set, answered or not; while
+	// jwksDown is set they are answered with a 503.
+	jwksAsked atomic.Int32
+	jwksDown  atomic.Bool
 }
 
 func newFakeIssuer(t *testing.T) *fakeIssuer {
@@ -45,6 +51,11 @@ func newFakeIssuer(t *testing.T) *fakeIssuer {
 		})
 	})
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, _ *http.Request) {
+		iss.jwksAsked.Add(1)
+		if iss.jwksDown.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{
 			Key: key.Public(), KeyID: iss.kid, Algorithm: string(jose.RS256), Use: "sig",
 		}}})
@@ -411,4 +422,123 @@ func TestCloudRunPathStillPrefersTheServerlessHeader(t *testing.T) {
 	if err != nil || actor.Name != "real@example.com" {
 		t.Errorf("actor = %+v, err = %v; want the header Cloud Run validated", actor, err)
 	}
+}
+
+// keyClock stands in for the verifier's clock, so the key cache's two
+// windows can be stepped to their edges.
+func keyClock(v *OIDC) func(time.Duration) {
+	start := time.Now()
+	at := start
+	v.now = func() time.Time { return at }
+	return func(d time.Duration) { at = start.Add(d) }
+}
+
+// unknownKid is a token this issuer's key signed under a key ID its key
+// set does not publish — what anyone can mint to make a verifier think
+// the issuer rotated.
+func unknownKid(t *testing.T, iss *fakeIssuer) string {
+	t.Helper()
+	signer, err := jose.NewSigner(
+		jose.SigningKey{Algorithm: jose.RS256, Key: iss.key},
+		(&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "forged"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := jwt.Signed(signer).Claims(standardClaims(iss, testAudience)).Serialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+type keyStep struct {
+	at    time.Duration
+	token string
+	asked int32
+}
+
+// verifyAt walks a verifier through steps, each a token presented at a
+// moment and how many times the key set should have been asked for by
+// then. Only good is expected to verify.
+func verifyAt(t *testing.T, iss *fakeIssuer, v *OIDC, at func(time.Duration), good string, steps []keyStep) {
+	t.Helper()
+	for _, s := range steps {
+		at(s.at)
+		_, err := v.Verify(context.Background(), s.token)
+		if (s.token == good) != (err == nil) {
+			t.Fatalf("at %v: %v", s.at, err)
+		}
+		if got := iss.jwksAsked.Load(); got != s.asked {
+			t.Errorf("at %v: key set asked for %d times, want %d", s.at, got, s.asked)
+		}
+	}
+}
+
+// The issuer's keys are kept for an hour, and a token verified inside it
+// asks the issuer nothing.
+func TestIssuerKeysAreKeptForAnHour(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	good := iss.token(t, standardClaims(iss, testAudience))
+	verifyAt(t, iss, v, keyClock(v), good, []keyStep{
+		{0, good, 1},
+		{time.Hour - time.Second, good, 1},
+		{time.Hour, good, 2}, // an hour old is stale
+		{2*time.Hour - time.Second, good, 2},
+		{2 * time.Hour, good, 3},
+	})
+}
+
+// A token under a key ID nobody published makes the verifier ask again,
+// since issuers rotate — but at most once a minute, or anyone who can
+// reach the deployment could make it hammer the issuer one forged token
+// at a time.
+func TestAnUnknownKeyIsAskedAboutAtMostOnceAMinute(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	good := iss.token(t, standardClaims(iss, testAudience))
+	forged := unknownKid(t, iss)
+	verifyAt(t, iss, v, keyClock(v), good, []keyStep{
+		{0, good, 1},
+		{0, forged, 1},
+		{time.Minute - time.Second, forged, 1},
+		{time.Minute, forged, 2},
+		{time.Minute + 30*time.Second, forged, 2},
+		{2*time.Minute - time.Second, forged, 2},
+		{2 * time.Minute, forged, 3},
+		// The refetch renewed the hour, so a good token asks nothing.
+		{time.Hour + time.Minute, good, 3},
+	})
+}
+
+// An issuer that is failing is asked no more often than one that
+// answers: a refused fetch starts the minute too. Meanwhile the keys
+// already held keep verifying — an issuer that is briefly down does not
+// take authentication down with it.
+func TestAFailingIssuerIsAskedAtMostOnceAMinute(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	at := keyClock(v)
+	good := iss.token(t, standardClaims(iss, testAudience))
+	forged := unknownKid(t, iss)
+	verifyAt(t, iss, v, at, good, []keyStep{{0, good, 1}})
+
+	iss.jwksDown.Store(true)
+	verifyAt(t, iss, v, at, good, []keyStep{
+		{time.Minute, forged, 2},
+		{time.Minute + 30*time.Second, forged, 2},
+		// Stale keys while the issuer is down: one attempt, then the
+		// keys held are served for the minute.
+		{time.Hour + time.Minute, good, 3},
+		{time.Hour + time.Minute + 30*time.Second, good, 3},
+		{time.Hour + 2*time.Minute, good, 4},
+	})
+
+	// Back up: the next minute's ask fetches, and the keys are fresh
+	// for another hour.
+	iss.jwksDown.Store(false)
+	verifyAt(t, iss, v, at, good, []keyStep{
+		{time.Hour + 3*time.Minute, good, 5},
+		{2*time.Hour + 2*time.Minute, good, 5},
+	})
 }

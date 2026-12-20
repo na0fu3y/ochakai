@@ -30,6 +30,19 @@ last entry.
   read succeeds and `stats` names no scope, the two answers the page
   already asks for.
 
+### Security
+
+- **A deployment that verifies its own tokens asks a failing issuer for
+  its keys at most once a minute.** The once-a-minute limit on
+  refetching the key set — the guard against anyone making the
+  deployment hammer its issuer by sending tokens under a key ID nobody
+  published — was counted from the last fetch that succeeded, and keys
+  past their hour were refetched on every request. While the issuer
+  answered with errors, each forged token, and each request at all once
+  the keys were an hour old, sent it one more request. Both now wait a
+  minute from the last attempt, answered or not, and keep verifying with
+  the keys already held in the meantime.
+
 ## [0.33.4] - 2026-12-17
 
 ### Added
