@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-21
+
 ### Changed
 
 - **A note's limit of 2000 is counted in characters, not bytes.** The
@@ -8794,7 +8796,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.33.4...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/na0fu3y/ochakai/compare/v0.33.4...v0.34.0
 [0.33.4]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...v0.33.3
 [0.33.2]: https://github.com/na0fu3y/ochakai/compare/v0.33.1...v0.33.2
