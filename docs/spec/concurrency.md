@@ -56,8 +56,13 @@
 にだけ効く(生きている concept には 409 `not_deleted`)。
 
 - 同じトランザクションで、その id を鍵に持つすべて — 行、リビジョン、
-  パス配下のファイルとその台帳、利用集計、生イベント、埋め込み、検証の
-  台帳 — を消し、**住所を解放する**。
+  `<id>/` 名前空間の直下のファイルとその台帳・ベクトル、利用集計、
+  生イベント、埋め込み、検証の台帳 — を消し、**住所を解放する**。
+- **入れ子の concept のファイルには触れない。** 消えるのはその concept の
+  ファイルだけで、それは名前空間の直下の一段である([files.md](files.md))。
+  `m` の purge は `m/sub/` の下のファイルを残す — `m/sub` が生きていても、
+  削除済みでも、書かれたことが無くても。本文が指すだけの名前空間の外の
+  ファイルも残る。
 - **purge した事実は残る**: `knowledge_purge` に id・型・題・消えた
   リビジョン数・実行者(via と producer 込み)・時刻を一行。内容は残さない
   (消せと言われたのは内容である)。ログにも出る。
@@ -99,4 +104,5 @@ purge とファイル削除の後に、**どの行からも参照されていな
 [0064](../design/0064-rest-stops-at-api-v1.md) §20・
 [0099](../design/0099-a-purge-reaches-the-bytes.md)・
 [0135](../design/0135-a-rejection-is-a-deletion.md)・
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §6。
+[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §6、
+決定 [0169](../decisions/0169-a-concepts-files-are-one-level-deep.md)。

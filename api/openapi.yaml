@@ -1234,11 +1234,14 @@ paths:
         ruling for it.
 
         With `purge=true` a concept that is *already* soft-deleted is
-        hard-deleted instead: concept, revisions, usage and file metadata
-        erased, the path freed for a move. Two calls, deliberately: the
-        first is reversible, the second is not. Purging a live concept is
-        a 409; delete it first. Content-addressed bytes are left in the
-        blob store and nothing reclaims them afterwards. The purge itself
+        hard-deleted instead: concept, revisions, usage and the concept's
+        files erased, the path freed for a move. The concept's files are
+        the ones directly under its `<id>/` namespace, one level: a file
+        under a nested concept's namespace (`<id>/sub/q.png`) is that
+        concept's and stays, whether it is live or deleted. Two calls,
+        deliberately: the first is reversible, the second is not. Purging
+        a live concept is a 409; delete it first. Bytes nothing references
+        any more leave the blob store after the purge. The purge itself
         is recorded — who destroyed which id, and how much history went
         with it — in the one table a purge does not touch (design doc
         0031). A file has no tombstone, so the parameter is a concept's:

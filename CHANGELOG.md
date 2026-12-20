@@ -109,6 +109,16 @@ last entry.
   single-user dev instance is unaffected: every turn there is its one
   person's. Judging a turn and applying its revisions stay the asker's
   alone, and `stats` still counts every turn without showing any.
+- **Purging or moving a concept no longer takes a nested concept's
+  files.** A concept's files are the ones directly under its `<id>/`
+  namespace, one level — what its detail page already listed — but a
+  purge deleted every file anywhere under `<id>/`, with its history and
+  vectors, and a one-concept move carried them all to the new id. So
+  purging `m` erased `m/sub/q.md` from a live `m/sub`, and moving `m`
+  took it away from `m/sub`. Both now stop at the first level: files in
+  a deeper directory stay, whether the concept whose namespace it is is
+  live, deleted or was never written. Moving a directory still carries
+  everything under it.
 
 ## [0.33.4] - 2026-12-17
 
