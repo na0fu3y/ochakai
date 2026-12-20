@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/na0fu3y/ochakai/internal/domain"
+	"github.com/na0fu3y/ochakai/internal/okf"
 )
 
 // Filter narrows search and list operations.
@@ -244,24 +245,33 @@ func prefixScope(column string, prefixes []string, argN int) (string, []any) {
 // are both "the entry says k is v", and a caller asking `fm.tags=finance`
 // should not have to know which shape the writer chose.
 //
-// Both shapes are tried a second time when the value spells a JSON number
-// or boolean, because YAML types what it parses: `required: true` reaches
-// the index as the boolean true and `usage_count: 5` as the number 5,
-// while a filter value is always text. Text alone made every key whose
-// value is not a string unaskable — and unaskable silently, since a
-// containment test that matches nothing is zero rows rather than an
-// error, which is the wrong answer that looks like a valid one. Trying
-// both keeps §3.11's claim true for those keys: the day the spec adds
-// one, it can be asked for.
+// Both shapes are tried a second time when the document's own YAML would
+// read the value as a number or a boolean, because YAML types what it
+// parses: `required: true` reaches the index as the boolean true and
+// `usage_count: 5` as the number 5, while a filter value is always text.
+// Text alone made every key whose value is not a string unaskable — and
+// unaskable silently, since a containment test that matches nothing is
+// zero rows rather than an error, which is the wrong answer that looks
+// like a valid one. Trying both keeps §3.11's claim true for those keys:
+// the day the spec adds one, it can be asked for.
+//
+// Which text is a number or a boolean is the parser's answer, not a
+// grammar of this package's (okf.TypedScalar): `True`, `+5`, `0x1F`,
+// `.5` and `007` reach the index typed, so a filter spelling them the same
+// way has to ask for the same value. A hand-written JSON grammar here
+// once answered `true` and `5` and missed the rest.
 //
 // It is not new syntax. `fm.n=5` is still one key and one value, it still
 // finds a document that wrote 5 as the string "5", and the comparison is
 // still exact match or list membership — the operators 0046 §5 keeps out
-// stay out.
+// stay out. An object and an array are not read either: a filter value
+// is a value, and one that could carry a structure would be the query
+// language 0046 §5 closed the door on, arriving through the value instead
+// of through an operator.
 func frontmatterContainment(key, value string) [][]byte {
 	forms := []any{value, []string{value}}
-	if typed, ok := jsonScalar(value); ok {
-		forms = append(forms, typed, []json.RawMessage{typed})
+	if typed, ok := okf.TypedScalar(value); ok {
+		forms = append(forms, json.RawMessage(typed), []json.RawMessage{typed})
 	}
 	out := make([][]byte, 0, len(forms))
 	for _, form := range forms {
@@ -272,36 +282,6 @@ func frontmatterContainment(key, value string) [][]byte {
 		out = append(out, b)
 	}
 	return out
-}
-
-// jsonScalar returns value's typed JSON spelling and reports whether it
-// has one. A number and the two booleans do, and nothing else does:
-// those are the YAML scalars that reach the frontmatter index as
-// something other than text (okf.yamlScalar renders a date back as a
-// string, so a date needs no second form).
-//
-// An object and an array are deliberately not read. A filter value is a
-// value, and one that could carry a structure would be the query language
-// 0046 §5 closed the door on, arriving through the value instead of
-// through an operator.
-//
-// The text is passed through verbatim rather than decoded and re-encoded,
-// so an integer longer than a float64 can hold keeps its digits.
-func jsonScalar(value string) (json.RawMessage, bool) {
-	switch value {
-	case "true", "false":
-		return json.RawMessage(value), true
-	}
-	// A leading digit or minus is what separates a number from the rest of
-	// the grammar: json.Valid also accepts `"5"`, `[5]` and `null`, none of
-	// which is a scalar a producer wrote unquoted.
-	if value == "" || !json.Valid([]byte(value)) {
-		return nil, false
-	}
-	if c := value[0]; c != '-' && (c < '0' || c > '9') {
-		return nil, false
-	}
-	return json.RawMessage(value), true
 }
 
 // sourceContainment builds the jsonb value that matches an entry citing
