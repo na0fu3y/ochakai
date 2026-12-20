@@ -160,7 +160,8 @@ CI で、ochakai は通知もスケジューラも持たない。
 なる([architecture.md](architecture.md))。
 
 - ochakai 以外のエージェントも `POST /api/v1/agent/turns` で turn を残せ、
-  `GET /api/v1/agent/turns` で読める(読めるのは本人と管理者)。
+  `GET /api/v1/agent/turns` で読める(読めるのは問うた本人と
+  `OCHAKAI_ADMINS` の管理者だけで、ポリシーの無いデプロイでも同じ)。
 - 人が「比較に使う」とした問いは、比較の問いのセットになる。`ochakai eval`
   はそれを `dry_run` のエージェントで再生し(何も書かず、何も数えない)、
   読んだ concept と、SQL の結果の行が元の答えと一致するかを言う。SQL は

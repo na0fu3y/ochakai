@@ -93,6 +93,23 @@ last entry.
   unverified. A stable or deprecated concept verified without
   `If-Match` is unchanged.
 
+### Security
+
+- **BREAKING: an agent turn is read only by the person who asked and by
+  the administrators, on every deployment.** On a deployment with no
+  access policy, `GET /api/v1/agent/turns` — and with it `ochakai eval`
+  and the agent's `list_turns` — answered every caller with everybody's
+  turns: the questions people typed and the SQL they were proposed. It
+  now answers a principal `OCHAKAI_ADMINS` names with everybody's and
+  anyone else with their own, as a scoped deployment already did; a
+  grant at the root makes nobody an administrator here. With no
+  `OCHAKAI_ADMINS` set, nobody reads another's turns, so a deployment
+  whose operator ran `ochakai eval` over the whole team's kept questions
+  names that operator in `OCHAKAI_ADMINS` to keep doing so. A
+  single-user dev instance is unaffected: every turn there is its one
+  person's. Judging a turn and applying its revisions stay the asker's
+  alone, and `stats` still counts every turn without showing any.
+
 ## [0.33.4] - 2026-12-17
 
 ### Added
