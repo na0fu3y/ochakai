@@ -2,6 +2,7 @@ package okf
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -95,10 +96,25 @@ func frontmatterMap(fm []byte) (map[string]any, error) {
 // a value that reached here as a time.Time came from somewhere that did
 // not, and the one spelling ochakai chooses for itself is the one SPEC §5
 // defines (domain.FormatInstant).
+//
+// A float JSON has no number for — YAML's .inf, -.inf and .nan — is
+// rendered as YAML spells it. Everything this feeds is JSON (attrs, the
+// frontmatter index), and a value JSON cannot encode failed the whole
+// write over one key that storing never depends on.
 func yamlScalar(v any) any {
 	switch v := v.(type) {
 	case time.Time:
 		return domain.FormatInstant(v)
+	case float64:
+		switch {
+		case math.IsNaN(v):
+			return ".nan"
+		case math.IsInf(v, 1):
+			return ".inf"
+		case math.IsInf(v, -1):
+			return "-.inf"
+		}
+		return v
 	case []any:
 		out := make([]any, len(v))
 		for i := range v {
