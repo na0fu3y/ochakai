@@ -95,7 +95,7 @@ func (s *Service) Browse(ctx context.Context, prefix, cursor string) (*BrowseRes
 // prefix: resuming "sales/" from a cursor that walked "glossary/" would
 // silently skip rows in both.
 func decodeBrowseCursor(cursor, prefix string) (*store.BrowseAfter, error) {
-	after, err := decodeCursor(cursor, browseListing, 2)
+	after, err := decodeCursor(cursor, browseListing, []cursorKey{keyText, keyText})
 	if err != nil || after == nil {
 		return nil, err
 	}

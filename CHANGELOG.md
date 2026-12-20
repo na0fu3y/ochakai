@@ -49,6 +49,13 @@ last entry.
   `## Files`, which ochakai writes itself, was read as a subdirectory
   `data.csv` described as `text/csv, 12 B`. Lines under that heading
   are not read.
+- **A tampered listing cursor is a 400, not a 500.** A cursor whose keys
+  its listing's columns could not hold — a count or a time that does not
+  parse, a `stale_after` that is not a moment, an absent key where the
+  column is never null — reached the database's cast and failed there.
+  It is now refused as `cursor is not one this server handed out`, and
+  a cursor from the address-order listing handed to another one is named
+  as that listing's, as cursors from the other listings already were.
 
 ## [0.33.4] - 2026-12-17
 
