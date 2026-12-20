@@ -755,7 +755,7 @@ type outcomeIn struct {
 	// `target` until 0.31, the one tool an agent had to spell differently.
 	ID      string `json:"id" jsonschema:"the concept's id (e.g. metrics/revenue; an ochakai:// prefix is tolerated)"`
 	Outcome string `json:"outcome" jsonschema:"worked = acting on it gave a correct result; failed = a wrong or unusable one"`
-	Note    string `json:"note,omitempty" jsonschema:"what was run, what went wrong (max 2000 bytes)"`
+	Note    string `json:"note,omitempty" jsonschema:"what was run, what went wrong (max 2000 characters)"`
 }
 
 // writeIn is an id and a document. It was a field-by-field mirror of the

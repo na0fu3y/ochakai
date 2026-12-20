@@ -730,7 +730,7 @@ Flags:
   -json
     	print the updated usage totals as JSON
   -note string
-    	context recorded with the report: what was run, what went wrong (max 2000 bytes)
+    	context recorded with the report: what was run, what went wrong (max 2000 characters)
   -url string
     	ochakai server URL (default: $OCHAKAI_URL, else the "ochakai use" selection)
 

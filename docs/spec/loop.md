@@ -102,9 +102,9 @@
   捨ててログに残す。read-only でも記録する(サーバー自身の観測なので)。
 - **結果報告(`report_outcome`、REST `POST /api/v1/usage/{id}`、CLI
   `ochakai report`)は同期的に書く**意図的な書き込みで、`worked` /
-  `failed` と一言の note を持つ。note は **UTF-8 で 2000 バイトまで**
-  (文字数ではない — 日本語ならおよそ 666 文字)で、超えれば 400 になり
-  何も記録しない。却下の note も同じ上限である。`GET /api/v1/usage/{id}`
+  `failed` と一言の note を持つ。note は **2000 文字まで**(Unicode の
+  コードポイントで数え、日本語でも英語でも同じ長さが書ける)で、超えれば
+  400 になり何も記録しない。却下の note も同じ上限である。`GET /api/v1/usage/{id}`
   は note 付きの報告を新しい順に 10 件まで返す(REST・CLI・Web UI の詳細ページ)。
 - 生のイベントは **180 日で刈り**、合計は残る。180 日は他の窓(90 日、
   `stats` の `days` の上限)の根になっている。

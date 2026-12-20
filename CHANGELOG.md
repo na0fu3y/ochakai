@@ -21,6 +21,16 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **A note's limit of 2000 is counted in characters, not bytes.** The
+  outcome note (`POST /api/v1/usage/{id}`, `report_outcome`,
+  `ochakai report`), a judged turn's note and a rejection's note were
+  refused past 2000 bytes of UTF-8 — about 666 characters of Japanese —
+  while the OpenAPI `maxLength: 2000` a client validates against counts
+  characters, so a note the schema accepted could still be a 400. The
+  server now counts characters (Unicode code points) as the schema does.
+
 ### Fixed
 
 - **The web UI offers the whole bundle's export only to a caller who can

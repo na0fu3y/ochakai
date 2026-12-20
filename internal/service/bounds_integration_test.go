@@ -110,11 +110,12 @@ func TestMovePrefixRefusesTheRootOnEitherSideIntegration(t *testing.T) {
 	}
 }
 
-// The free-form notes are bounded in UTF-8 bytes (docs/spec/loop.md):
-// exactly the bound is kept, one byte more is a 400 and nothing is
+// The free-form notes are bounded in characters (docs/spec/loop.md), as
+// the OpenAPI maxLength a client validates against counts them: exactly
+// the bound is kept, one character more is a 400 and nothing is
 // recorded. The usage a report answers with is the concept's own after
 // the report.
-func TestNotesAreBoundedInBytesIntegration(t *testing.T) {
+func TestNotesAreBoundedInCharactersIntegration(t *testing.T) {
 	ctx, svc := boundsService(t)
 	run := testdb.Unique(t, "svcit-notes-")
 	actor := domain.Actor{Kind: domain.ActorHuman, Name: "test"}
@@ -122,18 +123,15 @@ func TestNotesAreBoundedInBytesIntegration(t *testing.T) {
 	if _, err := svc.Create(ctx, draft(id), actor); err != nil {
 		t.Fatal(err)
 	}
-	// Japanese, so the bound is seen to be bytes: 2000 bytes is 666
-	// characters and two bytes of a third, which is where the cut falls.
-	full := strings.Repeat("あ", maxOutcomeNote/3) + "ab"
-	if len(full) != maxOutcomeNote {
-		t.Fatalf("fixture is %d bytes", len(full))
-	}
-	if _, err := svc.ReportOutcome(ctx, id, domain.EventFailed, full+"c"); !isInvalid(err) {
-		t.Errorf("a note one byte over = %v, want invalid input", err)
+	// Japanese, so the bound is seen to be characters: 2000 of them is
+	// 6000 bytes, three times what a byte bound would let through.
+	full := strings.Repeat("あ", maxOutcomeNote)
+	if _, err := svc.ReportOutcome(ctx, id, domain.EventFailed, full+"い"); !isInvalid(err) {
+		t.Errorf("a note one character over = %v, want invalid input", err)
 	}
 	u, err := svc.ReportOutcome(ctx, id, domain.EventFailed, full)
 	if err != nil {
-		t.Fatalf("a note of exactly %d bytes: %v", maxOutcomeNote, err)
+		t.Fatalf("a note of exactly %d characters: %v", maxOutcomeNote, err)
 	}
 	if u.Failed != 1 || u.Worked != 0 {
 		t.Errorf("the report answered worked=%d failed=%d, want the one failed report it recorded", u.Worked, u.Failed)
@@ -145,15 +143,15 @@ func TestNotesAreBoundedInBytesIntegration(t *testing.T) {
 		t.Errorf("a second report answered %+v, %v; want worked=1 failed=1", u, err)
 	}
 
-	reason := strings.Repeat("x", maxRejectionNote)
-	if err := svc.Delete(ctx, id, actor, nil, reason+"x"); !isInvalid(err) {
-		t.Errorf("a rejection note one byte over = %v, want invalid input", err)
+	reason := strings.Repeat("理", maxRejectionNote)
+	if err := svc.Delete(ctx, id, actor, nil, reason+"由"); !isInvalid(err) {
+		t.Errorf("a rejection note one character over = %v, want invalid input", err)
 	}
 	if _, err := svc.Get(ctx, id); err != nil {
 		t.Fatalf("the refused rejection deleted the concept: %v", err)
 	}
 	if err := svc.Delete(ctx, id, actor, nil, reason); err != nil {
-		t.Errorf("a rejection note of exactly %d bytes: %v", maxRejectionNote, err)
+		t.Errorf("a rejection note of exactly %d characters: %v", maxRejectionNote, err)
 	}
 }
 

@@ -825,7 +825,7 @@ func cmdReport(ctx context.Context, args []string) error {
 		"report",
 		"Usage: ochakai report [flags] <id> <worked|failed>\n\nReport whether acting on a concept gave a correct result — the last\nedge of the write-back loop. After running an attested computation or SQL you\nwrote from a concept, report worked or failed (say what went wrong with\n--note); failed counts against verified concepts flag them for\nre-verification. Prints the concept's updated usage totals.",
 		"  ochakai report queries/sales/monthly-revenue worked\n  ochakai report queries/sales/monthly-revenue failed --note \"joins dropped 2024 rows after schema change\"\n")
-	note := fs.String("note", "", "context recorded with the report: what was run, what went wrong (max 2000 bytes)")
+	note := fs.String("note", "", "context recorded with the report: what was run, what went wrong (max 2000 characters)")
 	asJSON := fs.Bool("json", false, "print the updated usage totals as JSON")
 	id, rest, err := idArgs(fs, args, 2)
 	if err != nil {

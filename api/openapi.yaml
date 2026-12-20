@@ -1289,8 +1289,8 @@ paths:
             ruling). Both are refusals rather than a note quietly going
             nowhere.
 
-            At most 2000 bytes of UTF-8, not characters (about 666 of
-            Japanese), as for an outcome report's note.
+            At most 2000 characters (Unicode code points, as
+            `maxLength` counts them), as for an outcome report's note.
           schema: { type: string, maxLength: 2000 }
       responses:
         "204":
@@ -2368,9 +2368,9 @@ paths:
                     event and read back as `reports` on this concept's
                     usage, where a reviewer working the failed feed sees
                     it (design doc 0141 §3.1). Pruned with the event after
-                    180 days. At most 2000 bytes of UTF-8, not characters
-                    (about 666 of Japanese); one more is a 400 and nothing
-                    is recorded.
+                    180 days. At most 2000 characters (Unicode code
+                    points, as `maxLength` counts them); one more is a
+                    400 and nothing is recorded.
             examples:
               worked:
                 summary: The golden query gave the right answer

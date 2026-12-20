@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/httpauth"
@@ -177,8 +178,8 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 	default:
 		return nil, Invalidf("verdict is %q; it is good or bad", j.Verdict)
 	}
-	if len(j.Note) > maxOutcomeNote {
-		return nil, Invalidf("note exceeds %d bytes", maxOutcomeNote)
+	if utf8.RuneCountInString(j.Note) > maxOutcomeNote {
+		return nil, Invalidf("note exceeds %d characters", maxOutcomeNote)
 	}
 	fresh, err := s.Store.JudgeAgentTurn(ctx, id, j.Verdict, j.Note, j.Blame, j.Keep)
 	if err != nil {
