@@ -80,7 +80,7 @@ func TestSetFrontmatterKeysRefusesAResultThatDoesNotReadBack(t *testing.T) {
 }
 
 func TestSetFrontmatterKeysRefusesAnEmptyKey(t *testing.T) {
-	for _, key := range []string{"", "a:b", "a#b", "a\nb"} {
+	for _, key := range []string{"", "a:b", "a#b", "a\nb", "\xff"} { // "\xff" renders as !!binary and reads back as another key
 		if _, err := SetFrontmatterKeys([]byte("---\ntype: M\n---\n"), set(key, `"x"`), nil); err == nil {
 			t.Errorf("SetFrontmatterKeys accepted the key %q", key)
 		}
