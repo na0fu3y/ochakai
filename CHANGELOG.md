@@ -40,6 +40,12 @@ last entry.
   custom tag such as `!path` and the quotes after a tag were dropped,
   and an anchored `sources[].resource` had its block reindented. The
   value is swapped in place now, and only the value changes.
+- **A frontmatter indented as a whole can be edited by key.** Where
+  every key stood one space in, setting `title` through
+  `POST /api/v1/frontmatter` (the web UI's fields) failed with `"title"
+  did not read back after it was written`, and a move could not rewrite
+  a block-scalar path there. The new block is written at the column its
+  neighbours stand at, as an appended key already was.
 
 ## [0.33.4] - 2026-12-17
 
