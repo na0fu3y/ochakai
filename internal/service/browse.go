@@ -320,13 +320,25 @@ func (s *Service) ObjectHistory(ctx context.Context, path string, limit int) ([]
 		return nil, err
 	}
 	path = domain.Normalize(path)
-	if err := s.mayRead(ctx, path); err != nil {
+	sc, err := s.scope(ctx)
+	if err != nil {
 		return nil, err
+	}
+	// Refused before the store when neither reading of the path is in
+	// scope. The concept reading widens nothing but the one address a
+	// grant is named after: id p/growth is under p/growth and its path
+	// p/growth.md is not, and every other markdown path is under a grant
+	// exactly when its id is.
+	if id, isMarkdown := domain.ConceptID(path); !sc.MayRead(path) && (!isMarkdown || !sc.MayRead(id)) {
+		return nil, store.ErrNotFound
 	}
 	rows, err := s.Store.ListRevisionsAt(ctx, path, limit)
 	if err != nil {
 		return nil, err
 	}
+	// Which reading applies is the row's to say: a file at p/growth.md
+	// stays outside a grant on p/growth.
+	rows = scopeRows(sc, rows, logRowAddress)
 	if len(rows) == 0 {
 		return nil, store.ErrNotFound
 	}
@@ -352,7 +364,20 @@ func (s *Service) scopedRevisionsUnder(ctx context.Context, prefix string, limit
 	if err != nil {
 		return nil, err
 	}
-	return scopeRows(sc, rows, func(r store.LogRow) string { return r.Path }), nil
+	return scopeRows(sc, rows, logRowAddress), nil
+}
+
+// logRowAddress is what a read scope is checked against for one ledger
+// row: a concept's id, which is what Get checks, and a file's own path.
+// Checking a concept's path instead hid the concept named after a
+// granted directory — p/growth.md is not under p/growth, though the
+// concept p/growth is (a concept and a directory may share a name,
+// design doc 0075 §2).
+func logRowAddress(r store.LogRow) string {
+	if id, ok := domain.ConceptID(r.Path); ok && r.Concept {
+		return id
+	}
+	return r.Path
 }
 
 // MaxLogLines bounds a generated history the way the tree listing is

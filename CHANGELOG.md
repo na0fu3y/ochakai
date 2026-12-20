@@ -33,6 +33,12 @@ last entry.
   20, not after.** Twenty referrers in a directory the reader cannot see
   filled the cap and were then dropped, so a read said nothing links at
   the concept when a referrer inside the reader's grant did.
+- **A concept named after a granted directory has a history and a log
+  line for its reader.** A grant on `p/growth` lets its holder read the
+  concept `p/growth`, but `?history` at `p/growth.md` answered 404 and
+  `log.md` above it left the line out, because both checked the bundle
+  path rather than the concept's id. A file at that path is still
+  checked by its own path.
 
 ## [0.33.4] - 2026-12-17
 
