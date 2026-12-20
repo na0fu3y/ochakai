@@ -1706,13 +1706,16 @@ paths:
       operationId: listAgentTurns
       summary: The turns the caller may read, newest first
       description: >
-        A caller who holds the whole bundle — an administrator
-        (`OCHAKAI_ADMINS`), or anyone granted the root — reads everybody's
-        turns; anyone else reads the ones they asked. On a deployment with
-        no access policy every caller holds the whole bundle, so every
-        caller reads every turn, as they read every concept. The same
-        scope the deployment's own agent reads its comparison set under
-        (design docs 0142 §6, 0144 §4). Turns older than 180 days are gone.
+        An administrator — a principal `OCHAKAI_ADMINS` names — reads
+        everybody's turns; anyone else reads the ones they asked. This
+        holds on every deployment, with an access policy or without one:
+        a turn carries the question a person typed and the query they were
+        proposed, and it has no concept to be scoped by, so a caller who
+        reads the whole bundle (no policy, or a grant at the root) still
+        reads only their own. With no `OCHAKAI_ADMINS`, nobody reads
+        another's. The same scope the deployment's own agent reads its
+        comparison set under (design docs 0142 §6, 0144 §4). Turns older
+        than 180 days are gone.
       parameters:
         - name: verdict
           in: query

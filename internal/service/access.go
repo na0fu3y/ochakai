@@ -94,7 +94,7 @@ func under(id string, prefixes []string) bool {
 // "almost".
 func (s *Service) scope(ctx context.Context) (*Scope, error) {
 	principal := domain.PrincipalOf(httpauth.Actor(ctx))
-	if s.Config != nil && matches(principal, s.Config.Admins) {
+	if s.isAdmin(principal) {
 		return &Scope{Admin: true}, nil
 	}
 	// A service with no store holds no policy and no knowledge either:
@@ -128,6 +128,14 @@ func (s *Service) scope(ctx context.Context) (*Scope, error) {
 		}
 	}
 	return sc, nil
+}
+
+// isAdmin reports whether principal is named by OCHAKAI_ADMINS. It is
+// read from the configuration alone, before and without the policy, so
+// it answers the same on a deployment that has written no rules as on
+// one that has: being an administrator is not something a policy grants.
+func (s *Service) isAdmin(principal string) bool {
+	return s.Config != nil && matches(principal, s.Config.Admins)
 }
 
 func matches(principal string, allowed []string) bool {
@@ -193,11 +201,11 @@ func mayWriteIn(sc *Scope, id string) error {
 // (0134), and a move runs when its rewrite fits inside the caller's
 // scope (0129). What remains is what nobody has found that answer for.
 // On a deployment with no rules every scope is Everything, so passing
-// here does not mean the caller is an administrator. The two callers
-// that need that narrower fact — writing the policy (0122) and editing
-// one subtree of it (0124) — read the scope themselves rather than
-// through this, as does the one that needs a wider fact than an id,
-// move (0129).
+// here does not mean the caller is an administrator. The callers that
+// need that narrower fact — writing the policy (0122), editing one
+// subtree of it (0124), and reading somebody else's agent turns — read
+// it themselves rather than through this, as does the one that needs a
+// wider fact than an id, move (0129).
 func (s *Service) RequireAdmin(ctx context.Context, op string) error {
 	sc, err := s.scope(ctx)
 	if err != nil {
