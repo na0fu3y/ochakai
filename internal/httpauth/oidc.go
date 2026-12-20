@@ -62,8 +62,12 @@ type OIDC struct {
 
 	mu      sync.Mutex
 	keys    *jose.JSONWebKeySet
-	fetched time.Time
+	fetched time.Time // when keys arrived
+	tried   time.Time // when keys were last asked for, answered or not
 	jwksURI string
+
+	// now is the clock the key cache reads; tests stand in for it.
+	now func() time.Time
 
 	// noEmail carries the one warning of design doc 0116.
 	noEmail sync.Once
@@ -96,6 +100,7 @@ func NewOIDC(issuer, audience string) (*OIDC, error) {
 		issuer:   strings.TrimSuffix(issuer, "/"),
 		audience: audience,
 		client:   &http.Client{Timeout: 10 * time.Second},
+		now:      time.Now,
 	}
 	if o.issuer == GoogleIssuer {
 		o.google = newGoogleAccess(audience, o.client)
@@ -225,15 +230,22 @@ func (o *OIDC) keySet(ctx context.Context, force bool) (*jose.JSONWebKeySet, err
 	const ttl = time.Hour
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if !force && o.keys != nil && time.Since(o.fetched) < ttl {
-		return o.keys, nil
+	now := o.now()
+	if o.keys != nil {
+		if !force && now.Sub(o.fetched) < ttl {
+			return o.keys, nil
+		}
+		// Asking again is rate-limited to once a minute, counted from
+		// the last time anything was asked: an unknown kid is otherwise
+		// a way for anyone who can reach this deployment to make it
+		// hammer the issuer, one request per forged token — and an
+		// issuer that is failing is the one that can least afford it,
+		// so a refusal starts the minute as much as an answer does.
+		if now.Sub(o.tried) < time.Minute {
+			return o.keys, nil
+		}
 	}
-	// A forced refetch is rate-limited to once a minute: an unknown kid
-	// is otherwise a way for anyone who can reach this deployment to
-	// make it hammer the issuer, one request per forged token.
-	if force && o.keys != nil && time.Since(o.fetched) < time.Minute {
-		return o.keys, nil
-	}
+	o.tried = now
 	if o.jwksURI == "" {
 		uri, err := o.discover(ctx)
 		if err != nil {
@@ -250,7 +262,7 @@ func (o *OIDC) keySet(ctx context.Context, force bool) (*jose.JSONWebKeySet, err
 		}
 		return nil, err
 	}
-	o.keys, o.fetched = keys, time.Now()
+	o.keys, o.fetched = keys, now
 	return o.keys, nil
 }
 

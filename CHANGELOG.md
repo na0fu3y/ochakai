@@ -92,6 +92,16 @@ last entry.
   `POST /api/v1/review/{id}` (and `ochakai verify`) a 412 and stays
   unverified. A stable or deprecated concept verified without
   `If-Match` is unchanged.
+- **Purging or moving a concept no longer takes a nested concept's
+  files.** A concept's files are the ones directly under its `<id>/`
+  namespace, one level — what its detail page already listed — but a
+  purge deleted every file anywhere under `<id>/`, with its history and
+  vectors, and a one-concept move carried them all to the new id. So
+  purging `m` erased `m/sub/q.md` from a live `m/sub`, and moving `m`
+  took it away from `m/sub`. Both now stop at the first level: files in
+  a deeper directory stay, whether the concept whose namespace it is is
+  live, deleted or was never written. Moving a directory still carries
+  everything under it.
 
 ### Security
 
@@ -109,16 +119,16 @@ last entry.
   single-user dev instance is unaffected: every turn there is its one
   person's. Judging a turn and applying its revisions stay the asker's
   alone, and `stats` still counts every turn without showing any.
-- **Purging or moving a concept no longer takes a nested concept's
-  files.** A concept's files are the ones directly under its `<id>/`
-  namespace, one level — what its detail page already listed — but a
-  purge deleted every file anywhere under `<id>/`, with its history and
-  vectors, and a one-concept move carried them all to the new id. So
-  purging `m` erased `m/sub/q.md` from a live `m/sub`, and moving `m`
-  took it away from `m/sub`. Both now stop at the first level: files in
-  a deeper directory stay, whether the concept whose namespace it is is
-  live, deleted or was never written. Moving a directory still carries
-  everything under it.
+- **A deployment that verifies its own tokens asks a failing issuer for
+  its keys at most once a minute.** The once-a-minute limit on
+  refetching the key set — the guard against anyone making the
+  deployment hammer its issuer by sending tokens under a key ID nobody
+  published — was counted from the last fetch that succeeded, and keys
+  past their hour were refetched on every request. While the issuer
+  answered with errors, each forged token, and each request at all once
+  the keys were an hour old, sent it one more request. Both now wait a
+  minute from the last attempt, answered or not, and keep verifying with
+  the keys already held in the meantime.
 
 ## [0.33.4] - 2026-12-17
 

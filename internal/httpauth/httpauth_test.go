@@ -165,6 +165,16 @@ func TestDelegate(t *testing.T) {
 		}
 	})
 
+	// The bound is the longest email address, so a value that long is a
+	// name, not bulk.
+	t.Run("a value exactly at the bound is accepted", func(t *testing.T) {
+		v := "human:" + strings.Repeat("x", maxOnBehalfOf-len("human:"))
+		got, _, err := delegate(sa, []string{v}, allowed)
+		if err != nil || got.Name != v[len("human:"):] {
+			t.Errorf("a %d-byte value: got (%+v, %v), want it accepted", len(v), got, err)
+		}
+	})
+
 	t.Run("wildcard trusts every authenticated caller", func(t *testing.T) {
 		got, _, err := delegate(human, []string{"human:tanaka@example.co.jp"}, []string{"*"})
 		if err != nil || got.Name != "tanaka@example.co.jp" || got.Via != human.String() {
@@ -183,7 +193,7 @@ func TestDelegate(t *testing.T) {
 		"root:tanaka@example.co.jp", // unknown kind
 		"human:",                    // no identity
 		"human: tanaka with spaces", // whitespace in the identity
-		"human:" + strings.Repeat("x", 400),
+		"human:" + strings.Repeat("x", maxOnBehalfOf-len("human:")+1), // one byte over the bound
 	} {
 		t.Run("rejects "+bad[:min(len(bad), 20)], func(t *testing.T) {
 			_, status, err := delegate(sa, []string{bad}, allowed)
@@ -261,12 +271,52 @@ func TestMiddlewareRejectsInTheAPIErrorEnvelope(t *testing.T) {
 	}
 	var body struct {
 		Error string `json:"error"`
+		Code  string `json:"code"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 		t.Fatalf("response is not the documented envelope: %v (%q)", err, w.Body.String())
 	}
 	if !strings.Contains(body.Error, "OCHAKAI_DELEGATING_CALLERS") {
 		t.Errorf("error drops the actionable part: %q", body.Error)
+	}
+	// The code is what a client branches on: this is the caller's
+	// standing, not a malformed request.
+	if body.Code != domain.CodeForbidden {
+		t.Errorf("code = %q, want %q", body.Code, domain.CodeForbidden)
+	}
+}
+
+// Everything else the middleware refuses is the request's own — a
+// credential missing or unreadable (401), a header malformed (400) — and
+// carries invalid, as the contract's Unauthorized response says.
+func TestMiddlewareRefusesTheRequestAsInvalid(t *testing.T) {
+	h := Middleware(&config.Config{Delegators: []string{"*"}}, http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
+		t.Error("a rejected request must not reach the handler")
+	}))
+	caller := "Bearer " + fakeIDToken(`{"email":"app@example.iam.gserviceaccount.com"}`)
+	for name, tc := range map[string]struct {
+		header map[string]string
+		status int
+	}{
+		"no credential":        {nil, http.StatusUnauthorized},
+		"a malformed forward":  {map[string]string{"X-Serverless-Authorization": caller, OnBehalfOfHeader: "tanaka@example.co.jp"}, http.StatusBadRequest},
+		"a malformed producer": {map[string]string{"X-Serverless-Authorization": caller, ProducerHeader: "no-version"}, http.StatusBadRequest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/api/v1/search", nil)
+			for k, v := range tc.header {
+				r.Header.Set(k, v)
+			}
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			var body struct {
+				Code string `json:"code"`
+			}
+			_ = json.Unmarshal(w.Body.Bytes(), &body)
+			if w.Code != tc.status || body.Code != domain.CodeInvalid {
+				t.Errorf("got %d %q, want %d %q: %s", w.Code, body.Code, tc.status, domain.CodeInvalid, w.Body)
+			}
+		})
 	}
 }
 
