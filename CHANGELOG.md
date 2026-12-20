@@ -29,6 +29,13 @@ last entry.
   link answered everybody else with a 403. It now shows where the policy
   read succeeds and `stats` names no scope, the two answers the page
   already asks for.
+- **A search no longer fails when a concept it ranks has a character
+  whose lowercase is longer.** The snippet found its match in the
+  lowercased body and cut the body as written at the same byte offset;
+  `Ⱥ` and `Ⱦ` lowercase one byte longer, so a body holding them ran the
+  cut past its end and the whole search answered with nothing. A
+  character that lowercases shorter, such as the Kelvin sign, moved the
+  snippet off the passage that matched.
 - **A link to a file named `..md` or `...md` is no longer a link to the
   concept a directory above.** `.md` was cut before the dot segments
   were read, so `[x](..md)` in `metrics/revenue` linked the concept
