@@ -544,6 +544,44 @@ func TestAFailingIssuerIsAskedAtMostOnceAMinute(t *testing.T) {
 	})
 }
 
+// A deployment that has never held the issuer's keys asks for them at
+// most once every noKeysRetry while the issuer fails, and answers the
+// last refusal in between: without keys to fall back on, each request
+// would otherwise be one more request to a failing issuer.
+func TestAnIssuerNeverAnsweredIsAskedAtMostEveryTenSeconds(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	at := keyClock(v)
+	good := iss.token(t, standardClaims(iss, testAudience))
+
+	iss.jwksDown.Store(true)
+	for _, s := range []struct {
+		at    time.Duration
+		asked int32
+	}{
+		{0, 1},
+		{noKeysRetry - time.Second, 1},
+		{noKeysRetry, 2},
+		{noKeysRetry + time.Second, 2},
+	} {
+		at(s.at)
+		if _, err := v.Verify(context.Background(), good); err == nil {
+			t.Fatalf("at %v: verified with no keys", s.at)
+		}
+		if got := iss.jwksAsked.Load(); got != s.asked {
+			t.Errorf("at %v: key set asked for %d times, want %d", s.at, got, s.asked)
+		}
+	}
+
+	// Back up: the next ask after the wait fetches, and the keys are
+	// then held as any others are.
+	iss.jwksDown.Store(false)
+	verifyAt(t, iss, v, at, good, []keyStep{
+		{2 * noKeysRetry, good, 3},
+		{2*noKeysRetry + time.Minute, good, 3},
+	})
+}
+
 // The issuer's documents are read up to 1 MiB and refused past it, so a
 // stuck or hostile response cannot be read into memory forever.
 func TestAnIssuerDocumentIsReadUpToAMebibyte(t *testing.T) {

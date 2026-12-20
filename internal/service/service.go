@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
@@ -614,8 +615,8 @@ func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifM
 	if err := s.readOnly(); err != nil {
 		return err
 	}
-	if len(note) > maxRejectionNote {
-		return Invalidf("rejection note exceeds %d bytes", maxRejectionNote)
+	if utf8.RuneCountInString(note) > maxRejectionNote {
+		return Invalidf("rejection note exceeds %d characters", maxRejectionNote)
 	}
 	id = domain.Normalize(id)
 	if err := s.mayWrite(ctx, id); err != nil {

@@ -8,6 +8,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
@@ -44,6 +45,11 @@ func (s *Service) Usage(ctx context.Context, id string) (*domain.Usage, error) {
 
 // maxOutcomeNote bounds the free-form note recorded with an outcome
 // report; notes live in raw knowledge_event rows (pruned after 180 days).
+//
+// Counted in characters (code points), which is what the OpenAPI
+// maxLength a client validates against counts, and what the person
+// writing the sentence counts: in bytes, a Japanese note stopped at
+// about a third of the length an English one got.
 const maxOutcomeNote = 2000
 
 // maxRejectionNote bounds a rejection's reason, matching the outcome
@@ -72,8 +78,8 @@ func (s *Service) ReportOutcome(ctx context.Context, id, outcome, note string) (
 	if !domain.ValidOutcome(outcome) {
 		return nil, Invalidf("invalid outcome %q (valid: %s)", outcome, strings.Join(domain.Outcomes, ", "))
 	}
-	if len(note) > maxOutcomeNote {
-		return nil, Invalidf("note exceeds %d bytes", maxOutcomeNote)
+	if utf8.RuneCountInString(note) > maxOutcomeNote {
+		return nil, Invalidf("note exceeds %d characters", maxOutcomeNote)
 	}
 	if _, err := s.Store.Get(ctx, id); err != nil {
 		return nil, err
