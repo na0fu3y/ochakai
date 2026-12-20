@@ -96,15 +96,11 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 		// The entry's namespace moves with it (design doc 0046 §3.3):
 		// the address is part of what a file is, and leaving the files
 		// behind would leave them under a directory whose concept is
-		// gone. Only the files — a concept under there has an id, an
-		// address and a history of its own, and moves when somebody
-		// moves it.
-		//
-		// starts_with, not LIKE, for the reason browsing gives: an id may
-		// contain "_", which LIKE reads as a wildcard. Moving
-		// "sales_2024" would have dragged every file under "salesX2024/"
-		// along with it.
-		files, err := moveFiles(ctx, tx, oldID, newID)
+		// gone. Only the concept's own files, the ones directly under
+		// the namespace (directlyUnder) — a concept under there has an
+		// id, an address and a history of its own, and so do the files
+		// in its namespace: they move when somebody moves it.
+		files, err := moveFiles(ctx, tx, oldID, newID, filesOfConcept)
 		if err != nil {
 			return err
 		}
@@ -115,7 +111,7 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 			// in would be silent about how it got there, and the one it
 			// left would go on reporting a file that is not there.
 			`UPDATE knowledge_revision SET path = $2 || substr(path, length($1) + 1)
-			 WHERE id IS NULL AND starts_with(path, $1 || '/')`,
+			 WHERE id IS NULL AND ` + filesOfConcept,
 			`UPDATE knowledge_verification SET id=$2 WHERE id=$1`,
 			`UPDATE attachment SET knowledge_id=$2 WHERE knowledge_id=$1`,
 			`UPDATE knowledge_usage SET knowledge_id=$2 WHERE knowledge_id=$1`,
@@ -132,11 +128,12 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 		for _, q := range []string{
 			`UPDATE knowledge_embedding SET id=$2 WHERE id=$1`,
 			// A file's vector is keyed by the file's path, so it follows
-			// the file — the same prefix rewrite the file objects and
-			// their revisions get above. Files the body names elsewhere
-			// in the bundle do not move and neither do their vectors.
+			// the file — the same rewrite, by the same rule, the file
+			// objects and their revisions get above. Files the body names
+			// elsewhere in the bundle do not move and neither do their
+			// vectors.
 			`UPDATE attachment_embedding SET path = $2 || substr(path, length($1) + 1)
-			 WHERE starts_with(path, $1 || '/')`,
+			 WHERE ` + filesOfConcept,
 		} {
 			if err := execTolerateMissingTable(ctx, tx, q, oldID, newID); err != nil {
 				return err
@@ -154,21 +151,38 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 	return k, nil
 }
 
-// moveFiles re-addresses every file under oldPrefix/ to the same place
-// under newPrefix/, renames them in the files column of every concept
-// that names them, and returns the old path of each file that moved
-// mapped to its new one — the map a body rewrite follows
+// The two ways a statement keyed by a prefix selects files, as
+// predicates on a path column named path with the prefix as $1:
+// filesOfConcept is a concept's own files, which a purge deletes and a
+// one-concept move carries, and filesUnderPrefix is everything in a
+// directory, which a directory move carries.
+var (
+	filesOfConcept   = directlyUnder("path", "$1::text")
+	filesUnderPrefix = `starts_with(path, $1 || '/')`
+)
+
+// moveFiles re-addresses the files under oldPrefix/ that which selects to
+// the same place under newPrefix/, renames them in the files column of
+// every concept that names them, and returns the old path of each file
+// that moved mapped to its new one — the map a body rewrite follows
 // (domain.RewriteBodyFileLinks).
+//
+// which is a predicate on path with oldPrefix as $1, and the two callers
+// differ in it. A one-concept move carries the concept's own files, the
+// ones directly under its namespace (filesOfConcept): a file in a deeper
+// directory belongs to the concept whose namespace that is, and the move
+// does not move that concept. A directory move carries every file under
+// the prefix (filesUnderPrefix), because it moves every concept there too.
 //
 // The column is rewritten by the exact paths that moved rather than by
 // prefix, because a `.md` path under a moved concept's namespace may be
 // a concept, which a one-concept move leaves where it is, or a markdown
 // file (decision 0162), which goes with the namespace. Only the rows
 // that moved say which.
-func moveFiles(ctx context.Context, tx pgx.Tx, oldPrefix, newPrefix string) (map[string]string, error) {
+func moveFiles(ctx context.Context, tx pgx.Tx, oldPrefix, newPrefix, which string) (map[string]string, error) {
 	rows, err := tx.Query(ctx,
 		`UPDATE object SET path = $2 || substr(path, length($1) + 1)
-		 WHERE id IS NULL AND starts_with(path, $1 || '/')
+		 WHERE id IS NULL AND `+which+`
 		 RETURNING path`, oldPrefix, newPrefix)
 	if err != nil {
 		return nil, err

@@ -308,10 +308,25 @@ func TestRewriteBodyFileLinks(t *testing.T) {
 // not text name no concept and no file — and a move that absolutizes the
 // body must not turn one into a link (found fuzzing the move's rewrite).
 func TestTargetsThatNameNothingStayThatWay(t *testing.T) {
-	for _, target := range []string{"orders.md/", "orders.md/.", "orders.md/..", ".md", "sub/.md"} {
+	for _, target := range []string{
+		"orders.md/", "orders.md/.", "orders.md/..", ".md", "sub/.md",
+		// Files named "..md" and "...md": cutting ".md" first read them as
+		// the concept a directory above.
+		"..md", "...md", "sub/..md", "./..md", "/a/..md",
+	} {
 		body := "[x](" + target + ")"
 		if got := LinksFromBody("tables/shop", body); len(got) != 0 {
 			t.Errorf("%s: an edge %+v", target, got)
+		}
+		if got := LinksFromBody("a/b/c", body); len(got) != 0 {
+			t.Errorf("%s from a/b/c: an edge %+v", target, got)
+		}
+		if got := RewriteBodyLinks("tables/shop", body, "tables", "kpi"); got != body {
+			t.Errorf("%s: a move of tables rewrote it to %q", target, got)
+		}
+		k := &Knowledge{ID: "tables/shop", Resource: target}
+		if got := PathFieldLinks(k); len(got) != 0 {
+			t.Errorf("%s as a resource: an edge %+v", target, got)
 		}
 		abs := AbsolutizeBodyLinks("tables/shop", body)
 		if got := LinksFromBody("elsewhere/deeper/shop", abs); len(got) != 0 {

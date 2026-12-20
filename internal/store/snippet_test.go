@@ -95,3 +95,22 @@ func TestSnippetForTakesTheEarliestMatch(t *testing.T) {
 		t.Errorf("snippet = %q, want the passage around the earlier term", got)
 	}
 }
+
+// Lowering a body keeps its runes but not their lengths in bytes: Ⱥ
+// lowers to a rune one byte longer, the Kelvin sign to one two bytes
+// shorter. An offset found in the lowered body and used to slice the
+// body as written ran past its end in the first case, panicking the
+// whole search that ranked the concept, and pointed at the wrong
+// passage in the second.
+func TestSnippetForCountsWhereTheMatchIsAfterLowering(t *testing.T) {
+	if got := snippetFor("ȺȺȺȺ revenue", []string{"revenue"}); !strings.Contains(got, "revenue") {
+		t.Errorf("snippet = %q, want the passage around revenue", got)
+	}
+	body := "測定値 " + strings.Repeat("300K ", 100) + "売上の定義はここ"
+	if got := snippetFor(body, []string{"売上"}); !strings.Contains(got, "売上") {
+		t.Errorf("snippet = %q, want the passage around 売上", got)
+	}
+	if got := snippetFor("ȾȾ Revenue", []string{"REVENUE"}); !strings.Contains(got, "Revenue") {
+		t.Errorf("snippet = %q, want the match as the body spells it", got)
+	}
+}

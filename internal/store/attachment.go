@@ -29,6 +29,15 @@ import (
 // write ownership down, and it does not need one — what makes a diagram
 // the metric's diagram is that the metric's document shows it.
 //
+// Directly under means one level: the concept whose id is the file's
+// directory. OKF gives a bundle no structure but its directory tree (SPEC
+// §2), and in that tree m/sub/q.png is a child of m/sub/, not of m/ — so
+// a file below a deeper directory is the nested concept's, live, deleted
+// or never written, and never its ancestor's. Everything that acts on "a
+// concept's files" — the reads here, a purge, a one-concept move — asks
+// directlyUnder, so what an operation on m carries away is what m was
+// shown to own.
+//
 // The two halves are one SQL predicate, attributedTo, which every read
 // here goes through. The path is what the wire carries, and the name a
 // surface calls a file by is its last segment — derived on the way out,
@@ -40,17 +49,25 @@ import (
 // object_files, the GIN index; object_concept keeps concepts out of the
 // path scan.
 //
-// The namespace half is starts_with rather than LIKE, for the reason
-// browsing gives (browse.go): an id may contain "_", which LIKE reads as
-// a wildcard. "sales_2024" would have claimed every file under
-// "salesX2024/" as its own.
-//
 // SearchVectorAttachments states the same rule as two joins, because the
 // OR here cannot be answered by an index when every file is in play. A
 // change to this rule is a change to both.
-const attributedTo = `f.id IS NULL AND f.deleted_at IS NULL
-	AND (starts_with(f.path, k.id || '/') AND strpos(substr(f.path, length(k.id) + 2), '/') = 0
+var attributedTo = `f.id IS NULL AND f.deleted_at IS NULL
+	AND (` + directlyUnder("f.path", "k.id") + `
 	     OR k.files ? f.path)`
+
+// directlyUnder is the namespace half of the rule as SQL: the path in
+// column p sits in the <id>/ namespace of the id expression id, with no
+// further slash after it. A parameter is passed cast ($1::text), so
+// length() is not left to guess its type.
+//
+// starts_with, not LIKE, for the reason browsing gives (browse.go): an
+// id may contain "_", which LIKE reads as a wildcard. "sales_2024" would
+// have claimed every file under "salesX2024/" as its own — and purge and
+// move, which ask the same question, would have deleted or carried them.
+func directlyUnder(p, id string) string {
+	return fmt.Sprintf(`(starts_with(%[1]s, %[2]s || '/') AND strpos(substr(%[1]s, length(%[2]s) + 2), '/') = 0)`, p, id)
+}
 
 // fileCols is one file object as an attachment is read: the path is what
 // the name is derived from, so it is selected rather than the name.

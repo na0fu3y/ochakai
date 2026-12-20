@@ -211,7 +211,7 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 
 // AgentTurns lists turns for the agent's own reading: an administrator's
 // covers everybody, anyone else's only what they asked themselves
-// (design doc 0142 §6).
+// (design doc 0142 §6), on every deployment (see AgentTurnPage).
 func (s *Service) AgentTurns(ctx context.Context, verdict string, keep bool, limit int) ([]store.AgentTurn, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30
@@ -251,8 +251,17 @@ func (s *Service) AgentTurnPage(ctx context.Context, verdict string, keep bool, 
 		}
 		f.After = after
 	}
-	if err := s.RequireAdmin(ctx, "read other people's agent turns"); err != nil {
-		f.Actor = domain.PrincipalOf(httpauth.Actor(ctx))
+	// A turn is the asker's and the administrators', and nobody else's,
+	// whether or not the deployment has an access policy. It holds what a
+	// person typed and the query they were proposed, and it has no
+	// concept to be scoped by, so the policy's default of no boundary is
+	// not an answer for it: on a deployment with no rules every caller
+	// holds the whole bundle (RequireAdmin passes), and that is a fact
+	// about the knowledge, not about who asked what. Administrators are
+	// the principals OCHAKAI_ADMINS names; neither a grant at the root
+	// nor may_admin under a directory makes anyone one here.
+	if principal := domain.PrincipalOf(httpauth.Actor(ctx)); !s.isAdmin(principal) {
+		f.Actor = principal
 	}
 	turns, err := s.Store.AgentTurns(ctx, f)
 	if err != nil {

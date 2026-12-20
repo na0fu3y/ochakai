@@ -2,14 +2,18 @@ package httpauth
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/na0fu3y/ochakai/internal/config"
 )
@@ -75,6 +79,91 @@ func TestGoogleAccessTokensAreAskedAbout(t *testing.T) {
 	if id, err := o.Verify(ctx, "ya29.unverif"); err != nil || id.Name != "4" || !id.Machine {
 		t.Errorf("unverified email: %+v, %v", id, err)
 	}
+}
+
+// A verdict is believed for at most googleCacheFor, or until the token
+// expires if that is sooner — and not a moment past it: a token Google
+// has since revoked is asked about again, and refused.
+func TestAGoogleVerdictIsBelievedOnlyUntilItExpires(t *testing.T) {
+	fakeTokeninfo(t, map[string]map[string]string{
+		"ya29.person": {"aud": clientID, "sub": "1", "email": "a@example.com", "email_verified": "true", "expires_in": "3000"},
+		"ya29.ending": {"aud": clientID, "sub": "2", "email": "b@example.com", "email_verified": "true", "expires_in": "60"},
+	})
+	o, err := NewOIDC(GoogleIssuer, clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	before := time.Now()
+	for _, tok := range []string{"ya29.person", "ya29.ending"} {
+		if _, err := o.Verify(ctx, tok); err != nil {
+			t.Fatalf("%s: %v", tok, err)
+		}
+	}
+	after := time.Now()
+	for tok, lasts := range map[string]time.Duration{"ya29.person": googleCacheFor, "ya29.ending": time.Minute} {
+		until := o.google.cache[googleKey(tok)].until
+		if until.Before(before.Add(lasts)) || until.After(after.Add(lasts)) {
+			t.Errorf("%s is believed until %v, want %v from when it was asked", tok, until.Sub(before), lasts)
+		}
+	}
+
+	// The verdicts lapse, and Google now refuses both tokens.
+	for k, v := range o.google.cache {
+		v.until = time.Now().Add(-time.Second)
+		o.google.cache[k] = v
+	}
+	asked := fakeTokeninfo(t, map[string]map[string]string{})
+	if _, err := o.Verify(ctx, "ya29.person"); err == nil {
+		t.Error("a lapsed verdict was served for a token Google now refuses")
+	}
+	if asked.Load() != 1 {
+		t.Errorf("tokeninfo asked %d times after the verdict lapsed, want 1", asked.Load())
+	}
+}
+
+// The cache holds a verdict per token, and is emptied — not grown — once
+// it reaches googleCacheMax.
+func TestTheGoogleCacheIsEmptiedWhenFull(t *testing.T) {
+	asked := fakeTokeninfo(t, map[string]map[string]string{
+		"ya29.one": {"aud": clientID, "sub": "1", "email": "a@example.com", "email_verified": "true", "expires_in": "3000"},
+		"ya29.two": {"aud": clientID, "sub": "2", "email": "b@example.com", "email_verified": "true", "expires_in": "3000"},
+	})
+	o, err := NewOIDC(GoogleIssuer, clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for range 2 {
+		for _, tok := range []string{"ya29.one", "ya29.two"} {
+			if _, err := o.Verify(ctx, tok); err != nil {
+				t.Fatalf("%s: %v", tok, err)
+			}
+		}
+	}
+	if asked.Load() != 2 {
+		t.Errorf("two tokens asked about %d times, want once each", asked.Load())
+	}
+
+	fill := func(n int) {
+		o.google.cache = map[string]googleVerdict{}
+		for i := range n {
+			o.google.cache[strconv.Itoa(i)] = googleVerdict{until: time.Now().Add(time.Hour)}
+		}
+	}
+	fill(googleCacheMax - 1)
+	if _, err := o.Verify(ctx, "ya29.one"); err != nil || len(o.google.cache) != googleCacheMax {
+		t.Errorf("one short of full: %d entries after a verdict (%v), want %d", len(o.google.cache), err, googleCacheMax)
+	}
+	fill(googleCacheMax)
+	if _, err := o.Verify(ctx, "ya29.one"); err != nil || len(o.google.cache) != 1 {
+		t.Errorf("full: %d entries after a verdict (%v), want only the new one", len(o.google.cache), err)
+	}
+}
+
+func googleKey(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
 }
 
 func TestOnlyGoogleIsAskedAboutAnOpaqueToken(t *testing.T) {

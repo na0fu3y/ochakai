@@ -7,10 +7,12 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -29,6 +31,11 @@ type fakeIssuer struct {
 	kid    string
 	signer jose.Signer
 	client *http.Client
+
+	// jwksAsked counts requests for the key set, answered or not; while
+	// jwksDown is set they are answered with a 503.
+	jwksAsked atomic.Int32
+	jwksDown  atomic.Bool
 }
 
 func newFakeIssuer(t *testing.T) *fakeIssuer {
@@ -45,6 +52,11 @@ func newFakeIssuer(t *testing.T) *fakeIssuer {
 		})
 	})
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, _ *http.Request) {
+		iss.jwksAsked.Add(1)
+		if iss.jwksDown.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		_ = json.NewEncoder(w).Encode(jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{
 			Key: key.Public(), KeyID: iss.kid, Algorithm: string(jose.RS256), Use: "sig",
 		}}})
@@ -410,5 +422,188 @@ func TestCloudRunPathStillPrefersTheServerlessHeader(t *testing.T) {
 	actor, err := callerFrom(cfg, token)
 	if err != nil || actor.Name != "real@example.com" {
 		t.Errorf("actor = %+v, err = %v; want the header Cloud Run validated", actor, err)
+	}
+}
+
+// keyClock stands in for the verifier's clock, so the key cache's two
+// windows can be stepped to their edges.
+func keyClock(v *OIDC) func(time.Duration) {
+	start := time.Now()
+	at := start
+	v.now = func() time.Time { return at }
+	return func(d time.Duration) { at = start.Add(d) }
+}
+
+// unknownKid is a token this issuer's key signed under a key ID its key
+// set does not publish — what anyone can mint to make a verifier think
+// the issuer rotated.
+func unknownKid(t *testing.T, iss *fakeIssuer) string {
+	t.Helper()
+	signer, err := jose.NewSigner(
+		jose.SigningKey{Algorithm: jose.RS256, Key: iss.key},
+		(&jose.SignerOptions{}).WithType("JWT").WithHeader("kid", "forged"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := jwt.Signed(signer).Claims(standardClaims(iss, testAudience)).Serialize()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+type keyStep struct {
+	at    time.Duration
+	token string
+	asked int32
+}
+
+// verifyAt walks a verifier through steps, each a token presented at a
+// moment and how many times the key set should have been asked for by
+// then. Only good is expected to verify.
+func verifyAt(t *testing.T, iss *fakeIssuer, v *OIDC, at func(time.Duration), good string, steps []keyStep) {
+	t.Helper()
+	for _, s := range steps {
+		at(s.at)
+		_, err := v.Verify(context.Background(), s.token)
+		if (s.token == good) != (err == nil) {
+			t.Fatalf("at %v: %v", s.at, err)
+		}
+		if got := iss.jwksAsked.Load(); got != s.asked {
+			t.Errorf("at %v: key set asked for %d times, want %d", s.at, got, s.asked)
+		}
+	}
+}
+
+// The issuer's keys are kept for an hour, and a token verified inside it
+// asks the issuer nothing.
+func TestIssuerKeysAreKeptForAnHour(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	good := iss.token(t, standardClaims(iss, testAudience))
+	verifyAt(t, iss, v, keyClock(v), good, []keyStep{
+		{0, good, 1},
+		{time.Hour - time.Second, good, 1},
+		{time.Hour, good, 2}, // an hour old is stale
+		{2*time.Hour - time.Second, good, 2},
+		{2 * time.Hour, good, 3},
+	})
+}
+
+// A token under a key ID nobody published makes the verifier ask again,
+// since issuers rotate — but at most once a minute, or anyone who can
+// reach the deployment could make it hammer the issuer one forged token
+// at a time.
+func TestAnUnknownKeyIsAskedAboutAtMostOnceAMinute(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	good := iss.token(t, standardClaims(iss, testAudience))
+	forged := unknownKid(t, iss)
+	verifyAt(t, iss, v, keyClock(v), good, []keyStep{
+		{0, good, 1},
+		{0, forged, 1},
+		{time.Minute - time.Second, forged, 1},
+		{time.Minute, forged, 2},
+		{time.Minute + 30*time.Second, forged, 2},
+		{2*time.Minute - time.Second, forged, 2},
+		{2 * time.Minute, forged, 3},
+		// The refetch renewed the hour, so a good token asks nothing.
+		{time.Hour + time.Minute, good, 3},
+	})
+}
+
+// An issuer that is failing is asked no more often than one that
+// answers: a refused fetch starts the minute too. Meanwhile the keys
+// already held keep verifying — an issuer that is briefly down does not
+// take authentication down with it.
+func TestAFailingIssuerIsAskedAtMostOnceAMinute(t *testing.T) {
+	iss := newFakeIssuer(t)
+	v := verifierFor(t, iss)
+	at := keyClock(v)
+	good := iss.token(t, standardClaims(iss, testAudience))
+	forged := unknownKid(t, iss)
+	verifyAt(t, iss, v, at, good, []keyStep{{0, good, 1}})
+
+	iss.jwksDown.Store(true)
+	verifyAt(t, iss, v, at, good, []keyStep{
+		{time.Minute, forged, 2},
+		{time.Minute + 30*time.Second, forged, 2},
+		// Stale keys while the issuer is down: one attempt, then the
+		// keys held are served for the minute.
+		{time.Hour + time.Minute, good, 3},
+		{time.Hour + time.Minute + 30*time.Second, good, 3},
+		{time.Hour + 2*time.Minute, good, 4},
+	})
+
+	// Back up: the next minute's ask fetches, and the keys are fresh
+	// for another hour.
+	iss.jwksDown.Store(false)
+	verifyAt(t, iss, v, at, good, []keyStep{
+		{time.Hour + 3*time.Minute, good, 5},
+		{2*time.Hour + 2*time.Minute, good, 5},
+	})
+}
+
+// The issuer's documents are read up to 1 MiB and refused past it, so a
+// stuck or hostile response cannot be read into memory forever.
+func TestAnIssuerDocumentIsReadUpToAMebibyte(t *testing.T) {
+	const limit = 1 << 20
+	const frame = `{"pad":""}`
+	var size atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"pad":"`+strings.Repeat("x", int(size.Load())-len(frame))+`"}`)
+	}))
+	t.Cleanup(srv.Close)
+	v, err := NewOIDC("https://issuer.example", testAudience)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ Pad string }
+
+	size.Store(limit)
+	if err := v.getJSON(context.Background(), srv.URL, &doc); err != nil || len(doc.Pad) != limit-len(frame) {
+		t.Errorf("a document of exactly 1 MiB: %v", err)
+	}
+	size.Store(limit + 1)
+	// Bounded, so a limit that stops refusing fails here rather than
+	// spinning the decoder until the test binary is killed.
+	done := make(chan error, 1)
+	go func() { done <- v.getJSON(context.Background(), srv.URL, &doc) }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "larger than this deployment will read") {
+			t.Errorf("a document one byte over 1 MiB: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a document one byte over 1 MiB was still being read after 10s")
+	}
+}
+
+// Every question to the issuer — and to Google's tokeninfo, over the same
+// client — has a deadline: an issuer that never answers must not hold a
+// caller's request, and the goroutine serving it, forever.
+func TestTheIssuerIsAskedWithADeadline(t *testing.T) {
+	v, err := NewOIDC(GoogleIssuer, clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := v.client.Timeout; d <= 0 || d > 30*time.Second {
+		t.Errorf("issuer client timeout = %v, want a deadline of seconds", d)
+	}
+	if v.google.client != v.client {
+		t.Error("tokeninfo is asked over a client other than the issuer's")
+	}
+}
+
+// Once the limit is spent, a read is an error and not an empty success:
+// a reader that answered (0, nil) would leave its caller spinning.
+func TestASpentLimitIsAnError(t *testing.T) {
+	l := &limitedReader{r: strings.NewReader("abc"), n: 2}
+	p := make([]byte, 8)
+	if n, err := l.Read(p); n != 2 || err != nil || string(p[:n]) != "ab" {
+		t.Fatalf("first read = %d %q, %v", n, p[:n], err)
+	}
+	if n, err := l.Read(p); n != 0 || err == nil {
+		t.Errorf("read past the limit = %d, %v; want an error", n, err)
 	}
 }
