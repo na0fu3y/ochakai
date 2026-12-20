@@ -120,8 +120,9 @@ last entry.
   and holding a three-backtick example, or a three-backtick block holding
   a `` ```js `` line, ended early and the links in the rest of the
   example became edges, files and move rewrites; and a line like
-  `` ```x``` `` opened a block that swallowed the rest of the body. A fence now closes only on
-  the same character, at least as long, with no info string. A link
+  `` ```x``` `` opened a block that swallowed the rest of the body. A
+  fence now closes only on the same character, at least as long, with
+  no info string. A link
   reference definition whose bare destination starts with `<` or leaves
   a parenthesis unpaired (`[r]: <a.md`, `[r]: a(.md`) no longer defines
   a link. A concept already stored keeps the edges it was read with
@@ -166,7 +167,6 @@ last entry.
   the keys were an hour old, sent it one more request. Both now wait a
   minute from the last attempt, answered or not, and keep verifying with
   the keys already held in the meantime.
-
 - **A deployment that has never held its issuer's keys asks for them at
   most once every ten seconds.** The once-a-minute limit applied only
   once some keys had arrived; until then, while the issuer failed, every
