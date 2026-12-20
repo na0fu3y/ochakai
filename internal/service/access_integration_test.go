@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"slices"
@@ -252,6 +253,84 @@ func TestScopeNarrowsEveryListingIntegration(t *testing.T) {
 		paths = append(paths, r.Path)
 	}
 	carries(t, "the log", paths)
+}
+
+// TestBacklinksAreNarrowedBeforeTheirCapIntegration: linked_from is the
+// first maxBacklinks referrers the caller may read, not the first
+// maxBacklinks referrers narrowed afterwards. Narrowed after the cap, a
+// subtree the caller cannot see that links at a concept more than the
+// cap's worth of times hid the one referrer inside their grant.
+func TestBacklinksAreNarrowedBeforeTheirCapIntegration(t *testing.T) {
+	f := newAccessFixture(t)
+	// "a" sorts the hidden referrers ahead of the visible one in address
+	// order, which is the order the cap takes them in.
+	for i := range maxBacklinks {
+		f.seed(t, fmt.Sprintf("%s/a-hidden/r%02d", f.prefix, i), linkTo(f.mine))
+	}
+	visible := f.prefix + "/growth/zz-referrer"
+	f.seed(t, visible, linkTo(f.mine))
+
+	k, err := f.svc.Get(f.readCt, f.mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, b := range k.LinkedFrom {
+		got = append(got, b.ID)
+	}
+	if !reflect.DeepEqual(got, []string{visible}) {
+		t.Errorf("linked_from = %v, want only %s: the referrers outside the grant took the cap", got, visible)
+	}
+}
+
+// TestHistoryOfAConceptNamedAfterItsGrantIntegration: a concept and a
+// directory may share a name (design doc 0075 §2), and a grant on the
+// directory covers the concept, so the concept's history and its log
+// line are the caller's as much as the concept is. They were checked
+// against the bundle path p/growth.md, which is not under p/growth, and
+// hidden. The same check must still hide the neighbour that only shares
+// a prefix of the name, and a file at the .md path — a file is granted
+// by its own path, as GetFile reads it.
+func TestHistoryOfAConceptNamedAfterItsGrantIntegration(t *testing.T) {
+	f := newAccessFixture(t)
+	named := f.prefix + "/growth"
+	neighbour := f.prefix + "/growth2"
+	f.seed(t, named, "body")
+	f.seed(t, neighbour, "body")
+	f.svc.Store.UseBlobStore(memBlobStore{})
+	file := f.prefix + "/glossary.md" // the reader may read the concept glossary, not this
+	if _, _, err := f.svc.PutFile(f.adminCtx, file, []byte("# notes\n"), f.admin); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.svc.Get(f.readCt, named); err != nil {
+		t.Fatalf("Get of the concept named after the grant: %v", err)
+	}
+	if _, err := f.svc.ObjectHistory(f.readCt, domain.ConceptPath(named), 0); err != nil {
+		t.Errorf("ObjectHistory of a concept Get serves: %v", err)
+	}
+	for _, p := range []string{domain.ConceptPath(neighbour), file} {
+		if _, err := f.svc.ObjectHistory(f.readCt, p, 0); !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("ObjectHistory(%s) = %v, want ErrNotFound", p, err)
+		}
+	}
+
+	rows, err := f.svc.LogRows(f.readCt, f.prefix, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, r := range rows {
+		paths = append(paths, r.Path)
+	}
+	if !slices.Contains(paths, domain.ConceptPath(named)) {
+		t.Errorf("the log omits %s, which the caller may read: %v", domain.ConceptPath(named), paths)
+	}
+	for _, p := range []string{domain.ConceptPath(neighbour), file} {
+		if slices.Contains(paths, p) {
+			t.Errorf("the log carries %s, which is outside the caller's scope", p)
+		}
+	}
 }
 
 // TestScopeHoldsUnderRepeatedTrustIntegration: asking for more than one

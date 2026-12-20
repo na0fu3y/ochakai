@@ -233,6 +233,10 @@ each whether the answer still stands: whether the replay read the
 concepts the kept answer read, and whether its query returned the same
 rows as the kept answer's query.
 
+The questions are the ones you kept, or everybody's when you are an
+administrator (OCHAKAI_ADMINS): a turn is read only by the person who
+asked and by the administrators, with or without an access policy.
+
 Nothing is written, and nothing is counted: the agent answers with
 ?dry_run=true, so a replay keeps no turn, writes no draft and adds no
 usage event. Every query runs from this machine as you — the same

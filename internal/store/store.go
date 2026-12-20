@@ -1017,11 +1017,12 @@ func (s *Store) SoftDelete(ctx context.Context, id string, actor domain.Actor, i
 }
 
 // Purge hard-deletes a soft-deleted entry and everything keyed by its id:
-// revisions, usage totals and events, embeddings, attachment metadata.
-// This is how an id comes back into circulation for a move — Create
-// already revives a soft-deleted entry in place, but Move cannot, because
-// the tombstone still owns the primary key and its revisions still own
-// (id, rev).
+// revisions, usage totals and events, embeddings, attachment metadata,
+// and the files directly under its namespace with their history and
+// vectors — never a nested concept's (filesOfConcept). This is how an
+// id comes back into circulation for a move — Create already revives a
+// soft-deleted entry in place, but Move cannot, because the tombstone
+// still owns the primary key and its revisions still own (id, rev).
 //
 // Only a soft-deleted entry can be purged. Delete first, purge second: no
 // single call erases history, and the entry stays recoverable (Create
@@ -1067,15 +1068,15 @@ func (s *Store) Purge(ctx context.Context, id string, actor domain.Actor) error 
 			return err
 		}
 		for _, q := range []string{
-			// starts_with, not LIKE: an id may contain "_", which LIKE
-			// reads as a wildcard, and this statement deletes. Purging
-			// "sales_2024" would have taken every file under
-			// "salesX2024/" with it.
-			`DELETE FROM object f WHERE f.id IS NULL AND starts_with(f.path, $1 || '/')`,
+			// The concept's files are the ones directly under its
+			// namespace (filesOfConcept): a file under m/sub/ is the
+			// nested concept's, and purging m leaves it standing
+			// whether m/sub is live, deleted or was never written.
+			`DELETE FROM object WHERE id IS NULL AND ` + filesOfConcept,
 			// The files' own history goes with the files: purge destroys
 			// the record (design doc 0031), and a ledger row pointing at
 			// a path nothing holds is not a record of anything.
-			`DELETE FROM knowledge_revision WHERE id IS NULL AND starts_with(path, $1 || '/')`,
+			`DELETE FROM knowledge_revision WHERE id IS NULL AND ` + filesOfConcept,
 			`DELETE FROM attachment WHERE knowledge_id=$1`,
 			`DELETE FROM knowledge_usage WHERE knowledge_id=$1`,
 			`DELETE FROM knowledge_event WHERE knowledge_id=$1`,
@@ -1100,10 +1101,9 @@ func (s *Store) Purge(ctx context.Context, id string, actor domain.Actor) error 
 		// Embedding tables exist only once semantic search has been enabled.
 		for _, q := range []string{
 			`DELETE FROM knowledge_embedding WHERE id=$1`,
-			// The files' vectors go with the files, which is the same
-			// prefix the file objects were deleted under above — and for
-			// the same reason it is starts_with rather than LIKE.
-			`DELETE FROM attachment_embedding WHERE starts_with(path, $1 || '/')`,
+			// The files' vectors go with the files, by the same rule the
+			// file objects were deleted under above.
+			`DELETE FROM attachment_embedding WHERE ` + filesOfConcept,
 		} {
 			if err := execTolerateMissingTable(ctx, tx, q, id); err != nil {
 				return err

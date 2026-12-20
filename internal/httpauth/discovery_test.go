@@ -298,3 +298,21 @@ func TestAnAudienceThatWouldNotBecomeARouteDoesNotPublish(t *testing.T) {
 		}
 	}
 }
+
+// A plain path is ASCII letters, digits and the four unreserved marks,
+// in non-empty segments. The edges are pinned from both sides — each
+// range's first and last character in, and the character just past it
+// out — because a range that slips by one admits a character the mux
+// reads as syntax ('{', '[') or the URL as structure ('/', ':', '@').
+func TestAPlainPathIsLettersDigitsAndFourMarks(t *testing.T) {
+	for _, p := range []string{"", "/", "/mcp", "/mcp/", "/a", "/z", "/A", "/Z", "/0", "/9", "/a-b_c.d~e", "/v1/mcp"} {
+		if !plainPath(p) {
+			t.Errorf("plainPath(%q) = false, want true", p)
+		}
+	}
+	for _, p := range []string{"mcp", "/`", "/{", "/@", "/[", "/:", "//", "/mcp//x", "/ä", "/a b", "/%2F"} {
+		if plainPath(p) {
+			t.Errorf("plainPath(%q) = true, want false", p)
+		}
+	}
+}
