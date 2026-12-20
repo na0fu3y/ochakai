@@ -2154,10 +2154,11 @@ paths:
                 description: >
                   The first confirmation and the tenth re-check are the
                   same call. A verification is appended to
-                  `observed.verified` and `summary.trust` moves; nothing
-                  else does — the concept is still the draft its writer
-                  published, and `content_hash` (the ETag, and the
-                  version an editor may be holding) is untouched.
+                  `observed.verified` and `summary.trust` moves. On a
+                  stable or deprecated concept nothing else does —
+                  `content_hash` (the ETag, and the version an editor may
+                  be holding) is untouched. A draft is published first,
+                  and the verification is pinned to what that published.
                 value:
                   ruling: verified
       responses:
@@ -2171,10 +2172,9 @@ paths:
                   summary: 'POST /api/v1/review/insights/revenue-seasonality {"ruling":"verified"}'
                   description: >
                     A verification by the caller is appended to
-                    observed.verified, and summary.trust flips. Nothing
-                    else moves: the document is byte-for-byte what it
-                    was, and the status is still draft — confirming
-                    knowledge and publishing it are different acts.
+                    observed.verified, and summary.trust flips. The
+                    concept is stable, so nothing else moves: the
+                    document is byte-for-byte what it was.
                   value:
                     id: insights/revenue-seasonality
                     document: |
@@ -2184,7 +2184,7 @@ paths:
                       description: Why a December spike and a January drop are normal.
                       tags:
                           - finance
-                      status: draft
+                      status: stable
                       stale_after: "2027-01-31T00:00:00Z"
                       ---
 
@@ -2197,7 +2197,7 @@ paths:
                       title: Reading revenue month over month
                       description: Why a December spike and a January drop are normal.
                       tags: [finance]
-                      status: draft
+                      status: stable
                       stale_after: "2027-01-31T00:00:00Z"
                       trust: human-reviewed
                       verified_at: "2026-07-27T00:41:12.905337Z"
