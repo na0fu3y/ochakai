@@ -46,6 +46,9 @@ last entry.
   did not read back after it was written`, and a move could not rewrite
   a block-scalar path there. The new block is written at the column its
   neighbours stand at, as an appended key already was.
+- **A file just short of a megabyte is listed as `1.0 MB`.** A
+  directory's `index.md` chose the unit before rounding, so a file of
+  1 048 575 bytes read `1024.0 kB`.
 
 ## [0.33.4] - 2026-12-17
 

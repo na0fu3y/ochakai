@@ -3,6 +3,7 @@ package okf
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -210,13 +211,14 @@ func FileIndexLine(name, mediaType string, size int64) IndexLine {
 // humanSize renders a size the way a listing should read it — whole
 // units, one decimal past a kilobyte. The listing is for a person
 // deciding whether to open something, and "1.4 MB" answers that where
-// 1428406 does not.
+// 1428406 does not. The unit is chosen by the figure as it is printed,
+// so a size just short of a megabyte reads 1.0 MB, not 1024.0 kB.
 func humanSize(n int64) string {
-	switch {
-	case n >= 1<<20:
+	switch kB := math.Round(float64(n)/(1<<10)*10) / 10; {
+	case kB >= 1<<10:
 		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 	case n >= 1<<10:
-		return fmt.Sprintf("%.1f kB", float64(n)/(1<<10))
+		return fmt.Sprintf("%.1f kB", kB)
 	default:
 		return fmt.Sprintf("%d B", n)
 	}
