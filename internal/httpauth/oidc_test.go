@@ -7,6 +7,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -541,4 +542,68 @@ func TestAFailingIssuerIsAskedAtMostOnceAMinute(t *testing.T) {
 		{time.Hour + 3*time.Minute, good, 5},
 		{2*time.Hour + 2*time.Minute, good, 5},
 	})
+}
+
+// The issuer's documents are read up to 1 MiB and refused past it, so a
+// stuck or hostile response cannot be read into memory forever.
+func TestAnIssuerDocumentIsReadUpToAMebibyte(t *testing.T) {
+	const limit = 1 << 20
+	const frame = `{"pad":""}`
+	var size atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"pad":"`+strings.Repeat("x", int(size.Load())-len(frame))+`"}`)
+	}))
+	t.Cleanup(srv.Close)
+	v, err := NewOIDC("https://issuer.example", testAudience)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct{ Pad string }
+
+	size.Store(limit)
+	if err := v.getJSON(context.Background(), srv.URL, &doc); err != nil || len(doc.Pad) != limit-len(frame) {
+		t.Errorf("a document of exactly 1 MiB: %v", err)
+	}
+	size.Store(limit + 1)
+	// Bounded, so a limit that stops refusing fails here rather than
+	// spinning the decoder until the test binary is killed.
+	done := make(chan error, 1)
+	go func() { done <- v.getJSON(context.Background(), srv.URL, &doc) }()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "larger than this deployment will read") {
+			t.Errorf("a document one byte over 1 MiB: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a document one byte over 1 MiB was still being read after 10s")
+	}
+}
+
+// Every question to the issuer — and to Google's tokeninfo, over the same
+// client — has a deadline: an issuer that never answers must not hold a
+// caller's request, and the goroutine serving it, forever.
+func TestTheIssuerIsAskedWithADeadline(t *testing.T) {
+	v, err := NewOIDC(GoogleIssuer, clientID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := v.client.Timeout; d <= 0 || d > 30*time.Second {
+		t.Errorf("issuer client timeout = %v, want a deadline of seconds", d)
+	}
+	if v.google.client != v.client {
+		t.Error("tokeninfo is asked over a client other than the issuer's")
+	}
+}
+
+// Once the limit is spent, a read is an error and not an empty success:
+// a reader that answered (0, nil) would leave its caller spinning.
+func TestASpentLimitIsAnError(t *testing.T) {
+	l := &limitedReader{r: strings.NewReader("abc"), n: 2}
+	p := make([]byte, 8)
+	if n, err := l.Read(p); n != 2 || err != nil || string(p[:n]) != "ab" {
+		t.Fatalf("first read = %d %q, %v", n, p[:n], err)
+	}
+	if n, err := l.Read(p); n != 0 || err == nil {
+		t.Errorf("read past the limit = %d, %v; want an error", n, err)
+	}
 }
