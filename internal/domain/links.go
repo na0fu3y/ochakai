@@ -45,18 +45,29 @@ import (
 // path (OKF SPEC §6.1, decision 0165).
 
 var (
-	// fenceRe matches the opening or closing line of a fenced code block.
-	fenceRe = regexp.MustCompile("^\\s{0,3}(```|~~~)")
+	// fenceOpenRe matches a line that may open a fenced code block
+	// (CommonMark §4.5): the fence — a run of three or more backticks or
+	// three or more tildes — and the info string after it.
+	fenceOpenRe = regexp.MustCompile("^\\s{0,3}(`{3,}|~{3,})(.*)$")
+	// fenceCloseRe matches a line that may close one: a fence and nothing
+	// after it but spaces and tabs. Which fence it closes is codeFence's
+	// question.
+	fenceCloseRe = regexp.MustCompile("^\\s{0,3}(`{3,}|~{3,})[ \\t]*$")
 	// inlineCodeRe matches a backtick code span, which is masked before
 	// links are read so a documented example never becomes an edge.
 	inlineCodeRe = regexp.MustCompile("`+[^`]*`+")
 	// linkDefRe matches a one-line link reference definition, capturing
-	// the label and the destination (angle brackets included). A label
-	// starting with "^" is a footnote (SPEC §4.2), not a link, and the
-	// caller drops it. A definition whose title continues on the next
-	// line is not recognized — a gap the same size as the one indented
-	// code leaves, and in the same direction (see proseLines).
-	linkDefRe = regexp.MustCompile(`^ {0,3}\[((?:[^\]\\]|\\.)+)\]:[ \t]*(<[^<>\n]*>|\S+)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*$`)
+	// the label and the destination (angle brackets included). The
+	// destination is CommonMark's (§6.3): in angle brackets, holding no
+	// unescaped "<" or ">", or bare — not starting with "<", and holding
+	// no space and no ASCII control character. A bare destination's
+	// parentheses must also balance, which a regexp cannot count, so
+	// linkDefinition checks that. A label starting with "^" is a footnote
+	// (SPEC §4.2), not a link, and the caller drops it. A definition whose
+	// title continues on the next line is not recognized — a gap the same
+	// size as the one indented code leaves, and in the same direction
+	// (see proseLines).
+	linkDefRe = regexp.MustCompile(`^ {0,3}\[((?:[^\]\\]|\\.)+)\]:[ \t]*(<(?:[^<>\n\\]|\\.)*>|[^\s<\x00-\x1f\x7f][^\s\x00-\x1f\x7f]*)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*$`)
 )
 
 // bodyLink is one link the body makes, as the scanner read it: an inline
@@ -129,13 +140,33 @@ func linkDefinition(line string) (label string, span [2]int, target string, ok b
 		return "", span, "", false
 	}
 	lo, hi := m[4], m[5]
-	// Only a destination the regexp read as <…> has brackets to take
-	// off. A bare "<" also matches, through \S+, and stripping two bytes
-	// from one put lo past hi.
-	if hi-lo >= 2 && line[lo] == '<' && line[hi-1] == '>' {
+	if line[lo] == '<' { // only the bracketed form starts with one
 		lo, hi = lo+1, hi-1
+	} else if !balancedParens(line[lo:hi]) {
+		return "", span, "", false
 	}
 	return normLabel(line[m[2]:m[3]]), [2]int{lo, hi}, line[lo:hi], true
+}
+
+// balancedParens reports whether s, a bare link destination, holds its
+// unescaped parentheses in balanced pairs — what CommonMark §6.3 asks of
+// one. "[r]: a(.md" defines nothing; it is a paragraph.
+func balancedParens(s string) bool {
+	depth := 0
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '\\':
+			i++
+		case '(':
+			depth++
+		case ')':
+			if depth == 0 {
+				return false
+			}
+			depth--
+		}
+	}
+	return depth == 0
 }
 
 // normLabel is CommonMark's label matching: case-insensitive, with runs
@@ -446,21 +477,46 @@ func EscapeLinkText(s string) string {
 // shows it is gone.
 func proseLines(body string) []string {
 	var out []string
-	var fence string
+	var fence codeFence
 	for line := range strings.SplitSeq(body, "\n") {
-		if fence != "" {
-			if strings.HasPrefix(strings.TrimSpace(line), fence) {
-				fence = ""
-			}
-			continue
-		}
-		if m := fenceRe.FindStringSubmatch(line); m != nil {
-			fence = m[1]
+		if fence.code(line) {
 			continue
 		}
 		out = append(out, maskCode(line))
 	}
 	return out
+}
+
+// codeFence follows the fenced code blocks of a body read line by line
+// (CommonMark §4.5). Its zero value is outside any block.
+//
+// A fence is three or more backticks or tildes. One of backticks with a
+// backtick in its info string opens nothing — "```x```" on a line of its
+// own is a code span. A block is closed only by a fence of the same
+// character, at least as long as the one that opened it, with nothing
+// after it: a "```" inside a "````" block, or a "```js" inside a "```"
+// block, is a line of the code. A block left open runs to the end of the
+// body.
+type codeFence struct {
+	char byte // '`' or '~' inside a block, 0 outside one
+	n    int  // the opening fence's length
+}
+
+// code reports whether line belongs to a fenced code block — its
+// opening or closing fence, or a line inside it — and moves past it.
+func (f *codeFence) code(line string) bool {
+	if f.char != 0 {
+		if m := fenceCloseRe.FindStringSubmatch(line); m != nil && m[1][0] == f.char && len(m[1]) >= f.n {
+			*f = codeFence{}
+		}
+		return true
+	}
+	m := fenceOpenRe.FindStringSubmatch(line)
+	if m == nil || (m[1][0] == '`' && strings.Contains(m[2], "`")) {
+		return false
+	}
+	*f = codeFence{char: m[1][0], n: len(m[1])}
+	return true
 }
 
 // maskCode blanks the line's code spans byte for byte, so offsets into
@@ -564,19 +620,12 @@ func rewriteBody(body string, rewriteTarget func(string) string) string {
 		return body
 	}
 	var b strings.Builder
-	var fence string
+	var fence codeFence
 	for i, line := range strings.Split(body, "\n") {
 		if i > 0 {
 			b.WriteString("\n")
 		}
-		switch {
-		case fence != "":
-			if strings.HasPrefix(strings.TrimSpace(line), fence) {
-				fence = ""
-			}
-		case fenceRe.MatchString(line):
-			fence = fenceRe.FindStringSubmatch(line)[1]
-		default:
+		if !fence.code(line) {
 			line = rewriteLine(line, rewriteTarget)
 		}
 		b.WriteString(line)

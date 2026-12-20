@@ -102,6 +102,18 @@ last entry.
   a deeper directory stay, whether the concept whose namespace it is is
   live, deleted or was never written. Moving a directory still carries
   everything under it.
+- **A body's links and code are read as CommonMark reads them** (OKF
+  SPEC §4.2). A fenced code block closed at the first line that started
+  with three of its characters, so a block opened with four backticks
+  and holding a three-backtick example, or a three-backtick block holding
+  a `` ```js `` line, ended early and the links in the rest of the
+  example became edges, files and move rewrites; and a line like
+  `` ```x``` `` opened a block that swallowed the rest of the body. A fence now closes only on
+  the same character, at least as long, with no info string. A link
+  reference definition whose bare destination starts with `<` or leaves
+  a parenthesis unpaired (`[r]: <a.md`, `[r]: a(.md`) no longer defines
+  a link. A concept already stored keeps the edges it was read with
+  until it is next written.
 
 ### Security
 
