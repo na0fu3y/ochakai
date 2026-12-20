@@ -156,8 +156,7 @@ func TestEveryWriteIsRefusedOnARealTargetIntegration(t *testing.T) {
 
 	ty := reflect.TypeOf(f.svc)
 	walked := 0
-	for i := range ty.NumMethod() {
-		m := ty.Method(i)
+	for m := range ty.Methods() {
 		if _, ok := skip[m.Name]; ok {
 			continue
 		}
