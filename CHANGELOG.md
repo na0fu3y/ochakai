@@ -39,6 +39,16 @@ last entry.
   `log.md` above it left the line out, because both checked the bundle
   path rather than the concept's id. A file at that path is still
   checked by its own path.
+- **A directory whose name the link encodes keeps the description its
+  `index.md` gives it.** `index.md` writes `売上(税抜)/` as
+  `売上%28税抜%29/index.md` and `sales q1/` as `sales%20q1/index.md`, and
+  a PUT of that document kept the description under the encoded name,
+  so the listing showed none. Link targets are now decoded first.
+- **A file's line in `index.md` is no longer kept as a directory
+  description.** `* [data.csv](data.csv) - text/csv, 12 B` under
+  `## Files`, which ochakai writes itself, was read as a subdirectory
+  `data.csv` described as `text/csv, 12 B`. Lines under that heading
+  are not read.
 
 ## [0.33.4] - 2026-12-17
 

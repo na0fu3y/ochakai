@@ -276,7 +276,8 @@ datetime(あるいは offset の違う同じ datetime)を、`stale_after` の比
   無い。`index.md` への PUT(と、それを送る取り込み)は、各サブディレクトリ
   の行の説明を保ち、生成する `index.md` と一覧の JSON に載せる。一覧そのもの
   と concept の行は読まない — 一覧は中身から生成し、concept の説明は concept
-  が持つ。ochakai が説明の無いディレクトリに書く「N concepts」は説明として
+  が持つ。`## Files` 見出しの下の行はファイルの行として読まない(名前に `.`
+  を含められるので、リンク先だけではディレクトリと区別できない)。ochakai が説明の無いディレクトリに書く「N concepts」は説明として
   読まない。書けるのはそのディレクトリに書ける人で、ディレクトリを move
   すれば説明もついていく(決定
   [0154](../decisions/0154-a-directory-says-what-it-is-for.md))。

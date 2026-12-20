@@ -80,8 +80,40 @@ func (s *Service) DescribeDirectories(ctx context.Context, dir string, doc []byt
 			meta = &m
 		}
 	}
+	changes, err := s.descriptionChanges(ctx, describedSubdirectories(dir, doc))
+	if err != nil {
+		return "", err
+	}
+	if len(changes) == 0 && meta == nil {
+		return domain.PlanUnchanged, nil
+	}
+	if !dry {
+		if err := s.Store.KeepIndex(ctx, changes, meta, actor); err != nil {
+			return "", err
+		}
+	}
+	return domain.PlanUpdated, nil
+}
+
+// describedSubdirectories is what an index.md says about each direct
+// subdirectory of dir it lists: the description on its line, "" for none.
+//
+// The lines under the files heading ochakai writes (okf.FileSection) are
+// not read. A file's line has the shape a subdirectory's has — a segment
+// may hold a dot, and "data.csv" may as well be a directory — so the
+// target cannot tell them apart, and the heading is what the document
+// itself says to tell them by. A section ends at the next heading.
+func describedSubdirectories(dir string, doc []byte) map[string]string {
 	want := map[string]string{}
+	inFiles := false
 	for line := range strings.SplitSeq(domain.Normalize(string(doc)), "\n") {
+		if h := headingRe.FindStringSubmatch(line); h != nil {
+			inFiles = h[1] == okf.FileSection
+			continue
+		}
+		if inFiles {
+			continue
+		}
 		m := indexEntryRe.FindStringSubmatch(line)
 		if m == nil {
 			continue
@@ -96,20 +128,11 @@ func (s *Service) DescribeDirectories(ctx context.Context, dir string, doc []byt
 		}
 		want[child] = desc
 	}
-	changes, err := s.descriptionChanges(ctx, want)
-	if err != nil {
-		return "", err
-	}
-	if len(changes) == 0 && meta == nil {
-		return domain.PlanUnchanged, nil
-	}
-	if !dry {
-		if err := s.Store.KeepIndex(ctx, changes, meta, actor); err != nil {
-			return "", err
-		}
-	}
-	return domain.PlanUpdated, nil
+	return want
 }
+
+// headingRe is a markdown ATX heading, with its text.
+var headingRe = regexp.MustCompile(`^ {0,3}#{1,6}\s+(.*?)\s*$`)
 
 // descriptionChanges is the part of want that differs from what is kept.
 func (s *Service) descriptionChanges(ctx context.Context, want map[string]string) (map[string]string, error) {
@@ -136,11 +159,18 @@ func (s *Service) descriptionChanges(ctx context.Context, want map[string]string
 // subdirectoryOf resolves an index.md link target against dir and says
 // whether it names a direct subdirectory of it — "sub/", "sub/index.md",
 // "./sub", or the same spelled bundle-absolute. A concept's line
-// (target.md), a file's, a URL, and anything deeper or elsewhere are not.
+// (target.md), a URL, and anything deeper or elsewhere are not; nor is a
+// file's, which the caller tells apart by its section.
+//
+// The target is a URI reference (SPEC §6), percent-encoded where the name
+// needs it — okf.IndexDocument writes 売上(税抜) as 売上%28税抜%29 — so it
+// is decoded before it is read as a path, or the description would be
+// kept under a name no directory has.
 func subdirectoryOf(dir, target string) (string, bool) {
 	if i := strings.IndexAny(target, "#?"); i >= 0 {
 		target = target[:i]
 	}
+	target = domain.DecodeTarget(target)
 	if target == "" || strings.Contains(target, "://") || strings.HasPrefix(target, "mailto:") {
 		return "", false
 	}
