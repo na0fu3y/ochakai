@@ -25,17 +25,22 @@ func TestCursorRoundTrip(t *testing.T) {
 	}{
 		{sort: "verified_at", keys: []*string{&at}, id: "metrics/revenue"},
 		{sort: "verified_at", keys: []*string{nil}, id: "glossary/completed-order"},
-		{sort: "usage", keys: []*string{new("74"), &at}, id: "insights/seasonality"},
-		{sort: "failed", keys: []*string{new("3"), new("0"), nil}, id: "queries/broken"},
+		{sort: "usage", keys: []*string{new("9"), new("74"), &at}, id: "insights/seasonality"},
+		{sort: "failed", keys: []*string{new("1"), new("3"), new("0"), nil}, id: "queries/broken"},
 		{sort: "source", keys: nil, id: "tables/shop-orders"},
 		// An id with the separator the encoding joins on, and one with a
 		// character base64url has to survive.
 		{sort: "stale_after", keys: []*string{new("2026-12-31")}, id: "a/b?c+d"},
+		{sort: "stale_after", keys: []*string{new(domain.StaleAfterMalformed)}, id: "x"},
 		// An empty ordering value is a value, not an absent one.
-		{sort: "stale_after", keys: []*string{new("")}, id: "x"},
+		{sort: browseListing, keys: []*string{new(""), nil}, id: "sales/"},
 	} {
+		want := cursorSortKeys(tc.sort)
+		if tc.sort == browseListing {
+			want = []cursorKey{keyText, keyText}
+		}
 		enc := encodeCursor(tc.sort, tc.keys, tc.id)
-		got, err := decodeCursor(enc, tc.sort, len(tc.keys))
+		got, err := decodeCursor(enc, tc.sort, want)
 		if err != nil {
 			t.Fatalf("%s: %v", tc.sort, err)
 		}
@@ -64,28 +69,48 @@ func TestCursorRoundTrip(t *testing.T) {
 // a position here.
 func TestCursorRefusals(t *testing.T) {
 	var inputErr *InvalidInputError
-	usage := encodeCursor("usage", []*string{new("74"), new("2026-07-14T02:33:41Z")}, "insights/seasonality")
+	at := new("2026-07-14T02:33:41Z")
+	usage := encodeCursor("usage", []*string{new("9"), new("74"), at}, "insights/seasonality")
+	const malformed = "not one this server handed out"
 
 	for _, tc := range []struct {
 		name, cursor, sort, want string
-		keys                     int
 	}{
-		{name: "another listing", cursor: usage, sort: "failed", keys: 3, want: "belongs to the usage listing"},
-		{name: "not base64", cursor: "not a cursor!", sort: "usage", keys: 2, want: "not one this server handed out"},
-		{name: "wrong key count", cursor: usage, sort: "usage", keys: 1, want: "not one this server handed out"},
-		{name: "unmarked key", cursor: encodeRaw("1", "usage", "74", "x"), sort: "usage", keys: 1,
-			want: "not one this server handed out"},
-		{name: "another version", cursor: encodeRaw("9", "usage", "=74", "x"), sort: "usage", keys: 1,
-			want: "not one this server handed out"},
+		{name: "another listing", cursor: usage, sort: "failed", want: "belongs to the usage listing"},
+		{name: "the address listing", cursor: encodeCursor(sortByAddress, nil, "a/b"), sort: "usage",
+			want: "belongs to the address listing"},
+		{name: "not base64", cursor: "not a cursor!", sort: "usage", want: malformed},
+		{name: "wrong key count", cursor: encodeCursor("usage", []*string{new("74"), at}, "x"), sort: "usage",
+			want: malformed},
+		{name: "unmarked key", cursor: encodeRaw("1", "usage", "9", "=74", "="+*at, "x"), sort: "usage",
+			want: malformed},
+		{name: "another version", cursor: encodeRaw("9", "usage", "=9", "=74", "="+*at, "x"), sort: "usage",
+			want: malformed},
+		// Keys their column could not hold, which the store's cast would
+		// otherwise have failed on as the server's error.
+		{name: "a count that is not one", cursor: encodeCursor("usage", []*string{new("x"), new("74"), at}, "x"),
+			sort: "usage", want: malformed},
+		{name: "a count past bigint", cursor: encodeCursor("failed",
+			[]*string{new("1"), new("1"), new("9223372036854775808"), nil}, "x"), sort: "failed", want: malformed},
+		{name: "a time that is not one", cursor: encodeCursor("verified_at", []*string{new("x")}, "x"),
+			sort: "verified_at", want: malformed},
+		{name: "year zero", cursor: encodeCursor("verified_at", []*string{new("0000-01-01T00:00:00Z")}, "x"),
+			sort: "verified_at", want: malformed},
+		{name: "absent where never null", cursor: encodeCursor("usage", []*string{nil, nil, nil}, "x"),
+			sort: "usage", want: malformed},
+		{name: "a stale_after that is not a moment", cursor: encodeCursor("stale_after", []*string{new("x")}, "x"),
+			sort: "stale_after", want: malformed},
+		{name: "an empty stale_after", cursor: encodeCursor("stale_after", []*string{new("")}, "x"),
+			sort: "stale_after", want: malformed},
 	} {
-		_, err := decodeCursor(tc.cursor, tc.sort, tc.keys)
+		_, err := decodeCursor(tc.cursor, tc.sort, cursorSortKeys(tc.sort))
 		if !errors.As(err, &inputErr) || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: got %v, want an InvalidInputError saying %q", tc.name, err, tc.want)
 		}
 	}
 
 	// The empty cursor is the first page, not a malformed one.
-	if got, err := decodeCursor("", "usage", 2); err != nil || got != nil {
+	if got, err := decodeCursor("", "usage", cursorSortKeys("usage")); err != nil || got != nil {
 		t.Errorf("no cursor: got (%v, %v), want the first page", got, err)
 	}
 }
@@ -136,12 +161,19 @@ func TestCursorKeysMatchTheOrder(t *testing.T) {
 			t.Errorf("%s: %d keys, want %d", sort, len(keys), len(want))
 			continue
 		}
-		if got := cursorSortKeys(sort); got != len(want) {
-			t.Errorf("%s: cursorSortKeys says %d, the feed has %d", sort, got, len(want))
+		// What the decoder checks a cursor against has to admit every key
+		// the encoder hands out, or a real walk would be refused.
+		kinds := cursorSortKeys(sort)
+		if len(kinds) != len(want) {
+			t.Errorf("%s: cursorSortKeys says %d, the feed has %d", sort, len(kinds), len(want))
+			continue
 		}
 		for i := range want {
 			if keys[i] == nil || *keys[i] != want[i] {
 				t.Errorf("%s: key %d = %v, want %q", sort, i, keys[i], want[i])
+			}
+			if !kinds[i].holds(keys[i]) {
+				t.Errorf("%s: key %d = %q is refused by the decoder", sort, i, want[i])
 			}
 		}
 	}

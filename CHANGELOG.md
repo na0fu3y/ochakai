@@ -56,6 +56,33 @@ last entry.
 - **A file just short of a megabyte is listed as `1.0 MB`.** A
   directory's `index.md` chose the unit before rounding, so a file of
   1 048 575 bytes read `1024.0 kB`.
+- **`linked_from` is narrowed to the reader's scope before its cap of
+  20, not after.** Twenty referrers in a directory the reader cannot see
+  filled the cap and were then dropped, so a read said nothing links at
+  the concept when a referrer inside the reader's grant did.
+- **A concept named after a granted directory has a history and a log
+  line for its reader.** A grant on `p/growth` lets its holder read the
+  concept `p/growth`, but `?history` at `p/growth.md` answered 404 and
+  `log.md` above it left the line out, because both checked the bundle
+  path rather than the concept's id. A file at that path is still
+  checked by its own path.
+- **A directory whose name the link encodes keeps the description its
+  `index.md` gives it.** `index.md` writes `売上(税抜)/` as
+  `売上%28税抜%29/index.md` and `sales q1/` as `sales%20q1/index.md`, and
+  a PUT of that document kept the description under the encoded name,
+  so the listing showed none. Link targets are now decoded first.
+- **A file's line in `index.md` is no longer kept as a directory
+  description.** `* [data.csv](data.csv) - text/csv, 12 B` under
+  `## Files`, which ochakai writes itself, was read as a subdirectory
+  `data.csv` described as `text/csv, 12 B`. Lines under that heading
+  are not read.
+- **A tampered listing cursor is a 400, not a 500.** A cursor whose keys
+  its listing's columns could not hold — a count or a time that does not
+  parse, a `stale_after` that is not a moment, an absent key where the
+  column is never null — reached the database's cast and failed there.
+  It is now refused as `cursor is not one this server handed out`, and
+  a cursor from the address-order listing handed to another one is named
+  as that listing's, as cursors from the other listings already were.
 
 ## [0.33.4] - 2026-12-17
 
