@@ -35,6 +35,11 @@ last entry.
   `metrics`, a `resource: ..md` did the same, and moving `metrics`
   rewrote the link to the new address. It names a file, as the file
   links already said.
+- **A move keeps the tag and anchor of a path it rewrites.** A
+  `resource: !!str metrics/a` came back as `resource: metrics/b`, a
+  custom tag such as `!path` and the quotes after a tag were dropped,
+  and an anchored `sources[].resource` had its block reindented. The
+  value is swapped in place now, and only the value changes.
 
 ## [0.33.4] - 2026-12-17
 
