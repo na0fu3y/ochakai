@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"slices"
@@ -252,6 +253,34 @@ func TestScopeNarrowsEveryListingIntegration(t *testing.T) {
 		paths = append(paths, r.Path)
 	}
 	carries(t, "the log", paths)
+}
+
+// TestBacklinksAreNarrowedBeforeTheirCapIntegration: linked_from is the
+// first maxBacklinks referrers the caller may read, not the first
+// maxBacklinks referrers narrowed afterwards. Narrowed after the cap, a
+// subtree the caller cannot see that links at a concept more than the
+// cap's worth of times hid the one referrer inside their grant.
+func TestBacklinksAreNarrowedBeforeTheirCapIntegration(t *testing.T) {
+	f := newAccessFixture(t)
+	// "a" sorts the hidden referrers ahead of the visible one in address
+	// order, which is the order the cap takes them in.
+	for i := range maxBacklinks {
+		f.seed(t, fmt.Sprintf("%s/a-hidden/r%02d", f.prefix, i), linkTo(f.mine))
+	}
+	visible := f.prefix + "/growth/zz-referrer"
+	f.seed(t, visible, linkTo(f.mine))
+
+	k, err := f.svc.Get(f.readCt, f.mine)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, b := range k.LinkedFrom {
+		got = append(got, b.ID)
+	}
+	if !reflect.DeepEqual(got, []string{visible}) {
+		t.Errorf("linked_from = %v, want only %s: the referrers outside the grant took the cap", got, visible)
+	}
 }
 
 // TestScopeHoldsUnderRepeatedTrustIntegration: asking for more than one

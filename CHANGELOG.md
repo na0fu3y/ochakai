@@ -29,6 +29,10 @@ last entry.
   link answered everybody else with a 403. It now shows where the policy
   read succeeds and `stats` names no scope, the two answers the page
   already asks for.
+- **`linked_from` is narrowed to the reader's scope before its cap of
+  20, not after.** Twenty referrers in a directory the reader cannot see
+  filled the cap and were then dropped, so a read said nothing links at
+  the concept when a referrer inside the reader's grant did.
 
 ## [0.33.4] - 2026-12-17
 
