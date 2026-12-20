@@ -182,3 +182,32 @@ func TestListingsWalkToTheEndIntegration(t *testing.T) {
 		t.Errorf("a usage cursor resumed the failed feed: %v", err)
 	}
 }
+
+// A tampered cursor is the caller's mistake, and it comes back as one —
+// a 400 with a sentence — however far into the listing the bad key would
+// have got. Each of these reached the store's cast and failed there as a
+// 500: a count or a time that does not parse, a stale_after that is not
+// a moment, and an absent key for a column that is never NULL.
+func TestTamperedCursorKeysAreTheCallersMistakeIntegration(t *testing.T) {
+	svc := newIntegrationService(t, context.Background())
+	bad := new("not-a-number")
+	for i, tc := range []struct {
+		sort string
+		keys []*string
+	}{
+		{"usage", []*string{bad, new("1"), new("2026-07-14T02:33:41Z")}},
+		{"usage", []*string{new("1"), new("1"), bad}},
+		{"usage", []*string{nil, nil, nil}},
+		{"failed", []*string{new("1"), new("1"), bad, nil}},
+		{"verified_at", []*string{bad}},
+		{"verified_at", []*string{new("0000-01-01T00:00:00Z")}},
+		{"stale_after", []*string{bad}},
+		{"stale_after", []*string{nil}},
+	} {
+		cursor := encodeCursor(tc.sort, tc.keys, "x")
+		_, err := svc.SearchOrList(t.Context(), "", tc.sort, cursor, store.Filter{}, 1)
+		if _, ok := errors.AsType[*InvalidInputError](err); !ok {
+			t.Errorf("case %d, sort=%s: got %v, want an InvalidInputError", i, tc.sort, err)
+		}
+	}
+}

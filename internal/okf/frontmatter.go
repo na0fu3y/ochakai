@@ -175,6 +175,14 @@ func SetFrontmatterKeys(raw []byte, set map[string]json.RawMessage, unset []stri
 // SetFrontmatterKeys and RewritePathFields rest on.
 func spliceKeys(fm, rest string, present []string, replace map[string]string, remove map[string]bool) []byte {
 	replace = maps.Clone(replace)
+	// Rendered at column 0, a block would end a frontmatter indented as a
+	// whole; it goes in at the column its neighbours stand at, as
+	// appendFrontmatter's does.
+	if indent := frontmatterIndent(fm); indent > 0 {
+		for key, block := range replace {
+			replace[key] = indentBlock(block, indent)
+		}
+	}
 	// A plain split is exact here because mappingKeys has already
 	// refused every block whose lines the parser would count differently
 	// — a bare carriage return, the Unicode breaks, a document marker.
