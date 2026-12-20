@@ -29,6 +29,12 @@ last entry.
   link answered everybody else with a 403. It now shows where the policy
   read succeeds and `stats` names no scope, the two answers the page
   already asks for.
+- **A link to a file named `..md` or `...md` is no longer a link to the
+  concept a directory above.** `.md` was cut before the dot segments
+  were read, so `[x](..md)` in `metrics/revenue` linked the concept
+  `metrics`, a `resource: ..md` did the same, and moving `metrics`
+  rewrote the link to the new address. It names a file, as the file
+  links already said.
 
 ## [0.33.4] - 2026-12-17
 
