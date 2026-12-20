@@ -142,3 +142,23 @@ func TestRootIndexCarriesTheBundleMetadata(t *testing.T) {
 		t.Errorf("with no metadata the root index =\n%s", root)
 	}
 }
+
+// A size is printed in the unit its rounded figure reads in: just short
+// of a megabyte is 1.0 MB, never 1024.0 kB.
+func TestHumanSizeNeverReads1024OfASmallerUnit(t *testing.T) {
+	for n, want := range map[int64]string{
+		0:           "0 B",
+		1023:        "1023 B",
+		1024:        "1.0 kB",
+		1<<20 - 52:  "1023.9 kB",
+		1<<20 - 51:  "1.0 MB",
+		1<<20 - 1:   "1.0 MB",
+		1 << 20:     "1.0 MB",
+		1428406:     "1.4 MB",
+		5<<20 + 100: "5.0 MB",
+	} {
+		if got := humanSize(n); got != want {
+			t.Errorf("humanSize(%d) = %q, want %q", n, got, want)
+		}
+	}
+}

@@ -153,6 +153,7 @@ func swapTokens(fm string, edits []pathEdit) (string, bool) {
 		if start < 0 {
 			return "", false
 		}
+		start = skipProperties(line, start)
 		end, ok := tokenEnd(line, start, e.node)
 		if !ok {
 			return "", false
@@ -176,10 +177,26 @@ func byteOffset(line string, col int) int {
 	return off
 }
 
+// skipProperties steps over the anchor and tag a scalar may carry (&r,
+// !!str, !path) and the blanks after them: the parser places a scalar
+// where its properties start, and its token follows them. A plain scalar
+// cannot begin with "&" or "!", so either one there is a property.
+func skipProperties(line string, start int) int {
+	for start < len(line) && (line[start] == '&' || line[start] == '!') {
+		for start < len(line) && line[start] != ' ' && line[start] != '\t' {
+			start++
+		}
+		for start < len(line) && (line[start] == ' ' || line[start] == '\t') {
+			start++
+		}
+	}
+	return start
+}
+
 // tokenEnd finds where the scalar that starts at start ends on its line.
 func tokenEnd(line string, start int, n *yaml.Node) (int, bool) {
-	switch n.Style {
-	case 0, yaml.TaggedStyle:
+	switch n.Style &^ yaml.TaggedStyle {
+	case 0:
 		if !strings.HasPrefix(line[start:], n.Value) {
 			return 0, false
 		}
@@ -210,7 +227,7 @@ func tokenEnd(line string, start int, n *yaml.Node) (int, bool) {
 			}
 			return i + 1, true
 		}
-	case yaml.LiteralStyle, yaml.FoldedStyle, yaml.FlowStyle:
+	default:
 		// A block scalar spans lines, and flow is a collection's style:
 		// neither is a token on one line.
 	}
@@ -221,12 +238,12 @@ func tokenEnd(line string, start int, n *yaml.Node) (int, bool) {
 // that plain YAML would read differently is double-quoted instead; the
 // read-back in RewritePathFields is what finally vouches for the result.
 func spellLike(n *yaml.Node, value string) string {
-	switch n.Style {
+	switch n.Style &^ yaml.TaggedStyle {
 	case yaml.SingleQuotedStyle:
 		return "'" + strings.ReplaceAll(value, "'", "''") + "'"
 	case yaml.DoubleQuotedStyle:
 		return doubleQuoted(value)
-	case 0, yaml.TaggedStyle, yaml.LiteralStyle, yaml.FoldedStyle, yaml.FlowStyle:
+	default:
 		// Plain, below. tokenEnd has already refused the multi-line ones.
 	}
 	if value == "" || strings.ContainsAny(value, "#:'\"{}[],&*!|>%@`\\") ||
@@ -246,6 +263,13 @@ func doubleQuoted(value string) string {
 func renderPathBlocks(fm, rest string, pairs []*yaml.Node, edits []pathEdit, want []string) ([]byte, bool, error) {
 	for _, e := range edits {
 		e.node.Value = e.value
+		// A tag the writer gave the value is kept (!path, !!str), unless it
+		// is a core tag no path reads as (!!int); the quoting is the
+		// encoder's either way.
+		if e.node.Style&yaml.TaggedStyle != 0 && (e.node.Tag == "!!str" || !strings.HasPrefix(e.node.Tag, "!!")) {
+			e.node.Style = yaml.TaggedStyle
+			continue
+		}
 		e.node.Style = 0
 		e.node.Tag = "!!str"
 	}

@@ -1709,13 +1709,16 @@ paths:
       operationId: listAgentTurns
       summary: The turns the caller may read, newest first
       description: >
-        A caller who holds the whole bundle — an administrator
-        (`OCHAKAI_ADMINS`), or anyone granted the root — reads everybody's
-        turns; anyone else reads the ones they asked. On a deployment with
-        no access policy every caller holds the whole bundle, so every
-        caller reads every turn, as they read every concept. The same
-        scope the deployment's own agent reads its comparison set under
-        (design docs 0142 §6, 0144 §4). Turns older than 180 days are gone.
+        An administrator — a principal `OCHAKAI_ADMINS` names — reads
+        everybody's turns; anyone else reads the ones they asked. This
+        holds on every deployment, with an access policy or without one:
+        a turn carries the question a person typed and the query they were
+        proposed, and it has no concept to be scoped by, so a caller who
+        reads the whole bundle (no policy, or a grant at the root) still
+        reads only their own. With no `OCHAKAI_ADMINS`, nobody reads
+        another's. The same scope the deployment's own agent reads its
+        comparison set under (design docs 0142 §6, 0144 §4). Turns older
+        than 180 days are gone.
       parameters:
         - name: verdict
           in: query
@@ -2080,15 +2083,18 @@ paths:
         take, design doc 0030): the ruling is recorded only if the concept
         still has the version the caller read, so a verification never
         lands on content its verifier did not see. A stale version is a
-        412 and nothing is recorded; `*` is a 400; absent, the ruling
-        stands on the concept as it is now. On a draft the version is the
-        precondition of the publishing edit, and the verification is then
-        recorded against what that edit stored. It also makes a retry
-        safe: a ruling does not move a stable or deprecated concept's
-        version, so the same request again appends one more row by the
-        same caller and changes no tier, while a draft's first
-        verification publishes it and the retry is a 412 telling the
-        client to read again.
+        412 and nothing is recorded; `*` is a 400; absent, a stable or
+        deprecated concept's ruling stands on it as it is now. On a draft
+        the version is the precondition of the publishing edit. With the
+        header or without it, a draft's verification is recorded only
+        against what that edit stored: an edit by somebody else landing
+        between the two is a 412, the publishing edit stays in the
+        history, and the newer content stays unverified. The precondition
+        also makes a retry safe: a ruling does not move a stable or
+        deprecated concept's version, so the same request again appends
+        one more row by the same caller and changes no tier, while a
+        draft's first verification publishes it and the retry is a 412
+        telling the client to read again.
 
         Not an MCP tool: rulings stay off that surface (design doc 0076),
         and a person's ruling is the judgment the write-back loop turns
@@ -2154,10 +2160,11 @@ paths:
                 description: >
                   The first confirmation and the tenth re-check are the
                   same call. A verification is appended to
-                  `observed.verified` and `summary.trust` moves; nothing
-                  else does — the concept is still the draft its writer
-                  published, and `content_hash` (the ETag, and the
-                  version an editor may be holding) is untouched.
+                  `observed.verified` and `summary.trust` moves. On a
+                  stable or deprecated concept nothing else does —
+                  `content_hash` (the ETag, and the version an editor may
+                  be holding) is untouched. A draft is published first,
+                  and the verification is pinned to what that published.
                 value:
                   ruling: verified
       responses:
@@ -2171,10 +2178,9 @@ paths:
                   summary: 'POST /api/v1/review/insights/revenue-seasonality {"ruling":"verified"}'
                   description: >
                     A verification by the caller is appended to
-                    observed.verified, and summary.trust flips. Nothing
-                    else moves: the document is byte-for-byte what it
-                    was, and the status is still draft — confirming
-                    knowledge and publishing it are different acts.
+                    observed.verified, and summary.trust flips. The
+                    concept is stable, so nothing else moves: the
+                    document is byte-for-byte what it was.
                   value:
                     id: insights/revenue-seasonality
                     document: |
@@ -2184,7 +2190,7 @@ paths:
                       description: Why a December spike and a January drop are normal.
                       tags:
                           - finance
-                      status: draft
+                      status: stable
                       stale_after: "2027-01-31T00:00:00Z"
                       ---
 
@@ -2197,7 +2203,7 @@ paths:
                       title: Reading revenue month over month
                       description: Why a December spike and a January drop are normal.
                       tags: [finance]
-                      status: draft
+                      status: stable
                       stale_after: "2027-01-31T00:00:00Z"
                       trust: human-reviewed
                       verified_at: "2026-07-27T00:41:12.905337Z"
@@ -2247,7 +2253,11 @@ paths:
         "412":
           description: >
             If-Match named a version the concept no longer has (design doc
-            0030) — nothing was recorded, and a draft was not published.
+            0030) — nothing was recorded, and a draft was not published. A
+            draft's verification is also a 412 when an edit lands between
+            its publication and the ruling, If-Match or not: the publishing
+            edit was stored, and no verification was recorded on content
+            the caller did not see.
           headers:
             Ochakai-Read-Only: { $ref: "#/components/headers/ReadOnly" }
           content:

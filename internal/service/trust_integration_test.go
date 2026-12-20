@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/na0fu3y/ochakai/internal/domain"
+	"github.com/na0fu3y/ochakai/internal/embed"
 	"github.com/na0fu3y/ochakai/internal/okf"
 	"github.com/na0fu3y/ochakai/internal/store"
 	"github.com/na0fu3y/ochakai/internal/testdb"
@@ -273,4 +276,148 @@ func TestVerifyPublishesADraftIntegration(t *testing.T) {
 	if again.ContentHash != got.ContentHash {
 		t.Errorf("re-verifying a stable concept moved its content hash")
 	}
+}
+
+// interleavingEmbedder runs *between the first time a document is
+// embedded after it is set, then fails the embedding. Service.Update
+// embeds synchronously once its write has landed, so this is where a test
+// can put an edit between the two writes a draft verification makes
+// without a hook in the code under test. The failure is one
+// updateEmbedding already tolerates: the concept stays findable
+// lexically.
+type interleavingEmbedder struct{ between *func() }
+
+func (e interleavingEmbedder) Model() string { return "interleaving" }
+
+func (e interleavingEmbedder) Embed(_ context.Context, task embed.Task, _ []string) ([][]float32, error) {
+	if f := *e.between; f != nil && task == embed.TaskDocument {
+		*e.between = nil
+		f()
+	}
+	return nil, errors.New("the interleaving embedder embeds nothing")
+}
+
+// TestVerifyPinsTheRulingToThePublishedDraftIntegration pins that a
+// ruling on a draft is on the content its publishing edit stored, with
+// or without If-Match. An edit by somebody else landing between the
+// publish and the verification is content the verifier never saw (P1):
+// the ruling fails with ErrConflict and the edit stands unverified, where
+// it used to receive the human verification.
+func TestVerifyPinsTheRulingToThePublishedDraftIntegration(t *testing.T) {
+	ctx := context.Background()
+	base := newIntegrationService(t, ctx)
+	var between func()
+	svc := &Service{Store: base.Store, Embedder: interleavingEmbedder{&between}, Log: slog.New(slog.DiscardHandler)}
+	agent := domain.Actor{Kind: domain.ActorProcess, Name: "analysis-agent"}
+	human := domain.Actor{Kind: domain.ActorHuman, Name: "reviewer@example.co.jp"}
+	editor := domain.Actor{Kind: domain.ActorHuman, Name: "editor@example.co.jp"}
+
+	id := uid(t, "pinned") + "/metric"
+	if _, err := svc.Create(ctx, &domain.Knowledge{
+		Type: domain.TypeMetrics, ID: id, Title: "解約率", Status: domain.StatusDraft, Body: "当月の解約数 / 月初の契約数。",
+	}, agent); err != nil {
+		t.Fatal(err)
+	}
+	between = func() {
+		if _, _, err := base.Update(ctx, &domain.Knowledge{
+			Type: domain.TypeMetrics, ID: id, Title: "解約率", Status: domain.StatusStable, Body: "当月の解約数 / 月末の契約数。",
+		}, editor, nil); err != nil {
+			t.Errorf("the interleaved edit: %v", err)
+		}
+	}
+
+	if _, err := svc.Verify(ctx, id, human, nil); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("Verify across an interleaved edit: %v, want ErrConflict", err)
+	}
+	if between != nil {
+		t.Fatal("the publishing edit embedded nothing, so no edit was interleaved")
+	}
+	k, err := svc.Get(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(k.Body, "月末") || k.UpdatedBy != editor {
+		t.Fatalf("the interleaved edit is not what stands: updated_by %v, body %q", k.UpdatedBy, k.Body)
+	}
+	if len(k.Verifications) != 0 || k.Trust != domain.TrustUnverified {
+		t.Errorf("content the verifier never saw: %d verifications, trust %s; want none, %s",
+			len(k.Verifications), k.Trust, domain.TrustUnverified)
+	}
+}
+
+// TestVerifyIfMatchIntegration pins the precondition a verification
+// takes: a stale version records nothing, and on a draft it publishes
+// nothing either, while the current version of a draft publishes and
+// verifies it.
+func TestVerifyIfMatchIntegration(t *testing.T) {
+	ctx := context.Background()
+	svc := newIntegrationService(t, ctx)
+	writer := domain.Actor{Kind: domain.ActorProcess, Name: "analysis-agent"}
+	human := domain.Actor{Kind: domain.ActorHuman, Name: "reviewer@example.co.jp"}
+	prefix := uid(t, "verifyifmatch")
+
+	// write creates id, or edits it once it exists, and returns the
+	// version stored.
+	write := func(id string, status domain.Status, body string) string {
+		t.Helper()
+		k := &domain.Knowledge{Type: domain.TypeMetrics, ID: id, Title: "粗利", Status: status, Body: body}
+		if _, err := svc.Get(ctx, id); errors.Is(err, store.ErrNotFound) {
+			if _, err := svc.Create(ctx, k, writer); err != nil {
+				t.Fatal(err)
+			}
+		} else if _, _, err := svc.Update(ctx, k, writer, nil); err != nil {
+			t.Fatal(err)
+		}
+		got, err := svc.Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.ContentHash
+	}
+
+	t.Run("a stale version of a stable concept records nothing", func(t *testing.T) {
+		id := prefix + "/stable"
+		stale := write(id, domain.StatusStable, "売上 - 原価。")
+		current := write(id, domain.StatusStable, "売上 - 売上原価。")
+		if _, err := svc.Verify(ctx, id, human, &stale); !errors.Is(err, store.ErrConflict) {
+			t.Fatalf("Verify with a stale If-Match: %v, want ErrConflict", err)
+		}
+		k, err := svc.Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(k.Verifications) != 0 || k.ContentHash != current {
+			t.Errorf("a refused ruling: %d verifications, version moved %v; want none, unmoved",
+				len(k.Verifications), k.ContentHash != current)
+		}
+	})
+
+	t.Run("the current version of a draft publishes and verifies it", func(t *testing.T) {
+		id := prefix + "/draft-current"
+		current := write(id, domain.StatusDraft, "売上 - 原価。")
+		k, err := svc.Verify(ctx, id, human, &current)
+		if err != nil {
+			t.Fatalf("Verify with the current If-Match: %v", err)
+		}
+		if k.Status != domain.StatusStable || k.Trust != domain.TrustHuman {
+			t.Errorf("after verify: status %s, trust %s; want stable, %s", k.Status, k.Trust, domain.TrustHuman)
+		}
+	})
+
+	t.Run("a stale version of a draft publishes nothing", func(t *testing.T) {
+		id := prefix + "/draft-stale"
+		stale := write(id, domain.StatusDraft, "売上 - 原価。")
+		current := write(id, domain.StatusDraft, "売上 - 売上原価。")
+		if _, err := svc.Verify(ctx, id, human, &stale); !errors.Is(err, store.ErrConflict) {
+			t.Fatalf("Verify with a stale If-Match: %v, want ErrConflict", err)
+		}
+		k, err := svc.Get(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if k.Status != domain.StatusDraft || k.ContentHash != current || len(k.Verifications) != 0 {
+			t.Errorf("a refused ruling on a draft: status %s, version moved %v, %d verifications; want draft, unmoved, none",
+				k.Status, k.ContentHash != current, len(k.Verifications))
+		}
+	})
 }

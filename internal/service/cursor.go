@@ -69,8 +69,8 @@ func encodeCursor(sort string, keys []*string, id string) string {
 // decodeCursor reads a cursor back as a store position, refusing one that
 // belongs to a different listing: the keys are that listing's ordering
 // columns, so a cursor from another one is not a position here. want is
-// how many keys this listing orders by, the id aside.
-func decodeCursor(enc, sort string, want int) (*store.After, error) {
+// what each key this listing orders by holds, the id aside.
+func decodeCursor(enc, sort string, want []cursorKey) (*store.After, error) {
 	if enc == "" {
 		return nil, nil
 	}
@@ -90,28 +90,85 @@ func decodeCursor(enc, sort string, want int) (*store.After, error) {
 	// says nothing true about the request.
 	if parts[1] != sort {
 		if slices.Contains(domain.ListSorts, parts[1]) || parts[1] == sortBySource ||
-			parts[1] == sortByLinksTo || parts[1] == browseListing {
+			parts[1] == sortByLinksTo || parts[1] == sortByAddress || parts[1] == browseListing {
 			return nil, Invalidf("cursor belongs to the %s listing; it cannot resume the %s one", parts[1], sort)
 		}
 		return nil, malformedCursor()
 	}
-	if len(parts) != want+3 {
+	if len(parts) != len(want)+3 {
 		return nil, malformedCursor()
 	}
-	after := &store.After{Keys: make([]*string, 0, want), ID: parts[len(parts)-1]}
-	for _, p := range parts[2 : len(parts)-1] {
+	after := &store.After{Keys: make([]*string, 0, len(want)), ID: parts[len(parts)-1]}
+	for i, p := range parts[2 : len(parts)-1] {
+		var key *string
 		switch {
 		case p == string(cursorNull):
-			after.Keys = append(after.Keys, nil)
 		case strings.HasPrefix(p, string(cursorValue)):
 			v := p[1:]
-			after.Keys = append(after.Keys, &v)
+			key = &v
 		default:
 			return nil, malformedCursor()
 		}
+		// A key its column could not hold is refused here, as the
+		// caller's mistake, rather than reaching the store's cast and
+		// failing there as the server's.
+		if !want[i].holds(key) {
+			return nil, malformedCursor()
+		}
+		after.Keys = append(after.Keys, key)
 	}
 	return after, nil
 }
+
+// cursorKey is what one ordering key of a listing holds — the type of
+// the column the store casts it to, and whether that column can be
+// NULL.
+type cursorKey int
+
+const (
+	// keyText is any text or none: a level's two positions, a row's id
+	// or path or nothing behind it.
+	keyText cursorKey = iota
+	// keyCount is a bigint, never absent.
+	keyCount
+	// keyInstant is a timestamptz as cursorTime writes it, never absent.
+	keyInstant
+	// keyInstantOrNull is the same or absent — verification age, ordered
+	// ASC NULLS LAST.
+	keyInstantOrNull
+	// keyStaleAfter is a stale_after as it reads back: an OKF moment, or
+	// the word for one nobody can read. Never absent: the feed lists only
+	// the entries that have one.
+	keyStaleAfter
+)
+
+func (k cursorKey) holds(v *string) bool {
+	if v == nil {
+		return k == keyText || k == keyInstantOrNull
+	}
+	switch k {
+	case keyText:
+		return true
+	case keyCount:
+		_, err := strconv.ParseInt(*v, 10, 64)
+		return err == nil
+	case keyInstant, keyInstantOrNull:
+		t, err := time.Parse(time.RFC3339, *v)
+		return err == nil && inTimestamptz(t)
+	case keyStaleAfter:
+		if *v == domain.StaleAfterMalformed {
+			return true
+		}
+		t, ok := domain.ParseInstant(*v)
+		return ok && inTimestamptz(t)
+	}
+	return false
+}
+
+// inTimestamptz reports whether PostgreSQL reads t back: it has no year
+// zero, which Go's RFC 3339 parser accepts, and the store sends a
+// stale_after as its UTC spelling, so both readings have to land after it.
+func inTimestamptz(t time.Time) bool { return t.Year() >= 1 && t.UTC().Year() >= 1 }
 
 func malformedCursor() error {
 	return Invalidf("cursor is not one this server handed out; pass back the cursor from the previous page")
@@ -145,9 +202,23 @@ func cursorKeys(sort string, h domain.SearchHit) []*string {
 	}
 }
 
-// cursorSortKeys is how many ordering keys each listing has, which is
-// what decodeCursor checks a cursor against before the store sees it.
-func cursorSortKeys(sort string) int { return len(cursorKeys(sort, domain.SearchHit{})) }
+// cursorSortKeys is what each of a listing's ordering keys holds, in
+// cursorKeys' order, which is what decodeCursor checks a cursor against
+// before the store sees it.
+func cursorSortKeys(sort string) []cursorKey {
+	switch sort {
+	case "verified_at":
+		return []cursorKey{keyInstantOrNull}
+	case "stale_after":
+		return []cursorKey{keyStaleAfter}
+	case "usage":
+		return []cursorKey{keyCount, keyCount, keyInstant}
+	case "failed":
+		return []cursorKey{keyCount, keyCount, keyCount, keyInstantOrNull}
+	default:
+		return nil
+	}
+}
 
 func usageOf(h domain.SearchHit) domain.Usage {
 	if h.Usage == nil {

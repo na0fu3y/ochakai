@@ -62,6 +62,12 @@ type LogRow struct {
 	// which is what makes the published history say *why* a concept is
 	// gone rather than only that somebody removed it.
 	Note string
+	// Concept is whether the revision was a concept's rather than a
+	// file's — the ledger's id column, which a file's revision leaves
+	// NULL. A read scope is granted on a concept's id and on a file's
+	// path, and "p/growth.md" is the former's p/growth but the latter's
+	// own path, so the row has to say which it is (design doc 0109 §4).
+	Concept bool
 }
 
 // ListRevisionsAt returns the changes to the one object at this path,
@@ -75,7 +81,8 @@ type LogRow struct {
 func (s *Store) ListRevisionsAt(ctx context.Context, path string, limit int) ([]LogRow, error) {
 	rows, err := s.pool.Query(ctx,
 		`SELECT r.path, COALESCE(k.title, ''), r.change,
-		        r.changed_by_kind, r.changed_by_name, r.changed_by_via, r.changed_by_producer, r.changed_at, r.note
+		        r.changed_by_kind, r.changed_by_name, r.changed_by_via, r.changed_by_producer, r.changed_at, r.note,
+		        r.id IS NOT NULL
 		 FROM knowledge_revision r
 		 LEFT JOIN object k ON k.path = r.path
 		 WHERE r.path = $1
@@ -112,7 +119,8 @@ func (s *Store) ListRevisionsUnder(ctx context.Context, prefix string, limit int
 // log.md address and the export writing the same file from a snapshot.
 // One statement, because two that drifted would be two histories.
 const revisionsUnderSQL = `SELECT r.path, COALESCE(k.title, ''), r.change,
-	        r.changed_by_kind, r.changed_by_name, r.changed_by_via, r.changed_by_producer, r.changed_at, r.note
+	        r.changed_by_kind, r.changed_by_name, r.changed_by_via, r.changed_by_producer, r.changed_at, r.note,
+	        r.id IS NOT NULL
 	 FROM knowledge_revision r
 	 LEFT JOIN object k ON k.path = r.path
 	 WHERE $1 = '' OR r.path = $1 || '.md' OR starts_with(r.path, $1 || '/')
@@ -121,7 +129,7 @@ const revisionsUnderSQL = `SELECT r.path, COALESCE(k.title, ''), r.change,
 func scanLogRow(row pgx.CollectableRow) (LogRow, error) {
 	var l LogRow
 	return l, row.Scan(&l.Path, &l.Title, &l.Change,
-		&l.ChangedBy.Kind, &l.ChangedBy.Name, &l.ChangedBy.Via, &l.ChangedBy.Producer, &l.ChangedAt, &l.Note)
+		&l.ChangedBy.Kind, &l.ChangedBy.Name, &l.ChangedBy.Via, &l.ChangedBy.Producer, &l.ChangedAt, &l.Note, &l.Concept)
 }
 
 // note is why the change was made, and only a rejection carries one: a
