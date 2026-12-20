@@ -315,8 +315,10 @@ func resolveTarget(id, target string) string {
 		return "" // a non-markdown file is a file, not an entry (design doc 0008)
 	}
 	// ".md" alone, or after a slash, names a file with no name, and
-	// resolving the empty rest read it as the directory's own concept.
-	if rest == "" || strings.HasSuffix(rest, "/") {
+	// resolving the empty rest read it as the directory's own concept;
+	// "..md" and "...md" name files too, and cutting ".md" first left a
+	// "." or ".." that resolving read as a directory to climb to.
+	if last := rest[strings.LastIndexByte(rest, '/')+1:]; last == "" || last == "." || last == ".." {
 		return ""
 	}
 	p, ok := resolvePath(id, rest)

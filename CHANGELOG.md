@@ -36,6 +36,26 @@ last entry.
   cut past its end and the whole search answered with nothing. A
   character that lowercases shorter, such as the Kelvin sign, moved the
   snippet off the passage that matched.
+- **A link to a file named `..md` or `...md` is no longer a link to the
+  concept a directory above.** `.md` was cut before the dot segments
+  were read, so `[x](..md)` in `metrics/revenue` linked the concept
+  `metrics`, a `resource: ..md` did the same, and moving `metrics`
+  rewrote the link to the new address. It names a file, as the file
+  links already said.
+- **A move keeps the tag and anchor of a path it rewrites.** A
+  `resource: !!str metrics/a` came back as `resource: metrics/b`, a
+  custom tag such as `!path` and the quotes after a tag were dropped,
+  and an anchored `sources[].resource` had its block reindented. The
+  value is swapped in place now, and only the value changes.
+- **A frontmatter indented as a whole can be edited by key.** Where
+  every key stood one space in, setting `title` through
+  `POST /api/v1/frontmatter` (the web UI's fields) failed with `"title"
+  did not read back after it was written`, and a move could not rewrite
+  a block-scalar path there. The new block is written at the column its
+  neighbours stand at, as an appended key already was.
+- **A file just short of a megabyte is listed as `1.0 MB`.** A
+  directory's `index.md` chose the unit before rounding, so a file of
+  1 048 575 bytes read `1024.0 kB`.
 
 ## [0.33.4] - 2026-12-17
 
