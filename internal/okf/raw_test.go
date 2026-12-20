@@ -528,3 +528,15 @@ func TestStripServerKeysKeepsABlockScalarWhole(t *testing.T) {
 		t.Errorf("got:\n%s", out)
 	}
 }
+
+// A document that ends at its closing delimiter, with no newline after
+// it, still has a frontmatter: the split reads it the way parseDoc does.
+func TestSplitFrontmatterReadsADocumentEndingAtTheDelimiter(t *testing.T) {
+	fm, rest, ok := splitFrontmatter("---\ntype: Metric\nverified: x\n---")
+	if !ok || fm != "type: Metric\nverified: x\n" || rest != "" {
+		t.Errorf("got fm=%q rest=%q ok=%v", fm, rest, ok)
+	}
+	if key := ServerKeyLeft([]byte("---\n{type: Metric, verified: x}\n---")); key != "verified" {
+		t.Errorf("ServerKeyLeft = %q, want verified", key)
+	}
+}

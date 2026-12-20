@@ -29,6 +29,60 @@ last entry.
   link answered everybody else with a 403. It now shows where the policy
   read succeeds and `stats` names no scope, the two answers the page
   already asks for.
+- **A search no longer fails when a concept it ranks has a character
+  whose lowercase is longer.** The snippet found its match in the
+  lowercased body and cut the body as written at the same byte offset;
+  `Ⱥ` and `Ⱦ` lowercase one byte longer, so a body holding them ran the
+  cut past its end and the whole search answered with nothing. A
+  character that lowercases shorter, such as the Kelvin sign, moved the
+  snippet off the passage that matched.
+- **A link to a file named `..md` or `...md` is no longer a link to the
+  concept a directory above.** `.md` was cut before the dot segments
+  were read, so `[x](..md)` in `metrics/revenue` linked the concept
+  `metrics`, a `resource: ..md` did the same, and moving `metrics`
+  rewrote the link to the new address. It names a file, as the file
+  links already said.
+- **A move keeps the tag and anchor of a path it rewrites.** A
+  `resource: !!str metrics/a` came back as `resource: metrics/b`, a
+  custom tag such as `!path` and the quotes after a tag were dropped,
+  and an anchored `sources[].resource` had its block reindented. The
+  value is swapped in place now, and only the value changes.
+- **A frontmatter indented as a whole can be edited by key.** Where
+  every key stood one space in, setting `title` through
+  `POST /api/v1/frontmatter` (the web UI's fields) failed with `"title"
+  did not read back after it was written`, and a move could not rewrite
+  a block-scalar path there. The new block is written at the column its
+  neighbours stand at, as an appended key already was.
+- **A file just short of a megabyte is listed as `1.0 MB`.** A
+  directory's `index.md` chose the unit before rounding, so a file of
+  1 048 575 bytes read `1024.0 kB`.
+- **`linked_from` is narrowed to the reader's scope before its cap of
+  20, not after.** Twenty referrers in a directory the reader cannot see
+  filled the cap and were then dropped, so a read said nothing links at
+  the concept when a referrer inside the reader's grant did.
+- **A concept named after a granted directory has a history and a log
+  line for its reader.** A grant on `p/growth` lets its holder read the
+  concept `p/growth`, but `?history` at `p/growth.md` answered 404 and
+  `log.md` above it left the line out, because both checked the bundle
+  path rather than the concept's id. A file at that path is still
+  checked by its own path.
+- **A directory whose name the link encodes keeps the description its
+  `index.md` gives it.** `index.md` writes `売上(税抜)/` as
+  `売上%28税抜%29/index.md` and `sales q1/` as `sales%20q1/index.md`, and
+  a PUT of that document kept the description under the encoded name,
+  so the listing showed none. Link targets are now decoded first.
+- **A file's line in `index.md` is no longer kept as a directory
+  description.** `* [data.csv](data.csv) - text/csv, 12 B` under
+  `## Files`, which ochakai writes itself, was read as a subdirectory
+  `data.csv` described as `text/csv, 12 B`. Lines under that heading
+  are not read.
+- **A tampered listing cursor is a 400, not a 500.** A cursor whose keys
+  its listing's columns could not hold — a count or a time that does not
+  parse, a `stale_after` that is not a moment, an absent key where the
+  column is never null — reached the database's cast and failed there.
+  It is now refused as `cursor is not one this server handed out`, and
+  a cursor from the address-order listing handed to another one is named
+  as that listing's, as cursors from the other listings already were.
 - **A verification of a draft is pinned to the content it just
   published.** Verifying a draft publishes it and then records the
   ruling; without `If-Match`, an edit by somebody else landing between

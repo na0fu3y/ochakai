@@ -69,8 +69,9 @@ func snippetIn(body string, frags []string) string {
 		// The earliest match across all fragments, so a question whose
 		// terms are scattered gets the passage where reading would start
 		// rather than wherever the fragment list happens to be ordered.
-		if i := strings.Index(lower, strings.ToLower(frag)); i >= 0 && (at < 0 || i < at) {
-			at, width = i, len(frag)
+		lf := strings.ToLower(frag)
+		if i := strings.Index(lower, lf); i >= 0 && (at < 0 || i < at) {
+			at, width = i, len(lf)
 		}
 	}
 	if at < 0 {
@@ -78,9 +79,13 @@ func snippetIn(body string, frags []string) string {
 	}
 	runes := []rune(body)
 	// Byte offset to rune offset: the window is counted in runes because
-	// it is a reading length, and a body is mostly Japanese here.
-	start := len([]rune(body[:at]))
-	end := start + len([]rune(body[at:at+width]))
+	// it is a reading length, and a body is mostly Japanese here. Counted
+	// in lower, where the match was found, never by slicing body with it:
+	// lowering keeps every rune but not every rune's length (Ⱥ grows a
+	// byte, the Kelvin sign loses two), so an offset into one is not an
+	// offset into the other.
+	start := utf8.RuneCountInString(lower[:at])
+	end := start + utf8.RuneCountInString(lower[at:at+width])
 
 	from := max(start-snippetLead, 0)
 	to := min(from+snippetWindow, len(runes))

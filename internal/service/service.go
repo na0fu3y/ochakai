@@ -130,17 +130,27 @@ func (s *Service) Get(ctx context.Context, id string) (*domain.Knowledge, error)
 	// fetched. The complete, pageable reverse lookup stays on search's
 	// links_to; these are the first maxBacklinks rows of the same answer,
 	// in the same address order.
-	linkers, err := s.Store.ListByAddress(ctx, store.Filter{LinksTo: id}, nil, maxBacklinks)
+	//
+	// What points at a concept can sit anywhere in the bundle, so the
+	// reverse lookup is narrowed to the caller's read scope in the store,
+	// before the cap: narrowed after it, maxBacklinks rows from a subtree
+	// the caller cannot see would crowd out the ones they can, and the
+	// read would say nothing links here when something they may read
+	// does. This is the surface 0106 added, and it is the one a scope has
+	// to be told about by hand — it does not pass through narrow.
+	backlinks := store.Filter{LinksTo: id}
+	if !sc.ReadsWholeBundle() {
+		// Never empty here: a caller with no read prefix was refused above.
+		backlinks.Prefixes = sc.Read
+	}
+	linkers, err := s.Store.ListByAddress(ctx, backlinks, nil, maxBacklinks)
 	if err != nil {
 		// A read without its backlink rows is worth more than no read;
 		// the entry itself is already in hand.
 		s.Log.Warn("backlink lookup failed", "id", id, "error", err)
 	}
-	// The reverse lookup runs unfiltered in the store and is narrowed
-	// here: what points at a concept can sit anywhere in the bundle, and
-	// a backlink row names an id. This is the surface 0106 added, and it
-	// is the one a scope has to be told about by hand — the filter that
-	// narrows a search does not pass through it.
+	// The filter is the boundary; this is the backstop that keeps a row
+	// outside it from being served if the two ever disagree.
 	linkers = scopeRows(sc, linkers, func(k domain.Knowledge) string { return k.ID })
 	for i := range linkers {
 		k.LinkedFrom = append(k.LinkedFrom, domain.BacklinkOf(&linkers[i]))

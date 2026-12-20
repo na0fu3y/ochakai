@@ -26,8 +26,16 @@ import (
 // lexical scores tie and the vectors disagree with the words. It is run
 // with the embedder (the fused path), without one (lexical alone), and
 // under a narrower filter.
+//
+// The store is a database of its own (testdb.Private), for a reason
+// other than the policy that function's comment gives. The vector half
+// reads an approximate HNSW index, and the graph it walks is reshaped by
+// every insert: with the other packages writing to the shared database
+// between this test's two searches, a candidate could leave the vector
+// list at one limit and not the other. An invariant asked of an
+// approximate index holds only for a corpus nobody else writes.
 func TestSearchOrderDoesNotDependOnLimitIntegration(t *testing.T) {
-	dbURL := testdb.URL(t)
+	dbURL := testdb.Private(t, "limitinv")
 	ctx := context.Background()
 	s, err := store.New(ctx, dbURL, false)
 	if err != nil {
