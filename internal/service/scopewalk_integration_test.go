@@ -11,13 +11,16 @@ import (
 	"github.com/na0fu3y/ochakai/internal/store"
 )
 
-// TestEveryWriteIsRefusedOnARealTargetIntegration is the reflection walk
-// of TestEveryWriteIsScopedIntegration with the hole closed that let a
-// write lose its scope check unnoticed: that walk passes a concept id to
-// every string, so a write whose store call answers 404 for a missing
-// target — DeleteFile handed a path no file holds, a file write on a test
-// database with no blob store — passed whether or not its own check was
-// there. A 404 is the answer the boundary hides behind (design doc 0109
+// TestEveryWriteIsRefusedOnARealTargetIntegration is design doc 0109 §6's
+// exhaustiveness check, in the shape TestReadOnlyRefusesEveryWrite uses:
+// the write methods are found by reflection rather than written out, so
+// a write added later cannot land without either being guarded or being
+// named below with the reason it is not.
+//
+// Its targets are real. An earlier walk passed a concept id to every
+// string, so a write whose store call answers 404 for a missing target —
+// DeleteFile handed a path no file holds, a file write on a test database
+// with no blob store — passed whether or not its own check was there. A 404 is the answer the boundary hides behind (design doc 0109
 // §4), and it is also what a missing row says; only a target that exists
 // can tell the two apart.
 //
