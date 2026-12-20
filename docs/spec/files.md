@@ -13,6 +13,19 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
   ファイル。添付という操作は無く、
   置くのは `PUT`、外すのは `DELETE` である。どの concept からも指されない
   ファイルも、置いたパスにそのまま残り、export に出る。
+- **直下は一段だけである。** ファイルの置かれたディレクトリが `<id>/` その
+  ものであるときだけ、そのファイルは名前空間によってその concept のもので
+  ある。`m/sub/q.png` は `m/sub` のもので、`m` のものではない — `m/sub` が
+  生きていても、削除済みでも、書かれたことが無くても同じである。OKF が
+  バンドルに与える構造はディレクトリの木だけで(SPEC §2)、その木で
+  `m/sub/q.png` の親は `m/sub/` である(決定
+  [0169](../decisions/0169-a-concepts-files-are-one-level-deep.md))。
+- **concept について働く操作は、どれもこの同じ帰属でファイルを数える。**
+  詳細に出るファイルと、purge が消すファイル([concurrency.md](concurrency.md))と、
+  一件の move が運ぶファイル([addressing.md](addressing.md))は、同じ
+  名前空間の直下のファイルである。本文が指すだけの名前空間の外のファイルは、
+  purge でも move でも置いたパスに残る。ディレクトリの move は concept で
+  なくディレクトリへの操作なので、その下のすべてを運ぶ。
 - 上限は一つ 5 MiB。空のファイルは受けない。
 - **メディアタイプはバイト列から判定する**(申告は信じない)。**形式で
   拒まない** — 拒めばバンドルが往復しない。
@@ -69,4 +82,5 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
 [0131](../design/0131-a-deployment-says-what-it-cannot-do.md)・
 [0140](../design/0140-one-address-reads-as-well-as-writes.md)、
 決定 [0156](../decisions/0156-files-live-in-postgres-without-a-bucket.md)・
-[0165](../decisions/0165-a-md-link-names-what-is-there.md)。
+[0165](../decisions/0165-a-md-link-names-what-is-there.md)・
+[0169](../decisions/0169-a-concepts-files-are-one-level-deep.md)。
