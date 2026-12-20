@@ -632,12 +632,13 @@ func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifM
 //
 // A draft is published first: its document is rewritten with
 // `status: stable`, as the verifier, and the verification is then
-// recorded against that content, so it stands (decision 0157). Every
-// face that ruled on a draft meant to accept it, and the review queue
-// used to compose the two acts in the other order — verify, then edit
-// the status — which is a content change after the verification, so the
-// draft it had just accepted came out stable and unverified. A stable or
-// deprecated concept is not edited: its status and its ETag stay put.
+// recorded against that content and no other, so it stands (decision
+// 0157). Every face that ruled on a draft meant to accept it, and the
+// review queue used to compose the two acts in the other order — verify,
+// then edit the status — which is a content change after the
+// verification, so the draft it had just accepted came out stable and
+// unverified. A stable or deprecated concept is not edited: its status
+// and its ETag stay put.
 //
 // There is no promotion restriction: anyone who may write the concept
 // may verify it, and the ledger records who did — trust is judged from
@@ -653,13 +654,15 @@ func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifM
 // ifMatch is the same optional If-Match precondition Update and Delete
 // take: non-nil, the ruling lands only on the version the caller read,
 // and anything else is store.ErrConflict with nothing recorded. On a
-// draft it is the precondition of the publishing edit, and the
-// verification that follows is conditioned on the content that edit
-// stored, so both halves stand on what the caller read. A ruling does
-// not move a stable or deprecated concept's version, so a retried
-// request carrying the same If-Match appends one more row by the same
-// caller and changes no tier; a retried draft verification meets the
-// version its first attempt published and fails.
+// draft it is the precondition of the publishing edit, so both halves
+// stand on what the caller read. The verification that follows is
+// conditioned on the content that edit stored whether or not the caller
+// sent one: an edit landing between the two writes is store.ErrConflict,
+// not a ruling on content the verifier never read. A ruling does not
+// move a stable or deprecated concept's version, so a retried request
+// carrying the same If-Match appends one more row by the same caller and
+// changes no tier; a retried draft verification meets the version its
+// first attempt published and fails.
 func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor, ifMatch *string) (*domain.Knowledge, error) {
 	if err := s.readOnly(); err != nil {
 		return nil, err
@@ -672,7 +675,11 @@ func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor, ifM
 	if err != nil {
 		return nil, err
 	}
-	if ifMatch != nil && published != nil {
+	// The ruling is on the content just published, whether or not the
+	// caller sent a version: an edit landing between the two writes is
+	// content the verifier never saw, and it fails the ruling rather
+	// than receiving it.
+	if published != nil {
 		ifMatch = published
 	}
 	k, err := s.Store.Verify(ctx, id, actor, ifMatch)

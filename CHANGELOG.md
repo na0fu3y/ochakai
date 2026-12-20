@@ -29,6 +29,15 @@ last entry.
   link answered everybody else with a 403. It now shows where the policy
   read succeeds and `stats` names no scope, the two answers the page
   already asks for.
+- **A verification of a draft is pinned to the content it just
+  published.** Verifying a draft publishes it and then records the
+  ruling; without `If-Match`, an edit by somebody else landing between
+  the two received a human verification its verifier never saw. The
+  ruling is now conditional on the version the publishing edit stored
+  whether or not the caller sent one, so that edit makes
+  `POST /api/v1/review/{id}` (and `ochakai verify`) a 412 and stays
+  unverified. A stable or deprecated concept verified without
+  `If-Match` is unchanged.
 
 ## [0.33.4] - 2026-12-17
 
