@@ -93,6 +93,7 @@ func TestWrapItemFoldsAtTheWidth(t *testing.T) {
 		{"aaa bbb ccc", 6, "aaa\n  bbb\n  ccc"},
 		{"aaa bb c", 8, "aaa bb c"},
 		{"aaa bbbbbbbbbb c", 8, "aaa\n  bbbbbbbbbb\n  c"},
+		{"a b c d", 5, "a b c\n  d"},
 		{"a — b", 5, "a — b"}, // the dash is one column, not three bytes
 	} {
 		if got := wrapItem(tc.in, tc.width); got != tc.want {

@@ -188,8 +188,10 @@ func TestDecodeTargetFromTheFirstByte(t *testing.T) {
 	for in, want := range map[string]string{
 		`\_x`:    "_x",
 		"%41.md": "A.md",
-		`\%41`:   "A", // the escape goes first, and what it leaves decodes
-		`a\b`:    `a\b`,
+		`\%41`:   "A",   // the escape goes first, and what it leaves decodes
+		`a\b`:    `a\b`, // only punctuation can be escaped
+		`a\!b`:   "a!b", // and "!" is punctuation
+		`a\`:     `a\`,  // a backslash at the end escapes nothing
 		"":       "",
 	} {
 		if got := DecodeTarget(in); got != want {
