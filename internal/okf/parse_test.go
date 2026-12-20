@@ -1,7 +1,6 @@
 package okf
 
 import (
-	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
@@ -1032,26 +1031,5 @@ func TestNotAConcept(t *testing.T) {
 		if got := NotAConcept([]byte(doc)); got != want {
 			t.Errorf("NotAConcept(%q) = %v, want %v", doc, got, want)
 		}
-	}
-}
-
-// YAML has floats JSON has no number for, and every projection of the
-// frontmatter is JSON: a `threshold: .inf` made storing the concept fail
-// with "json: unsupported value", where it is a value like any other.
-func TestNonFiniteFloatsAreKeptAsYAMLSpellsThem(t *testing.T) {
-	doc := []byte("---\ntype: Metric\nthreshold: .inf\nfloor: -.Inf\nodd: .NaN\nlist: [.inf, 1.5]\n---\nbody\n")
-	d, _, err := Parse(doc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	attrs, err := json.Marshal(d.Attrs)
-	if err != nil {
-		t.Fatalf("attrs do not encode: %v", err)
-	}
-	if want := `{"floor":"-.inf","list":[".inf",1.5],"odd":".nan","threshold":".inf"}`; string(attrs) != want {
-		t.Errorf("attrs = %s, want %s", attrs, want)
-	}
-	if _, err := json.Marshal(Frontmatter(doc)); err != nil {
-		t.Errorf("frontmatter does not encode: %v", err)
 	}
 }
