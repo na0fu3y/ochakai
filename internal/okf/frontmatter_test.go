@@ -158,6 +158,29 @@ func TestSetFrontmatterKeysAppendsAKeyTheDocumentLacks(t *testing.T) {
 	}
 }
 
+// A frontmatter indented as a whole is valid YAML, and a key written into
+// it is indented as its neighbours are — at column 0 it would end the
+// mapping, and the key would not read back. A path a move rewrites by
+// rendering its block is spliced the same way.
+func TestSetFrontmatterKeysKeepsTheBlockIndent(t *testing.T) {
+	out, err := SetFrontmatterKeys([]byte("---\n type: Metric\n title: a\n---\nbody\n"),
+		set("title", `"z"`, "status", `"stable"`), nil)
+	if err != nil {
+		t.Fatalf("SetFrontmatterKeys: %v", err)
+	}
+	if want := "---\n type: Metric\n title: z\n status: stable\n---\nbody\n"; string(out) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+	rewrite := func(v string) (string, bool) { return "metrics/b", v == "metrics/a" }
+	out, changed, err := RewritePathFields([]byte("---\n type: Metric\n resource: |-\n   metrics/a\n---\n"), rewrite)
+	if err != nil || !changed {
+		t.Fatalf("RewritePathFields: changed=%v err=%v", changed, err)
+	}
+	if want := "---\n type: Metric\n resource: metrics/b\n---\n"; string(out) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+}
+
 func TestSetFrontmatterKeysRemoves(t *testing.T) {
 	out, err := SetFrontmatterKeys([]byte(fmDoc), nil, []string{"tags", "threshold"})
 	if err != nil {

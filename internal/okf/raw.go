@@ -157,8 +157,8 @@ func splitFrontmatter(s string) (fm, rest string, ok bool) {
 	}
 	end := strings.Index(body, "\n---\n")
 	if end < 0 {
-		if strings.HasSuffix(body, "\n---") {
-			return body[:end+1], "", true
+		if strings.HasSuffix(body, "\n---") { // document ends at the delimiter
+			return body[:len(body)-len("---")], "", true
 		}
 		return "", s, false
 	}

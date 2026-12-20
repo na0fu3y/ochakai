@@ -88,6 +88,41 @@ func TestRewritePathFieldsRendersWhatItCannotSwap(t *testing.T) {
 	}
 }
 
+// A tag or an anchor is part of how the writer spelled the value: the
+// parser places the scalar where its properties start, and the swap
+// steps over them to the token, rather than giving up and rendering the
+// block without them.
+func TestRewritePathFieldsKeepsTagsAndAnchors(t *testing.T) {
+	rewrite := func(v string) (string, bool) { return "metrics/b", v == "metrics/a" }
+	for _, c := range []struct{ in, want string }{
+		{"resource: !!str metrics/a\n", "resource: !!str metrics/b\n"},
+		{"resource: !path metrics/a\n", "resource: !path metrics/b\n"},
+		{`resource: !!str "metrics/a"` + "\n", `resource: !!str "metrics/b"` + "\n"},
+		{"resource: &r 'metrics/a'\n", "resource: &r 'metrics/b'\n"},
+		{"resource: ! metrics/a\n", "resource: ! metrics/b\n"},
+		{"sources:\n  - resource: &r metrics/a\n    title: t\n", "sources:\n  - resource: &r metrics/b\n    title: t\n"},
+		{"sources:\n  - resource: !!str &r metrics/a  # c\n", "sources:\n  - resource: !!str &r metrics/b  # c\n"},
+	} {
+		doc := "---\ntype: Metric\n" + c.in + "---\nbody\n"
+		out, changed, err := RewritePathFields([]byte(doc), rewrite)
+		if err != nil || !changed {
+			t.Fatalf("%q: changed=%v err=%v", c.in, changed, err)
+		}
+		if want := "---\ntype: Metric\n" + c.want + "---\nbody\n"; string(out) != want {
+			t.Errorf("got:\n%s\nwant:\n%s", out, want)
+		}
+	}
+	// A block scalar is still rendered, and keeps the tag it was given.
+	doc := "---\ntype: Metric\nresource: !path |-\n  metrics/a\n---\nbody\n"
+	out, changed, err := RewritePathFields([]byte(doc), rewrite)
+	if err != nil || !changed {
+		t.Fatalf("block scalar: changed=%v err=%v", changed, err)
+	}
+	if want := "---\ntype: Metric\nresource: !path metrics/b\n---\nbody\n"; string(out) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out, want)
+	}
+}
+
 // superseded_by is a path field (OKF SPEC §5.4, §6.2): a move of the
 // concept it names repairs it the way it repairs a resource, so the
 // pointer from a deprecated concept to its replacement survives the

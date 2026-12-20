@@ -115,11 +115,13 @@ func (s *Store) MovePrefix(ctx context.Context, oldPrefix, newPrefix string, act
 		// The files, once for the whole directory rather than once per
 		// concept: a file under a moved concept's namespace and a file
 		// sitting loose in the directory are the same object at
-		// different addresses, and only the directory covers both.
+		// different addresses, and only the directory covers both. So
+		// every file under the prefix, where a one-concept move takes
+		// only the concept's own (filesOfConcept).
 		//
-		// starts_with, not LIKE, for the reason the one-concept move
-		// gives: an id may contain "_", which LIKE reads as a wildcard.
-		movedFiles, err := moveFiles(ctx, tx, oldPrefix, newPrefix)
+		// starts_with, not LIKE, for the reason directlyUnder gives: an
+		// id may contain "_", which LIKE reads as a wildcard.
+		movedFiles, err := moveFiles(ctx, tx, oldPrefix, newPrefix, filesUnderPrefix)
 		if err != nil {
 			return err
 		}
