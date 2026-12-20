@@ -64,6 +64,7 @@ type OIDC struct {
 	keys    *jose.JSONWebKeySet
 	fetched time.Time // when keys arrived
 	tried   time.Time // when keys were last asked for, answered or not
+	failed  error     // why the last ask failed, while no keys are held
 	jwksURI string
 
 	// now is the clock the key cache reads; tests stand in for it.
@@ -244,8 +245,34 @@ func (o *OIDC) keySet(ctx context.Context, force bool) (*jose.JSONWebKeySet, err
 		if now.Sub(o.tried) < time.Minute {
 			return o.keys, nil
 		}
+	} else if o.failed != nil && now.Sub(o.tried) < noKeysRetry {
+		// Holding no keys yet is no exemption: every request would
+		// otherwise ask a failing issuer again. The wait is shorter
+		// than the minute above because nobody can sign in until an
+		// ask succeeds, and the answer in between is the last refusal.
+		return nil, o.failed
 	}
 	o.tried = now
+	keys, err := o.ask(ctx)
+	if err != nil {
+		if o.keys != nil {
+			// Keep serving with what we have: an issuer that is briefly
+			// unreachable should not take authentication down with it.
+			return o.keys, nil
+		}
+		o.failed = err
+		return nil, err
+	}
+	o.keys, o.fetched, o.failed = keys, now, nil
+	return o.keys, nil
+}
+
+// noKeysRetry is how often an issuer is asked for its keys while this
+// deployment has never held any (keySet).
+const noKeysRetry = 10 * time.Second
+
+// ask discovers the key set's address, once, and fetches the keys.
+func (o *OIDC) ask(ctx context.Context) (*jose.JSONWebKeySet, error) {
 	if o.jwksURI == "" {
 		uri, err := o.discover(ctx)
 		if err != nil {
@@ -253,17 +280,7 @@ func (o *OIDC) keySet(ctx context.Context, force bool) (*jose.JSONWebKeySet, err
 		}
 		o.jwksURI = uri
 	}
-	keys, err := o.fetchKeys(ctx, o.jwksURI)
-	if err != nil {
-		if o.keys != nil {
-			// Keep serving with what we have: an issuer that is briefly
-			// unreachable should not take authentication down with it.
-			return o.keys, nil
-		}
-		return nil, err
-	}
-	o.keys, o.fetched = keys, now
-	return o.keys, nil
+	return o.fetchKeys(ctx, o.jwksURI)
 }
 
 func (o *OIDC) discover(ctx context.Context) (string, error) {

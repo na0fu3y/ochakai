@@ -155,6 +155,12 @@ last entry.
   minute from the last attempt, answered or not, and keep verifying with
   the keys already held in the meantime.
 
+- **A deployment that has never held its issuer's keys asks for them at
+  most once every ten seconds.** The once-a-minute limit applied only
+  once some keys had arrived; until then, while the issuer failed, every
+  request with a bearer token asked it again. In between, the last
+  failure is the answer.
+
 ## [0.33.4] - 2026-12-17
 
 ### Added
