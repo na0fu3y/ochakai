@@ -2429,12 +2429,21 @@ paths:
         for everybody at once.
 
 
-        Reading the policy is an administrator's operation, because the
-        rules name people and the directories they may see. Administrators
-        are named by the deployment's own configuration
-        (`OCHAKAI_ADMINS`), not by a rule here — whoever may edit the
-        policy may grant themselves anything, so the answer to who that is
-        cannot live in the thing they are editing.
+        Anybody may read it, and reads what concerns them. `rules` are the
+        rules the caller may replace, with their `version`: the whole
+        document for an administrator, the rules under their own
+        directories for a prefix administrator (`may_admin`), none for
+        anybody else. `mine` are the rules that name the caller — their
+        own principal, or `*` — as the policy holds them, present
+        exactly when a policy bounds the caller and absent when nothing
+        does (no policy, or an administrator), the same absence the
+        statistics' `scope` uses for the whole bundle. Nobody else's
+        name or directory is in it: a caller inside a boundary learns
+        where it stands without being told who else stands where
+        (decision 0170). Administrators are named by the deployment's
+        own configuration (`OCHAKAI_ADMINS`), not by a rule here —
+        whoever may edit the policy may grant themselves anything, so the
+        answer to who that is cannot live in the thing they are editing.
 
 
         What no rule grants is not readable, and a read of it answers
@@ -2476,7 +2485,25 @@ paths:
                         granted_at: "2026-08-14T09:12:00Z"
                         granted_by: human:ops@example.co.jp
                     version: 6c2b0f1e9a3d5c7b8e4f0a1d2c3b4a59687766554433221100ffeeddccbbaa99
-        "403": { $ref: "#/components/responses/Error" }
+                bounded:
+                  summary: GET /api/v1/access, as somebody the policy bounds
+                  description: >
+                    The same policy read by Tanaka, who may replace
+                    nothing and is named by two of its rules.
+                  value:
+                    rules: []
+                    version: 1b2f6e0a3c5d7b9e8f4a2c1d0b3a5968776655443322110fffeeddccbbaa9988
+                    mine:
+                      - prefix: glossary
+                        principal: "*"
+                        may_write: false
+                        granted_at: "2026-08-14T09:12:00Z"
+                        granted_by: human:ops@example.co.jp
+                      - prefix: teams/growth
+                        principal: human:tanaka@example.co.jp
+                        may_write: true
+                        granted_at: "2026-08-14T09:12:00Z"
+                        granted_by: human:ops@example.co.jp
     put:
       operationId: putAccessPolicy
       summary: Replace the access policy
@@ -3096,6 +3123,16 @@ components:
             deployment with none is exactly the write two automated
             callers race for. Treat it as opaque.
           example: 6c2b0f1e9a3d5c7b8e4f0a1d2c3b4a59687766554433221100ffeeddccbbaa99
+        mine:
+          type: array
+          readOnly: true
+          items: { $ref: "#/components/schemas/AccessRule" }
+          description: >
+            The rules that name the caller — its own principal, or `*` —
+            as the policy holds them. Present exactly when a policy
+            bounds the caller; absent when nothing does. Read-only, and
+            not what `PUT` takes back: a caller sends the `rules` it may
+            replace, and what names it is the server's to say.
       required: [rules]
     AccessRule:
       type: object

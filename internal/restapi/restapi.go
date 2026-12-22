@@ -1109,13 +1109,18 @@ func Handler(svc *service.Service) http.Handler {
 			writeError(w, err)
 			return
 		}
-		rules, version, err := svc.Policy(r.Context())
+		v, err := svc.Policy(r.Context())
 		if err != nil {
 			writeError(w, err)
 			return
 		}
-		w.Header().Set("ETag", `"`+version+`"`)
-		writeJSON(w, http.StatusOK, accessBody{Rules: nonNilRules(rules), Version: version})
+		w.Header().Set("ETag", `"`+v.Version+`"`)
+		body := accessBody{Rules: nonNilRules(v.Rules), Version: v.Version}
+		if v.Mine != nil {
+			mine := nonNilRules(v.Mine)
+			body.Mine = &mine
+		}
+		writeJSON(w, http.StatusOK, body)
 	})
 	mux.HandleFunc("PUT /api/v1/access", func(w http.ResponseWriter, r *http.Request) {
 		if err := rejectUnknownParams(r.URL.Query()); err != nil {
@@ -2516,6 +2521,12 @@ type accessBody struct {
 	// back. Read-only — the precondition is the If-Match header, and a
 	// version in a request body would be a second spelling of it.
 	Version string `json:"version,omitempty"`
+	// Mine are the rules that name the caller, present whenever a
+	// policy bounds them and absent when nothing does — the same
+	// absence the statistics' scope uses for "the whole bundle"
+	// (design doc 0123). A pointer so that an empty list, which says
+	// the caller sees nothing, is still sent.
+	Mine *[]domain.AccessRule `json:"mine,omitempty"`
 }
 
 // nonNilRules keeps an empty policy an empty array rather than null.

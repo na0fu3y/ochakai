@@ -31,6 +31,29 @@ last entry.
   not come back with it. The page of a deleted concept, which used to say
   nobody had written it, now says it was deleted or rejected and why, and
   shows the history to restore it from.
+- **The access page reads one policy three ways.** *有効権限* is a grid
+  of directories by principals, each cell what the rules add up to
+  there, inherited cells quieter than direct ones and naming the row
+  they come from, with a mark on a row a shallower one already covers;
+  *規則* is the editor it was; *確かめる* says what one principal may do
+  at every directory and why. Saving first lists who gains or loses what
+  where. All three are computed from the document in the page; the
+  server holds no explanation (decision 0170).
+- **A caller the policy bounds reads where it stands.** `GET
+  /api/v1/access` answers everybody: `rules` are what the caller may
+  replace (nothing, for most), and `mine` — present exactly when a
+  policy bounds the caller — the rules that name them, their own
+  principal or `*`, and nobody else's. The web UI shows it as
+  あなたの範囲 and says so on a page that is not there; `ochakai access`
+  prints it as `granted to you`; `ochakai whoami` folds it into a
+  `scope` line. A browse page links to the access page narrowed to its
+  directory (`#/access/in/<directory>`).
+
+### Changed
+
+- **Reading the access policy is no longer a 403 for a bounded
+  caller.** It is a 200 with no editable rules and `mine`. Replacing it
+  is refused exactly as before.
 
 ### Fixed
 

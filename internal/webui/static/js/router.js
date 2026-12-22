@@ -116,7 +116,10 @@ export function route() {
     // a route is: the view says who may read the policy, and the server
     // says it again on every call.
     mark('access');
-    viewAccess();
+    // #/access/in/<directory> opens the same page narrowed to one
+    // directory — where the browse page's link lands, so an
+    // administrator of one subtree reaches their own rules from it.
+    viewAccess(rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '');
   } else if (head === 'search') {
     // A feed is a review queue drawn by the search view: the レビュー
     // badge counts it and the review page's strip links to it, so the

@@ -79,7 +79,11 @@ Run "ochakai <command> -h" for flags and examples.
 Usage: ochakai access [flags]
 
 Show the access policy, or replace it with the document from -f or
-stdin. Only an administrator (OCHAKAI_ADMINS) may do either.
+stdin. Replacing it is an administrator's (OCHAKAI_ADMINS), or a
+prefix administrator's for their own directories. Anybody may show it:
+a caller the policy bounds is shown the rules that name them — their
+own principal or * — under `granted to you`, and then the rules they
+may edit, if any. With no policy there is nothing to show either way.
 
 Each rule grants one principal — human:<name>, process:<name>, or *
 for every authenticated caller — the right to read under one directory,

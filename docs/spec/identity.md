@@ -184,6 +184,15 @@ actor の綴りは `human:<id>` と `process:<id>` の二つである。
 - **行が一つも無ければ、何も変わらない。** 最初の一行が全員に同時に境界を
   入れる。段階的な有効化は無い。ポリシーに依らない例外がエージェントの
   turn で、下の「管理者」にある。
+- **読むのは誰でもよく、見えるのは自分に当たる行である。** `GET` は
+  `rules` に置き換えてよい規則を返す — 管理者には全文、prefix 管理者には
+  その subtree の規則、それ以外には無し — そして、ポリシーに縛られる
+  呼び出し元には `mine` に自分を名指す行(自分の principal と `*`)を
+  返す。`mine` は縛られているときだけ在り、無ければ何にも縛られていない
+  (`stats` の `scope` と同じ不在の意味)。他人の名前も他人のディレクトリも
+  載らない。404 を受けた者が「無いのか、見えないのか」を自分で確かめる
+  経路で、見せているのは本人が既に知れることだけである
+  ([0170](../decisions/0170-a-bounded-caller-reads-the-rules-that-name-it.md))。
 
 ### 管理者
 
@@ -233,15 +242,29 @@ log から**出てこない**ことまでである。狭い付与の呼び出し
 | `stats` | 自分の読める範囲(`prefix` との交差)を数え、答えの `scope` に数えた prefix を載せる。空の一覧は「何も見えない」 |
 | `move` | 動かす concept・移動先・それを指す全 concept が書ける範囲にあるとき動く。はみ出すなら**丸ごと**断る(移動先が書けなければ 403) |
 | export | 読める subtree のアーカイブは取れ、アーカイブが自分の範囲を名乗る。**バンドル全体(根)は管理者だけ** |
-| `reembed`、ポリシーの読み書き | 管理者だけ |
+| `reembed`、ポリシーの置き換え | 管理者だけ(prefix 管理者は自分の subtree の規則だけ) |
+| ポリシーの読み | 誰でも。自分を名指す行だけが `mine` に返る |
 | 他人の turn の読み取り | 管理者だけ(範囲を持たない呼び出し元も同じ) |
 
 ### 面ごとの現れ方
 
-REST は `/api/v1/access` の二操作、CLI は `ochakai access`(`-f` で置き換え)、
-Web UI は `#/access`(ポリシーを読めた呼び出し元にだけタブが出る)。
-**MCP には載せない** — 境界の編集は運用者の操作で、ツールスキーマは
-エージェントの文脈から払われる。範囲は MCP にも同じ層で効く。
+REST は `/api/v1/access` の二操作、CLI は `ochakai access`(`-f` で置き換え。
+縛られた呼び出し元には `granted to you` が先に出る)と `ochakai whoami` の
+`scope` 行、Web UI は `#/access`。**MCP には載せない** — 境界の編集は
+運用者の操作で、ツールスキーマはエージェントの文脈から払われる。範囲は
+MCP にも同じ層で効く。エージェントは `stats` の `scope` で読める範囲を
+知る。
+
+**Web UI は一つの文書を三つに読む。** 有効権限(ディレクトリ × principal の
+表。各セルはその場所でできることの合計で、上の行から継承したものは薄く、
+出所の行を添える。浅い行が既に同じ以上を与えている行には印を付ける)、
+規則(行の表。編集はここ)、確かめる(一人の principal が各ディレクトリで
+何をできるか、理由の行付き)。**保存の前に、誰の何がどこで変わるかを
+並べて尋ねる** — 文書は丸ごと置き換わるので、落とした行に気づく契機が
+「読めない」という苦情だけだった。どれも画面が文書から計算し、**サーバは
+説明を持たない**。縛られた呼び出し元には `mine` を「あなたの範囲」として
+出し、置き換えられる規則が無ければそこで終わる。ディレクトリの索引からは
+`#/access/in/<ディレクトリ>` で、その下に絞った同じ画面に入れる。
 
 `serve-ui` が IAP 無しで配られ、そのサービスアカウントが
 `OCHAKAI_ADMINS` にいれば、その URL に届く全員がポリシーを編集できる。
@@ -287,5 +310,6 @@ Web UI は `#/access`(ポリシーを読めた呼び出し元にだけタブが�
 [0121](../design/0121-each-path-reads-its-own-header.md)・[0122](../design/0122-the-first-rule-is-an-administrators-to-write.md)・
 [0123](../design/0123-the-numbers-say-what-they-counted.md)・[0124](../design/0124-a-directory-can-have-its-own-administrator.md)・
 [0129](../design/0129-a-move-runs-when-its-rewrite-fits.md)・[0134](../design/0134-an-archive-says-which-part-it-is.md)・
-[0151](../design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)。
+[0151](../design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)、
+決定 [0170](../decisions/0170-a-bounded-caller-reads-the-rules-that-name-it.md)。
 退けた案の全文はそちらにある。

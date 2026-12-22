@@ -191,8 +191,8 @@ func TestFirstRuleNeedsAnAdministratorIntegration(t *testing.T) {
 			if _, _, err := svc.SetPolicy(ctx, rule, actor, nil); !isInvalid(err) {
 				t.Errorf("the first rule with nobody to undo it = %v, want invalid input", err)
 			}
-			if got, _, err := svc.Policy(ctx); err != nil || len(got) != 0 {
-				t.Errorf("the refusal left %d rule(s), %v", len(got), err)
+			if got, err := svc.Policy(ctx); err != nil || len(got.Rules) != 0 {
+				t.Errorf("the refusal left %d rule(s), %v", len(got.Rules), err)
 			}
 			stored, version, err := svc.SetPolicy(ctx, nil, actor, nil)
 			if err != nil {
@@ -212,20 +212,21 @@ func TestPrefixAdminRefusalNamesTheRootIntegration(t *testing.T) {
 	f := newAccessFixture(t)
 	lead := domain.Actor{Kind: domain.ActorHuman, Name: "lead@example.co.jp"}
 	leadCtx := httpauth.WithActor(context.Background(), lead)
-	rules, version, err := f.svc.Policy(f.adminCtx)
+	v, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, version := v.Rules, v.Version
 	rules = append(rules, domain.AccessRule{Prefix: f.prefix + "/growth", Principal: domain.PrincipalOf(lead), MayAdmin: true})
 	if _, _, err := f.svc.SetPolicy(f.adminCtx, rules, f.admin, &version); err != nil {
 		t.Fatal(err)
 	}
-	mine, myVersion, err := f.svc.Policy(leadCtx)
+	lv, err := f.svc.Policy(leadCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	root := domain.AccessRule{Principal: domain.PrincipalOf(lead), MayWrite: true}
-	_, _, err = f.svc.SetPolicy(leadCtx, append(mine, root), lead, &myVersion)
+	_, _, err = f.svc.SetPolicy(leadCtx, append(lv.Rules, root), lead, &lv.Version)
 	if !errors.Is(err, ErrForbidden) {
 		t.Fatalf("a root rule from a prefix administrator = %v, want ErrForbidden", err)
 	}
