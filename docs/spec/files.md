@@ -42,7 +42,10 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
   返し、それ以外は `Content-Disposition: attachment` と
   `Content-Security-Policy: sandbox` を付けて返す。`nosniff` は常に付く。
   HTML と SVG はインラインで配信しない。
-- `?history` はそのファイルの変更の履歴(JSON)である。
+- `?history` はそのファイルの変更の履歴(JSON)である。新しく置けば
+  `create`、違うバイト列で置き換えれば `update`、外せば `delete` の一行が
+  足され、`log.md` にも同じ行が出る。**同じバイト列の PUT は何も書かない** —
+  バンドルを取り込み直しても、変わっていないファイルは履歴に載らない。
 
 ## 検索
 

@@ -19,6 +19,22 @@ import (
 	"github.com/na0fu3y/ochakai/internal/okf"
 )
 
+// moveLockID keys the advisory lock every move holds. Arbitrary, like
+// blobLockID, and only has to be one thing in one place.
+const moveLockID int64 = 0x307e // "move", squinting
+
+// lockMoves makes moves run one at a time, for the rest of tx. A move
+// locks the rows it renames and then the rows that refer to them, and
+// which those are is known only after the first are taken — so no order
+// of row locks holds for all of them, and two concepts that link to each
+// other, moved at once, each held the row the other waited for. A move
+// is rare and short; waiting for the one in front costs less than a
+// retry would.
+func lockMoves(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, moveLockID)
+	return err
+}
+
 // Move renames an entry to a new id. The id is the address (design doc
 // 0017), so everything keyed by it follows in one transaction — the row,
 // its revisions, attachments, usage, events, and embeddings — and live
@@ -37,17 +53,24 @@ import (
 // transaction, under FOR UPDATE, and a check outside it would be
 // answering about a set another writer can still add to.
 func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Actor, within []string) (*domain.Knowledge, error) {
-	k, err := s.Get(ctx, oldID)
-	if err != nil {
-		return nil, err
-	}
-	k.UpdatedAt = NowStored()
-	k.ContentChangedAt = k.UpdatedAt
-	// A move rewrites the entry's own relative links and every referrer's
-	// body, so the mover is who the content now stands by: generated.by
-	// in an export (design doc 0036 §3.3).
-	k.UpdatedBy = actor
-	err = s.withTx(ctx, func(tx pgx.Tx) error {
+	var k *domain.Knowledge
+	err := s.withTx(ctx, func(tx pgx.Tx) error {
+		if err := lockMoves(ctx, tx); err != nil {
+			return err
+		}
+		if err := lockConcept(ctx, tx, oldID); err != nil {
+			return err
+		}
+		var err error
+		if k, err = s.getOneTx(ctx, tx, oldID, false); err != nil {
+			return err
+		}
+		k.UpdatedAt = NowStored()
+		k.ContentChangedAt = k.UpdatedAt
+		// A move rewrites the entry's own relative links and every
+		// referrer's body, so the mover is who the content now stands
+		// by: generated.by in an export (design doc 0036 §3.3).
+		k.UpdatedBy = actor
 		// A soft-deleted entry still owns the id — the row holds the primary
 		// key and its revisions hold (id, rev) — so the destination is taken
 		// either way. Create can revive such an entry in place; a move
@@ -67,12 +90,9 @@ func (s *Store) Move(ctx context.Context, oldID, newID string, actor domain.Acto
 			}
 			return ErrAlreadyExists
 		}
-		// deleted_at IS NULL guards the race with a concurrent delete,
-		// exactly as in SoftDelete: the Get above ran outside this
-		// transaction.
 		// The verification rows are still keyed by oldID here; they
 		// follow the entry below.
-		err := tx.QueryRow(ctx,
+		err = tx.QueryRow(ctx,
 			`UPDATE object SET id=$2, path=$8, updated_at=$3, content_changed_at=`+changedAfterVerified("$3")+`,
 			 updated_by_kind=$4, updated_by_name=$5, updated_by_via=$6, updated_by_producer=$7
 			 WHERE id=$1 AND deleted_at IS NULL
@@ -268,8 +288,7 @@ func (s *Store) rewriteReferences(ctx context.Context, tx pgx.Tx, oldID string, 
 	// below: the rewrite carries body, links and attrs from this read, so
 	// an update committing in the window would be silently reverted — and
 	// recorded as an ordinary "update" revision, which hides that anything
-	// was lost. ORDER BY id gives concurrent moves one lock order, so they
-	// queue instead of deadlocking.
+	// was lost. Two moves never meet here: lockMoves queues them.
 	rows, err := tx.Query(ctx,
 		`SELECT `+knowledgeSelectDoc+` FROM object
 		 WHERE deleted_at IS NULL AND (links @> $1 OR attrs->>'model' = $2 OR id = $3

@@ -87,7 +87,9 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   ハードエラーは、SPEC §11.1 が非適合とするパースできない frontmatter と、
   ochakai が持てない `type`(NUL を含むもの — 行・長さ・文字の制限は無い、
   決定 [0167](../decisions/0167-a-type-has-no-limit-okf-does-not-set.md))と、
-  NUL(U+0000)だけ**である。
+  NUL(U+0000)と、UTF-8 でないバイト列だけ**である。
+  UTF-8 でない文書(Shift_JIS など)は、文字を置き換えて保存せず 400
+  `invalid` で返す。取り込みではスキップになる。
   NUL はテキストではない — OKF の文書は UTF-8 の Markdown で、ochakai が
   文書と frontmatter の索引を置く PostgreSQL の text と jsonb は U+0000 を
   持てない。本文の生の NUL バイトも、frontmatter の YAML エスケープ `\0` が
@@ -291,7 +293,7 @@ datetime(あるいは offset の違う同じ datetime)を、`stale_after` の比
   見出しが言う。
 - `log.md` は新しい順に日付でまとめ、一行一リビジョン。リンクはその
   `log.md` のディレクトリからの相対である。**却下の理由はここで運ぶ**
-  (`**Rejection**` の行と一言)— OKF の信号は単調で、否定をどのキーに
+  (`**Reject**` の行と一言)— OKF の信号は単調で、否定をどのキーに
   乗せても観測が主張として旅することになるからである。
 - **`index.md` から読むのは、サブディレクトリの説明だけである。** OKF で
   ディレクトリが何のためにあるかを書ける場所は、親の `index.md` の一行しか

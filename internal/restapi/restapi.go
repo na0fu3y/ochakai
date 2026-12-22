@@ -308,7 +308,7 @@ func writeBundleArchive(w http.ResponseWriter, r *http.Request, svc *service.Ser
 		if written[a.Path] {
 			continue
 		}
-		data, err := svc.Store.AttachmentBytes(r.Context(), a.SHA256)
+		data, err := snap.FileBytes(r.Context(), a.SHA256)
 		if err != nil {
 			fail("fetch file "+a.Path, err)
 			return
@@ -565,6 +565,12 @@ func Handler(svc *service.Service) http.Handler {
 				k, err := svc.Get(r.Context(), id)
 				if err == nil {
 					w.Header().Set("ETag", etagOf(k))
+					// The answer carries what the ETag does not cover:
+					// the verifications that stand, and in the View the
+					// trust tier and the files. A cache that kept it
+					// would revalidate, hear that the document is the
+					// same, and serve yesterday's tier.
+					w.Header().Set("Cache-Control", "no-store")
 					// Both file branches below already answer a matched
 					// If-None-Match with a 304; a concept computed the
 					// same ETag and never compared it (design doc 0064
@@ -1443,21 +1449,25 @@ func Handler(svc *service.Service) http.Handler {
 	logged := requestLog(svc.Log, func(r *http.Request) string {
 		_, pattern := mux.Handler(r)
 		return pattern
-	}, refuseNULInRequest(stdlibDefaultsAsJSON(mux)))
+	}, refuseUnstorableText(stdlibDefaultsAsJSON(mux)))
 	return AnnounceReadOnly(svc, logged)
 }
 
-// refuseNULInRequest answers a 400 for a path or a query parameter that
-// holds a NUL (U+0000), before any handler reads it. Every value there
+// refuseUnstorableText answers a 400 for a path or a query parameter that
+// holds a NUL (U+0000) or is not UTF-8, before any handler reads it. Every value there
 // is text on its way to the database — an id, a search, a filter, a
-// ruling's note — and none can carry U+0000 (domain.NULAt), so the
+// ruling's note — and none can carry either (domain.NULAt), so the
 // handlers met it as a 500 the database raised, one route at a time.
 // Asked once here, the whole address surface gives the same answer; a
 // JSON body is asked in readJSON, and a document in the service.
-func refuseNULInRequest(next http.Handler) http.Handler {
+func refuseUnstorableText(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.ContainsRune(r.URL.Path, 0) {
 			writeError(w, service.Invalidf("%s", domain.NULRefusal("the path")))
+			return
+		}
+		if !utf8.ValidString(r.URL.Path) {
+			writeError(w, service.Invalidf("%s", domain.UTF8Refusal("the path")))
 			return
 		}
 		q := r.URL.Query()
@@ -1466,6 +1476,12 @@ func refuseNULInRequest(next http.Handler) http.Handler {
 				return strings.ContainsRune(v, 0)
 			}) {
 				writeError(w, service.Invalidf("%s", domain.NULRefusal("query parameter "+strconv.Quote(key))))
+				return
+			}
+			if !utf8.ValidString(key) || slices.ContainsFunc(q[key], func(v string) bool {
+				return !utf8.ValidString(v)
+			}) {
+				writeError(w, service.Invalidf("%s", domain.UTF8Refusal("query parameter "+strconv.Quote(key))))
 				return
 			}
 		}
@@ -2213,7 +2229,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 		return false
 	}
 	// "\u0000" is valid JSON and decodes to a NUL, which no value a body
-	// carries can be stored as (refuseNULInRequest says why).
+	// carries can be stored as (refuseUnstorableText says why).
 	if p, ok := domain.NULAt(v); ok {
 		writeError(w, service.Invalidf("%s", domain.NULRefusal("`"+p+"`")))
 		return false

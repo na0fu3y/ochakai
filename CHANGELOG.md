@@ -34,6 +34,14 @@ last entry.
 
 ### Fixed
 
+- **The web UI shows a verification, and an uploaded file, as soon as it
+  is made.** Verifying a stable concept or adding a file does not move
+  the concept's ETag, so the browser revalidated the copy it had, was
+  told 304, and went on drawing `unverified` and an empty file list —
+  after a reload too. A concept's read now answers
+  `Cache-Control: no-store`, and the page asks past any copy kept before.
+  A client that sends `If-None-Match` itself still gets the 304, which
+  speaks for the document alone.
 - **A document out of a concept's own history is no longer filed as
   somebody else's claim.** Writing back a past revision, or an export
   taken before the last edit or verification, kept the `generated` and
@@ -43,6 +51,26 @@ last entry.
   They are now compared with the concept's past revisions too, and
   dropped. Trust was not affected and is not. A concept that already
   carries such a claim loses it the next time its document is written.
+- **A few simultaneous writes no longer stop the server.** Deleting a
+  concept, writing or deleting a file kept in PostgreSQL, and exporting
+  files kept there each held one database connection while waiting for a
+  second. The pool is four connections on a small instance, so about as
+  many of these at once took them all and every request, reads included,
+  hung until the callers gave up. Each now uses one connection.
+- **Moving two concepts that link to each other at the same time no
+  longer fails one of them with a 500.** Moves now run one at a time.
+- **Editing, deleting and verifying one concept at the same time no
+  longer answers 500**, and a verification that lands while an edit is
+  being saved no longer stands for the content of that edit.
+- **Text that is not UTF-8 is a 400, not a 500** — a document in
+  Shift_JIS, say, or a query parameter. An import skips such a document
+  and goes on, as it does for one holding a NUL.
+- **Writing a file's own bytes back no longer adds to its history.**
+  Every re-import put a `create` line in `log.md` for each file it
+  carried. The same bytes now record nothing, and different bytes record
+  `update` rather than a second `create`.
+- **`ochakai export <dir>` creates the directory** when it is not there,
+  instead of failing on the example its own help shows.
 
 ## [0.34.0] - 2026-12-21
 

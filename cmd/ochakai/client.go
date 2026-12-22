@@ -1667,7 +1667,7 @@ func cmdMove(ctx context.Context, args []string) error {
 func cmdExport(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"export",
-		"Usage: ochakai export [flags] <dir | ->\n\nDownload the whole knowledge base as an OKF bundle (markdown + YAML\nfrontmatter) into dir, or stream the tar.gz to stdout with \"-\".\nYour knowledge is yours.\n\nWith --prefix it is one directory of the base instead, which anyone\nwho may read that directory can take. A subtree bundle says so in its\nroot index.md and in the name it streams under, because a part of a\nbase and the whole of one are otherwise the same shape — and the day\nthat matters is the day somebody restores it.",
+		"Usage: ochakai export [flags] <dir | ->\n\nDownload the whole knowledge base as an OKF bundle (markdown + YAML\nfrontmatter) into dir, created if it is not there, or stream the tar.gz to stdout with \"-\".\nYour knowledge is yours.\n\nWith --prefix it is one directory of the base instead, which anyone\nwho may read that directory can take. A subtree bundle says so in its\nroot index.md and in the name it streams under, because a part of a\nbase and the whole of one are otherwise the same shape — and the day\nthat matters is the day somebody restores it.",
 		"  ochakai export ./knowledge\n  ochakai export - > ochakai-okf.tar.gz\n  ochakai export --prefix teams/growth - > growth.tar.gz   # one directory, not a backup of the base\n  ochakai export --no-files - > concepts.tar.gz   # the concepts, without the files' bytes\n")
 	noFiles := fs.Bool("no-files", false, "export the markdown only, skipping file bytes")
 	prefix := fs.String("prefix", "", "export one `directory` of the bundle rather than the whole base: the archive carries that subtree, says so in its root index.md, and is not a backup of the base. Anyone who may read the directory may take it; the whole base stays with the administrators")
@@ -2332,6 +2332,9 @@ func decodeEntry(data []byte) (*domain.Knowledge, []string, error) {
 func extractTarGz(dir string, r io.Reader) (int, error) {
 	gz, err := gzip.NewReader(r)
 	if err != nil {
+		return 0, err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return 0, err
 	}
 	root, err := os.OpenRoot(dir)
