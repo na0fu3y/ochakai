@@ -74,7 +74,7 @@ ochakai は関与しない。
 
 ### 4. Write back — 承認としてではなく記録として
 
-- **クリーンに走った場合**: 再検証を記録する — `ochakai verify
+- **実行して結果まで合った場合**: 再検証を記録する — `ochakai verify
   queries/<id>`(REST: `POST /api/v1/review/queries/<id>` に
   `{"ruling":"verified"}`)。呼び出し元と現在時刻が concept の検証
   台帳に追記され、concept は次の `sort=verified_at` フィードの末尾に
@@ -134,7 +134,7 @@ jobs:
         run: |
           TOKEN=$(gcloud auth print-identity-token --audiences="$OCHAKAI_URL")
           curl -s -H "Authorization: Bearer $TOKEN" \
-            "$OCHAKAI_URL/api/v1/search?type=Attested%20Computation&trust=human-reviewed&sort=verified_at&limit=50" \
+            "$OCHAKAI_URL/api/v1/search?type=Attested%20Computation&trust=human-reviewed&sort=verified_at&limit=1000" \
           | jq -r '.hits[].id' | while read -r id; do
               doc=$(curl -s -H "Authorization: Bearer $TOKEN" \
                 -H 'Accept: text/markdown' "$OCHAKAI_URL/api/v1/bundle/$id.md")
@@ -145,23 +145,18 @@ jobs:
                   -H 'Content-Type: application/json' \
                   -d '{"outcome":"failed","note":"canary: dry-run failed"}' \
                   "$OCHAKAI_URL/api/v1/usage/$id" >/dev/null
-              else
-                # 再検証を記録し、台帳に追記する
-                # (失敗の報告のフィードから外し、検証の古さを更新する)
-                curl -s -X POST -H "Authorization: Bearer $TOKEN" \
-                  -H 'Content-Type: application/json' \
-                  -d '{"ruling":"verified"}' \
-                  "$OCHAKAI_URL/api/v1/review/$id" >/dev/null
               fi
             done
 ```
 
-クリーンに走ったときに `verify` を呼ぶべきかどうかは、カナリアが
-実際に何を確かめたかで決まる。上のような `--dry_run` が確立するのは
-クエリがまだコンパイルできるということだけである。`verified_at` を
-進めるのが正直なのは、実際にクエリを実行して結果を比較したときで
-ある。dry-run だけで済ませるなら、verify は落として失敗だけを書き
-戻す。
+この例は失敗だけを書き戻し、通っても `verify` を呼ばない。`--dry_run`
+が確立するのはクエリがまだコンパイルできるということだけで、
+`verified_at` を進めるのが正直なのは、実際にクエリを実行して結果を
+比較したときだからである。そこまで確かめるカナリアなら、一致した
+ときにステップ 4 の `POST /api/v1/review/{id}` を足す。
+verify しなければ `sort=verified_at` の並びは進まず、小さい `limit` では
+毎回同じ先頭だけを見ることになる。だから例は 1 ページの上限の 1000 件を
+取る。それを超えるなら `cursor` で続きを辿る。
 
 `--dry_run` はスキーマ変更による破損 — ステップ 3 の「失敗」の行 —
 を無償で捕まえる。結果のドリフトまで見るには、クエリを実行して前回
