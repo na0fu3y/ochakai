@@ -5,7 +5,6 @@ import { applyStatus, moveEntry, rejectEntry, verifyEntry } from '../actions.js'
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard, tierMark } from '../cards.js';
 import { copyText } from '../clipboard.js';
-import { diffHTML, diffLines, diffStats } from '../diff.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine } from '../format.js';
@@ -18,6 +17,7 @@ import { failedNoteHTML, failedSince } from '../reports.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
 import { STATUSES, foldType, groupByType, statusClass, typeLabel } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
+import { fetchRevisions, historyHTML } from './history.js';
 
 // A resource is whatever the writer put there: an external URL, a
 // bundle-relative path, a scope descriptor. Only http(s) becomes a real
@@ -103,11 +103,12 @@ export async function viewMissing(id) {
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1))}</nav>
     <div class="detail-head"><h1>${esc(name)}</h1></div>
     <p class="provenance"><code>${esc(id)}</code></p>
-    <div class="status-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。</div>
+    <div class="status-note" id="missing-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。</div>
     <div class="toolbar">
       <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
       <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
     </div>
+    <div id="missing-history"></div>
     <div id="missing-near"></div>`;
   $('#missing-search').addEventListener('click', () => {
     explore.q = name;
@@ -116,6 +117,18 @@ export async function viewMissing(id) {
     if (location.hash === '#/search') viewExplore();
     else location.hash = '#/search';
   });
+  // Unless somebody did write it: a deleted concept keeps its history,
+  // and that history — with the reason, when it was a rejection — is the
+  // answer this page owes instead of "nobody has". Most missing addresses
+  // have none and answer 404, which changes nothing here.
+  const past = $('#missing-history');
+  fetchRevisions(id).then(revs => {
+    if (!past.isConnected || !revs.length) return;
+    $('#missing-note').textContent = revs[0].note
+      ? `このナレッジは却下されました。理由: ${revs[0].note}`
+      : 'このナレッジは削除されています。';
+    past.innerHTML = '<div class="section-title">履歴</div>' + historyHTML(id, revs, { live: false });
+  }).catch(() => { /* never written, or not this reader's to know */ });
   // Whatever the base does have under that name, in place. A search that
   // fails says nothing here: the page's answer is already given above,
   // and an error banner under it would describe a second problem the
@@ -735,31 +748,8 @@ export async function viewDetail(id, heading = '') {
       };
     },
     history: async () => {
-      // ?history is the object's own ledger, at the object's own address
-      // (design doc 0046 §3.5); the log.md beside it is the directory's.
-      const { revisions } = await api('/api/v1/bundle/' + idPath(entry.id) + '.md?history&limit=200');
-      // Newest first, so a revision's neighbor below is what it changed
-      // from — the oldest diffs against nothing, and is the document.
-      const revs = revisions || [];
-      const rows = revs.map((r, i) => {
-        const stats = diffStats(diffLines((revs[i + 1] || {}).document || '', r.document || ''));
-        const diff = diffHTML((revs[i + 1] || {}).document || '', r.document || '');
-        return `
-        <tr>
-          <td class="k mono">#${r.rev}</td>
-          <td>
-            <div><strong>${esc(r.change)}</strong> · ${esc(actorStr(r.changed_by))} · ${esc(fmtDate(r.changed_at))}
-              <span class="diffstat"><span class="add">+${stats.added}</span> <span class="del">−${stats.removed}</span></span></div>
-            ${r.note ? `<div class="status-note">理由: ${esc(r.note)}</div>` : ''}
-            ${diff
-              ? `<details${i === 0 ? ' open' : ''}><summary class="muted-summary small">差分</summary>${diff}</details>`
-              : `<div class="provenance">ドキュメントに変更はありません。</div>`}
-            <details><summary class="muted-summary small">ドキュメント</summary>
-              <pre>${esc(r.document || '')}</pre></details>
-          </td>
-        </tr>`;
-      }).join('');
-      return () => `<table class="kv">${rows}</table>`;
+      const revs = await fetchRevisions(entry.id);
+      return () => historyHTML(entry.id, revs, { live: true });
     },
   };
   // What links at this concept — the one question its own document cannot

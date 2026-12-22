@@ -570,6 +570,25 @@ func IsObservation(claim any, k *domain.Knowledge) bool {
 	return errA == nil && errB == nil && bytes.Equal(a, b)
 }
 
+// IsRecorded is IsObservation against a past revision instead of the
+// concept as it stands: whether the claim says exactly what the trust
+// family of doc — a document out of this concept's own history — says. A
+// revision that holds somebody else's claim answers false, because what
+// comes home from one is that claim and it stays one.
+func IsRecorded(claim any, doc string) bool {
+	m, ok := claim.(map[string]any)
+	if !ok || len(m) == 0 {
+		return false
+	}
+	_, _, recorded := MoveServerKeys([]byte(doc))
+	if recorded == nil {
+		return false
+	}
+	a, errA := json.Marshal(m)
+	b, errB := json.Marshal(recorded)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
+}
+
 // observedKeys renders what WithServerKeys would append for k, in the
 // shape MoveServerKeys stores a claim in, so the two can be compared.
 func observedKeys(k *domain.Knowledge) (map[string]any, error) {

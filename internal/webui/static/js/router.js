@@ -87,6 +87,10 @@ export function route() {
     viewDir(rest.map(decodeURIComponent).join('/'));
   } else if (head === 'edit' && rest.length >= 1) {
     viewEditor(rest.map(decodeURIComponent).join('/'));
+  } else if (head === 'restore' && rest.length >= 2) {
+    // The editor, opened on a past revision's document. The number comes
+    // first because the id is the part that can hold slashes.
+    viewEditor(rest.slice(1).map(decodeURIComponent).join('/'), '', Number(rest[0]));
   } else if (head === 'new') {
     // New entry lives in the sidebar's “＋” (global and per-directory)
     // and the search view, not a top-level tab — creating knowledge is

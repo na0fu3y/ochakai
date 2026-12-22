@@ -245,6 +245,11 @@ func (s *Service) create(ctx context.Context, k *domain.Knowledge, actor domain.
 		return nil, err
 	}
 	deriveLinks(k)
+	// A free id can still have a history: a deleted concept's, whose
+	// document written back is a restore rather than somebody's claim.
+	if err := s.dropOwnClaim(ctx, k, nil); err != nil {
+		return nil, err
+	}
 	// A document that names no status is not a draft — it is silent, and
 	// OKF says a silent document is stable (SPEC §5.4). The index column
 	// holds what a reader would read, and the document keeps its silence:
@@ -336,8 +341,8 @@ func (s *Service) settleUpdate(ctx context.Context, k *domain.Knowledge, ifMatch
 	// → PUT or by export → review → import, and only here is there an
 	// concept to compare it against. Recognizing it is what keeps a round
 	// trip storing the bytes it stored before.
-	if okf.IsObservation(k.Attrs[okf.ClaimKey], old) {
-		okf.DropClaim(k)
+	if err := s.dropOwnClaim(ctx, k, old); err != nil {
+		return nil, false, err
 	}
 	// A PUT is a full replacement, so an omitted status is not "keep the
 	// one you had": it is the document saying nothing, which reads as
@@ -359,6 +364,37 @@ func (s *Service) settleUpdate(ctx context.Context, k *domain.Knowledge, ifMatch
 		return nil, false, err
 	}
 	return old, doc != old.Doc, nil
+}
+
+// dropOwnClaim takes the claim off k when it is what this instance itself
+// recorded about the concept — as it stands (old, nil when the id is
+// free), or as any past revision of it stood. A revision's document
+// carries the trust family of its day, and so does an export taken before
+// the last edit; compared with the live concept alone, putting either
+// back filed ochakai's own record as another instance's.
+//
+// Dropping raises nothing: the family is discarded either way, and only
+// the ledger answers for trust. The history is read only for a document
+// that carries a claim the live concept does not explain.
+func (s *Service) dropOwnClaim(ctx context.Context, k, old *domain.Knowledge) error {
+	claim := k.Attrs[okf.ClaimKey]
+	if claim == nil {
+		return nil
+	}
+	own := okf.IsObservation(claim, old)
+	if !own {
+		var err error
+		own, err = s.Store.AnyRevision(ctx, k.ID, func(doc string) bool {
+			return okf.IsRecorded(claim, doc)
+		})
+		if err != nil {
+			return err
+		}
+	}
+	if own {
+		okf.DropClaim(k)
+	}
+	return nil
 }
 
 // Put writes k over whatever holds its id, creating the concept when the id
@@ -458,9 +494,12 @@ func (s *Service) Plan(ctx context.Context, k *domain.Knowledge, actor domain.Ac
 	// holds the path, which the write's primary key refuses (decision
 	// 0162). Everything a create validates has already run inside
 	// settleUpdate, which reaches the store only after it; what is left is
-	// the two rules create applies to the concept it stores, so out says
-	// what a created concept would say.
+	// the rules create applies to the concept it stores, so out says what a
+	// created concept would say.
 	if err := s.fileAt(ctx, k.ID); err != nil {
+		return nil, false, false, err
+	}
+	if err := s.dropOwnClaim(ctx, k, nil); err != nil {
 		return nil, false, false, err
 	}
 	k.Status = k.Lifecycle()

@@ -1623,6 +1623,116 @@ func TestRESTIntegrationForeignTrustFamilyIsKeptAsAClaim(t *testing.T) {
 	}
 }
 
+// A past revision carries the trust family this instance recorded then,
+// so putting one back is not a foreign document arriving: it stores the
+// bytes that revision was made from, keeps no claim and reports none.
+// Whoever confirmed that content confirmed it before this write, so the
+// tier does not come back with it.
+func TestRESTIntegrationAPastRevisionComesBackAsItWas(t *testing.T) {
+	srv, _ := newIntegrationServer(t)
+
+	id := testdb.Unique(t, "restrestore") + "/revenue"
+	removeEntries(t, srv, id)
+
+	const first = "---\ntype: Metric\ntitle: 売上\n---\n\n受注合計。\n"
+	const second = "---\ntype: Metric\ntitle: 売上\n---\n\n取り違えた定義。\n"
+	put := func(doc string, status int) domain.View {
+		t.Helper()
+		resp := putDoc(t, srv.URL, id, []byte(doc), false)
+		defer resp.Body.Close()
+		var v domain.View
+		if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != status {
+			t.Fatalf("PUT = %d, want %d", resp.StatusCode, status)
+		}
+		if notes := resp.Header.Values("Ochakai-Note"); len(notes) != 0 {
+			t.Errorf("this instance's own record was reported as a claim: %q", notes)
+		}
+		return v
+	}
+	history := func() []domain.Revision {
+		t.Helper()
+		resp, err := http.Get(srv.URL + "/api/v1/bundle/" + id + ".md?history")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var out struct {
+			Revisions []domain.Revision `json:"revisions"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out.Revisions
+	}
+
+	put(first, http.StatusCreated)
+	resp, err := http.Post(srv.URL+"/api/v1/review/"+id, "application/json", strings.NewReader(`{"ruling":"verified"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	verified := history()[0].Document
+	if !strings.Contains(verified, "\nverified:") {
+		t.Fatalf("the verify's revision carries no verification:\n%s", verified)
+	}
+	put(second, http.StatusOK)
+
+	// The dry run says what the write will store, which is where the web
+	// UI's editor takes a revision's document from.
+	plan := func(want string) {
+		t.Helper()
+		req, _ := http.NewRequest(http.MethodPut, srv.URL+"/api/v1/bundle/"+id+".md?dry_run=true", strings.NewReader(verified))
+		req.Header.Set("Content-Type", "text/markdown")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var v domain.View
+		if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		if v.Plan != want || v.Document != first {
+			t.Errorf("dry run = %q %q, want %q %q", v.Plan, v.Document, want, first)
+		}
+	}
+	plan("updated")
+
+	back := put(verified, http.StatusOK)
+	if back.Document != first {
+		t.Errorf("restored document = %q, want the bytes first written %q", back.Document, first)
+	}
+	if back.Summary.Trust != domain.TrustUnverified {
+		t.Errorf("trust = %q, want unverified: putting a revision back rules on nothing", back.Summary.Trust)
+	}
+
+	// The same after a delete, where the write is a create over the
+	// tombstone rather than an update.
+	req, _ := http.NewRequest(http.MethodDelete, srv.URL+"/api/v1/bundle/"+id+".md", nil)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if revs := history(); revs[0].Change != "delete" {
+		t.Errorf("newest change = %q, want the delete still in the history", revs[0].Change)
+	}
+	plan("created")
+	if back := put(verified, http.StatusCreated); back.Document != first {
+		t.Errorf("revived document = %q, want %q", back.Document, first)
+	}
+
+	// Somebody else's confirmation of the same words is still a claim.
+	resp = putDoc(t, srv.URL, id, []byte(strings.Replace(verified, "\nverified:", "\nverified:\n    - by: human:ceo@example.co.jp\n      at: \"2026-07-02T00:00:00Z\"", 1)), false)
+	resp.Body.Close()
+	if notes := resp.Header.Values("Ochakai-Note"); len(notes) != 1 || !strings.Contains(notes[0], "received") {
+		t.Errorf("Ochakai-Note = %q, want the altered trust family reported as a claim", notes)
+	}
+}
+
 // A bundle carries what it carries (design doc 0046 §3.2): the write
 // path refuses no media type, and the delivery rule is what keeps the
 // dangerous ones from running. This is the pair #280 could only test one
