@@ -660,6 +660,31 @@ names its operation: 「検証できませんでした」, not 「失敗しま�
 sentence shared by six actions tells a curator nothing about which of
 them it was.
 
+## Screens in a pull request
+
+A pull request that touches the server or the page gets its own before
+and after: the `screens` workflow builds the base branch and the merge,
+walks `internal/webui/jstest/screens.json` over each with the same rows
+behind it, and keeps one comment on the pull request showing the shots
+that differ, wide and narrow. Nothing differs, no comment. It is there
+to be looked at, not passed: a changed screen is not a failure.
+
+What it can show is what the walk reaches. When a change adds a screen,
+a tab or a state, add the steps that reach it to `screens.json` in the
+same pull request — a click or a field is named by the words on the
+screen, and the build before the change, which has no such control, is
+expected to miss it. The steps run on a wide and a narrow page over one
+database, so they may open and type but not save. What they walk over is
+[examples/demo](examples/demo) plus the few writes in the workflow; a
+state that needs other rows needs them there, and those are made by the
+build before the change.
+
+The images are commits under `refs/screens/<number>`, a ref a clone does
+not fetch. A pull request from a fork has a token that cannot write, so
+its shots stay in the run's `screens` artifact. The comparison is of
+bytes, so a shot that differs when nothing changed means the walk was
+not still, and `walk.mjs` is where to fix it.
+
 ## Improving the web UI's UX
 
 People use the web UI, and what gets in their way is found in rounds
@@ -684,8 +709,9 @@ node internal/webui/jstest/walk.mjs http://127.0.0.1:8098            # tour ever
 node internal/webui/jstest/walk.mjs http://127.0.0.1:8098 task.json /tmp/ux
 ```
 
-It needs the same stack as the smoke. It is not a test — nothing in CI
-runs it and it exits 0 whatever it finds — and its steps name controls
+It needs the same stack as the smoke. It is not a test — it exits 0
+whatever it finds, and CI runs it only to take the pictures above — and
+its steps name controls
 the way a reader does, by the words on the screen, so a step that cannot
 be written is itself a finding.
 
@@ -710,6 +736,9 @@ time it takes to read.
   heading (a branch cut before a release, merged after it); the
   `no-changelog` label is the way out when the change is not behavior,
   and the description says why.
+- A PR that changes what a page looks like shows it: the `screens`
+  workflow comments the before and after, and a state it does not reach
+  gets a step ("Screens in a pull request" above).
 - A PR that widens a surface — a REST operation, an MCP tool, a CLI
   command, an environment variable — names which of
   [docs/surface.md](docs/surface.md)'s properties or goals it serves, updates

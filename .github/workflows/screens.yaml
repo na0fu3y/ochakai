@@ -1,0 +1,183 @@
+# What a pull request does to the web UI, as pictures in the pull
+# request: the build before the change and the build after it are walked
+# over the same screens (internal/webui/jstest/screens.json), and the
+# shots that differ are posted side by side in one comment, replaced on
+# every push. A diff of app.css does not say what a page looks like, and
+# asking each author to take the pictures is asking for the step that
+# gets skipped (CONTRIBUTING.md, "Screens in a pull request").
+#
+# Not a gate: a changed screen is a thing to look at, not a failure.
+#
+# Its own workflow rather than a job in ci.yaml because `publish` writes,
+# and ci.yaml's note above `permissions` promises that nothing there does.
+name: screens
+on:
+  pull_request:
+    # The server's code as well as the page's: what a screen says comes
+    # from both. A change that moves no pixel gets no comment.
+    paths:
+      - "internal/**"
+      - "cmd/**"
+      - ".github/workflows/screens.yaml"
+      - "!**/*_test.go"
+      - "!**/*.test.js"
+permissions:
+  contents: read
+concurrency:
+  group: screens-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  # Runs the pull request's code, so it holds nothing but read.
+  capture:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: t
+          POSTGRES_PASSWORD: t
+          POSTGRES_DB: t
+        ports: ["55433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U t"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    steps:
+      # The merge commit and its parents: HEAD^1 is the base branch, so
+      # the two builds differ by exactly what merging this would change.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false # setup-go's cache key is shared by every job; see ci.yaml
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      # Without one, Japanese is drawn in Chinese glyph forms or as boxes.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+      # One version for both: the page prints its build in the header,
+      # and two builds would otherwise differ on every screen.
+      - name: build both sides
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          (cd "$RUNNER_TEMP/base" && go build -ldflags "-X main.version=screens" -o "$RUNNER_TEMP/before" ./cmd/ochakai)
+          go build -ldflags "-X main.version=screens" -o "$RUNNER_TEMP/after" ./cmd/ochakai
+      # Seeded once, by the build before the change, and copied: two
+      # imports would differ in every timestamp the page prints.
+      - name: walk both sides
+        env:
+          PG: ${{ job.services.postgres.id }}
+          OCHAKAI_EMBEDDINGS: "off"
+          OCHAKAI_MODE: dev
+          OCHAKAI_ADMINS: human:anonymous
+          OCHAKAI_URL: http://127.0.0.1:8080
+        run: |
+          set -eu
+          answers() {
+            for _ in $(seq 1 60); do
+              curl -sf "$1" > /dev/null && return 0
+              sleep 1
+            done
+            echo "$1 never answered" >&2
+            return 1
+          }
+          serve() { # <binary> <database>
+            OCHAKAI_DATABASE_URL="postgres://t:t@localhost:55433/$2?sslmode=disable" "$1" serve &
+            server=$!
+            answers http://127.0.0.1:8080/health
+          }
+          stop() { kill "$1"; wait "$1" || true; }
+
+          before=$RUNNER_TEMP/before
+          serve "$before" t
+          "$before" import "$RUNNER_TEMP/base/examples/demo"
+          # An empty queue, trend or policy is a page with nothing on it
+          # to compare, and an import makes none of the three.
+          "$before" verify metrics/revenue
+          "$before" report computations/monthly-revenue failed --note "先週のレポートと数字が合わない"
+          "$before" access -f - <<'JSON'
+          {"rules": [
+            {"prefix": "", "principal": "*", "may_write": false},
+            {"prefix": "metrics", "principal": "human:sato@example.co.jp", "may_write": true},
+            {"prefix": "policies", "principal": "human:tanaka@example.co.jp", "may_write": true, "may_admin": true},
+            {"prefix": "tables", "principal": "process:catalog-sync", "may_write": true}
+          ]}
+          JSON
+          stop "$server"
+
+          for side in before after; do
+            docker exec "$PG" createdb -U t -T t "$side"
+            serve "$RUNNER_TEMP/$side" "$side"
+            "$RUNNER_TEMP/$side" ui --port 8098 &
+            ui=$!
+            answers http://127.0.0.1:8098/
+            node internal/webui/jstest/walk.mjs http://127.0.0.1:8098 \
+              internal/webui/jstest/screens.json "$RUNNER_TEMP/walk-$side" 2
+            stop "$ui"
+            stop "$server"
+          done
+      - run: node internal/webui/jstest/screens.mjs "$RUNNER_TEMP/walk-before" "$RUNNER_TEMP/walk-after" "$RUNNER_TEMP/screens"
+      # Also the only place a fork's pull request leaves them: its token
+      # cannot write, so `publish` does not run for one.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 14
+
+  # Holds the write permission, so it checks nothing out and runs nothing
+  # the pull request built: it moves pictures and one comment.
+  publish:
+    needs: capture
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # refs/screens/<number>, below
+      pull-requests: write # the comment
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screens
+          path: screens
+      # GitHub has no API for the image upload its comment box does, so
+      # the pictures are a commit. Under refs/screens/ and not refs/heads/
+      # because a clone fetches every branch and no other ref: nobody who
+      # clones this repository downloads them.
+      - name: push the images
+        id: push
+        working-directory: screens
+        run: |
+          set -eu
+          ls ./*.png > /dev/null 2>&1 || exit 0
+          git init -q
+          git add ./*.png
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m "Screens of #$NUMBER"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/screens/$NUMBER"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: write the comment
+        env:
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          set -eu
+          marker='<!-- screens -->'
+          { echo "$marker"
+            sed "s#{{IMAGES}}#https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$SHA#g" screens/comment.md
+          } > body.md
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- screens -->"))) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md > /dev/null
+          elif [ -n "$SHA" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -F body=@body.md > /dev/null
+          else
+            echo "no screen changed, and no earlier comment to correct"
+          fi
