@@ -121,3 +121,69 @@ test('a refusal carries the row it is about', () => {
   const bad = [{ prefix: 'a', principal: '*' }, { prefix: 'b', principal: 'nobody' }];
   assert.throws(() => validateRules(bad), e => e.row === 2 && /2 番目/.test(e.message));
 });
+
+// ---- What the rules add up to (decision 0170) ----
+
+import {
+  covers, diffEffective, dirsOf, effectiveAt, principalsOf, redundant,
+} from '../static/js/policy.js';
+
+const policy = [
+  { prefix: '', principal: '*' },
+  { prefix: 'teams/growth', principal: 'human:tanaka@example.co.jp', may_write: true },
+  { prefix: 'personnel', principal: 'human:hr@example.co.jp', may_write: true, may_admin: true },
+];
+
+test('a prefix covers itself and what is under it, on segment boundaries', () => {
+  assert.ok(covers('sales', 'sales'));
+  assert.ok(covers('sales', 'sales/orders'));
+  assert.ok(covers('', 'anything'));
+  assert.ok(!covers('sales', 'sales-legacy/orders'));
+  assert.ok(covers('sales/', 'sales/orders'));
+});
+
+test('the effective power at a directory is the widest rule that reaches it', () => {
+  const tanaka = 'human:tanaka@example.co.jp';
+  assert.equal(effectiveAt(policy, tanaka, 'teams/growth/revenue').level, 'write');
+  assert.equal(effectiveAt(policy, tanaka, 'teams').level, 'read');
+  assert.equal(effectiveAt(policy, 'human:nobody', 'teams').level, 'read');
+  assert.equal(effectiveAt([policy[1]], 'human:nobody', 'teams/growth').level, null);
+});
+
+test('direct says a rule sits on this cell, inherited does not', () => {
+  const tanaka = 'human:tanaka@example.co.jp';
+  assert.equal(effectiveAt(policy, tanaka, 'teams/growth').direct, true);
+  assert.equal(effectiveAt(policy, tanaka, 'teams/growth/revenue').direct, false);
+  assert.deepEqual(effectiveAt(policy, tanaka, 'teams/growth').via, [1]);
+});
+
+test('the rows are every named prefix, its ancestors, and the tree, root first', () => {
+  assert.deepEqual(dirsOf(policy, ['glossary/']), ['', 'glossary', 'personnel', 'teams', 'teams/growth']);
+});
+
+test('the columns put everybody first', () => {
+  assert.deepEqual(principalsOf(policy), ['*', 'human:hr@example.co.jp', 'human:tanaka@example.co.jp']);
+});
+
+test('a rule the everybody row already covers is redundant', () => {
+  const r = redundant([
+    { prefix: '', principal: '*', may_write: true },
+    { prefix: 'teams', principal: 'human:a', may_write: false },
+    { prefix: 'teams', principal: 'human:b', may_admin: true },
+  ]);
+  assert.deepEqual(r, [{ rule: 1, by: 0 }]);
+});
+
+test('a save is described by what changes for whom, where it starts', () => {
+  const after = [policy[0], policy[2], { prefix: 'teams/sales', principal: 'human:sato@example.co.jp', may_write: true }];
+  const d = diffEffective(policy, after);
+  assert.deepEqual(d, [
+    { principal: 'human:sato@example.co.jp', dir: 'teams/sales', from: 'read', to: 'write' },
+    { principal: 'human:tanaka@example.co.jp', dir: 'teams/growth', from: 'write', to: 'read' },
+  ]);
+});
+
+test('deleting a redundant row changes nothing, and the diff says so', () => {
+  const before = [{ prefix: '', principal: '*', may_write: true }, { prefix: 'teams', principal: 'human:a' }];
+  assert.deepEqual(diffEffective(before, [before[0]]), []);
+});

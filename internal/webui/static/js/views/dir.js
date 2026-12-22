@@ -6,6 +6,7 @@ import { dirCard, fileCard, hitCard } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, idPath } from '../format.js';
+import { accessHash } from './access.js';
 import { browse, revealInTree } from '../tree.js';
 import { groupByType, typeLabel } from '../vocab.js';
 import { explore } from './explore.js';
@@ -48,7 +49,8 @@ export function viewDir(rawPrefix) {
       <h1 class="section-title flush">${esc(segs.at(-1) || '/')}</h1>
       <span class="grow"></span>
       ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
-        title="${esc(prefix)} の下だけを検索します">ここを検索</a>` : ''}
+        title="${esc(prefix)} の下だけを検索します">ここを検索</a><a class="btn small policy-only" href="${accessHash(clean)}"
+        title="${esc(prefix)} の下で誰が何をできるかを表示します">ここのアクセス</a>` : ''}
       <a class="btn small write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ここにナレッジを作成</a>
     </div>
     <div id="dir-index">${LOADING}</div>`;

@@ -2387,7 +2387,7 @@ func extractTarGz(dir string, r io.Reader) (int, error) {
 func cmdAccess(ctx context.Context, args []string) error {
 	fs, url := newFlagSet(
 		"access",
-		"Usage: ochakai access [flags]\n\nShow the access policy, or replace it with the document from -f or\nstdin. Only an administrator (OCHAKAI_ADMINS) may do either.\n\nEach rule grants one principal — human:<name>, process:<name>, or *\nfor every authenticated caller — the right to read under one directory,\nto write there when may_write is true, and to edit the rules under it\nwhen may_admin is. A may_admin caller reads and replaces only the rules\nat or under the directories it administers; the rest are invisible and\nsurvive its write. may_admin at the root is refused — who may edit the\nwhole policy is what OCHAKAI_ADMINS answers. Prefixes match on segment\nboundaries, so sales covers sales/orders and does not cover\nsales-legacy/orders; the empty prefix is the whole bundle. There are no\ndeny rules: what no rule grants is not readable, and a caller sees a\n404 rather than a refusal, because whether something is there is the\nboundary itself.\n\nA deployment with no rules has no boundary — every caller reads and\nwrites everything, which is what ochakai does by default. Writing the\nfirst rule turns the boundary on for everybody at once, so read the\npolicy back before you close the terminal.\n\nThe operations that take the bundle as a whole — export of the whole\nbase, reembed, and this command — stay with the administrators. Three\nothers do not. `stats`: a caller with grants reads their own numbers,\nand the answer says which subtree it counted, though the unanswered\nsearches beside them are withheld, having no id to scope by — a grant\nat the root is the whole bundle, so that answer declares no subtree and\nkeeps its misses. `export --prefix`: anyone who may read a directory\nmay take its archive, which says which directory it is. And `move`,\nwhen everything its rewrite touches — the concept, the destination, and\neverything that links at the concept — is yours to write.\n\nThe policy is one document, replaced whole, so two editors who both\nread it can each drop the other's rules. With --if-match the\nreplacement lands only if the policy still has the version you read,\nand fails instead.",
+		"Usage: ochakai access [flags]\n\nShow the access policy, or replace it with the document from -f or\nstdin. Replacing it is an administrator's (OCHAKAI_ADMINS), or a\nprefix administrator's for their own directories. Anybody may show it:\na caller the policy bounds is shown the rules that name them — their\nown principal or * — under `granted to you`, and then the rules they\nmay edit, if any. With no policy there is nothing to show either way.\n\nEach rule grants one principal — human:<name>, process:<name>, or *\nfor every authenticated caller — the right to read under one directory,\nto write there when may_write is true, and to edit the rules under it\nwhen may_admin is. A may_admin caller reads and replaces only the rules\nat or under the directories it administers; the rest are invisible and\nsurvive its write. may_admin at the root is refused — who may edit the\nwhole policy is what OCHAKAI_ADMINS answers. Prefixes match on segment\nboundaries, so sales covers sales/orders and does not cover\nsales-legacy/orders; the empty prefix is the whole bundle. There are no\ndeny rules: what no rule grants is not readable, and a caller sees a\n404 rather than a refusal, because whether something is there is the\nboundary itself.\n\nA deployment with no rules has no boundary — every caller reads and\nwrites everything, which is what ochakai does by default. Writing the\nfirst rule turns the boundary on for everybody at once, so read the\npolicy back before you close the terminal.\n\nThe operations that take the bundle as a whole — export of the whole\nbase, reembed, and this command — stay with the administrators. Three\nothers do not. `stats`: a caller with grants reads their own numbers,\nand the answer says which subtree it counted, though the unanswered\nsearches beside them are withheld, having no id to scope by — a grant\nat the root is the whole bundle, so that answer declares no subtree and\nkeeps its misses. `export --prefix`: anyone who may read a directory\nmay take its archive, which says which directory it is. And `move`,\nwhen everything its rewrite touches — the concept, the destination, and\neverything that links at the concept — is yours to write.\n\nThe policy is one document, replaced whole, so two editors who both\nread it can each drop the other's rules. With --if-match the\nreplacement lands only if the policy still has the version you read,\nand fails instead.",
 		"  ochakai access\n  ochakai access --json > policy.json\n  ochakai access -f policy.json\n  ochakai access -f policy.json --if-match \"$(jq -r .version policy.json)\"\n  echo '{\"rules\":[]}' | ochakai access -f -   # remove every boundary\n")
 	file := fs.String("f", "", "replace the policy with the JSON document in this file (`-` or unset with a pipe: stdin). Without it, the policy is printed")
 	asJSON := fs.Bool("json", false, "print the policy as JSON — the same document -f takes back")
@@ -2404,13 +2404,16 @@ func cmdAccess(ctx context.Context, args []string) error {
 	// a terminal would be one an operator could run by pipeline accident.
 	var rules []domain.AccessRule
 	var version string
+	var mine *[]domain.AccessRule
 	if *file == "" {
 		if *ifMatch != "" {
 			return errors.New("--if-match is a precondition on replacing the policy: pass -f with the document to write")
 		}
-		if rules, version, err = c.Policy(ctx); err != nil {
+		body, err := c.Policy(ctx)
+		if err != nil {
 			return err
 		}
+		rules, version, mine = body.Rules, body.Version, body.Mine
 	} else {
 		data, err := readInput(*file)
 		if err != nil {
@@ -2430,26 +2433,54 @@ func cmdAccess(ctx context.Context, args []string) error {
 		}
 	}
 	if *asJSON {
-		return printJSON(apiclient.AccessBody{Rules: rules, Version: version})
+		return printJSON(apiclient.AccessBody{Rules: rules, Version: version, Mine: mine})
 	}
-	if len(rules) == 0 {
+	// A caller the policy bounds reads the rows that name them first:
+	// what they may replace, if anything, follows. The two are printed
+	// apart because only the second is what -f takes back.
+	if mine != nil {
+		if len(*mine) == 0 {
+			fmt.Println("granted to you: nothing — this caller sees no part of the bundle")
+		} else {
+			fmt.Println("granted to you:")
+			for _, r := range *mine {
+				fmt.Printf("  %s\t%s\t%s\n", displayPrefix(r.Prefix), r.Principal, accessOf(r))
+			}
+		}
+		if len(rules) == 0 {
+			fmt.Println("rules you may edit: none")
+			return nil
+		}
+		fmt.Println("rules you may edit:")
+	} else if len(rules) == 0 {
 		fmt.Println("no rules: every caller that reaches this deployment reads and writes everything")
 		fmt.Printf("version\t%s\n", version)
 		return nil
 	}
 	for _, r := range rules {
-		access := "read"
-		if r.MayWrite {
-			access = "read,write"
-		}
-		prefix := r.Prefix
-		if prefix == "" {
-			prefix = "/"
-		}
-		fmt.Printf("%s\t%s\t%s\n", prefix, r.Principal, access)
+		fmt.Printf("%s\t%s\t%s\n", displayPrefix(r.Prefix), r.Principal, accessOf(r))
 	}
 	// The version last, on its own line: it is what --if-match takes,
 	// and a reader scanning the rules should not have to step over it.
 	fmt.Printf("version\t%s\n", version)
 	return nil
+}
+
+// accessOf spells what one rule grants, as the containment reads:
+// writing includes reading, administering includes writing.
+func accessOf(r domain.AccessRule) string {
+	switch {
+	case r.MayAdmin:
+		return "read,write,admin"
+	case r.MayWrite:
+		return "read,write"
+	}
+	return "read"
+}
+
+func displayPrefix(p string) string {
+	if p == "" {
+		return "/"
+	}
+	return p
 }

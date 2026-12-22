@@ -1223,6 +1223,42 @@ p.gaps-lead { color: var(--muted); font-size: var(--fs-md); margin: .5rem 0; }
 /* Access */
 table.rules td.granted-by { color: var(--muted); font-size: var(--fs-md); }
 p.access-note { color: var(--muted); max-width: 48rem; font-size: var(--fs-md); }
+/* The access page's three readings of one document (decision 0170). A
+   hidden tab strip stays hidden: .tabs sets a display that the
+   attribute alone does not beat, the way .topnav a does. */
+.tabs[hidden] { display: none; }
+h2.access-h { font-size: var(--fs-lg); margin: 1.5rem 0 .5rem; }
+/* The effective grid: directories down, principals across, and each
+   cell what they add up to. Inherited cells are quieter than direct
+   ones so the row that put a power there stands out from the rows it
+   reaches. The cell is a button: it opens the editor on its row. */
+table.eff-grid th.eff-dir { text-align: left; font-weight: 500; white-space: nowrap; }
+/* Depth as indentation, six steps deep and no further: the page's
+   policy allows no inline style, and a seventh level reads as the
+   sixth. */
+table.eff-grid th.depth-1 { padding-left: 1.5rem; }
+table.eff-grid th.depth-2 { padding-left: 2.4rem; }
+table.eff-grid th.depth-3 { padding-left: 3.3rem; }
+table.eff-grid th.depth-4 { padding-left: 4.2rem; }
+table.eff-grid th.depth-5 { padding-left: 5.1rem; }
+table.eff-grid th.depth-6 { padding-left: 6rem; }
+table.eff-grid th.eff-head { white-space: nowrap; font-weight: 500; }
+table.eff-grid td.eff { text-align: center; white-space: nowrap; cursor: pointer; }
+table.eff-grid td.eff:hover { background: var(--code-bg); }
+table.eff-grid td.eff.direct { font-weight: 600; }
+table.eff-grid td.eff.inherited { color: var(--muted); }
+.eff-up { font-size: var(--fs-sm); margin-left: .1rem; }
+.eff-dup { color: var(--draft-fg); font-weight: 700; margin-left: .2rem; }
+.check-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: .5rem 0; }
+.check-form input[type=text] { width: 22rem; max-width: 100%; }
+/* The dialog's message keeps its lines: the save's list of what changes
+   is one line per person and directory. */
+#ask-message { white-space: pre-line; }
+/* What only a caller who may edit some of the policy sees, and what
+   only a caller the policy bounds sees: both come from the server's
+   answer to the policy read (markAccessTab). */
+body:not(.reads-policy) .policy-only { display: none !important; }
+body:not(.bounded) .bounded-only { display: none !important; }
 #access-empty { padding: .8rem 0; }
 /* Home, seeding, search, asking */
 p.seed-lead { color: var(--muted); max-width: 44rem; }

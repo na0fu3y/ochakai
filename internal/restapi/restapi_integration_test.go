@@ -4125,6 +4125,105 @@ func TestAccessPolicyCarriesItsVersionAndHonoursIfMatch(t *testing.T) {
 	}
 }
 
+// A caller a policy bounds reads the policy too, and reads only the
+// rows that name it — nothing it could replace, and nobody else's row
+// (decision 0170). An administrator reads the whole document and no
+// `mine`: the absence is the same one the statistics' scope uses for
+// "nothing bounds you".
+func TestABoundedCallerReadsItsOwnRulesIntegration(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.New(ctx, testdb.Private(t, "restaclmine"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	const admin = "process:unknown"
+	adminSrv := checkedServer(t, Handler(&service.Service{
+		Store:  s,
+		Log:    slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		Config: &config.Config{Admins: []string{admin}},
+	}))
+	// The same store behind a deployment whose administrator is somebody
+	// else, so the test's caller arrives as a principal the policy names.
+	boundSrv := checkedServer(t, Handler(&service.Service{
+		Store:  s,
+		Log:    slog.New(slog.NewTextHandler(os.Stderr, nil)),
+		Config: &config.Config{Admins: []string{"human:ops@example.co.jp"}},
+	}))
+	put := func(doc string) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodPut, adminSrv.URL+"/api/v1/access", strings.NewReader(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("PUT /api/v1/access: %s", resp.Status)
+		}
+	}
+	put(`{"rules":[{"prefix":"restaclmine","principal":"*","may_write":false},
+		{"prefix":"restaclmine/growth","principal":"process:unknown","may_write":true},
+		{"prefix":"restaclmine/personnel","principal":"human:hr@example.co.jp","may_write":true}]}`)
+	t.Cleanup(func() { put(`{"rules":[]}`) })
+
+	type body struct {
+		Rules   []domain.AccessRule  `json:"rules"`
+		Version string               `json:"version"`
+		Mine    *[]domain.AccessRule `json:"mine"`
+	}
+	read := func(srv *httptest.Server) body {
+		t.Helper()
+		resp, err := http.Get(srv.URL + "/api/v1/access")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("GET /api/v1/access: %s", resp.Status)
+		}
+		var b body
+		if err := json.NewDecoder(resp.Body).Decode(&b); err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+
+	bound := read(boundSrv)
+	if len(bound.Rules) != 0 {
+		t.Errorf("a bounded caller was handed %d editable rule(s)", len(bound.Rules))
+	}
+	if bound.Version == "" {
+		t.Error("a bounded caller's read carried no version")
+	}
+	if bound.Mine == nil {
+		t.Fatal("a bounded caller's read carried no `mine`")
+	}
+	if len(*bound.Mine) != 2 {
+		t.Fatalf("mine = %v, want the two rows naming * and this caller", *bound.Mine)
+	}
+	for _, r := range *bound.Mine {
+		if r.Principal == "human:hr@example.co.jp" {
+			t.Errorf("a bounded caller was shown somebody else's row: %v", r)
+		}
+	}
+
+	whole := read(adminSrv)
+	if len(whole.Rules) != 3 {
+		t.Errorf("the administrator read %d rule(s), want 3", len(whole.Rules))
+	}
+	if whole.Mine != nil {
+		t.Errorf("the administrator's read carried mine = %v; nothing bounds an administrator", *whole.Mine)
+	}
+}
+
 // Design doc 0127: an archive of a subtree says it is one, in the two
 // places its reader meets it — the name it arrives under, and the root
 // index.md inside it. Before this, a subtree and a whole base were the

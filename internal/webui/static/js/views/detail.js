@@ -103,7 +103,7 @@ export async function viewMissing(id) {
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1))}</nav>
     <div class="detail-head"><h1>${esc(name)}</h1></div>
     <p class="provenance"><code>${esc(id)}</code></p>
-    <div class="status-note" id="missing-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。</div>
+    <div class="status-note" id="missing-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。<span class="bounded-only"> あるいは、あなたには見えない場所です — 表に無いディレクトリは、あなたには存在しないものとして扱われます。<a href="#/access">あなたの範囲</a>で確かめられます。</span></div>
     <div class="toolbar">
       <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
       <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
