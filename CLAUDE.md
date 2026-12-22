@@ -100,6 +100,11 @@ fuzzing.
   [docs/design/0067](docs/design/0067-four-faces-and-what-they-decline.md)
   (REST / MCP / CLI / Web UI — including deliberate omissions), and
   [docs/surface.md](docs/surface.md) has to stay true to what shipped.
+- A change to what a page looks like is shown in its PR: the `screens`
+  workflow comments the before and after by itself, and a new screen or
+  state adds the steps that reach it to
+  `internal/webui/jstest/screens.json` (CONTRIBUTING.md, "Screens in a
+  pull request").
 - Write commit messages and code comments in English.
 - **A new manual page under `docs/` is written in Japanese** — G5 is why,
   and the pages a person reads to operate and curate have all moved.

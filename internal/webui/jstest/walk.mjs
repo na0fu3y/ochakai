@@ -3,7 +3,7 @@
 // needs — a screenshot, the page as the accessibility tree names it, and
 // the defects a machine can find without judgement.
 //
-//   node internal/webui/jstest/walk.mjs http://127.0.0.1:8098 [steps.json] [outdir]
+//   node internal/webui/jstest/walk.mjs http://127.0.0.1:8098 [steps.json] [outdir] [scale]
 //
 // Without a steps file it tours the top-level routes. A steps file is a
 // task written in a reader's terms, not the page's:
@@ -25,8 +25,13 @@
 //
 // Every stop is taken at two widths, desktop and the narrow stacked
 // layout, under a light scheme and a ja-JP locale (kb skill
-// webui-screenshots says why each has to be forced). Not a test: it
-// exits 0 whatever it finds, and nothing in CI runs it.
+// webui-screenshots says why each has to be forced). Scale is device
+// pixels per CSS pixel, 1 unless a person is going to read the shots.
+//
+// Not a test: it exits 0 whatever it finds. The one thing in CI that
+// runs it is the `screens` workflow, which walks screens.json over a
+// pull request's two sides and shows a reviewer what differs — so two
+// walks over the same page have to produce the same bytes.
 
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -35,6 +40,7 @@ import { consoleErrors, findBrowser, launch, reachable, sleep } from './cdp.mjs'
 const BASE = (process.argv[2] || 'http://127.0.0.1:8098').replace(/\/+$/, '');
 const STEPS = process.argv[3];
 const OUT = process.argv[4] || 'ux-walk';
+const SCALE = Number(process.argv[5] || 1);
 
 const TOUR = [
   { go: '#/' }, { shot: 'home' },
@@ -178,6 +184,13 @@ async function walk(viewport) {
       await send('Page.handleJavaScriptDialog', { accept: true, promptText: 'walk' });
     }
   };
+  // A blinking caret or a transition caught halfway is a difference
+  // between two shots of one page. A constructed sheet, because the
+  // page's content security policy refuses an inline one.
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    const still = new CSSStyleSheet();
+    still.replaceSync('*, *::before, *::after { caret-color: transparent !important; animation: none !important; transition: none !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, still];` });
   await evalJS(`location.href = ${json(BASE + '/#/')}`);
   await settle(evalJS);
 
@@ -222,7 +235,7 @@ async function walk(viewport) {
       const { result: m } = await send('Page.getLayoutMetrics');
       const h = Math.min(Math.ceil(m.cssContentSize.height), MAX_SHOT_HEIGHT);
       const { result: png } = await send('Page.captureScreenshot', { format: 'png',
-        captureBeyondViewport: true, clip: { x: 0, y: 0, width: viewport.width, height: h, scale: 1 } });
+        captureBeyondViewport: true, clip: { x: 0, y: 0, width: viewport.width, height: h, scale: SCALE } });
       writeFileSync(join(OUT, file + '.png'), Buffer.from(png.data, 'base64'));
       const seenErrors = consoleErrors(events);
       // Said as text and where, without the timestamp, so the same error
