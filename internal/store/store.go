@@ -749,7 +749,7 @@ func (s *Store) Create(ctx context.Context, k *domain.Knowledge, keepCuratedTomb
 				// Either a live entry or a curated tombstone blocked the
 				// write; only the second is this guard's business, and the
 				// caller needs to tell them apart to explain itself.
-				if t, err := s.GetTombstone(ctx, k.ID); err == nil && t.Curated() {
+				if t, err := s.getOneTx(ctx, tx, k.ID, true); err == nil && t.Curated() {
 					return ErrCuratedTombstone
 				} else if err != nil && !errors.Is(err, ErrNotFound) {
 					return err
@@ -806,6 +806,12 @@ func (s *Store) Update(ctx context.Context, k *domain.Knowledge, actor domain.Ac
 		// surface rendering the payload back would show bytes nothing
 		// stored.
 		k.Doc, k.ContentHash = doc, hash
+		// Before the UPDATE, so that changedAfterVerified sees a
+		// verification that commits while this waits: missing it would
+		// leave that verification standing for content it is not of.
+		if err := lockConcept(ctx, tx, k.ID); err != nil {
+			return err
+		}
 		cond := ""
 		args := []any{k.ID, k.Type, k.Title, k.Description, k.Resource, k.Tags, k.Status, k.StatusNote, staleAfter,
 			j.sources, j.usageWindow, k.Runtime, j.parameters, k.Computation, j.executor, j.attester,
@@ -909,9 +915,12 @@ func (s *Store) Verify(ctx context.Context, id string, actor domain.Actor, ifMat
 			args = append(args, *ifMatch)
 			cond = fmt.Sprintf(" AND content_hash=$%d", len(args))
 		}
-		// The WHERE clause makes the insert, the liveness check and the
-		// precondition one statement, closing the race with a concurrent
-		// delete or edit.
+		// The insert only reads the entry's row, so the lock is what
+		// makes a concurrent edit, delete or verification wait for this
+		// one (and this one for it).
+		if err := lockConcept(ctx, tx, id); err != nil {
+			return err
+		}
 		err := tx.QueryRow(ctx, `INSERT INTO knowledge_verification (id, seq, by_kind, by_name, by_via, by_producer, at)
 			SELECT $1, COALESCE((SELECT MAX(seq) FROM knowledge_verification WHERE id=$1), 0) + 1,
 				$2, $3, $4, $5, GREATEST(now(), content_changed_at,
@@ -970,7 +979,12 @@ func (s *Store) Verify(ctx context.Context, id string, actor domain.Actor, ifMat
 // crossed with somebody else's edit.
 func (s *Store) SoftDelete(ctx context.Context, id string, actor domain.Actor, ifMatch *string, note string) error {
 	return s.withTx(ctx, func(tx pgx.Tx) error {
-		k, err := s.Get(ctx, id)
+		// Locked before it is read, so the revision below records the
+		// entry this deletes and not one an edit has since replaced.
+		if err := lockConcept(ctx, tx, id); err != nil {
+			return err
+		}
+		k, err := s.getOneTx(ctx, tx, id, false)
 		if err != nil {
 			return err
 		}
@@ -979,9 +993,6 @@ func (s *Store) SoftDelete(ctx context.Context, id string, actor domain.Actor, i
 			args = append(args, *ifMatch)
 			cond = fmt.Sprintf(" AND content_hash=$%d", len(args))
 		}
-		// deleted_at IS NULL guards the race with a concurrent delete: the
-		// Get above ran outside this transaction, and a double delete must
-		// not record a second "delete" revision.
 		tag, err := tx.Exec(ctx,
 			`UPDATE object SET deleted_at = now(), updated_at = now()
 			 WHERE id=$1 AND deleted_at IS NULL`+cond, args...)

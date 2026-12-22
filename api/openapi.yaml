@@ -900,7 +900,9 @@ paths:
             Not modified — a concept or a file whose If-None-Match
             matched its content hash (design doc 0064 §14.2: a concept
             answered this GET's `If-None-Match` parameter with a 200
-            always, until now).
+            always, until now). For a concept it says the document is the
+            same, and nothing about its verifications, trust tier or
+            files: a caller that shows those reads without the header.
           headers:
             Ochakai-Read-Only: { $ref: "#/components/headers/ReadOnly" }
             ETag: { $ref: "#/components/headers/ETag" }
@@ -2848,6 +2850,13 @@ components:
         serve a copy without asking, and `private` keeps a shared proxy
         out of bytes an IAP session was allowed to see. Also on the 304 a
         revalidation earns.
+
+
+        `no-store` on a concept's read. The answer carries the
+        verifications that stand, and in the View the trust tier and the
+        files; none of them moves the ETag, so a cache that revalidated
+        its copy would go on serving the tier the concept had when the
+        copy was taken.
       schema: { type: string }
     NoSniff:
       description: >
@@ -4103,10 +4112,10 @@ components:
             Drafts waiting to be published or turned down — GET
             /api/v1/search?sort=usage&status=draft. It takes a filter as
             well as a sort, which is why this one keeps a name of its own
-            (design doc 0141 §5.2). Verifying does not empty it:
-            confirming and publishing are different acts, so a draft
-            leaves when it is edited to another status, or when it is
-            turned down and removed (design doc 0135).
+            (design doc 0141 §5.2). A draft leaves when it is verified,
+            which publishes it (decision 0157), when it is edited to
+            another status, or when it is turned down and removed
+            (design doc 0135).
         failed:
           type: integer
           description: >
@@ -4324,7 +4333,7 @@ components:
             historical rows only: they date from when a file event was a
             revision of its concept, and since a file became an object
             at its own path (design doc 0075 §5) a new file event is
-            that path's own `create` or `delete`. A closed enum here
+            that path's own `create`, `update` or `delete`. A closed enum here
             would make the tenth word a breaking change, which after the
             freeze is a word that can never be added (design doc 0064
             §20.3). The current spelling is counted in docs/surface.md's
@@ -4378,7 +4387,7 @@ components:
             historical rows only: they date from when a file event was a
             revision of its concept, and since a file became an object
             at its own path (design doc 0075 §5) a new file event is
-            that path's own `create` or `delete`. A closed enum here
+            that path's own `create`, `update` or `delete`. A closed enum here
             would make the tenth word a breaking change, which after the
             freeze is a word that can never be added (design doc 0064
             §20.3). The current spelling is counted in docs/surface.md's

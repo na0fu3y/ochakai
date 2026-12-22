@@ -277,7 +277,7 @@ Examples:
 Usage: ochakai export [flags] <dir | ->
 
 Download the whole knowledge base as an OKF bundle (markdown + YAML
-frontmatter) into dir, or stream the tar.gz to stdout with "-".
+frontmatter) into dir, created if it is not there, or stream the tar.gz to stdout with "-".
 Your knowledge is yours.
 
 With --prefix it is one directory of the base instead, which anyone

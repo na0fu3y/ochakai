@@ -42,10 +42,11 @@ import (
 func (s *Store) MovePrefix(ctx context.Context, oldPrefix, newPrefix string, actor domain.Actor, within []string) (int, error) {
 	moved := 0
 	err := s.withTx(ctx, func(tx pgx.Tx) error {
-		// ORDER BY id, and locked here rather than as the rows are
-		// written: concurrent moves take the same lock order and queue
-		// instead of deadlocking, which is the reason rewriteReferences
-		// orders its own read.
+		if err := lockMoves(ctx, tx); err != nil {
+			return err
+		}
+		// Locked here rather than as the rows are written, so what is
+		// read below is what gets moved.
 		rows, err := tx.Query(ctx,
 			`SELECT id, deleted_at IS NULL FROM object
 			 WHERE id IS NOT NULL AND starts_with(id, $1 || '/')

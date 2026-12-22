@@ -117,7 +117,8 @@ func tarGz(t *testing.T, files map[string]string) *bytes.Buffer {
 }
 
 func TestExtractTarGzWritesFiles(t *testing.T) {
-	dir := t.TempDir()
+	// Not there yet: `ochakai export ./knowledge` is the help's example.
+	dir := filepath.Join(t.TempDir(), "knowledge")
 	n, err := extractTarGz(dir, tarGz(t, map[string]string{"metrics/revenue.md": "hello", "index.md": "idx"}))
 	if err != nil || n != 2 {
 		t.Fatalf("n = %d, err = %v", n, err)

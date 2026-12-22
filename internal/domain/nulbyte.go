@@ -108,6 +108,13 @@ func NULRefusal(where string) string {
 	return fmt.Sprintf("%s holds a NUL (U+0000), which no text ochakai stores can carry — remove it", where)
 }
 
+// UTF8Refusal is the sentence bytes that are not UTF-8 are answered
+// with. PostgreSQL refuses them as it refuses a NUL, and storing a
+// repaired copy would keep text nobody wrote.
+func UTF8Refusal(where string) string {
+	return fmt.Sprintf("%s is not valid UTF-8, which is the only encoding ochakai stores text in — convert it to UTF-8", where)
+}
+
 // NULInDocumentRefusal is NULRefusal for a value read out of a document,
 // where the NUL is most likely a YAML `\0` escape the writer did not
 // mean as a byte.

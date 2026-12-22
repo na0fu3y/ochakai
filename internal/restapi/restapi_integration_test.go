@@ -1008,6 +1008,21 @@ func TestRESTIntegrationConceptConditionalGET(t *testing.T) {
 	if resp.StatusCode != http.StatusOK || len(body) == 0 {
 		t.Errorf("conditional GET with a stale ETag = %d with %d bytes, want 200 with a body", resp.StatusCode, len(body))
 	}
+
+	// Neither form is for a cache to keep: a verification changes both and
+	// moves no ETag, so a kept copy would be revalidated and served.
+	for _, accept := range []string{"text/markdown", "application/json"} {
+		req, _ = http.NewRequest(http.MethodGet, bundle, nil)
+		req.Header.Set("Accept", accept)
+		resp, err = http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if got := resp.Header.Get("Cache-Control"); got != "no-store" {
+			t.Errorf("%s: Cache-Control = %q, want no-store", accept, got)
+		}
+	}
 }
 
 // TestUnimplementedPreconditionsAreNamed pins the last of the silences

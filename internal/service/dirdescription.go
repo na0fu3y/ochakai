@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/okf"
@@ -65,6 +66,9 @@ func (s *Service) DescribeDirectories(ctx context.Context, dir string, doc []byt
 	}
 	if bytes.IndexByte(doc, 0) >= 0 {
 		return "", Invalidf("%s", domain.NULRefusal("index.md"))
+	}
+	if !utf8.Valid(doc) {
+		return "", Invalidf("%s", domain.UTF8Refusal("index.md"))
 	}
 	var meta *string
 	if dir == "" {
