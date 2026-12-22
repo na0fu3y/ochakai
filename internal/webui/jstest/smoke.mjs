@@ -284,6 +284,30 @@ try {
     }
   }
 
+  // Going back to a past version. The rows are the ledger's, the document
+  // the editor opens on is what the server says a write of it would store
+  // — so the lines it owns (who generated it, who confirmed it) must not
+  // be in the box; what the demo bundle claimed is the document's and
+  // stays. Opened and not saved: the picker above is still the
+  // only write this makes. Asked only where the history has a second
+  // version, which on CI's database the picker has just made sure of.
+  if (await evalJS(`document.body.classList.contains('read-only')`)) {
+    console.log('skip going back to a version: this deployment is read-only');
+  } else {
+    await go('#/k/metrics/revenue');
+    await waitFor(`!!document.querySelector('#tabs button[data-tab="history"]')`);
+    await evalJS(tab('history'));
+    await check('a past version offers a way back to it',
+      await waitFor(`${countOf('#tab-body a[href^="#/restore/"]')} > 0`), shown);
+    await evalJS(`(() => { const a = [...document.querySelectorAll('#tab-body a[href^="#/restore/"]')].pop();
+      if (a) a.click(); })()`);
+    await check('and it opens in the editor, without the keys the server owns',
+      await waitFor(`!!document.querySelector('#restoring') && (() => {
+        const d = (document.querySelector('#e-doc') || {}).value || '';
+        return d.includes('type: Metric') && !/^(generated|verified|x-ochakai-created-by):/m.test(d);
+      })()`), async () => evalJS(`(document.querySelector('#e-doc') || {}).value || document.querySelector('#view').textContent`));
+  }
+
   await go('#/review');
   await check('the review queue renders', await waitFor(`${textOf('#view')}.length > 100`), shown);
   // Only a route the top nav names has a current item — a directory page

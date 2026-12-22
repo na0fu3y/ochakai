@@ -5,13 +5,14 @@ import { api, toast } from '../api.js';
 import { templateDocument, TYPE_REQUIRED } from '../documents.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { conceptURL, idPath } from '../format.js';
+import { actorStr, conceptURL, fmtDate, idPath } from '../format.js';
 import {
   FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
 import { refreshQueues } from '../queues.js';
 import { route, setUnsaved } from '../router.js';
 import { refreshTree } from '../tree.js';
+import { fetchRevisions } from './history.js';
 
 // prefix (create only) seeds the ID field — the per-directory ＋
 // in the tree routes here as #/new/<prefix>/.
@@ -28,7 +29,12 @@ import { refreshTree } from '../tree.js';
 // This is that face used. What it does not touch stays untouched — key
 // order, comments, quoting, and every key the form has no editor for,
 // which the form names rather than hides.
-export async function viewEditor(id, prefix = '') {
+//
+// rev opens the editor on what a past revision said instead of on what
+// the concept says now. It is an edit like any other — read before it is
+// saved, refused if the concept moved meanwhile, recorded as a new
+// revision — so nothing here writes until 保存 is pressed.
+export async function viewEditor(id, prefix = '', rev = 0) {
   const editing = id !== null;
   let doc = templateDocument('Insight', '');
   let entryID = prefix;
@@ -42,12 +48,27 @@ export async function viewEditor(id, prefix = '') {
   // precondition since design doc 0030 and the CLI sends it; this page
   // was the one client that did not.
   let version = '';
+  // A deleted concept has nothing live to be against: putting one of its
+  // revisions back is a create, guarded by the address still being free.
+  let deleted = false;
+  let past = null;
   if (editing) {
     try {
-      const v = await api(conceptURL(id));
-      doc = v.document || '';
-      entryID = v.id;
-      version = v.etag || '';
+      entryID = id;
+      try {
+        const v = await api(conceptURL(id));
+        doc = v.document || '';
+        entryID = v.id;
+        version = v.etag || '';
+      } catch (e) {
+        if (!rev || e.code !== 'not_found') throw e;
+        deleted = true;
+      }
+      if (rev) {
+        past = (await fetchRevisions(id)).find(r => r.rev === rev);
+        if (!past) throw new Error(`履歴に #${rev} がありません`);
+        doc = await writable(entryID, past.document || '');
+      }
     } catch (e) {
       view.innerHTML = `<div class="error-banner" role="alert">${esc(id)} を読み込めませんでした: ${esc(e.message)}</div>`;
       return;
@@ -67,6 +88,7 @@ export async function viewEditor(id, prefix = '') {
 
   view.innerHTML = `
     <div class="section-title">${editing ? `${esc(entryID)} を編集` : 'ナレッジの新規作成'}</div>
+    ${past ? `<div class="status-note" id="restoring">履歴の #${past.rev}(${esc(actorStr(past.changed_by))} · ${esc(fmtDate(past.changed_at))})のドキュメントを開いています。保存すると${deleted ? 'ナレッジが復活し' : 'いまの内容と置き換わり'}、履歴に新しい版として残ります。当時の検証は戻りません。</div>` : ''}
     <form class="form wide" id="editor">
       ${idField}
       <div class="editor-panes">
@@ -358,7 +380,7 @@ export async function viewEditor(id, prefix = '') {
     }
     try {
       const saved = await api(conceptURL(entryId), {
-        method: 'PUT', doc: document_, onlyIfAbsent: !editing, ifMatch: version,
+        method: 'PUT', doc: document_, onlyIfAbsent: !editing || deleted, ifMatch: version,
       });
       dirty = false;
       // The server says which of the three the write was (design doc
@@ -391,11 +413,26 @@ export async function viewEditor(id, prefix = '') {
       // ETags, and do not offer to retry — the answer is to read what
       // they wrote, because the text in this box is now the older of two
       // edits and only the person holding it knows which parts survive.
-      if (editing && e.code === 'precondition_failed') {
+      if (editing && (e.code === 'precondition_failed' || (deleted && e.code === 'already_exists'))) {
         errBox.innerHTML = `<div class="error-banner" role="alert">このナレッジは、この画面を開いてから他の人が保存しました。上書きを避けるため保存していません。書いた内容は、この欄に残っています。<a href="#/k/${idPath(entryId)}" target="_blank" rel="noopener">新しい版を別タブで開き</a>、残すべきところを移してから、もう一度この画面を開いてください。</div>`;
         return;
       }
       errBox.innerHTML = `<div class="error-banner" role="alert">${editing ? '保存' : '作成'}できませんでした: ${esc(e.message)}${dupLink}</div>`;
     }
   });
+}
+
+// writable is a revision's document without the keys the server owns. A
+// revision records who had confirmed the concept that day, and those
+// lines are not the writer's to edit; which they are is the server's
+// answer, so it comes from asking what a write of this document would
+// store. A document today's rules refuse is opened as it is, and the
+// save says why.
+async function writable(id, document_) {
+  try {
+    const plan = await api(conceptURL(id) + '?dry_run=true', { method: 'PUT', doc: document_ });
+    return plan.document || document_;
+  } catch {
+    return document_;
+  }
 }

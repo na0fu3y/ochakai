@@ -21,6 +21,29 @@ last entry.
 
 ## [Unreleased]
 
+### Added
+
+- **The web UI goes back to a past version.** Each row of a concept's
+  history offers *この版に戻す*, which opens that version's document in
+  the editor; nothing is written until it is saved, and the save is an
+  ordinary edit — refused if the concept moved meanwhile, recorded as a
+  new revision, and ruling on nothing, so a verification of that day does
+  not come back with it. The page of a deleted concept, which used to say
+  nobody had written it, now says it was deleted or rejected and why, and
+  shows the history to restore it from.
+
+### Fixed
+
+- **A document out of a concept's own history is no longer filed as
+  somebody else's claim.** Writing back a past revision, or an export
+  taken before the last edit or verification, kept the `generated` and
+  `verified` this instance had recorded itself under
+  `x-ochakai-received`, because they were compared with the live concept
+  only — and a restore of a deleted concept had nothing to compare with.
+  They are now compared with the concept's past revisions too, and
+  dropped. Trust was not affected and is not. A concept that already
+  carries such a claim loses it the next time its document is written.
+
 ## [0.34.0] - 2026-12-21
 
 ### Changed

@@ -40,6 +40,29 @@ func (s *Store) ListRevisions(ctx context.Context, id string, limit int) ([]doma
 	return revs, nil
 }
 
+// AnyRevision reports whether match accepts the document of any revision
+// of a concept, newest first. It streams and stops at the first yes, so
+// a long history is not held in memory to answer one question about it.
+// A concept with no history answers false.
+func (s *Store) AnyRevision(ctx context.Context, id string, match func(doc string) bool) (bool, error) {
+	rows, err := s.pool.Query(ctx,
+		`SELECT doc FROM knowledge_revision WHERE path=$1 ORDER BY rev DESC`, domain.ConceptPath(id))
+	if err != nil {
+		return false, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var doc string
+		if err := rows.Scan(&doc); err != nil {
+			return false, err
+		}
+		if match(doc) {
+			return true, nil
+		}
+	}
+	return false, rows.Err()
+}
+
 // LogRow is one line of a subtree's history: enough to render log.md
 // (SPEC §9) and no more. The document each revision holds is
 // deliberately not selected — a history that shipped every past version
