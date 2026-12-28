@@ -79,6 +79,14 @@ last entry.
 
 ### Fixed
 
+- **A setting spelled in a way ochakai cannot read stops the start
+  instead of meaning its opposite.** `OCHAKAI_RECORD_MISSES=off` went on
+  recording searches and `OCHAKAI_DB_IAM_AUTH=1` left IAM authentication
+  off; both now take `true` or `false` and refuse anything else. An
+  `OCHAKAI_DELEGATING_CALLERS` entry written with its kind
+  (`process:app@…`) matched nobody, and is now refused with the spelling
+  that works. A deployment that carries one of these will not start on
+  this version until it is corrected.
 - **The web UI shows a verification, and an uploaded file, as soon as it
   is made.** Verifying a stable concept or adding a file does not move
   the concept's ETag, so the browser revalidated the copy it had, was

@@ -59,18 +59,18 @@ Docker だけで済ませるなら、compose のコンテナに入っている�
 | 環境変数 | 設定すること | 既定(書かないとき) |
 |---|---|---|
 | `OCHAKAI_DATABASE_URL` | PostgreSQL(Cloud SQL)の接続文字列 | 必須。無ければ起動しない |
-| `OCHAKAI_DB_IAM_AUTH` | `true` で Cloud SQL IAM データベース認証を使う。短命の IAM トークンで接続するので、接続文字列にパスワードを書かなくてよい | 使わない |
+| `OCHAKAI_DB_IAM_AUTH` | `true` で Cloud SQL IAM データベース認証を使う。短命の IAM トークンで接続するので、接続文字列にパスワードを書かなくてよい。`true` / `false` 以外の綴りは起動エラー | `false` |
 | `OCHAKAI_GCS_BUCKET` | ファイルの実体を置く Cloud Storage のバケット。認証は ADC で、キーは要らない。[くわしく](#ファイルの置き場所) | PostgreSQL に置く |
 | `OCHAKAI_EMBEDDINGS` | セマンティック検索の埋め込み。`on`、`off`、または Vertex AI のモデル resource name。[くわしく](#埋め込み) | `on`。Google Cloud 上なら有効になり、それ以外では字句検索だけになる |
 | `OCHAKAI_AGENT` | このデプロイのデータエージェントが使うモデル。[くわしく](#データエージェント) | エージェントは off |
 | `OCHAKAI_OAUTH_CLIENT_ID` | チームの Web UI(`serve-ui`)で、利用者が本人の権限で BigQuery を読むための OAuth クライアント ID。[くわしく](#web-ui-から-bigquery-を使う) | チームの Web UI は提案された SQL を表示するだけになる。利用者が自分で実行し、結果を貼る |
 | `OCHAKAI_BIGQUERY_PROJECT` | Web UI が BigQuery を使うときに課金するプロジェクトの ID。読めない綴りは起動エラー。[くわしく](#web-ui-から-bigquery-を使う) | 利用者が画面で自分のプロジェクトを書く |
 | `OCHAKAI_ADMINS` | 管理者のカンマ区切りの一覧。`human:<name>`、`process:<name>`、または `*`(認証済みの全員)。読めない綴りは起動エラー。[くわしく](#管理者) | 空。認可は無い。アクセスポリシーがすでにあれば起動しない |
-| `OCHAKAI_DELEGATING_CALLERS` | 利用者の名前を転送してよい呼び出し元のカンマ区切りの一覧。`*` で認証済みの全員。[くわしく](#記録される名前) | 空。転送は受け付けない |
+| `OCHAKAI_DELEGATING_CALLERS` | 利用者の名前を転送してよい呼び出し元のカンマ区切りの一覧。`process:` などの kind は付けない(付けると起動エラー)。`*` で認証済みの全員。[くわしく](#記録される名前) | 空。転送は受け付けない |
 | `OCHAKAI_PRODUCER` | `ochakai` CLI 専用。CLI を動かしているソフトウェアを `<producer>/<version>` の形で書く。例: `claude-code/2026.07`。[くわしく](#記録される名前) | 何も送らない |
 | `OCHAKAI_IAP_AUDIENCE` | `ochakai serve-ui` 専用。検証する IAP JWT の audience。[くわしく](#記録される名前) | 空。画面からの編集は、サービスアカウントの名前で記録される |
 | `OCHAKAI_MODE` | デプロイの動作モード。`read-only`、`public`、`dev`、`sandbox` のどれか一つ。ほかの綴りは起動エラー。[くわしく](#動作モード) | 通常のモード。接続できる人は読み書きできる |
-| `OCHAKAI_RECORD_MISSES` | `false` で、どの concept の言葉にも一致しなかった検索を記録しない。[くわしく](#一致しなかった検索の記録) | 記録する(on) |
+| `OCHAKAI_RECORD_MISSES` | `false` で、どの concept の言葉にも一致しなかった検索を記録しない。`true` / `false` 以外の綴りは起動エラー。[くわしく](#一致しなかった検索の記録) | `true` |
 | `OCHAKAI_OIDC_ISSUER` | Google Cloud の外で使う OpenID Connect 発行者の URL(`https://` のみ)。`OCHAKAI_OIDC_AUDIENCE` と必ず一緒に設定する。片方だけなら起動エラー。[くわしく](#authentication-has-no-configuration) | Cloud Run が検証した identity を読む |
 | `OCHAKAI_OIDC_AUDIENCE` | このデプロイが受け付けるトークンの `aud` クレーム。発行者が Google なら OAuth クライアント ID(`…apps.googleusercontent.com`)を書く | `OCHAKAI_OIDC_ISSUER` があれば起動エラー |
 | `PORT` | 待ち受けポート | `8080` |

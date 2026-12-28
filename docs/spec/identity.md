@@ -142,7 +142,8 @@ token に email を載せない設定だと、人のトークンも `process:` �
 全員が同じ名前で記録される。`OCHAKAI_DELEGATING_CALLERS` に書いた呼び出し元
 は、`Ochakai-On-Behalf-Of: <kind>:<identity>` で利用者の名前を渡せる。この
 変数はカンマ区切りで、`*` は認証済みの全員を指す。既定は空で、委譲は無効で
-ある。
+ある。書くのは kind を付けない identity で、`process:` や `human:` を付けると
+誰にも一致しないので、起動エラーにする。
 
 - kind は `human` か `process` で、推測しない。空白を含む値、320 バイトを
   超える値、未知の kind は 400 になる。
