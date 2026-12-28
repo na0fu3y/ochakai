@@ -49,7 +49,7 @@ directly. It is in the same class as Databricks Genie, Snowflake Cortex
 Agents and BigQuery Conversational Analytics, and it is not only a reference
 implementation behind other people's agents. Those still read the same
 knowledge over the same contract
-([0144](docs/spec/loop.md#エージェントの-turn-と比較の問い)).
+([0144](docs/spec/loop.md#エージェントの会話の記録と比較用の質問)).
 
 **Why this is worth building.** Every published account of an in-house data
 agent finds that accuracy depends on context, not on the model or the agent
@@ -417,7 +417,7 @@ it.
   [0065](docs/spec/identity.md#記録される名前)); how often they
   reach it is the same layer's job for the same reason. A limiter inside
   would add a 429 to the operations the freeze holds still
-  ([0082](docs/spec/rest-stability.md#凍結の外にある二つの追加)), key on a
+  ([0082](docs/spec/rest-stability.md#凍結後も許される二つの追加)), key on a
   client IP the API cannot see through its own web UI's proxy, and make
   the number a release to change. The `public` and `sandbox` postures
   ([0066](docs/spec/deployment.md#姿勢-ochakai_mode),

@@ -574,6 +574,33 @@ Two pieces of bookkeeping, both easy to forget:
   another page no longer supports, say so in an issue and leave that
   sentence for a separate PR — #451 is what happens otherwise.
 
+### Write it the way a person would explain it
+
+Most of the manual was drafted by an agent, and it read that way until it
+was rewritten in 2026-12. These are the habits that had to be taken out,
+in Japanese pages and English ones alike. Nothing checks them, so a
+reviewer has to.
+
+- **Say what to do or what happens first.** Give the reason in one
+  sentence, or link the page in `docs/spec` that has it.
+- **Try deleting before rewording.** Sentences that restate the previous
+  one, close a section with a maxim, describe the page itself or praise
+  the design can go.
+- **Tools do not talk.** 「テストが言う」「ログが告げる」「変数が名指す」
+  become 「テストで分かる」「ログに出る」「変数に書く」.
+- **「A ではなく B」 only where a reader would really take it for A.**
+  Otherwise write B.
+- **No spaced dash (` — `)** in prose. End the sentence, or use a comma
+  or a colon.
+- **One fact per sentence**, about 100 characters at most in Japanese.
+  Three or more conditions make a list or a table.
+- **At most one bold phrase in a section**, for what is costly to miss.
+- **Ordinary words.** 質問 or 検索語, not 問い; 接続できる, not 届く;
+  指定する, not 名指す. 「裁定」 means verify and reject together; when it
+  is one of them, write 検証 or 却下.
+
+`docs/faq.md` is the worked example.
+
 ## The web UI's Japanese
 
 `internal/webui/static/` is the one surface a non-contributor reads

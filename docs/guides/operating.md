@@ -1,52 +1,46 @@
 # デプロイの運用
 
-バックアップとリストア、既定を超えるハードニング、チーム向け web UI、
-モニタリング、キャパシティ、サプライチェーン、アップグレード — Cloud
-Run デプロイガイドの
-[§1–§5](../../deploy/cloudrun/README.md)がデプロイを組み立て、Google
-側のトラブルシューティングを扱う。このページが扱うのは、その後動かし
-続けることである。
-
-ここで測っていない数字は、そう書く。それは意図的である — ochakai は
-小さなプロジェクトであり、でっち上げたキャパシティの数字は、正直に
-「分からない」と言うより値打ちが低い。
+デプロイした後の運用を扱う: バックアップとリストア、モニタリング、
+キャパシティ、サプライチェーン、ハードニング、アクセス権、チーム向け
+web UI、公開デモ、アップグレード。デプロイの手順と Google Cloud 側の
+トラブルシューティングは、Cloud Run デプロイガイドの
+[§1–§5](../../deploy/cloudrun/README.md)にある。
 
 <a id="backup-and-restore"></a>
 
 ## バックアップとリストア
 
-**バックアップは二種類あり、それぞれ違うものを復旧する。** どちらかが
-もう一方を包含するわけではない、というのが持ち帰るべき唯一の事実である。
+バックアップは二種類あり、復旧できるものが違う。どちらも、もう一方の
+代わりにはならない。
 
 | | Cloud SQL バックアップ | `ochakai export` |
 |---|---|---|
 | ナレッジ | yes | yes |
-| provenance — 誰が書き、誰が検証し、いつか | yes | **no** — 文書には書かれるが、取り込みが読み戻さない |
+| provenance(誰が書き、誰が検証し、いつか) | yes | **no**(文書には書かれるが、取り込みでは読み戻さない) |
 | リビジョン履歴 | yes | **no** |
 | 利用回数と結果報告 | yes | **no** |
 | 添付ファイルのバイト列 | バケットが無ければ yes(PostgreSQL にある)、あれば no(GCS にある) | yes、ファイルとして |
 | ochakai なしで読めるか | no | yes: markdown と YAML |
 | リストア先 | 同じデータベース | 任意のインスタンス、任意のバージョン、任意の OKF consumer |
 
-Cloud SQL バックアップは運用上のもの: デプロイをそのときの状態に復旧
-する。OKF export は可搬性のためのもの: ochakai より長生きするコピーで
-あり、README が「ナレッジが人質になることはない」と約束できる理由で
-ある。
+Cloud SQL バックアップは、デプロイをそのときの状態に戻すために使う。
+OKF の export は、ochakai の外へ持ち出せるコピーを残すために使う。
 
 ### Cloud SQL バックアップ
 
-example インスタンスは `--no-backup` を付けて出荷されており、月 ~$10
-に収まっている。だからバックアップを有効にするのは既定ではなく意図的な
-一歩である — コマンドは下の[ハードニング](#hardening)を見よ。
+デプロイガイドの example インスタンスは、費用を月 ~$10 に収めるため
+`--no-backup` で作る。バックアップは既定で無効なので、必要なら
+[ハードニング](#hardening)のコマンドで有効にする。
 
-リストアは Cloud SQL 自身の手順であり、データベースだけを復旧する。
-`OCHAKAI_GCS_BUCKET` を名指していないデプロイでは、ファイルのバイト列も
-データベースの中にあるので一緒に戻る。**名指しているデプロイでは、
-バイト列はそこに含まれない**: content-addressed なオブジェクトとして GCS
-に住んでいるので、データベースのバックアップからリストアしたインスタンスは、
-バイト列が今日のバケットの中身のままであるファイルのメタデータを見つける
-ことになる。それが重要なら object versioning か retention policy を
-有効にせよ。
+リストアは Cloud SQL の手順で行い、戻るのはデータベースだけである。
+`OCHAKAI_GCS_BUCKET` を設定していないデプロイでは、ファイルのバイト列も
+データベースの中にあるので一緒に戻る。
+
+**`OCHAKAI_GCS_BUCKET` を設定しているデプロイでは、ファイルのバイト列は
+バックアップに含まれない。** バイト列は content-addressed なオブジェクト
+として GCS にある。データベースをリストアすると、ファイルのメタデータは
+バックアップ時点に戻るが、バケットの中身はいまのままになる。これが困る
+なら、バケットの object versioning か retention policy を有効にする。
 
 ### エクスポートする
 
@@ -57,22 +51,27 @@ ochakai export --no-files -   # concept だけ。ファイルのバイト列は�
 ochakai export --prefix teams/growth -   # 一つのディレクトリだけ(バックアップではない)
 ```
 
-**`--prefix` はバックアップではない。** 一つのディレクトリを持ち出すため
-のもので、そのディレクトリを読める人なら誰でも取れる(設計ドキュメント
-[0134](../spec/okf.md#取り込みと往復))。取れたものは
-自分が部分であることを二箇所で名乗る — 根の `index.md` の見出しと本文の
-一文、そして `ochakai-okf-teams-growth.tar.gz` というファイル名である。**ベース全体のバックアップは `--prefix` を付けない形のほうで、
-そちらは管理者だけが取れる。**
+**`--prefix` を付けた export は、ベース全体のバックアップにはならない。**
+一つのディレクトリを持ち出すためのもので、そのディレクトリを読める人なら
+誰でも取れる(設計ドキュメント
+[0134](../spec/okf.md#取り込みと往復))。一部である
+ことは、根の `index.md` の見出しと本文の一文、それに
+`ochakai-okf-teams-growth.tar.gz` のようなファイル名で分かる。ベース全体を
+バックアップするときは `--prefix` を付けない。アクセスポリシーを置いた
+デプロイでは、これを取れるのは管理者だけである。
 
-バンドルは OKF v0.2 のディレクトリである: concept ごとに YAML
-frontmatter 付きの markdown ファイルが一つ、ファイルはその concept の
-隣に、そしてディレクトリごとに `index.md` と `log.md` が一つずつ。
-10 個の concept を持つデモベースを export すると 30 ファイルになる —
-concept 10 個と、10 ディレクトリ分の index と log である。
+バンドルは OKF v0.3 のディレクトリで、次のものが入る。
 
-スケジュール実行するなら、これが人間に読め、diff でき、commit できる
-バックアップである。インスタンス間の移行経路でもあり、ochakai を聞いた
-ことも無いプロジェクトへナレッジを移す唯一の方法でもある。
+- concept ごとに、YAML frontmatter 付きの markdown ファイルが一つ
+- 添付ファイル(その concept の隣に置かれる)
+- ディレクトリごとに、`index.md` と `log.md` が一つずつ
+
+たとえば 10 個の concept を持つデモベースを export すると、concept が
+10 個、10 ディレクトリ分の index と log で、合わせて 30 ファイルになる。
+
+export は人が読め、diff を取れ、Git に commit できるので、定期実行にも
+向く。インスタンス間の移行にも使う。ochakai を使っていないプロジェクトへ
+ナレッジを移す方法は、これだけである。
 
 ### バンドルからのリストア
 
@@ -80,136 +79,119 @@ concept 10 個と、10 ディレクトリ分の index と log である。
 ochakai import ./knowledge
 ```
 
-import は普通のエンドポイントに対するクライアント側のループである —
-サーバー側の一括 import は決定として存在しない(設計ドキュメント
-0145 §5.2) — なのでリストアには CLI か、そのループを再現するクライアント
-が要る。それを見込んでおくこと: Web コンソールを前提にした
-disaster-recovery の runbook はここでは動かない。
+リストアには CLI か、同じ処理を実装したクライアントが要る。import は、
+クライアントが普通のエンドポイントを繰り返し呼ぶ処理で、サーバー側に
+一括 import は無い(設計ドキュメント 0145 §5.2)。災害復旧の runbook を、
+Web コンソールだけで済む前提で書かないこと。
 
-**バンドルのリストアが持ち帰らないもの。** 10 個の concept を持つ
-ベースを export し、空のインスタンスへ import して測定した:
+バンドルからのリストアでは、次のものが戻らない。10 個の concept を持つ
+ベースを export し、空のインスタンスへ import して確かめた結果である。
 
-- **タイムスタンプは復元した瞬間になる。** リストアされた concept の
-  `created_at` と `updated_at` は import した瞬間であり、実際に作業した
-  瞬間ではない。
-- **履歴は潰れる。** 2 回のリビジョンを持っていた concept は 1 回で
-  戻ってくる。リビジョンはそのインスタンスが何をしたかの監査証跡で
-  あり、バンドルはその証跡ではない。
-- **provenance は import した者として再記録される。** 別の誰かが書き
-  検証したと*主張する*バンドルは、そのまま信じられることはない: export
-  した frontmatter を編集して `generated.by: human:tanaka@…` と
-  `verified.by: human:sato@…` にしてから import すると、本文の変更は
-  保存されたが、両方の行為者は import した identity のまま記録された。
-  provenance はインスタンスが観測したものであって、文書が主張するもの
-  では決してない(設計ドキュメント 0009)。
-- **検証そのものが持ち帰らない。** 文書が持つ trust family は、それを
-  書いたインスタンスの観測であってこのインスタンスのものではないので、
-  台帳にも trust tier にも入らず、`x-ochakai-received:` の下に主張として保存される
-  (設計ドキュメント 0075 §3.1)。空のインスタンスへ import された
-  concept は status を保ったまま `unverified` として着地し、取り込みは
-  それを concept ごとの note で報告する。**再検証はリストア後の仕事で
-  ある。**
-- **利用回数と結果報告はまったく持ち越されない。**
+- **タイムスタンプ**: リストアした concept の `created_at` と
+  `updated_at` は、import した時刻になる。
+- **リビジョン履歴**: 2 回のリビジョンがあった concept は、1 回になって
+  戻る。
+- **provenance**: 作成者も検証者も、import した identity として記録される。
+  export した frontmatter を `generated.by: human:tanaka@…` と
+  `verified.by: human:sato@…` に書き換えて import しても、本文の変更は
+  保存され、行為者はどちらも import した identity になった。文書に書いて
+  ある名前は、provenance として採用しない(設計ドキュメント 0009)。
+- **検証**: import した concept は status を保ったまま `unverified` になり、
+  concept ごとの note でそう報告される。文書にある検証の記録は、書き出した
+  インスタンスのものなので、台帳にも trust tier にも入らない。
+  `x-ochakai-received:` の下に、元のインスタンスの主張として保存される
+  (設計ドキュメント 0075 §3.1)。リストアの後に検証し直すこと。
+- **利用回数と結果報告**: まったく引き継がれない。
 
-持ち帰る*のは*知識そのもの — 本文、type、status、envelope のフィールド、
-そして他のインスタンスが何を主張していたかの記録 — である。
+戻るのは、本文、type、status、envelope のフィールドと、元のインスタンスが
+何を主張していたかの記録である。
 
-**読める記録としては残る。** export された .md は書いた側の `generated` /
-`verified` / `x-ochakai-created-by` を frontmatter に持ったままなので、「誰がいつ
-確かめたか」はバンドルを開けば読める — リストアで復旧しないだけである。
-アーカイブとして要るのは export した木そのものであって、それを Git に
-置くかどうかは別の判断である([Git をレビュー経路にする](git-review.md))。
+誰がいつ確かめたかは、バンドルを開けば読める。export した .md の
+frontmatter に、書き出した側の `generated` / `verified` /
+`x-ochakai-created-by` が残っている。記録として保管するのは export した
+ファイル一式で足りる。Git に置くかどうかは、それとは別に決めてよい
+([Git をレビュー経路にする](git-review.md))。
 
-つまり: **すべての concept 上で見えても構わない identity で import を
-実行せよ**。provenance が重要なら、データベースバックアップも合わせて
-持て。どちらもバグではない — バンドルが運ぶのはナレッジであり、
-provenance はそれが起きるのを見ていたインスタンスに属する — が、export
-からの完全な復元を期待する runbook は、最悪の瞬間に間違っていることに
-なる。
+import は、**すべての concept に作成者として表示されても構わない identity**
+で実行する。provenance も戻したいなら、データベースのバックアップも取って
+おく。export だけでは、元の状態には戻らない。
 
 ## モニタリング
 
-### `/health` は liveness チェックであり、それ以上のものではない
+### `/health` で分かること
 
 `GET /health` は無条件に `ok` を返す
 ([cmd/ochakai/main.go](../../cmd/ochakai/main.go))。データベースには
-触れない。uptime チェックがこれに答えるのは「プロセスは応答しているか」
-であって「デプロイはちゃんと動いているか」ではない — データベースが
-落ちたサーバーも、行が要るリクエストが来るまでは `ok` と答え続ける。
+接続しないので、データベースが落ちていても `ok` のままである。uptime
+チェックに使うと、プロセスが応答しているかどうかだけが分かる。
 
-`/healthz` ではなく `/health` なのは、Google のフロントエンドが
-`run.app` の URL 上で `/healthz` を横取りし、自前の 404 を返すからで
-ある。
+データベースまで確かめたいときは、store を読むリクエストを使う。たとえば
+`GET /api/v1/search?sort=verified_at&limit=1` は、データベースが応答した
+ときにだけ成功する。シェルからは `ochakai whoami` で同じことを確かめられ、
+サーバーから見た自分の identity も表示される。
 
-もっと厳格なチェックが欲しければ、store に触れる read なら何でもよい:
-`GET /api/v1/search?sort=verified_at&limit=1` は、データベースが答える
-ときにだけ成功する。`ochakai whoami` はシェルから同じことをしつつ、
-サーバーがどの identity を見ているかも表示する。
+パスが `/healthz` でないのは、`run.app` の URL では Google のフロント
+エンドが `/healthz` を横取りし、自前の 404 を返すからである。
 
 ### リクエストログ
 
-**リクエストは一本ずつ一行になる。** `/api/v1` と `/mcp` のすべての
-リクエストが、応答が終わった時点で `request` という一行を出す:
+`/api/v1` と `/mcp` へのリクエストは、応答が終わった時点で `request` と
+いうログが一行ずつ出る。
 
 ```
 "request" method=GET route="GET /api/v1/search" status=200 duration_ms=34 bytes=1820 actor=process
-"request" method=PUT route="GET /api/v1/bundle/{path...}" status=409 duration_ms=7 bytes=96 actor=human code=already_exists
+"request" method=PUT route="PUT /api/v1/bundle/{path...}" status=409 duration_ms=7 bytes=96 actor=human code=already_exists
 ```
 
-- **`route` はパスではなく、mux が一致させたパターンである。**
-  バンドルのパスは concept の住所、つまり利用者のナレッジそのものなので、
-  ログに出せばナレッジベースの形を一行ずつ第二の場所に写すことになる。
-  出るのは「何が呼ばれたか」であって「何に対して呼ばれたか」ではない。
-- **`actor` は kind だけである**(`human` / `process`)。誰が書いたかは
-  provenance であり concept の上に住む(設計ドキュメント
-  [0065](../spec/identity.md#記録される名前))。ログはその第二の
-  コピーではない。運用者が率として読むのは人か処理かの別である。
-- **`code`** は失敗のときだけ付く。ステータスが言えない半分がこれで、
-  409 は三つの条件が共有している(設計ドキュメント
+- **`route`** は、パスそのものではなく、一致したルートのパターンである。
+  バンドルのパスは concept の id で、利用者のナレッジの一部なので、ログには
+  書かない。どの操作が呼ばれたかは分かり、どの concept に対してかは
+  分からない。
+- **`actor`** は種類(`human` / `process`)だけを出す。誰が書いたかは
+  concept の provenance に記録される(設計ドキュメント
+  [0065](../spec/identity.md#記録される名前))。
+- **`code`** は失敗したときだけ付く。たとえば 409 を返す条件はいくつかあり、
+  ステータスだけでは見分けられない(設計ドキュメント
   [0083](../spec/rest-stability.md#契約の書き方の規則))。
 
-**これはテレメトリではない。** 送信先はこのデプロイの stderr で、
-Cloud Run ではこのプロジェクトの Cloud Logging である(stdout ではない
-— そちらは `ochakai mcp-stdio` のワイヤであり、クライアントコマンドの
-出力である)。そこから先は
-ログベースの指標にできる — ochakai が `/metrics` を生やさず、二つ目の
-アドレス空間もスクレイプ対象も持たずに済むのはそのためである
-(すべては `/api/v1` に載るか、どこにも載らない、設計ドキュメント
-[0145](../spec/faces.md))。組む
-価値があるのは次の三つである。
+ログの出力先は stderr だけで、外部には送らない。Cloud Run では、その
+プロジェクトの Cloud Logging に入る。stdout は `ochakai mcp-stdio` の通信と
+クライアントコマンドの出力に使う。
+
+`/metrics` は無いので(設計ドキュメント
+[0145](../spec/faces.md))、
+指標はログから作る。作っておくとよいのは次の三つである。
 
 | 指標 | クエリの骨子 |
 |---|---|
-| レイテンシ | `jsonPayload.message="request"` の `duration_ms` を分布で。`route` で分けると、遅いのが検索なのか export なのかが出る |
-| エラー率 | 同じ行の `status>=500`。`4xx` は呼び出し元の問題なので、率で見るなら `code` で分ける |
-| 劣化 | `query embedding failed` の件数(下の表)。検索が lexical に落ちている時間である |
+| レイテンシ | `jsonPayload.message="request"` の `duration_ms` の分布。`route` で分けると、検索と export のどちらが遅いかが分かる |
+| エラー率 | 同じ行の `status>=500`。`4xx` は呼び出し元の問題なので、率を見るなら `code` で分ける |
+| 劣化 | `query embedding failed` の件数(下の表)。この間、検索は字句検索だけになっている |
 
 ### ログ
 
-すべては `slog` を通した JSON なので、Cloud Logging は手を加えずに
-パースできる。**レベルは `severity` として、本文は `message` として
-届く** — Cloud Logging が読む綴りであり、`severity>=WARNING` で下の表を
-まとめて引けるのはそのためである(slog 自身の綴りは `level` と `msg`
-で、そのままでは全行が同じ重大度で並ぶ)。アラートや保存クエリを組む
-価値があるメッセージは次の表の通りである。ほとんどは**劣化しているが動いている**ことを表す
-warning だが、レベルで絞り込むとこの表を素通りする行が三つ混ざって
-いる: `Error` が一つ(export の失敗)、エラーではないキュレーション
-行為の監査ログが二つ(検証・破棄)である。
+ログはすべて `slog` の JSON で、Cloud Logging がそのまま読める。レベルは
+`severity`、本文は `message` に入る(slog の既定の `level` と `msg` は
+使わない)ので、`severity>=WARNING` で絞り込める。
+
+アラートや保存クエリに使えるメッセージを次の表に挙げる。ほとんどは、機能が
+落ちたまま動き続けていることを知らせる warning である。例外は四つで、
+export の失敗は `Error`、最後の行の三つ(検証・却下・破棄)はエラーではない
+監査ログである。レベルで絞り込むときは、この四つに注意する。
 
 | メッセージ | 意味 |
 |---|---|
-| `usage flush failed` | usage イベントのバッチが失われた。設計として best-effort であり(0141 §3)、これが*連続*するならデータベースの調子が悪いということである |
-| `usage recording failed` | メモリ上のバッファが満杯 — 20,000 イベント — になり、イベントが捨てられた |
-| `search miss recording failed` | 同じバッファ、同じ取引(0141 §4): 答えの無かった問いが記録されなかった。ナレッジには影響しない; `ochakai stats` が過小に数える |
-| `query embedding failed; falling back to lexical-only` | Vertex AI が検索に答えなかった; 結果は lexical 側だけでランクされて返る |
-| `document embedding failed; concept remains findable by the lexical half of search` / `storing embedding failed` | concept は書き込まれたがベクトル索引には無い。`ochakai reembed` が直す |
-| `attachment embedding failed; attachment remains findable by name` | 同じことがファイルについて起きた。メッセージは今も *attachment* と言う: 0064 が変えたのはワイヤ上の語であって、ログの語ではない |
+| `usage flush failed` | usage イベントを一回分まとめて失った。usage の記録はもともと best-effort である(0141 §3)。*続けて*出るなら、データベースの調子が悪い |
+| `usage recording failed` | メモリ上のバッファが満杯(20,000 イベント)になり、イベントを捨てた |
+| `search miss recording failed` | 同じバッファが満杯で(0141 §4)、該当なしの検索を記録できなかった。ナレッジには影響しない。`ochakai stats` の数が実際より少なくなる |
+| `query embedding failed; falling back to lexical-only` | 検索のときに Vertex AI が応答しなかった。結果は字句検索だけで順位を付けて返る |
+| `document embedding failed; concept remains findable by the lexical half of search` / `storing embedding failed` | concept は書き込まれたが、ベクトル索引に入っていない。`ochakai reembed` で直る |
+| `attachment embedding failed; attachment remains findable by name` / `storing attachment embedding failed` | 同じことがファイルで起きた。API では 0064 でファイルと呼ぶようになったが、ログの文言は *attachment* のままである |
 | `backlink lookup failed` | ある concept の backlink がレスポンスから欠けている |
-| `export truncated after the response began` | export が途中で失敗した。**クライアントが受け取ったバイト列は完全なバックアップではない** — このリストの中で静かに損害を与えうるのはこれだけである |
-| `knowledge verified` / `knowledge purged` | エラーではない: 行為者付きの、キュレーション行為の監査ログである |
+| `export truncated after the response began` | export が途中で失敗した。**クライアントが受け取ったファイルは、完全なバックアップではない。** クライアント側では気づかないことがある |
+| `knowledge verified` / `knowledge rejected` / `knowledge purged` | エラーではない。誰が検証・却下・破棄したかの監査ログである |
 
-起動時にサーバーは自分の姿勢を述べる。動いているインスタンスが実際に
-何を有効にしているかを確認する、いちばん速い方法である:
+動いているインスタンスで何が有効かは、起動時のログを見ると早い。
 
 ```
 "ochakai listening" addr=:8080 version=… insecure_dev=false endpoints=[/mcp /api/v1 /health]
@@ -217,70 +199,66 @@ warning だが、レベルで絞り込むとこの表を素通りする行が三
 "file bytes in PostgreSQL (no OCHAKAI_GCS_BUCKET)"
 ```
 
-`discovered=true` は、model・location・project のどれもデプロイが書いた
-ものではないことを意味する — **project はメタデータサーバーから来ており**、
-model と location は**ベースが生まれたとき**の製品既定である(`OCHAKAI_EMBEDDINGS` にモデルの
-resource name を書けば `discovered=false` になる、設計ドキュメント
-[0147](../spec/search.md#どこでどのモデルで埋め込むか))。semantic
-search は Google Cloud 上での既定だからである(同 §1)。
+`discovered=true` は、model、location、project のどれも設定に書かれておらず、
+ochakai が決めたことを示す。project はメタデータサーバーから取り、model と
+location はベースが作られた時点の既定になる。`OCHAKAI_EMBEDDINGS` に
+モデルの resource name を書くと `discovered=false` になる。semantic search
+は Google Cloud では既定で有効である(設計ドキュメント
+[0147](../spec/search.md#どこでどのモデルで埋め込むか))。
 
-**`location=` は監査で訊かれる行である。** この値は「concept の本文と
-検索クエリがどこの Vertex AI に送られたか」そのものであり、何も名指さない
-デプロイでは**ベースがいつ作られたか**で決まる(設計ドキュメント
-[0147](../spec/search.md#どこでどのモデルで埋め込むか)):
+`location=` は、concept の本文と検索クエリを送っている Vertex AI の場所で、
+監査で聞かれることがある。設定に書いていないデプロイでは、ベースがいつ
+作られたかで決まる(同 §1.2)。
 
 | ベース | model | location |
 |---|---|---|
 | v0.29.0 までに作られた(アップグレードしてきた) | `gemini-embedding-001` | 動いているリージョン(例 `asia-northeast1`) |
 | それより後のリリースで新しく作った | `gemini-embedding-2` | `global` |
 
-既存のデプロイはアップグレードしても何も変わらない — 保存済みのベクトルも、
-テキストの行き先も。新しく作るベースは画像・PDF の中身まで検索できる代わりに、
-**埋め込み呼び出しが自リージョンの外(`global`)に出る**。所在地を固定したい
-なら、`OCHAKAI_EMBEDDINGS` に `…/locations/<region>/publishers/google/models/gemini-embedding-001`
-を名指す。既存のベースを新しい既定へ移したいなら、`…/locations/global/publishers/google/models/gemini-embedding-2`
-を名指して `ochakai reembed` を走らせる(それまで検索は字句だけになる)。
+既存のデプロイは、アップグレードしても、保存済みのベクトルもテキストの
+送り先も変わらない。新しく作るベースでは、画像と PDF の中身まで検索できる。
+ただし、**埋め込みのために送るテキストが自リージョンの外(`global`)に出る**。
 
-これに代わる行はどちらに転んだかを言う:
+- リージョンを固定したいときは、`OCHAKAI_EMBEDDINGS` に
+  `…/locations/<region>/publishers/google/models/gemini-embedding-001` を
+  書く。
+- 既存のベースを新しい既定へ移したいときは、
+  `…/locations/global/publishers/google/models/gemini-embedding-2` を書いて
+  `ochakai reembed` を実行する。終わるまで検索は字句検索だけになる。
+
+semantic search が無効なときは、`semantic search enabled` の代わりに次の
+どれかが出る。
 
 | 行 | 意味 |
 |---|---|
-| `semantic search off: Vertex AI did not answer for this deployment; …` | 起動時の probe が答えを得られなかった。理由は二つあり、`location=` が見分ける — ロールが無い(`roles/aiplatform.user` を付与して再起動)か、**その場所にモデルが居ない**(古いベースの `gemini-embedding-001` は大半のリージョンに居るが全部ではない。別リージョンを名指せば直るが、それはテキストがそこへ行くということである) |
-| `Vertex AI is not answering; starting anyway, …` | モデルを名指したデプロイで、起動時の probe が時間切れか 5xx だった。障害が終われば再起動なしで埋め込みに戻る。その間に書かれた concept はベクトルを持たないので、あとで `ochakai reembed` を走らせる |
-| `semantic search off: this base embeds in the region it runs in, and that region could not be read …` | このリリースより前からあるベースで、project は読めたが region が読めなかった。ochakai は誰も選んでいないリージョンでは埋め込まないので、字句検索で動いている。resource name でリージョンを名指せば有効になる |
-| `semantic search is off: this database cannot hold vectors` | pgvector が無く、このロールには作成できないかもしれない。admin ユーザーとして extension を作成せよ(デプロイガイド §3) |
-| `semantic search off by configuration (OCHAKAI_EMBEDDINGS=off); using lexical search only` | 頼んだ通り — ここにある行の中で、調べる価値の無い唯一のものである |
-| `semantic search disabled; using lexical search only` | モデルが名指されておらず、project も発見されなかった — ochakai は Google Cloud 上で動いていない |
+| `semantic search off: Vertex AI did not answer for this deployment; …` | 起動時の確認で Vertex AI が応答しなかった。原因は二つあり、`location=` を見て切り分ける。ロールが無いなら、`roles/aiplatform.user` を付与して再起動する。**その場所にモデルが無い**なら、別のリージョンを指定する(古いベースの `gemini-embedding-001` は、使えないリージョンが一部にある)。その場合、テキストは指定したリージョンへ送られる |
+| `semantic search off: this base embeds in the region it runs in, and that region could not be read …` | このリリースより前に作られたベースで、project は読めたが region が読めなかった。誰も選んでいないリージョンへは送らないので、字句検索だけで動いている。resource name でリージョンを指定すると有効になる |
+| `Vertex AI is not answering; starting anyway, …` | モデルを指定したデプロイで、起動時の確認が時間切れか 5xx などの一時的な失敗になった。障害が終われば、再起動しなくても埋め込みに戻る。その間に書いた concept にはベクトルが無いので、あとで `ochakai reembed` を実行する |
+| `semantic search is off: this database cannot hold vectors` | pgvector が無い。このロールでは作成できないことがあるので、admin ユーザーで extension を作成する(デプロイガイド §3) |
+| `semantic search off by configuration (OCHAKAI_EMBEDDINGS=off); using lexical search only` | 設定どおりに無効になっている。対処は要らない |
+| `semantic search disabled; using lexical search only` | モデルが指定されておらず、project も見つからなかった。Google Cloud の外で動いている |
 
-`insecure_dev=true` がラップトップ以外のどこかに出ていたら、そこで
-止めて直せ: すべての呼び出し元が `human:anonymous` になり、何も認証
-されていない。
+**手元の PC 以外で `insecure_dev=true` が出ていたら、すぐに止めて直す。**
+すべての呼び出し元が `human:anonymous` になり、何も認証されていない。
 
-### アラートを張る価値があるもの
+### アラートを設定するもの
 
-ここに規範的なものは無い — これは決済システムではなくナレッジベース
-である — が、実際に損害になる順に並べると:
+実害の大きい順に並べる。
 
-1. **Cloud Run の 5xx 率**。壊れたデプロイがまず最初に現れる場所で
-   ある。
-2. **`export truncated`**。切り詰められたバックアップはバックアップの
-   ように見えるからである。
+1. **Cloud Run の 5xx 率**。デプロイが壊れると、まずここに出る。
+2. **`export truncated`**。途中で切れたファイルが、バックアップとして
+   残ってしまう。
 3. **Cloud SQL のディスク使用量**。example インスタンスは
-   `--no-storage-auto-increase` 付きの 10 GB だからである: 育つのでは
-   なく止まる。
-4. **`usage flush failed` の持続的な連続**。統計そのものというより、
-   データベースの健康シグナルとして。
+   `--no-storage-auto-increase` 付きの 10 GB なので、いっぱいになると
+   自動では増えずに止まる。
+4. **`usage flush failed` が続くこと**。データベースの不調を示す。
 
-### レビューすべきものがあると知る
+### レビュー待ちを確認する
 
-上のリストはデプロイについてである。もう一つ見る価値があるのはナレッジ
-の方であり、それは静かに失敗する: 誰も開かないレビューキューは、何も
-入っていないレビューキューとまったく同じに見える。
-
-`ochakai stats` がその答えのすべてである(設計ドキュメント
-[0141](../spec/loop.md))。その中の行のうち、キュレー
-ターが空にする四つのキューは、それぞれ一覧表示するコマンドを添えて
-出てくる:
+`ochakai stats` で、レビュー待ちの件数が分かる(設計ドキュメント
+[0141](../spec/loop.md))。レビュー待ちが
+たまっても、誰も見ていなければ気づけないので、定期的に確認する。次の四つの
+キューには、中身を一覧表示するコマンドも付く。
 
 ```console
 $ ochakai stats
@@ -292,27 +270,23 @@ edited	2	ochakai list verified_at --trust unverified
 …
 ```
 
-それぞれのキューは、それを一覧表示する `sort` にちなんで名付けられて
-いるので、数とそれを見る方法は同じ一語である(設計ドキュメント
-[0141](../spec/loop.md))。`drafts`
-と `edited` は例外で、単一の sort がそれを一覧表示することは無いから
-である。`edited` は検証の**あとに**編集・移動された concept — 検証は
-いまの内容に立つので、これらは unverified に戻っている(設計ドキュメント
-[0141](../spec/loop.md))
-— を数え、内容を確かめて検証し直すと空になる。添えられた一覧では、
-一度も検証されていない concept が第一列(検証時刻)の空の行として
-後ろに続く。
+キューの名前は、一覧表示に使う `sort` の名前と同じである(同 §5.2)。
+`drafts` と `edited` だけは対応する `sort` が無く、`sort` と絞り込みを組み
+合わせる。
 
-`--exit-code` はそれをスケジューラーが見張れるものに変える:
-**どれかのキューが空でない間は 2、すべて空なら 0** — そして 1 は
-これまで通りエラーのままなので、到達できないサーバーが「やることが
-無い」と読み違えられることは無い。`--prefix teams/growth` はそれを
-絞る、共有デプロイ上の一つのチームが自分たちのキューについて尋ねる方法
-である。
+`edited` は、検証した**あとに**編集・移動された concept の件数である。検証は
+そのときの内容に対するものなので、これらは unverified に戻っている(同
+§2.4)。内容を確かめて検証し直すと空になる。付いているコマンドで一覧すると、
+検証されたことの無い concept も、第一列(検証時刻)が空の行として後ろに
+並ぶ。
 
-これで、チームがすでに赤いビルドを見張っているどんなチャンネルでも、
-週次の通知には十分である — 宛先リストも要らず、秘密も要らず、新しく
-動かすものも無い:
+定期実行には `--exit-code` を付ける。どれかのキューに残っていれば 2、すべて
+空なら 0 で終わる。エラーのときは 1 なので、サーバーに接続できない場合と
+区別できる。`--prefix teams/growth` を付けると、そのディレクトリのキュー
+だけを数える。
+
+次は週に一度確かめる GitHub Actions の例である。レビュー待ちがあるとジョブが
+失敗するので、ビルドの失敗を通知しているチャンネルにそのまま出る。
 
 ```yaml
 name: ochakai-review-queue
@@ -337,24 +311,17 @@ jobs:
           [ "$waiting" -eq 0 ] || { echo "::error::$waiting waiting for review"; exit 1; }
 ```
 
-ochakai 自身は何も配送しない — メールも chat も webhook も無い(設計
-ドキュメント 0141 §6)。上のジョブが配送であり、それはあなたのもので
-ある。
+ochakai 自身には、メール、チャット、webhook で通知する機能は無い(設計
+ドキュメント 0141 §6)。
 
-キューの深さの履歴も持たない — 数えているのはいまの状態で、先月そこに
-何件あったかを記録するテーブルは無い(設計ドキュメント
-[0141](../spec/loop.md))。「キューがコント
-ロールできている」を完了条件にしたいなら、上のジョブに `ochakai stats`
-の出力を日付付きで保存させて diff する。一行に一つの数なので、それで
-足りる。
+キューの件数の履歴も保存しない。数えるのはいまの状態だけである(同 §5.3)。
+推移を見たいときは、上のジョブで `ochakai stats` の出力を日付付きで保存し、
+diff を取る。
 
-同じコマンドは、もう一歩先の問いにも答える — 「何か待っているか」では
-なく「これはうまくいっているか」: ベースのどれだけが確認済みか、今月
-どれだけがレビューを通ったか、そして人々が何を検索して見つけられなかった
-か(設計ドキュメント
-[0141](../spec/loop.md))。1 行に
-1 数字なので、キューを見張るのと同じ cron が `>>` と日付でその履歴も
-残せる:
+`ochakai stats` では、ベースのどれだけが検証済みか、期間中にどれだけ
+レビューしたか、何を検索して見つからなかったかも分かる(同 §5)。一行に
+一つの数字なので、同じ cron から `>>` で日付付きのファイルに追記すれば、
+これも履歴になる。
 
 ```console
 $ ochakai stats --days 7
@@ -367,10 +334,10 @@ gap	5	解約率の定義
 gap	3	arr by segment
 ```
 
-`gap` の行は空振りに終わった問いであり、最も多く聞かれた順である —
-次に何を書くべきかを言う唯一のリストである。何も記録しないデプロイは
-`misses 0` ではなく `misses -` と出す。両者は同じ答えではないからで
-ある(`OCHAKAI_RECORD_MISSES`、そして公開デプロイは一件も記録しない)。
+`gap` の行は、見つからなかった検索を回数の多い順に並べたもので、次に何を
+書くかの参考になる。検索を記録しないデプロイでは、`misses 0` ではなく
+`misses -` と出る。記録するかどうかは `OCHAKAI_RECORD_MISSES` で決まり、
+公開デプロイでは記録しない。
 
 <a id="capacity"></a>
 
@@ -378,90 +345,91 @@ gap	3	arr by segment
 
 ### 分かっていること
 
-- **検索**: 5000 件の concept に対する日本語検索で約 16 ms、ラテン文字
-  の語なら 0.2 ms。日本語の語がスキャンで答えられているのは、trigram
-  索引が二文字のパターンを引けないからである。
-- **ファイル**: 1 ファイル 5 MiB まで(サーバが強制)。件数に上限は
+- **検索**: 日本語の二文字の語も、ラテン文字の語も索引で引く。以前の版は
+  日本語の語を全件のスキャンで探しており、5000 件の concept で約 16 ms
+  かかった(ラテン文字の語は 0.2 ms)。いまの索引での時間は、この規模では
+  測っていない。
+- **ファイル**: 1 ファイル 5 MiB まで(サーバーが強制する)。件数に上限は
   無い。
-- **usage バッファ**: メモリ上に 20,000 イベント、5 秒ごとに flush
-  される。上限を超えるとイベントはキューイングされず捨てられる(設計
-  ドキュメント 0141 §3)。
-- **生の usage イベント**は 180 日後に pruning される; concept ごとの
-  合計は pruning されない。
-- **シャットダウン**: 処理中のリクエストは SIGTERM の後 5 秒をもらい、
-  それから最後の usage flush が走る。Cloud Run は SIGKILL まで 10 秒
-  許容する。
+- **usage バッファ**: メモリ上に 20,000 イベントまでためて、5 秒ごとに
+  flush する。上限を超えたイベントは捨てる(設計ドキュメント 0141 §3)。
+- **生の usage イベント**: 180 日後に削除する。concept ごとの合計は残る。
+- **シャットダウン**: SIGTERM の後、処理中のリクエストを 5 秒まで待ち、
+  最後の usage flush をする。Cloud Run が SIGKILL を送るまでは 10 秒ある。
 
 ### `--max-instances` を上げる
 
-デプロイガイドは `--max-instances=1` を設定しているが、それは正しさで
-はなくコストの決定である: サーバーの中に single-instance でなければ
-ならないものは何も無い。usage バッファはインスタンスごとであり、
-どちらにせよ best-effort である。データベースだけが共有された状態で
-ある。
+インスタンスは複数にしてよい。デプロイガイドの `--max-instances=1` は費用を
+抑えるための設定で、サーバーはインスタンスが一つであることを前提にして
+いない。インスタンスどうしで共有するのはデータベースだけである。usage
+バッファはインスタンスごとにあり、もともと best-effort である。
 
-上げるときに見るべき天井は**データベース接続数**である。各インスタンス
-は自分のプールを開き、`pgxpool` の既定は 4 接続(あるいは CPU 一つに
-つき 1、どちらか大きい方)である。つまり *N* インスタンスはおよそ *4N*
-接続になる。`db-f1-micro` は shared-core インスタンスで接続数の上限が
-小さいので、複数インスタンスを走らせるつもりなら、収まるかどうか
-`SHOW max_connections` で確認し、絞りたいなら `OCHAKAI_DATABASE_URL`
-に `pool_max_conns` を設定せよ。
+上げるときは、**データベースの接続数**を確かめる。各インスタンスが自分の
+接続プールを開き、`pgxpool` の既定は 4 接続と CPU 数の大きいほうなので、
+*N* インスタンスではおよそ *4N* 接続になる。`db-f1-micro` は shared-core
+で、接続数の上限が小さい。`SHOW max_connections` で上限を確かめる。
+インスタンスごとの接続を減らすには、`OCHAKAI_DATABASE_URL` に
+`pool_max_conns` を設定する。
 
 ### 測っていないこと
 
-正直に言えば、大半である。measured な concept 数の天井も、スループット
-の数字も、並行時のレイテンシ分布も無く、いつ `db-f1-micro` が足りなく
-なるかの指針も無い。このプロジェクトは一人のものであり、これらの数字は
-観測するのではなくでっち上げることになってしまう。
+次のことは測っていない。
 
-これが重要になる規模で ochakai を動かしているなら、役に立つのは
-[Discussions](https://github.com/na0fu3y/ochakai/discussions) で実際に
-見えているものを話すことである。この節に数字が増えるのはそうやって
-である。
+- 扱える concept 数の上限
+- スループット
+- 並行アクセス時のレイテンシ分布
+- `db-f1-micro` では足りなくなる目安
+
+これらが問題になる規模で動かしているなら、実際の数字を
+[Discussions](https://github.com/na0fu3y/ochakai/discussions) で知らせて
+ほしい。
 
 <a id="supply-chain"></a>
 
 ## サプライチェーン
 
-イメージは GitHub Actions によって SBOM と SLSA provenance 付きで
-`ghcr.io/na0fu3y/ochakai` に公開される; workflow のアクションはコミット
-SHA で固定されている。バイナリは `distroless/static` 上の静的で
-trimmed-path な Go ビルドである。デプロイしようとしているものを検証
-せよ:
+イメージは、GitHub Actions が SBOM と SLSA provenance を付けて
+`ghcr.io/na0fu3y/ochakai` に公開している。workflow で使うアクションは
+コミット SHA で固定してある。中身は、`distroless/static` に、静的リンクで
+trimmed-path の Go バイナリを載せたものである。
+
+デプロイする前に、イメージを検証する。
 
 ```sh
 gh attestation verify oci://ghcr.io/na0fu3y/ochakai:<tag> -R na0fu3y/ochakai
 ```
 
-CLI のリリースアーカイブも同じ attestation に加えて `checksums.txt` と、
-アーカイブごとの SPDX SBOM(`*.sbom.json`、リリースの隣に添付)を運ぶ。
-Binary Authorization はデプロイ時にこのチェックを強制できる —
-下の[ハードニング](#hardening)を見よ。
+CLI のリリースアーカイブにも同じ attestation がある。ほかに
+`checksums.txt` と、アーカイブごとの SPDX SBOM(`*.sbom.json`)をリリースに
+添付している。デプロイのたびに自動で検証するには、Binary Authorization を
+使う([ハードニング](#hardening))。
 
 <a id="hardening"></a>
 
 ## ハードニング
 
-既定のデプロイガイドの手順
-([§1–§5](../../deploy/cloudrun/README.md))は、すでに secret-zero かつ
-最小権限である — Cloud Run IAM、Google の identity、明示的な付与のみ、
-空の authorized-networks 一覧、provenance が証明されたイメージ。下の
-手順はさらにバーを上げる; 自分たちのリスクプロファイルに合うものを
-選べ。
+デプロイガイドの手順
+([§1–§5](../../deploy/cloudrun/README.md))どおりに作ったデプロイは、
+すでに最小権限で、保存された secret をサービスに持たせていない。アクセスは
+Cloud Run IAM と Google の identity で決まり、付与は明示したものだけで、
+authorized-networks の一覧は空である。イメージには provenance がある。
+
+ここから先は、それをさらに厳しくする手順である。必要なものだけを選ぶ。
 
 ### Private IP のみにする
 
-本番相当のデプロイでは、Cloud SQL のパブリック IP を完全に外せ。
-追加コストは無い(VPC、private services access、Cloud Run の Direct
-VPC egress はすべて無料である); トレードオフは、ローカルの admin
-アクセス(デプロイガイド §3 の SQL、この節の下にあるパスワード退役の
-作業 — §5 の import は影響を受けない、API 経由だからである)に一時的な
-public IP か VPC に接続したワークステーションが要ることである。
+本番のデプロイでは、Cloud SQL のパブリック IP を外す。追加の費用は無い
+(VPC、private services access、Cloud Run の Direct VPC egress はどれも
+無料である)。
 
-VPC ごとに一度だけ — peering range を確保して接続する(Compute API を
-今有効にしたばかりなら、`addresses create` が `SERVICE_DISABLED` を
-返さなくなるまで 1 分ほど要ることがある):
+代わりに、ローカルからの admin アクセスには、一時的な public IP か、VPC に
+接続したワークステーションが要るようになる。デプロイガイド §3 の SQL と、
+下のパスワード退役の作業がこれに当たる。§5 の import は API を通すので影響を
+受けない。
+
+VPC ごとに一度だけ、peering range を確保して接続する。Compute API を有効に
+した直後は、`addresses create` が `SERVICE_DISABLED` を返すことがある。1 分
+ほど待ってやり直す。
 
 ```sh
 gcloud services enable servicenetworking.googleapis.com compute.googleapis.com
@@ -471,90 +439,91 @@ gcloud services vpc-peerings connect --service=servicenetworking.googleapis.com 
   --ranges=google-managed-services-default --network=default
 ```
 
-それからインスタンスを `--network=default --no-assign-ip` で作成する
-(デプロイガイド §2 の既定の代わりに) — あるいは既存のものを変換する。
-これは同じパッチで、15–20 分かかる:
+それから、デプロイガイド §2 の既定の代わりに
+`--network=default --no-assign-ip` を付けてインスタンスを作る。すでに
+あるインスタンスは次のコマンドで変換する。15–20 分かかる。
 
 ```sh
 gcloud sql instances patch ochakai --network=default --no-assign-ip
 ```
 
-Cloud Run サービスに Direct VPC egress を追加し、private IP に届く
-ようにする(`/cloudsql` コネクタソケットは自動で追随する;
-`OCHAKAI_DATABASE_URL` は変わらない):
+Cloud Run サービスに Direct VPC egress を追加して、private IP に接続できる
+ようにする。`/cloudsql` のコネクタソケットは自動で切り替わり、
+`OCHAKAI_DATABASE_URL` は変えなくてよい。
 
 ```sh
 gcloud run services update ochakai --region=$REGION \
   --network=default --subnet=default
 ```
 
-ローカルの admin アクセスはもう VPC の外からは届かない。一時的に
-public IP を付け、作業後に外す:
+これで、VPC の外からは admin アクセスができなくなる。必要なときは一時的に
+public IP を付け、作業が終わったら外す。
 
 ```sh
 gcloud sql instances patch ochakai --assign-ip       # + cloud-sql-proxy、作業する
 gcloud sql instances patch ochakai --no-assign-ip    # 終わったら
 ```
 
-(下の `sql.restrictPublicIp` org policy が強制されている場合、一時的な
-`--assign-ip` もブロックされる — その間だけポリシーを外すか、VPC に
-接続したワークステーションを使え。)
+下の `sql.restrictPublicIp` org policy を強制していると、一時的な
+`--assign-ip` もブロックされる。その間だけポリシーを外すか、VPC に接続した
+ワークステーションを使う。
 
 <a id="guardrails-against-misconfiguration"></a>
 
 ### 設定ミスに対するガードレール
 
-org policy が要る; Org Policy Administrator ロールが要る。これらは
-危険な状態を「避けられる」のではなく「表現できない」ものにする:
+org policy を使うと、危険な設定への変更そのものを禁止できる。Org Policy
+Administrator ロールが要る。
 
 ```sh
-# Cloud SQL への authorized network の追加を一切禁止する(広い範囲だけ
-# でなく — 空の一覧という姿勢そのものを、離脱できないものにする)
+# Cloud SQL への authorized network の追加を、範囲の広さによらず禁止する
 gcloud resource-manager org-policies enable-enforce \
   sql.restrictAuthorizedNetworks --project=$PROJECT_ID
-# Cloud SQL のパブリック IP を禁止する — 上の private IP only と組み合わ
-# せる。既存のパブリック IP は既得権として残る: インスタンスは動き続け、
-# 無関係なパッチも動き続ける; IP 設定への変更だけがブロックされる
+# Cloud SQL のパブリック IP を禁止する(上の private IP only と組み合わせる)。
+# すでにあるパブリック IP は残る。インスタンスは動き続け、関係のない設定も
+# 変更できる。IP の設定の変更だけがブロックされる
 gcloud resource-manager org-policies enable-enforce \
   sql.restrictPublicIp --project=$PROJECT_ID
 ```
 
-強制が反映されるまでは 1、2 分かかる — その直後に出した違反パッチは
-それでも成功しうる。ガードレールが効いているかどうかは、一つ試して
-確かめよ: `gcloud sql instances patch ochakai
---authorized-networks=203.0.113.1/32` は `Organization Policy check
-failure` で失敗するはずである(成功したなら、早すぎただけである —
-`--clear-authorized-networks` してもう一度)。
+反映には 1、2 分かかり、その間は違反する変更も通ることがある。ポリシーが
+有効になったかどうかは、実際に試して確かめる。`gcloud sql instances patch
+ochakai --authorized-networks=203.0.113.1/32` が `Organization Policy check
+failure` で失敗すればよい。成功したら、まだ反映されていない。
+`--clear-authorized-networks` で元に戻して、もう一度試す。
 
-Domain Restricted Sharing(`iam.allowedPolicyMemberDomains`)は org
-レベルでオンにしておけ; 動いているデプロイの中で `allUsers` を必要と
-するものは無い — [チーム向け web UI](#the-team-web-ui) を含むすべての
-サービスが `--no-allow-unauthenticated` のままである。デプロイガイドの
-§5d の公開デモだけがこのポリシーにブロックされるが、それは正しい
-トレードオフである: デモが欲しいなら専用のプロジェクトを一つ免除せよ、
-org policy 自体はそのままにして。
+Domain Restricted Sharing(`iam.allowedPolicyMemberDomains`)は、org レベルで
+有効にしておく。[チーム向け web UI](#the-team-web-ui) を含むすべての
+サービスは `--no-allow-unauthenticated` のままで動き、`allUsers` は要らない。
+このポリシーにブロックされるのは、`allUsers` を使う構成だけである。デプロイ
+ガイド §5d の公開デモとサンドボックス、§5e の Claude コネクタがこれに当たる。
+これらを出すときは、org policy はそのままにして、専用のプロジェクトを一つだけ
+対象から外す。
 
-**直接接続に TLS を強制する**(Cloud SQL コネクタの通信は常に mTLS で
-ある; これは authorized-network の経路をカバーする):
+**直接接続に TLS を強制する。** 対象は authorized network を通る接続である
+(Cloud SQL コネクタの通信は常に mTLS である)。
 
 ```sh
 gcloud sql instances patch ochakai --ssl-mode=ENCRYPTED_ONLY
 ```
 
-**最後のパスワードを退役させる。** admin ユーザーのパスワードはシステム
-全体で唯一保存されている secret であり、それも無くせる: メンテナンス用
-の個人 IAM ログインを作り、admin ユーザーの持ち物をそちらへ移管し、
-パスワードユーザーを削除する。以後のメンテナンスは自分自身の identity
-で `cloud-sql-proxy --auto-iam-authn` を通す。
+**最後のパスワードを退役させる。** システム全体で保存されている secret は
+admin ユーザーのパスワードだけで、これも無くせる。メンテナンス用に個人の
+IAM ログインを作り、admin ユーザーの所有物をそちらへ移して、パスワード
+ユーザーを削除する。以後のメンテナンスは、自分の identity で
+`cloud-sql-proxy --auto-iam-authn` を通して行う。
 
-この順序を形作る Postgres の事実が二つある。起動時のマイグレーションが
-作るテーブルは**ランタイムのサービスアカウント**が所有するので、admin
-はそれらに `GRANT` できない — ロールメンバーシップ経由で継承すること
-になる。そして、まだオブジェクトを所有しているか grant に現れている
-ロールは drop できないので、admin の足跡は先に再割り当てして drop しな
-ければならない — それは同時に**admin がこれまでに与えたすべての grant
-を取り消し、下の再付与までサービスを壊す**。これは一つの作業時間の中で
-終わらせること:
+手順の順序は、PostgreSQL の次の二つの制約で決まる。
+
+- 起動時のマイグレーションが作ったテーブルは、**ランタイムのサービス
+  アカウント**が所有する。admin はこれらに `GRANT` できないので、ロールの
+  メンバーになって権限を継承する。
+- オブジェクトを所有しているロールや、grant に現れるロールは drop
+  できない。先に admin の所有物を移し、grant を消す必要がある。
+
+このとき **admin がこれまでに与えた grant もすべて取り消され、下で付与し
+直すまでサービスは正常に動かない**。一回の作業時間の中で最後まで終わらせる
+こと。
 
 ```sh
 gcloud projects add-iam-policy-binding $PROJECT_ID \
@@ -562,8 +531,8 @@ gcloud projects add-iam-policy-binding $PROJECT_ID \
 gcloud sql users create you@your-org.example --instance=ochakai --type=cloud_iam_user
 ```
 
-admin ユーザーとして(`cloud-sql-proxy` + `psql`、デプロイガイド §3)、
-一つのセッションの中で:
+次に、admin ユーザーとして接続し(`cloud-sql-proxy` + `psql`、デプロイ
+ガイド §3)、一つのセッションの中で実行する。
 
 ```sql
 GRANT "ochakai-run@<PROJECT_ID>.iam" TO "you@your-org.example";  -- ランタイムが所有する、現在と将来のテーブルを継承する
@@ -573,11 +542,12 @@ GRANT USAGE, CREATE ON SCHEMA public
   TO "ochakai-run@<PROJECT_ID>.iam", "you@your-org.example";
 ```
 
-(スキーマの grant は `cloudsqlsuperuser` のメンバーから出さなければ
-ならない — admin は今も要件を満たすが、あなたの IAM ログインは決して
-満たさない。)それから自分自身として(`cloud-sql-proxy
---auto-iam-authn`、`you@your-org.example` として接続)、今あなたが所有
-しているテーブルに対してランタイムを再付与する:
+スキーマの grant は、`cloudsqlsuperuser` のメンバーが出さなければならない。
+admin はこの条件を満たすが、個人の IAM ログインは満たさない。
+
+それから自分の identity で接続し(`cloud-sql-proxy --auto-iam-authn`、
+`you@your-org.example` として)、いま自分が所有しているテーブルの権限を、
+ランタイムに付与し直す。
 
 ```sql
 GRANT ALL ON ALL TABLES IN SCHEMA public TO "ochakai-run@<PROJECT_ID>.iam";
@@ -586,9 +556,12 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO "ochakai-run@<P
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO "ochakai-run@<PROJECT_ID>.iam";
 ```
 
-最後にパスワードユーザーを削除し、コールドスタートを確認する(起動時
-マイグレーションにはスキーマの grant が要る — ウォームなインスタンスは
-ミスを覆い隠しうる):
+接続文字列では、`@` を `%40` に URL エンコードする:
+`postgres://you%40your-org.example@localhost:55432/ochakai`。
+
+最後にパスワードユーザーを削除し、コールドスタートできることを確かめる。
+スキーマの grant は起動時のマイグレーションで必要になるので、すでに動いて
+いるインスタンスでは付与の漏れに気づけない。
 
 ```sh
 gcloud sql users delete ochakai --instance=ochakai
@@ -596,74 +569,70 @@ gcloud run services update ochakai --region=$REGION --update-labels=grants=rotat
 # それからデプロイガイド §3 の proxy + curl /health
 ```
 
-(接続文字列では `@` を `%40` に URL エンコードすること:
-`postgres://you%40your-org.example@localhost:55432/ochakai`。)
+これで、保存された secret は残らない。組み込みの `postgres` ユーザーは残る
+ので、緊急時にスキーマの作業が必要になったら、Cloud SQL admin の IAM を持つ
+人が使い捨てのパスワードを発行できる
+(`gcloud sql users set-password postgres ...`)。admin アクセスは引き続き
+IAM で守られる。
 
-その後の「secret-zero」が意味すること: 組み込みの `postgres` ユーザー
-は今も存在し、Cloud SQL admin の IAM を持つ誰でも、break-glass の
-スキーマレベル作業のために使い捨てのパスワードを発行できる
-(`gcloud sql users set-password postgres ...`) — *保存された* secret
-は残らず、admin アクセスは引き続き IAM で守られる。
-
-**バックアップと point-in-time recovery** — example ではコスト削減の
-ために省いているが、本物のナレッジにはそれらがふさわしい:
+**バックアップと point-in-time recovery を有効にする。** デプロイガイドの
+example では費用を抑えるために省いているが、本番のナレッジでは有効にする。
 
 ```sh
 gcloud sql instances patch ochakai --backup-start-time=03:00 --enable-point-in-time-recovery
 ```
 
-(バックアップを有効にするとは開始時刻を選ぶことである — `patch` に
-素の `--backup` フラグは無い。両方をまた off にするには、先に PITR を
-無効にせよ: `--no-backup` は `--no-enable-point-in-time-recovery` と
-組み合わせないと拒否される。)
+バックアップは、開始時刻を指定すると有効になる(`patch` に素の `--backup`
+フラグは無い)。両方を無効に戻すときは、先に PITR を無効にする。
+`--no-backup` は、`--no-enable-point-in-time-recovery` と一緒に指定しないと
+拒否される。
 
-**デプロイ時のイメージゲーティング**: リリースは SLSA provenance を
-運ぶ(上の[サプライチェーン](#supply-chain)); Binary Authorization は
-運用担当者の注意力に頼る代わりに、すべてのデプロイでそのチェックを
-自動的に強制できる。
+**デプロイ時にイメージを検証する。** リリースには SLSA provenance があるので
+(上の[サプライチェーン](#supply-chain))、Binary Authorization を使えば、
+すべてのデプロイで検証を自動的に強制できる。
 
-**監査証跡**: ナレッジの変更は ochakai 自身によって完全に記録されている
-(`knowledge_revision`、変更ごとの actor)。インフラレベルの証跡には、
-Console で Cloud SQL の Data Access 監査ログを有効にせよ — admin の
-活動は既定で記録されている。
+**監査証跡を残す。** ナレッジの変更は、ochakai がすべて記録している
+(`knowledge_revision`、変更ごとの actor)。インフラの操作のうち、admin の
+活動は既定で記録される。データアクセスも残すには、Console で Cloud SQL の
+Data Access 監査ログを有効にする。
 
-上のすべて — private IP、[チーム向け web UI](#the-team-web-ui) の IAP
-コマンド、org-policy のガードレール、TLS の強制、バックアップ、そして
-パスワード退役の手順 — は、デプロイガイドの example デプロイに対して
-最初から最後まで実際に試されている(2026-07、Postgres 17、gcloud
-575)。唯一の例外は Binary Authorization であり、これは今もポインタの
-ままである; 書かれた通りに動かないものがあれば報告してほしい。
+private IP、[チーム向け web UI](#the-team-web-ui) の IAP コマンド、org
+policy、TLS の強制、バックアップ、パスワード退役の手順は、デプロイガイドの
+example デプロイで最初から最後まで試してある(2026-07、Postgres 17、gcloud
+575)。Binary Authorization だけは試しておらず、手順も書いていない。
+書かれた通りに動かなければ、報告してほしい。
 
 <a id="access-boundaries"></a>
 
 ## ディレクトリごとの閲覧者と編集者
 
-既定では、デプロイに届いた者が全部を読み書きする。境界が要るときの
-**最初の**答えはいまもデプロイを分けることで、Cloud Run のサービスと
-同じ Cloud SQL インスタンスの中の別データベースで済み、到達と DB の
-二層で効く([faq](../faq.md#誰が読み書きできるか))。
+既定では、デプロイに接続できる人全員が、すべてを読み書きできる。範囲を
+分けたいときは、**まずデプロイを分ける**ことを考える。増えるのは Cloud Run
+のサービスと、同じ Cloud SQL インスタンスの中の別データベースだけで、
+サービスへの接続とデータベースの両方で制限できる
+([faq](../faq.md#誰が読み書きできるか))。
 
-分割が効かないのは、**チームどうしが語彙を共有しているとき**である —
-全社の用語集をコピーすると取り込みは provenance を読み戻さないので、
-コピーは `unverified` で着地する。そのときだけ、同じバンドルの中に
-ディレクトリ単位の付与を置く(設計ドキュメント
+チームどうしで用語集などを共有している場合は、デプロイを分けにくい。別の
+デプロイへコピーすると、取り込みが provenance を読み戻さないので、コピーは
+`unverified` になる。その場合は、同じバンドルの中でディレクトリごとに権限を
+付ける(設計ドキュメント
 [0109](../spec/identity.md#認可-ディレクトリの閲覧者と編集者))。
 
-**順序を間違えないこと。** 管理者を先に置く。
+**先に `OCHAKAI_ADMINS` で管理者を設定する。**
 
 ```sh
 gcloud run services update ochakai --region "$REGION" \
   --update-env-vars OCHAKAI_ADMINS=human:ops@example.co.jp
 ```
 
-**順序を間違えると、断られる。** 最初の一行を置こうとする呼び出し元が
-`OCHAKAI_ADMINS` に居なければ 403 で、**何も書かれない**(設計ドキュメント
+権限の規則を一行も書いていないあいだ、最初の一行を書けるのは
+`OCHAKAI_ADMINS` に書いた管理者だけである。それ以外の呼び出し元が書こうと
+すると 403、`OCHAKAI_ADMINS` が空のデプロイでは 400 になり、何も書かれない(設計ドキュメント
 [0122](../spec/identity.md#管理者))。
-最初の一行が入った瞬間からポリシーは管理者のものになるので、その一行を
-置けるのも管理者だけである。
+最初の一行を書くと、それ以後はポリシーの編集も管理者に限られる。
 
-ポリシーは JSON 文書一枚で、表示と置き換えだけがある。**git に入れて
-レビューする**のが想定した使い方である。
+ポリシーは一つの JSON 文書で、操作は表示と置き換えだけである。Git に入れて
+レビューすることを想定している。
 
 ```sh
 ochakai access --json > policy.json   # いまの姿(最初は空)
@@ -679,23 +648,24 @@ ochakai access -f policy.json         # 置き換え、置いた結果が印字�
 ]}
 ```
 
-読み方は一行ずつで足りる — 「この principal はこのディレクトリ以下を
-読める、`may_write` なら書ける、`may_admin` ならそこ以下の規則そのものを
-編集できる」。拒否規則は無く、**どの規則も付与しなかったものは読めない**。
-照合はセグメント境界なので `sales` は `sales/orders` に当たり
-`sales-legacy/orders` には当たらない。principal は台帳と同じ綴り
-(`human:` / `process:`、`*` は全認証済み呼び出し元)で、生のメール
-アドレスは受け付けない。
+一行は「この principal はこのディレクトリ以下を読める。`may_write` なら
+書け、`may_admin` ならそこ以下の規則を編集できる」という意味である。
 
-**縛られた側も、自分の行は読める。** `ochakai access` は、ポリシーに
-縛られた呼び出し元には `granted to you` として自分を名指す行(自分の
-principal と `*`)だけを出し、`ochakai whoami` は同じものを `scope` の
-一行にまとめる。404 を受けた人が「無いのか、見えないのか」を自分で
-確かめる経路で、他人の行は出ない。
+- 拒否の規則は無い。どの規則でも付与していないものは読めない。
+- 照合はセグメント境界で行う。`sales` は `sales/orders` に当たり、
+  `sales-legacy/orders` には当たらない。
+- principal は `human:` / `process:` で始まる、台帳と同じ形で書く。`*` は
+  認証済みの全員を指す。メールアドレスだけを書くと受け付けない。
 
-**「編集は数人、閲覧は全員」は、根への付与で書ける。** 空 prefix は
-バンドル全体で、行数は社員数ではなく編集者の数で決まる。根を読めること
-は、管理者であることではない。
+ポリシーで制限されている人も、自分に関わる規則は読める。
+`ochakai access` は、自分の principal と `*` の行だけを `granted to you` と
+して表示する。`ochakai whoami` は同じ内容を `scope` の一行にまとめる。404 が
+返ったとき、無いのか、権限が無くて見えないのかを自分で確かめるのに使う。
+ほかの人の行は表示されない。
+
+全員に閲覧を許して編集を数人に限るには、根に付与する。空の prefix は
+バンドル全体を指す。必要な行は編集者の人数分で済む。根を読めても、管理者に
+なるわけではない。
 
 ```json
 {"rules": [
@@ -704,20 +674,19 @@ principal と `*`)だけを出し、`ochakai whoami` は同じものを `scope` 
 ]}
 ```
 
-**最初の一行が、全員に対して同時に境界を入れる。** 段階的に効かせる
-仕組みは無いので、置いたら別の identity で `ochakai get` と
-`ochakai search` を実行して読み返すこと。全部戻すのは空のポリシーである:
+最初の一行を保存すると、そのとき全員に制限がかかる。段階的に有効にする
+方法は無い。保存したら、別の identity で `ochakai get` と `ochakai search` を
+実行して確かめる。すべて元に戻すには、空のポリシーを置く。
 
 ```sh
 echo '{"rules": []}' | ochakai access -f -
 ```
 
-**二人で編集するなら、読んだ版を添えること。** 文書は丸ごと置き換わる
-ので、二人が同じポリシーを読んで一行ずつ足すと、後に保存したほうにしか
-その行が残らない。エラーは出ない — 気づく契機は、消された側の人が
-「読めない」と言ってくることだけである。`--if-match` を付けると、
-読んだときの版をポリシーがまだ持っている場合にだけ置き換わり、
-そうでなければ**何も書かずに失敗する**(設計ドキュメント
+二人以上で編集するときは、`--if-match` で読んだときの版を渡す。ポリシーは
+文書全体が置き換わる。二人が同じ版を読んで一行ずつ足すと、先に保存した人の
+行が消え、エラーも出ない。その行で権限を得るはずだった人が「読めない」と
+言ってくるまで、気づく機会が無い。`--if-match` を付けると、読んだときから
+版が変わっていれば、何も書かずに失敗する(設計ドキュメント
 [0120](../spec/identity.md))。
 
 ```sh
@@ -726,16 +695,17 @@ $EDITOR policy.json
 ochakai access -f policy.json --if-match "$(jq -r .version policy.json)"
 ```
 
-付与を自動で置くもの(組織を受け入れるたびに一行足す類のもの)を書くなら、
-これは任意ではない。REST では同じものが `If-Match` ヘッダで、版は `ETag`
-と本文の `version` の両方に載る。**空のポリシーにも版がある** — 最初の
-一行こそ二つの登録処理が競う書き込みである。
+組織を受け入れるたびに一行足すような自動化では、必ず付けること。REST では
+`If-Match` ヘッダで渡し、版は `ETag` と本文の `version` の両方に入っている。
+空のポリシーにも版があるので、二つの処理が最初の一行を同時に書こうとした
+場合も防げる。
 
-**ディレクトリごと預けるなら、`may_admin` を使う**(設計ドキュメント
+一つのディレクトリの権限管理を任せるには、`may_admin` を付ける(設計
+ドキュメント
 [0124](../spec/identity.md#管理者))。
-チームや、組織ごとに一行足す自動化に渡すのはこれで、渡した相手は
-**その prefix 以下の規則しか読めず、書けない**。他のディレクトリの規則は
-その相手の保存を跨いで残るので、上の手順をそのまま渡してよい。
+チームのリーダーや、組織ごとに一行足す自動化に向く。任された人は、その
+prefix 以下の規則だけを読み書きできる。その人が保存しても、ほかの
+ディレクトリの規則は残るので、上の手順をそのまま使ってもらえる。
 
 ```json
 {"rules": [
@@ -743,88 +713,99 @@ ochakai access -f policy.json --if-match "$(jq -r .version policy.json)"
 ]}
 ```
 
-**バンドル全体への `may_admin` は置けない** — それは `OCHAKAI_ADMINS` の
-仕事である。そして**渡した相手より浅い規則は、その相手には見えないし
-消せない**: `prefix: ""` に `*` の読み取りを与えてあれば `teams/growth`
-にも効き、`teams/growth` の管理者はそれを知らない。預ける前に、web UI の
-「有効権限」の表で確かめる — 上の行から継承した権限は薄い字で出る。
-CLI なら全文を読み返す。
+- バンドル全体への `may_admin` は置けない。全体の管理者は `OCHAKAI_ADMINS`
+  に書く。
+- 任されたディレクトリより上の規則は、その人には見えず、消せない。たとえば
+  `prefix: ""` で `*` に読み取りを付けてあれば `teams/growth` も全員が
+  読めるが、`teams/growth` の管理者にはそれが分からない。任せる前に、
+  web UI の「有効権限」の表で確かめる。上の行から継承した権限は薄い字で
+  表示される。CLI では、ポリシーの全文を読んで確かめる。
 
-**知っておくべきことが三つある。**
+権限を分けると、次の三つに影響がある。
 
-1. **バンドル全体を取る操作は管理者のものになる** — `ochakai export`
-   (`--prefix` の付かない形)と `ochakai reembed`。以下は別である。
-   **`--prefix` を付けた export** は、そのディレクトリを読める人なら
-   取れる — アーカイブが自分の範囲を名乗る(設計ドキュメント
-   [0134](../spec/okf.md#取り込みと往復))。
-   **`ochakai move`** は、動かす concept・移動先・**その concept を指して
-   いるものすべて**が自分の書けるところにあれば通り、一つでも外にあると
-   **丸ごと断られる**(設計ドキュメント
-   [0129](../spec/addressing.md#範囲を持つ呼び出し元))。断られた
-   ときは管理者に頼む。「あなたの書けないところから参照されている」という
-   文言は、**どこからかは言わない**。`--directory` を付けた形も同じ判定を
-   **配下の全体について**行う(設計ドキュメント
-   [0132](../spec/addressing.md#ディレクトリを丸ごと動かすfrom_prefix--to_prefix))。
-   **`ochakai stats`** は範囲を持つ利用者も自分の数を読める(設計ドキュメント
-   [0123](../spec/loop.md#get-apiv1stats)) — `scope`
-   行が何を数えたかを言い、全体を数えたときだけ出ない。ただし
-   **該当なしの検索(miss)は差し止められる**: 何も返さなかった検索には
-   id が無いので絞れず、絞らずに見せれば他のチームが何を探したかを教えて
-   しまう。`misses withheld` と出るのはそれで、ゼロではない。**根を付与
-   された呼び出し元は範囲を持たない** — 数はバンドル全体のもので、`scope`
-   行も出ず、miss も出る。cron の `stats --exit-code` を回しているなら、
-   その呼び出し元のキューだけを見ることになる — インスタンス全体を
-   見張りたいなら、根の読み取りを一行与えるか、管理者にする。
-2. **スコープ外は 404 で、403 ではない。** 「そこに何かあるか」への
-   答えが境界そのものである。書けるが読めない、は起こらない。
-3. **本文の散文は塞げない。** 読める concept の本文が隠した id を名指し
-   ていれば、その id は本文の中に現れる。約束しているのは一覧・検索・
-   取得・エクスポート・index から出てこないことである。秘匿する対象を、
-   公開側の concept が引用していないかはキュレーションの問題として残る。
+1. **バンドル全体を対象にする操作は、管理者だけができる。** `ochakai export`
+   (`--prefix` を付けない形)と `ochakai reembed` がこれに当たる。ほかの
+   操作は次のとおり。
+   - `--prefix` を付けた export は、そのディレクトリを読める人なら取れる。
+     どの範囲かはアーカイブに書かれる(設計ドキュメント
+     [0134](../spec/okf.md#取り込みと往復))。
+   - `ochakai move` は、動かす concept、移動先、その concept を参照して
+     いるものすべてに書き込み権限があるときだけ通る。一つでも欠けると、
+     何も動かさずに断る(設計ドキュメント
+     [0129](../spec/addressing.md#範囲を持つ呼び出し元))。書けない
+     ところから参照されている場合、エラーにはその場所が出ないので、管理者に
+     頼む。`--directory` を付けたときは、配下の全体について同じ判定をする
+     (設計ドキュメント
+     [0132](../spec/addressing.md#ディレクトリを丸ごと動かすfrom_prefix--to_prefix))。
+   - `ochakai stats` では、範囲を制限された人も自分の範囲の数を読める
+     (設計ドキュメント
+     [0123](../spec/loop.md#get-apiv1stats))。数えた
+     範囲は `scope` 行に出て、全体を数えたときだけこの行が無い。
+     該当なしの検索(miss)は `misses withheld` と出る。これはゼロという
+     意味ではない。検索語には id が無く範囲で絞れないので、ほかのチームが
+     何を探したかが見えないように、表示を止めている。
+     根を付与された呼び出し元では、数はバンドル全体のものになり、`scope`
+     行は出ず、miss も出る。cron の `stats --exit-code` は、実行する
+     呼び出し元の範囲だけを数える。インスタンス全体を監視するなら、その
+     呼び出し元に根の読み取りを付与するか、管理者にする。
+2. **範囲の外のものは、403 ではなく 404 になる。** そこに何かがあることも
+   知らせない。書けるのに読めない、という状態は無い。
+3. **本文に書かれた id は隠せない。** 読める concept の本文に、隠した
+   concept の id が書かれていれば、その id は見える。隠した concept は、
+   一覧、検索、取得、エクスポート、index には出ない。公開側の concept が
+   秘匿対象に触れていないかは、レビューで確かめる。
 
-管理者を空にしたまま行が残っているデプロイは**起動しない**。抜けるには
-`OCHAKAI_ADMINS` を設定して再デプロイする(起動時のエラーがそう言う)。
+規則が残っているのに `OCHAKAI_ADMINS` が空のデプロイは**起動しない**。
+起動時のエラーに従い、`OCHAKAI_ADMINS` を設定して再デプロイする。
 
-**web UI にも同じものがある。** 「アクセス」タブは、ポリシーの読みに
-サーバが答えた全員に出る。管理者と prefix 管理者には一つの文書を三つに
-読む画面で、**有効権限**(ディレクトリ × 対象の表。各セルはその場所で
-できることの合計で、上の行から継承したものは薄く、乗せるとどの行から
-来たかが出る。セルを押すとその行の編集に飛ぶ)、**規則**(行の表。
-ディレクトリ・対象・できること(読取のみ / 読取・書込 / 読取・書込・付与)
-を選び、行を足したり消したりする)、**確かめる**(一人の対象を書くと、
-各ディレクトリで何ができるかと理由の行が出る)。保存は表の全部で
-置き換え、**押す前に、誰の何がどこで変わるかを並べて尋ねる**。送られる
-のはこの CLI と同じ文書一枚で、git に入れるものは
-`ochakai access --json` から取る。縛られた呼び出し元には「あなたの範囲」
-として自分を名指す行だけが出る。ただし `serve-ui`(下の「チーム向け web
-UI」)は呼び出し元をサービスの SA 一つに畳むので、**IAP を前置して
-いなければ、その URL に届く全員がその SA としてポリシーを編集できる**。
-UI は読み返しと、急ぎの一行のためにある。
+ポリシーは web UI の「アクセス」タブでも編集できる。ポリシーを読める人には
+全員にこのタブが出る。管理者と prefix 管理者には、同じポリシーが次の三つの
+形で表示される。
+
+- **有効権限**: ディレクトリ × 対象の表。各セルには、その場所でできることの
+  合計が出る。上の行から継承した権限は薄く表示され、カーソルを乗せるとどの
+  行によるものかが出る。セルを押すと、その行の編集に移る。
+- **規則**: 行の表。ディレクトリ、対象、できること(読取のみ / 読取・書込 /
+  読取・書込・付与)を選び、行を足したり消したりする。
+- **確かめる**: 対象を一人入力すると、各ディレクトリで何ができるかと、
+  その理由の行が出る。
+
+保存すると表の全体で置き換わる。その前に、誰の何がどこで変わるかの一覧が
+出て、確認を求められる。送られるのは CLI と同じ文書なので、Git に入れる
+ものは `ochakai access --json` で取り出せる。日常の編集は Git を通し、web UI
+は確認と急ぎの一行に使う。
+
+範囲を制限された人には、「あなたの範囲」として自分に関わる行だけが出る。
+
+`serve-ui`(下の「チーム向け web UI」)では、呼び出し元がサービスの SA 一つに
+まとまる。**この SA を `OCHAKAI_ADMINS` に書き、IAP を前に置いていないと、
+その URL にアクセスできる全員がポリシーを編集できる。**
 
 <a id="the-team-web-ui"></a>
 
 ## チーム向け web UI
 
-web UI は `serve` の中ではなく、それ自身のサービスとして動く — core が
-自分の serving surface を最小限に保つためである。個人利用ではデプロイ
-そのものが要らない: `ochakai ui` が loopback 上で自分自身の identity
-のまま同じページを配る。Go の CLI を動かせない人にブラウザアクセスが
-必要になったときに、このサービスをデプロイせよ。
+Go の CLI を動かせない人がブラウザで使えるようにするには、web UI を別の
+サービスとしてデプロイする。`serve` は web UI を配信しない。個人で使う分には
+デプロイは要らない。`ochakai ui` を実行すると、loopback で同じページを自分の
+identity のまま開ける。
 
-これは ochakai 自身と**同じコンテナイメージ**である — デプロイガイド
-§1 の `$IMAGE` — 既定の `serve` の代わりに `--args=serve-ui` で起動する:
-静的ページと、自分のサービス identity(`X-Serverless-Authorization`)を
-API 呼び出しに添えるリバースプロキシであり、ochakai は組織限定のまま
-でいられる — 二つ目のイメージをビルドする必要は無く、UI は常に自分が
-前面に立つサーバーとまったく同じバージョンである。webui 自体も
-非公開である: [Identity-Aware
-Proxy](https://cloud.google.com/iap/docs/enabling-cloud-run) が前段に
-立ち、ブラウザは Google アカウントでサインインし、組織のメンバーだけが
-通れる — `allUsers` の付与はどこにも無い。既定では UI 経由の書き込みは
-webui のサービスアカウント(`process:ochakai-webui@…`)として記録される;
-ブラウザにいる本人を記録したいなら下の `OCHAKAI_IAP_AUDIENCE` を設定
-せよ。MCP と CLI のクライアントは、デプロイガイド §5 の proxy 経路経由で
-ユーザーごとの identity を得る。
+使うのは ochakai 本体と**同じコンテナイメージ**(デプロイガイド §1 の
+`$IMAGE`)で、`--args=serve-ui` を付けて起動する。別のイメージをビルドする
+必要は無く、同じ `$IMAGE` を使えば UI とサーバーのバージョンもそろう。
+`serve-ui` は静的ページを配り、API 呼び出しに自分のサービス identity
+(`X-Serverless-Authorization`)を付けて ochakai に中継する。ochakai 本体は
+組織限定のままでよい。
+
+web UI のサービスも非公開にする。前に
+[Identity-Aware Proxy](https://cloud.google.com/iap/docs/enabling-cloud-run)
+を置き、Google アカウントでサインインした組織のメンバーだけを通す。
+`allUsers` には何も付与しない。
+
+既定では、UI からの書き込みは web UI のサービスアカウント
+(`process:ochakai-webui@…`)の名前で記録される。ブラウザを使っている本人を
+記録するには、下の `OCHAKAI_IAP_AUDIENCE` を設定する。MCP と CLI では、
+デプロイガイド §5 の proxy を通すと、利用者ごとの identity で記録される。
 
 ```sh
 # 専用の identity。ochakai を呼び出すことだけを許可する
@@ -851,25 +832,22 @@ gcloud iap web add-iam-policy-binding \
   --member=domain:your-org.example --role=roles/iap.httpsResourceAccessor
 ```
 
-webui サービスの URL を開く: IAP が Google のサインインを提示し、それ
-からページが読み込まれる。UI と API は proxy を通じて同一オリジンなので、
-他に設定することは無い。IAP が本当にサービスの前段にいるか確認するには、
-未認証でリクエストしてみよ — 応答はページではなく、
-`x-goog-iap-generated-response: true` ヘッダー付きの
-`accounts.google.com` への 302 である。
+web UI サービスの URL を開くと、IAP の Google サインインの後にページが
+表示される。UI と API は proxy を通して同一オリジンになるので、ほかの設定は
+要らない。IAP が前にあるかどうかは、未認証でリクエストして確かめる。
+`x-goog-iap-generated-response: true` ヘッダー付きで `accounts.google.com`
+への 302 が返れば正しい。ページが返ったら、IAP を通っていない。
 
 ### サービスアカウントではなくブラウザの利用者を記録する
 
-そのままでは UI からの編集はすべて `process:ochakai-webui@…` と読める。
-チーム全員に対して著者が一人だけということである。実際に誰が編集したか
-を記録するには、どの IAP audience を信頼するかを serve-ui に伝え、
-webui を delegator として ochakai に受け入れさせる(設計ドキュメント
-0065 §3・§5):
+既定では、UI からの編集はどれも `process:ochakai-webui@…` になり、チームの
+誰が編集したかが分からない。本人を記録するには、web UI のサービス
+アカウントが利用者の identity を転送することを ochakai に許可し、serve-ui に
+IAP audience を設定する(設計ドキュメント 0065 §3・§5)。
 
-**この順序で設定すること。** serve-ui が identity を転送し始めた瞬間、
-ochakai はこの呼び出し元をすでに受け入れていない限り 403 を返す
-(静かに格下げすることは無い) — だから委譲を先に付与せよ、そうすれば
-UI がその間の窓を見ることは無い。
+**必ず次の順序で設定する。** serve-ui が identity を転送し始めたとき、
+ochakai がまだ許可していないと 403 になる。先に許可しておけば、UI が
+使えない時間はできない。
 
 ```sh
 # 1. ochakai はこの呼び出し元が転送する identity を受け入れなければならない
@@ -889,48 +867,42 @@ gcloud run services update ochakai-webui --region=$REGION \
   --update-env-vars="OCHAKAI_IAP_AUDIENCE=$IAP_AUDIENCE"
 ```
 
-起動時のログはどちらに転んだかを言う: 要求する audience と共に
-`recording browser users by their IAP identity`、あるいは `no
-OCHAKAI_IAP_AUDIENCE; writes are recorded as this service account` で
-ある。
+どちらで動いているかは、起動時のログで分かる。設定してあれば
+`recording browser users by their IAP identity` と audience が、設定して
+いなければ `no OCHAKAI_IAP_AUDIENCE; writes are recorded as this service
+account` が出る。
 
-その後、書き込みは `human:tanaka@example.co.jp via
-process:ochakai-webui@…` と読める — 片方だけになることは無く、常に
-両方の identity である。serve-ui は IAP の署名、audience、有効期限、
-issuer をすべてのリクエストで検証し、audience を設定した後は**IAP が
-署名していないリクエストを(403 で)拒否する**: IAP が本当にサービスの
-前段にいないなら、何か月分もの書き込みが間違った著者に帰属して
-いたと気づくのではなく、すぐに気づくことになる。受け取った audience は
-設定したものと並べてログに出るので、食い違いは一行で直せる。
+設定すると、書き込みは `human:tanaka@example.co.jp via
+process:ochakai-webui@…` のように、必ず両方の identity で記録される。
+serve-ui は IAP の署名、audience、有効期限、issuer をリクエストごとに検証し、
+**IAP が署名していないリクエストを 403 で拒否する**。IAP が前に無ければ、
+設定した時点ですぐに分かる。受け取った audience は、設定した audience と
+並べてログに出るので、違っていればログを見て直す。
 
-これを設定していてもいなくても、両方の proxy はブラウザが送ってくる
-どんな `Ochakai-On-Behalf-Of` も破棄する — ページは自分自身の著者を
-名乗れない(設計ドキュメント 0065 §5)。
+ブラウザから送られた `Ochakai-On-Behalf-Of` は、この設定の有無にかかわらず、
+serve-ui でも `ochakai ui` でも破棄する。ページの側から作成者を指定する
+ことはできない(同 §5)。
 
-最初から最後まで試してみて分かったこと:
-
-- **プログラムからのアクセス**(curl、スクリプト)は、`--iap` が使う
-  Google 管理の OAuth クライアントによって制限される: 普通の ID
-  トークンは拒否される。`roles/iap.httpsResourceAccessor` を付与された
-  サービスアカウントは、`aud` がサービス URL に `/*` を足したものである
-  自己署名 JWT で通れる(`gcloud iam service-accounts sign-jwt`); それ
-  以上のことをしたいなら、カスタム OAuth クライアントで IAP を設定
-  せよ。ここで想定しているクライアントはブラウザである — MCP と CLI は
-  デプロイガイド §5 の経路を使う。
+curl やスクリプトからこの URL を呼ぶときは注意が要る。`--iap` が使う Google
+管理の OAuth クライアントでは、普通の ID トークンは拒否される。
+`roles/iap.httpsResourceAccessor` を付与したサービスアカウントなら、`aud` が
+サービス URL に `/*` を足したものである自己署名 JWT で通れる
+(`gcloud iam service-accounts sign-jwt`)。それ以外の方法で呼びたいなら、
+カスタム OAuth クライアントで IAP を設定する。この構成はブラウザからの利用を
+想定しており、MCP と CLI はデプロイガイド §5 の経路を使う。
 
 <a id="sandbox"></a>
 
 ## 使い捨てのサンドボックス
 
-`OCHAKAI_MODE=sandbox`(設計ドキュメント
-[0087](../spec/deployment.md))は、**匿名で・書けて・
-消える**デプロイである。公開デモ(下)は read-only なので、この製品の
-中心であるループ — draft を書き、人が裁定し、結果が戻る — だけが試せない
-という状態だった。サンドボックスはそこを埋める。
+`OCHAKAI_MODE=sandbox` は、誰でも匿名で書けて、中身が定期的に消えるデプロイの
+ための設定である(設計ドキュメント
+[0087](../spec/deployment.md))。下の公開デモは
+read-only なので、draft を書き、人が検証か却下をし、結果を報告する
+という流れは試せない。それを試してもらうときに使う。
 
-**復元はあなたの仕事で、ochakai は行わない。** 定期的に import する
-コンテナは cron であって製品ではないからである。Cloud Scheduler が
-Cloud Run job を叩き、job が既知のバンドルを書き戻す形にする:
+**中身を元に戻す処理は、ochakai には無い。自分で用意する。** Cloud Scheduler
+から Cloud Run job を起動し、job が既知のバンドルを書き戻すようにする。
 
 ```sh
 # ジョブが実行するもの。ベースを空にしてから、種のバンドルを入れ直す。
@@ -943,61 +915,52 @@ done
 ochakai import /seed
 ```
 
-demo.ochak.ai が 6 時間ごとに走らせているジョブのイメージは
-[deploy/sandbox-reset](../../deploy/sandbox-reset) にある。`build.sh` が
+demo.ochak.ai で 6 時間ごとに動かしているジョブのイメージは、
+[deploy/sandbox-reset](../../deploy/sandbox-reset) にある。`build.sh` は、
 リリースの linux/amd64 アーカイブと、そのタグの `examples/demo` を種にして
-イメージを作る。種はイメージに焼き込まれるので、**リリースでデモを変えた
-ら、イメージを作り直してジョブを向け直すまで、サンドボックスは古い種に
-戻り続ける**。
+イメージを作る。種はイメージの中に入っているので、リリースでデモが
+変わったら、イメージを作り直し、ジョブが使うイメージを新しいものに変える。
+そうしないと、サンドボックスは古い種に戻り続ける。
 
-**サンドボックスは自分でそう言う。** `GET /api/v1/stats` が
-`sandbox: true` を返し、同梱の Web UI は全ページにバナーを出す。
-これは親切ではなく設計上の要請である — **言わないサンドボックスは、
-そこに書いた人の作業を盗む**(0087 §3)。バナーを消したいと思ったときは、
-消したいのはバナーではなく姿勢のほうである。
+サンドボックスであることは、利用者に表示される。`GET /api/v1/stats` は
+`sandbox: true` を返し、同梱の Web UI は全ページにバナーを出す。書いたものが
+消えることを知らせるためのもので(同 §3)、バナーだけを消す設定は無い。
+バナーを消したいなら、モードを変える。
 
-Terraform では `sandbox = true` が `allUsers` の付与まで面倒を見る。
-`public_read_only` とは併用しない — サーバーが取るのは一語である。
+Terraform では、`sandbox = true` で `allUsers` の付与まで行う。
+`OCHAKAI_MODE` に設定できる値は一つなので、`public_read_only` とは併用
+できない。
 
 <a id="public-demo"></a>
 
 ## 公開デモ
 
-デプロイガイドのすべては、Cloud Run の IAM に身元を任せて誰かが書き込める
-あらゆるデプロイに対して「`allUsers` は決してだめ」と言っており、それは
-今も正しい(トークンを自分で検証する Claude のコネクタのデプロイは別で、
-デプロイガイド §5e にある)。デモは
-例外であり、それは何を諦めるかがあるからこそ例外である。設定は二つ、
-そして二つ目が一つ目を含意する:
+Cloud Run の IAM に identity の確認を任せていて、書き込みができるデプロイ
+には、`allUsers` を決して付与しない(トークンを自分で検証する Claude の
+コネクタのデプロイは別で、デプロイガイド §5e にある)。デモを公開する
+ときは、書き込みを止め、identity を読まない設定にする。関係するモードは
+次の二つで、公開デモには `public` を使う。
 
-- **`OCHAKAI_MODE=read-only`** — このデプロイはナレッジを何も変えない
-  (設計ドキュメント 0066 §2)。書き込みは 403 になり、MCP は書き込み用の
-  ツールを一切提供せず、web UI はどうせ失敗するだけのボタンを描くのを
-  やめる。これ単体でも有用で、参照専用のコピーや、移行中にベースを
-  凍結する用途に向く。
-- **`OCHAKAI_MODE=public`** — このデプロイは identity を何も読まない
-  (設計ドキュメント 0066 §3)。`Authorization` ヘッダーは無視される: 前段に
-  Cloud Run IAM が無ければその署名は検証しようがなく、偽造された未署名
-  トークンがそのまま信じられてしまうからである。`Ochakai-On-Behalf-Of`
-  も無視される。すべての呼び出し元は `human:anonymous` になり、401 が
-  返ることは無い。これは**read-only を含意し**、それと切り離すことは
-  できない — 公開で読めて*かつ*書き込める ochakai は、このプログラムが
-  受け付ける設定ではないので、「public」の危険な半分には設定そのものが
-  存在しない。
+- **`OCHAKAI_MODE=read-only`**: ナレッジを変更できなくする(設計ドキュメント
+  0066 §2)。書き込みは 403 になり、MCP には書き込み用のツールが出ず、
+  web UI には書き込みのボタンが出ない。参照専用のコピーを作るときや、移行中に
+  ベースを凍結するときにも使える。
+- **`OCHAKAI_MODE=public`**: identity を一切読まない(設計ドキュメント
+  0066 §3)。`Authorization` ヘッダーも `Ochakai-On-Behalf-Of` も無視する。
+  前段に Cloud Run IAM が無いと署名を検証できず、偽造した未署名のトークンを
+  信じてしまうからである。すべての呼び出し元は `human:anonymous` になり、
+  401 は返らない。**read-only も必ず有効になる。** 公開で読めて書き込みも
+  できる `public` は設定できない。
 
-それが取引のすべてである: **誰の名乗りも信じないサービスだからこそ、
-公開しても安全である** — 誰も記録せず、何も書き込まないからである。
+### 公開する順序
 
-### 順序の問題
+**read-only にしたデプロイには、ナレッジを入れられない。** 書き込み可能かつ
+非公開でデプロイし、import し、それから切り替える。`ochakai import` は普通の
+書き込みエンドポイントを使うので(デプロイガイド §5)、read-only では拒否
+される。先に切り替えると、デモは空のままになる。
 
-**read-only なデプロイはシードできない。** `ochakai import` は普通の
-書き込みエンドポイント(デプロイガイド §5)に対するクライアント側の
-ループである — その拒否を迂回する一括 import の経路は無い。だから順序
-は常に: **書き込み可能かつ非公開**でデプロイし、import し、それから
-切り替える。これを逆にすると、空のデモが残り、埋める方法が無くなる。
-
-**Terraform** — [deploy/terraform](../../deploy/terraform) は両方の
-変数を持つ:
+**Terraform**: [deploy/terraform](../../deploy/terraform) で切り替えまで
+できる。
 
 ```sh
 cd deploy/terraform
@@ -1007,16 +970,17 @@ terraform apply
 export OCHAKAI_URL=$(terraform output -raw service_url)
 # ... 一度だけのスキーマ bootstrap は、いつも通り(module の README)...
 
-# 2. まだ非公開で書き込み可能なうちにシードする — 下を見よ。
+# 2. 非公開で書き込めるうちに、ナレッジを入れる(下の節)。
 
-# 3. 切り替える。これは同じ apply の中で OCHAKAI_MODE=public を設定し
-#    allUsers を付与する; module には片方だけをやる方法が無い。
+# 3. 切り替える。一回の apply で OCHAKAI_MODE=public の設定と allUsers への
+#    付与の両方を行う。片方だけを行う方法は module に無い。
 terraform apply -var public_read_only=true
 terraform output -raw demo_url
 ```
 
-**gcloud** — デプロイガイド §3 の通りにデプロイし(非公開、
-`--no-allow-unauthenticated`)、シードしてから、この順序で切り替える:
+**gcloud**: デプロイガイド §3 の通りに非公開で
+(`--no-allow-unauthenticated`)デプロイし、ナレッジを入れてから、次の順序で
+切り替える。
 
 ```sh
 # 1. まだ非公開のうちに、identity を信じるのと書き込みをやめる。
@@ -1028,62 +992,56 @@ gcloud run services add-iam-policy-binding ochakai --region=$REGION \
   --member=allUsers --role=roles/run.invoker
 ```
 
-順序こそが要点である: 二つのコマンドの間、サービスは無害であり、逆の
-順序だと、公開された ochakai が見知らぬ人の送る `Authorization`
-ヘッダーを何であれ信じてしまう窓が残る。デプロイガイド全体と同じく、
-`--update-env-vars` を使うこと — `--set-env-vars` は
-`OCHAKAI_DATABASE_URL` を消してしまう。
+この順序なら、二つのコマンドの間もサービスは非公開のままである。逆にすると、
+公開された ochakai が、誰が送った `Authorization` ヘッダーでも信じてしまう
+時間ができる。環境変数の変更には `--update-env-vars` を使うこと。
+`--set-env-vars` を使うと `OCHAKAI_DATABASE_URL` が消える。
 
-### シードする
+### ナレッジを入れる
 
-[examples/demo](../../examples/demo) は読ませるために作られた 37 個の
-concept を持つナレッジベースである: リンクされた concept、混在した
-type、そして `sort=usage` が何かを意味するだけの利用実績。サービスが
-まだ非公開のうちに import せよ。認証の方法はデプロイガイド §5 とまったく
-同じである — CLI は自分の gcloud ログインから Google の ID トークンを
-解決する。特別なことは何も無い:
+[examples/demo](../../examples/demo) に、デモ用のナレッジベースがある。互いに
+リンクした、いろいろな type の 37 個の concept と、`sort=usage` で並べられる
+だけの利用実績が入っている。サービスがまだ非公開のうちに import する。認証は
+デプロイガイド §5 と同じで、CLI が自分の gcloud ログインから Google の ID
+トークンを取得する。
 
 ```sh
 git clone --depth 1 https://github.com/na0fu3y/ochakai && cd ochakai
 go run ./cmd/ochakai import examples/demo    # $OCHAKAI_URL は上で
 ```
 
-その 37 個の concept は `human:you@your-org.example` として記録される —
-このベースが受け取る最後の provenance であり、切り替えの後に訪問者が
-見る唯一の `created_by` である。(この手順はローカルサーバーに対して
-リハーサル済みである: 書き込み可能な状態で import — 37 created、0
-skipped — それから `OCHAKAI_MODE=public` で再起動すると、読み取りは
-匿名で応答し、すべての書き込みが拒否される。Cloud Run が足すのは IAM の
-binding だけである。)
+37 個の concept は `human:you@your-org.example` として記録される。切り替えた
+後は書き込めないので、訪問者に見える `created_by` はこれだけになる。
+
+この手順はローカルサーバーで試してある。書き込み可能な状態で import すると
+37 created、0 skipped になり、`OCHAKAI_MODE=public` で再起動すると、読み取りは
+匿名でできて、書き込みはすべて拒否された。Cloud Run で増えるのは IAM の
+binding だけである。
+
+デモで **hybrid search**(デプロイガイド §4)を見せたいなら、import の*前に*
+Vertex AI のロールを付与する。ベクトルは concept を書き込むときに作られる。
+`ochakai reembed` も書き込みなので、read-only にした後では拒否される。デモの
+バンドルに添付ファイルは無いので、デプロイガイド §4b のバケットは要らない。
 
 ### 切り替えが反映されたことを確認する
 
-デモは(サンドボックスと並んで)素の `curl` が動くはずのデプロイなので、
-proxy 無しで検証できる:
+公開デモ(とサンドボックス)には素の `curl` で接続できるので、proxy 無しで
+確かめる。
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' "$OCHAKAI_URL/api/v1/search?q=revenue"  # 200、トークン無し
 curl -s -o /dev/null -w '%{http_code}\n' -X DELETE "$OCHAKAI_URL/api/v1/bundle/queries/monthly-revenue.md"  # 403
 ```
 
-トークン無しでの 200 は、public の付与と `OCHAKAI_MODE=public` の両方が
-反映されたことを証明する(切り替え前ならこれは Google の 401 である);
-書き込みでの 403 は含意された read-only を証明する。でたらめな
-`Authorization` ヘッダーを送っても、どちらの答えも変わらない — それは
-副作用ではなく、その性質そのものである。
+トークン無しで 200 が返れば、公開の付与と `OCHAKAI_MODE=public` が両方とも
+反映されている(切り替え前なら Google の 401 が返る)。書き込みが 403 に
+なれば、read-only も有効である。でたらめな `Authorization` ヘッダーを
+付けても、結果はどちらも変わらない。
 
-デモに**hybrid search**(デプロイガイド §4)を見せたいなら、import の
-*前に* Vertex AI のロールを付与せよ: ベクトルは concept が書き込まれた
-ときに書き込まれ、`ochakai reembed` それ自体が書き込みなので、
-read-only になった後では拒否される。デモのバンドルにはファイルが無い
-ので、デプロイガイド §4b のバケットはこれには要らない。
+### 訪問者の使い方
 
-### 訪問者が何を打つか
-
-Google アカウントを持たない人が、curl だけでなく CLI でも到達できる。
-クライアントは https だからという理由で資格情報を要求したりはせず、
-持っていなければ持たずに送り、**要ると言うかどうかはサーバーに任せる**
-— public は 401 を返さないので、そのまま通る:
+Google アカウントを持たない人は、curl だけでなく CLI でも使える。CLI は、
+資格情報が無ければ付けずに送る。public は 401 を返さないので、そのまま通る。
 
 ```sh
 go install github.com/na0fu3y/ochakai/cmd/ochakai@latest
@@ -1091,73 +1049,65 @@ ochakai use https://demo.example      # デモの URL
 ochakai search "なぜ売上が落ちているのか"
 ```
 
-`ochakai whoami` はこのとき `human:anonymous (no Google credentials
-found)` と表示する。これは推測ではなく、public が全員をそう解決する
-ことそのものである(設計ドキュメント 0066 §3)。`ochakai ui` と
-`ochakai mcp-stdio` も同じ資格情報無しの経路で動くので、web UI を
-公開ホストしなくても、訪問者は自分の loopback で UI を開ける。
-資格情報を要求するデプロイに同じことをすれば、サーバーが 401 で
-そう言い、CLI はそこで初めて `gcloud auth login` を促す。
+このとき `ochakai whoami` は `human:anonymous (no Google credentials
+found)` と表示する。public では全員がこの identity になる(設計ドキュメント
+0066 §3)。`ochakai ui` と `ochakai mcp-stdio` も資格情報無しで動くので、
+web UI を公開しなくても、訪問者は自分の loopback で UI を開ける。資格情報が
+要るデプロイに同じことをすると、サーバーが 401 を返し、CLI が
+`gcloud auth login` を実行するよう促す。
 
 ### コスト
 
-デプロイガイド冒頭の表と同じ形である — デモは一つの Cloud Run サービス
-と一つの `db-f1-micro` で、余分に払うものは無い。種類として違うのは
-一つだけ: Cloud Run はリクエスト課金であり、リクエストはもはや自分の
-組織からだけ来るのではない。それを抑えているのは `--max-instances=1`
-(デプロイガイド §3)であり、そのままにしておくこと。
+費用はデプロイガイド冒頭の表と同じで、Cloud Run サービスが一つと
+`db-f1-micro` が一つである。ただし Cloud Run はリクエスト課金で、公開すると
+組織の外からのリクエストも課金される。上限を決めているのは
+`--max-instances=1`(デプロイガイド §3)なので、**この値は変えない**。
 
-**ochakai は呼び出し元ごとの回数制限を持たない。** 誰が届くかを決める
-のは Cloud Run IAM で、ochakai の中には一行も無い(P5)。どれだけの頻度で
-届くかも同じ層の仕事であり、同じ理由で中には置かない。デモの天井は上の
-`--max-instances=1` で、インスタンスが飽和すれば Cloud Run 自身が 429 を
-返す — 課金には天井が付いているが、一つのクライアントが容量を使い切れば
-他の訪問者も同じ 429 を見る。訪問者間の公平性が要るなら、外部 HTTPS
-ロードバランサの後ろに置いて Cloud Armor のレート制限ポリシーを張る。
-本物のクライアント IP を UI と API の両方の前で見られるのはそこだけで
-ある — API が直接見る接続元は UI サービスの一つの IP であり、public
-姿勢は `X-Forwarded-For` を信じる根拠を持たない。中に持てば search と
-bundle という凍結された操作に 429 を足すことになり(0082 §2)、数字を
-変えるのはリリースになる。ロードバランサの固定費が月 $10 のデモに
-乗るのは承知の上の代金で、公平性が要るまでは払わなくてよい。
+ochakai には、呼び出し元ごとの回数制限が無い。接続できる人を Cloud Run の
+IAM で決めるのと同じく、回数も Cloud Run の側で制限する。インスタンスが
+飽和すると、Cloud Run が 429 を返す。一つのクライアントが容量を使い切ると、
+ほかの訪問者にも同じ 429 が返る。
 
-### 何を諦めるか、そしてなぜそれで構わないか
+訪問者ごとに制限したいなら、外部 HTTPS ロードバランサの後ろに置き、Cloud
+Armor のレート制限ポリシーを使う。UI と API の両方の前で本物のクライアント IP
+が分かるのは、ロードバランサだけである。API から見える接続元は UI サービスの
+一つの IP で、public では `X-Forwarded-For` も信用できない。月 $10 のデモに
+ロードバランサの固定費が加わるので、必要になるまでは置かなくてよい。
 
-- **identity が一切無い。** 訪問者について知られ、記録されるものは
-  何も無い。公開サービスを通して書き込まれた何かの `created_by` /
-  `updated_by` は、サーバーがでっち上げた値になってしまう — だからこそ
-  何も書き込めないようになっている。provenance は ochakai が売るものの
-  大半であり、公開デモはそれを弱めるのではなく、それを装うことを拒否
-  しているだけである。
-- **ベースの中身はすべて公開される。** どこにも 401 は無いので、
-  concept、そのリビジョン、そして著者のメールアドレスがオープンな
-  インターネット上にある。デモ用のバンドルを入れよ。「read-only
-  だから」という理由で、この姿勢を本物のナレッジベースに向けては
-  決していけない。
-- **委譲は無くなる**(デプロイガイド §5c) — 埋め込んだアプリケーション
-  は自分の利用者の identity をここへ転送できない。何であれ信じられない
-  からである。
-- **Domain Restricted Sharing は `allUsers` の binding を拒否する** —
-  上の[設定ミスに対するガードレール](#guardrails-against-misconfiguration)
-  を見よ; デプロイガイドの §7 に正確なエラーメッセージがある。拒否
-  されて正しい — 欲しいなら組織全体ではなく専用のデモプロジェクトの
-  ためにそれを外せ。
+回数制限を ochakai の中に作らないのは、凍結した search と bundle の操作に
+429 を足すことになり(0082 §2)、上限を変えるたびにリリースが要るからである。
 
-**デモのデータベースはそれでも育つ。** usage テレメトリ — 検索のヒット
-と fetch の回数(設計ドキュメント 0141 §3)— は、read-only の下でも意図的
-に記録され続ける: それは呼び出し元の書き込みではなくサーバー自身の
-観測であり、それを止めれば、デモがいちばん見せたい `sort=usage` の
-フィードが凍りついてしまうからである(設計ドキュメント 0066 §2)。
-帰結は二つ: auto-growth が off の 10 GB ディスクは硬い天井なので、
-注目を集めるデモではそれを見張ること; そしてそれらの数は匿名の
-見知らぬ人々によって動いているので、ナレッジについての証拠としてでは
-なく、公開の人気シグナルとして扱うこと。
+### 公開デモでできないこと
+
+- **identity は記録されない。** 訪問者については何も分からない。書き込みを
+  受け付けると、`created_by` / `updated_by` に根拠の無い値が入ってしまう
+  ので、書き込みは止めてある。
+- **ベースの中身はすべて公開される。** 401 はどこでも返らないので、
+  concept、リビジョン、著者のメールアドレスが誰にでも見える。入れるのは
+  デモ用のバンドルにする。**read-only であっても、本物のナレッジベースを
+  この設定で公開してはいけない。**
+- **委譲は使えない**(デプロイガイド §5c)。埋め込んだアプリケーションから、
+  利用者の identity を転送することはできない。
+- **Domain Restricted Sharing を有効にしていると、`allUsers` の binding は
+  拒否される。** 上の
+  [設定ミスに対するガードレール](#guardrails-against-misconfiguration)に
+  説明があり、正確なエラーメッセージはデプロイガイドの §7 にある。デモを
+  出すなら、組織全体ではなく、専用のデモプロジェクトだけを対象から外す。
+
+デモのデータベースは、read-only でも少しずつ大きくなる。検索のヒットと
+fetch の回数(設計ドキュメント 0141 §3)は、`sort=usage` の順位を
+動かすために記録し続ける(設計ドキュメント 0066 §2)。次の二つに注意する。
+
+- 10 GB のディスクは auto-growth が off なので、それ以上は増えない。
+  アクセスの多いデモでは使用量を監視する。
+- 回数は匿名の訪問者が動かした数である。人気の目安にはなるが、ナレッジの
+  正しさの根拠にはならない。
 
 ### 元に戻す
 
-完全な取り壊しはデプロイガイドの §9 である。姿勢だけを取り下げてデプロイ
-は残すには、設定したときと逆の順序を辿る — public の付与を先に外す
-ので、read-only 以外の何かのままサービスが開いている瞬間は無い:
+デモを丸ごと消す手順は、デプロイガイドの §9 にある。デプロイを残して非公開に
+戻すときは、設定したときと逆の順序で、公開の付与を先に外す。こうすると、
+書き込めるサービスが公開されている時間はできない。
 
 ```sh
 gcloud run services remove-iam-policy-binding ochakai --region=$REGION \
@@ -1166,104 +1116,99 @@ gcloud run services update ochakai --region=$REGION \
   --remove-env-vars=OCHAKAI_MODE
 ```
 
-Terraform では、`terraform apply -var public_read_only=false` がその
-順序で両方をやる。
+Terraform では、`terraform apply -var public_read_only=false` で、この順序の
+まま両方を行う。
 
 <a id="upgrades"></a>
 
 ## アップグレード
 
-マイグレーションは起動時に自動で走るので、アップグレードとは新しい
-イメージタグのことである。最初に読むべき二つは、
-[changelog](../../CHANGELOG.md) — 破壊的変更に印を付け、それぞれに
-ついて運用担当者が何をすべきかを言う — と、下のバージョンごとの注記
-である。
+新しいイメージタグに変えるとアップグレードになる。マイグレーションは起動時に
+自動で動く。先に、[changelog](../../CHANGELOG.md) と下のバージョンごとの注記を
+読む。changelog には、破壊的変更に印があり、それぞれについて運用担当者が
+することが書いてある。
 
 ```sh
 gcloud run services update ochakai --region=$REGION \
   --image=$REGION-docker.pkg.dev/$PROJECT_ID/ghcr/na0fu3y/ochakai:<new-tag>
 ```
 
-デプロイガイド §1 でセットアップした Artifact Registry のリモート
-リポジトリは、新しいタグを GHCR からオンデマンドで取得する; 何を得たか
-は上の[サプライチェーン](#supply-chain)のコマンドで検証せよ。Cloud Run
-のトラフィックを以前のリビジョンにロールバックしても、データベースの
-マイグレーションはロールバック**されない**; マイグレーションは追加的な
-ので、古いバイナリは新しいスキーマに対しても動き続ける。
+デプロイガイド §1 で作った Artifact Registry のリモートリポジトリが、新しい
+タグを GHCR から取得する。取得したイメージは、上の
+[サプライチェーン](#supply-chain)のコマンドで検証する。`:latest` は使わず、
+バージョンを固定する。
 
-`:latest` ではなくバージョンを固定せよ。再デプロイが決定であるように。
+Cloud Run のトラフィックを以前のリビジョンに戻しても、**データベースの
+マイグレーションは元に戻らない**。マイグレーションは追加だけなので、古い
+バイナリは新しいスキーマでも動く。
 
-**いま何が動いているかは、デプロイ自身が言う。** `GET /api/v1/stats` が
-`version` を返し、`ochakai whoami` の `version:` 行がそれを印字する。
-`ochakai version` が印字するのは**手元のバイナリ**であって、アップグレード
-の最中に知りたいのはそちらではない。この行を持たない古いサーバーに当てた
-ときは、推測せずに黙る — 空欄ではなく、行そのものが出ない。
+動いているサーバーのバージョンは、`ochakai whoami` の `version:` 行か、
+`GET /api/v1/stats` の `version` で確かめる。`ochakai version` で出るのは
+手元のバイナリのバージョンである。バージョンを返さない古いサーバーでは、
+`version:` 行そのものが出ない。
 
-**web UI は二つ言う。ここで動いているものが二つだからである。** `serve`
-は UI を配信しないので、ページを配ったビルドと `/api/v1` に答えている
-ビルドは常に別のプロセスであり、下の `webui_image_tag` はその二つを一度の
-apply で意図的にずらすためだけに存在する。見出しの右に出るのは、
-**一致している間は一つの番号**（それが両方の答えである）、**食い違った
-瞬間に両方**が `UI …` / `API …` と名前つきで並ぶ。並んだらそれが下の罠の
-一つ目そのものであり、他のどこにも音を立てない状態である。片側しか名乗ら
-ないとき（version を持たない古いサーバー、あるいは二つのコマンド以外が
-配ったページ）は、名乗った側だけがラベル付きで出る — 半分を全体として
-読ませないためである。
+web UI のバージョンは、見出しの右に出る。`serve` は UI を配信しないので、
+ページを配ったビルドと `/api/v1` に答えているビルドは、常に別のプロセスで
+ある。
 
-ここで知っておく価値のある、アップグレードに付随する罠が三つある:
+- 二つが同じバージョンなら、番号が一つ出る。
+- 違うときは、`UI …` / `API …` の両方が出る。下の一つ目の注意点に当たる
+  状態で、ほかの場所には何も出ない。
+- 片方しか分からないとき(バージョンを返さない古いサーバーや、`ochakai ui`
+  と `serve-ui` 以外が配ったページ)は、分かったほうだけがラベル付きで出る。
 
-- **web UI は API より前か、API と一緒にアップグレードせよ。決して
-  後にしてはいけない。** 設計ドキュメント
-  [0064](../spec/rest-stability.md)は、dual-accept の
-  窓を設けずに委譲用のヘッダーの名前を変えた。web UI の proxy は自分の
-  ビルドが知っているスペルしか剥がさない。0064 をすでに取り込んだ API
-  の前に、古い web UI がいると、今のスペルのヘッダーをそのまま素通り
-  させてしまう — 400 ではなく、静かな書き込みの誤帰属になる(issue
-  [#418](https://github.com/na0fu3y/ochakai/issues/418))。Terraform
-  module は常に API を先に適用する; この一件のためだけに、
-  `webui_image_tag` を `image_tag` より先に進めよ(issue
+アップグレードでは、次のことに注意する。
+
+- **web UI は、API より前か、API と同時にアップグレードする。後にしては
+  いけない。** 設計ドキュメント
+  [0064](../spec/rest-stability.md)で、委譲用のヘッダーの名前が
+  変わり、新旧両方を受け付ける期間は設けなかった。web UI の proxy が取り除く
+  のは、自分のビルドが知っている名前のヘッダーだけである。0064 を含む API の
+  前に古い web UI があると、新しい名前のヘッダーがそのまま通る。400 には
+  ならず、誤った作成者で書き込みが記録される(issue
+  [#418](https://github.com/na0fu3y/ochakai/issues/418))。Terraform module は
+  常に API を先に適用するので、この変更をまたぐときは `webui_image_tag` を
+  `image_tag` より先に進める(issue
   [#426](https://github.com/na0fu3y/ochakai/issues/426))。
 - **`OCHAKAI_VERTEX_MODEL` / `OCHAKAI_VERTEX_LOCATION` /
-  `OCHAKAI_VERTEX_PROJECT` / `OCHAKAI_EMBEDDING_DIM` を設定している
-  なら、アップグレードの*前*に `OCHAKAI_EMBEDDINGS` を書き換える。**
-  四つは 0.18.0 で黙って無視されるようになった(設計ドキュメント
-  [0147](../spec/search.md#どこでどのモデルで埋め込むか))。無視された
-  デプロイは既定のモデル・リージョン・幅に落ちる。**そこで起きることは
-  ログにしか出ない**: 幅が違えばベクトルテーブルは新しい幅で再構築されて
-  空になり、幅が同じでモデルだけ違えば古い行は残るが新しいモデルの
-  クエリからは見えない(検索はモデルで絞る)。どちらでも semantic search
-  は黙って字句のみに落ち、**壊れたようには見えない** — 順位が悪くなる
-  だけである。直すのは `ochakai reembed` で、それは Vertex AI の呼び出し
-  をベースの規模ぶん支払う。手で `DROP TABLE` する必要は無い: ベクトルは
-  それが記述する concept から導出されるものだからである(設計ドキュメント
+  `OCHAKAI_VERTEX_PROJECT` / `OCHAKAI_EMBEDDING_DIM` を設定しているなら、
+  アップグレードの*前*に `OCHAKAI_EMBEDDINGS` へ書き換える。** この四つは
+  0.18.0 で使われなくなった(設計ドキュメント
   [0147](../spec/search.md#どこでどのモデルで埋め込むか))。
-  **この「黙って無視される」は終わった**: 四つを設定したまま上げると、
-  そのリビジョンは名前を挙げて起動を拒む(設計ドキュメント
-  [0112](../spec/deployment.md#環境変数))。
-  起動しないリビジョンにトラフィックは移らないので、直前のリビジョンが
-  答えたまま、消すべき名前がログに出る。
-- **semantic search が到達可能になったり、モデルが変わったりしても、
-  backfill はされない。** 既存の concept は `ochakai reembed` まで
-  embedding が無いままである。これは Vertex AI のトークンをベースの
-  規模に比例して消費する。
-- **データベースを作り直すと、既定の埋め込みが変わる。** 何も名指さない
-  デプロイの既定は、ベースが作られたときに決まる(設計ドキュメント
-  [0147](../spec/search.md#どこでどのモデルで埋め込むか))。export して新しいデータベースに import し直したベースは新しい
-  ベースなので、`gemini-embedding-001`(サービスのリージョン)から
-  `gemini-embedding-2`(`global`)へ移り、本文と検索クエリの行き先が
-  変わる。所在地を保ちたいなら、移し替えの前に `OCHAKAI_EMBEDDINGS` で
+  - いまのリリースは、四つのどれかが設定されていると、その名前をログに出して
+    起動しない(設計ドキュメント
+    [0112](../spec/deployment.md#環境変数))。
+    起動しないリビジョンにトラフィックは移らず、直前のリビジョンが応答を
+    続ける。ログに出た変数を消す。
+  - 0.18.0 以降で、この確認が入る前のリリースは、エラーを出さずに無視する。
+    モデル、リージョン、幅は既定に変わり、それはログにしか出ない。幅が
+    変わると、ベクトルテーブルは新しい幅で作り直されて空になる。幅が同じで
+    モデルだけが変わると、古い行は残るが、検索はモデルで絞るので使われない。
+    どちらの場合も検索は字句検索だけになり、順位が悪くなるだけなので気づき
+    にくい。
+  - `ochakai reembed` で直る。Vertex AI の呼び出しがベースの規模に応じて
+    かかる。ベクトルは concept から作り直せるので、手で `DROP TABLE` する
+    必要は無い(0147 §3)。
+- **semantic search が使えるようになったり、モデルが変わったりしても、既存の
+  concept の embedding は自動では作られない。** `ochakai reembed` を実行する。
+  Vertex AI のトークンをベースの規模に比例して使う。
+- **データベースを作り直すと、既定の埋め込みが変わる。** 設定に書いていない
+  デプロイの既定は、ベースを作ったときに決まる(0147 §1.2)。export して新しい
+  データベースに import し直すと、新しいベースになる。既定は
+  `gemini-embedding-001`(サービスのリージョン)から
+  `gemini-embedding-2`(`global`)に変わり、本文と検索クエリの送り先も変わる。
+  送り先を変えたくないなら、移し替える前に `OCHAKAI_EMBEDDINGS` に
   `…/locations/<region>/publishers/google/models/gemini-embedding-001` を
-  名指しておく。
+  書いておく。
 
 ### バージョンごとの注記
 
-- **0.9.0 より前から**: それより古いリリースはすべて
-  [retract](https://go.dev/ref/mod#go-mod-file-retract) されており、
-  バージョンごとの注記(0.9.0 自身の破壊的変更を含む)はここから
-  取り除かれている — 必要なら git の履歴から回収すること(`git log --
-  docs/guides/operating.md deploy/cloudrun/README.md`)。一つだけ残す:
-  **廃止された MCP OAuth コネクタサービスのデプロイを、このイメージに
-  向けては決していけない** — あれは公開で呼び出し可能であり、この
-  イメージはそこに、ヘッダーを信じる非公開向けの surface を提供して
-  しまう。アップグレードするのではなく削除せよ(`gcloud run services
-  delete ochakai-connector --region=$REGION`)。
+- **0.9.0 より前から**: 0.9.0 より古いリリースは、すべて
+  [retract](https://go.dev/ref/mod#go-mod-file-retract) されている。
+  バージョンごとの注記(0.9.0 自身の破壊的変更を含む)は、このページから
+  削除した。必要なら git の履歴で読める(`git log --
+  docs/guides/operating.md deploy/cloudrun/README.md`)。一つだけ残す。
+  **廃止された MCP OAuth コネクタサービスのデプロイに、このイメージを使っては
+  いけない。** そのサービスは公開で呼び出せるので、非公開を前提にヘッダーを
+  信じる API が、そのまま公開されてしまう。アップグレードせずに削除する
+  (`gcloud run services delete ochakai-connector --region=$REGION`)。

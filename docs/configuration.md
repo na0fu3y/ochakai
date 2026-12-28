@@ -4,151 +4,391 @@
 
 ## 要件
 
-**本番で動かすとは Google Cloud で動かすことである。** デプロイに誰が
-届くかは Cloud Run の IAM チェックが決め、Cloud SQL はサービスアカウント
-を認証する — これが ochakai が自前の秘密を一つも持たない理由であり、
-他のクラウドやオンプレミスで動かす手段をサポートしない理由でもある
-(設計ドキュメント [0065](spec/identity.md#記録される名前)、
-[0003](spec/identity.md#google-cloud-の外))。持ち運べるのはナレッジであって、
-ランタイムではない — OKF バンドルとして往復するので、離れることは何から
-離れるかに依存しない。`deploy/compose.yaml` は同じバイナリを認証オフで
-ローカルに動かす — 本番の縮小版ではなく、開発用のハーネスである。
+**本番環境には Google Cloud を勧める。** 接続できる人は Cloud Run の IAM で
+決め、Cloud SQL への接続はサービスアカウントで認証するので、パスワードや
+トークンを保管する必要が無い(設計ドキュメント
+[0065](spec/identity.md#記録される名前)、
+[0003](spec/identity.md#google-cloud-の外))。Google Cloud の外でも、OIDC で認証すれば
+本番で動かせる。ただし正式なサポートの対象ではなく、データベースの認証情報は
+運用者が管理する。くわしくは[認証とアクセスの範囲](#authentication-has-no-configuration)
+と [docs/spec/identity.md](spec/identity.md)。
 
-**既定では認可は無い。** 到達できるかどうかがアクセスモデルのすべてで
-ある — 下の[認証に設定はない](#authentication-has-no-configuration)を
-見よ。ディレクトリごとに閲覧者と編集者を持たせる**任意の**アクセス
-ポリシーは、設計ドキュメント
-[0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者) が足した
-(`OCHAKAI_ADMINS` と `ochakai access`)。**付与を一つも書いていない
-デプロイの挙動は、この段落の一行目のままである** — エージェントの turn
-だけが例外で、ポリシーの有無によらず、読めるのは問うた本人と
-`OCHAKAI_ADMINS` の管理者だけである。
+ナレッジは OKF バンドルとして export・import できるので、どの環境からでも
+別の環境へ移せる。`deploy/compose.yaml` は、同じバイナリを認証なしで手元で
+動かすための開発用の設定で、本番には使えない。
 
-**PostgreSQL、それに `pg_trgm`。** 最初のマイグレーションがこの拡張を
-作るので、`CREATE EXTENSION` の権限を持たないユーザーで動かすデータ
-ベースは、管理者が一度だけ作っておく必要がある — deploy ガイドの
-bootstrap SQL はそのためにある。**検索はもうこれを引かない**:
-migration 0036 が字句索引を `tsvector` の列に移し、trigram 索引には
-読み手が一人もいなくなった。それでも要るのは、スキーマが最初の
-マイグレーションから再生されるからで、0001 と 0016 が作る trigram 索引
-を 0036 が落とす — その往復のためだけに残っている。セマンティック検索は同じ要領で `vector`
-(pgvector)を足す — Google Cloud 上では既定で有効であり、ベクトルを
-持てないデータベースは、検出されたデプロイであれば失敗ではなく字句検索
-へフォールバックする。それが無くてもプレーンな PostgreSQL で足りる。
-CI と deploy ガイドはどちらも Postgres 17 で動かしている。
+**認可。** 既定では無く、接続できる人は誰でも読み書きできる。ディレクトリ
+ごとに閲覧者と編集者を決めたいときは、`OCHAKAI_ADMINS` と `ochakai access` で
+アクセスポリシーを設定する(設計ドキュメント
+[0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))。エージェントとの
+会話だけは例外で、ポリシーの有無にかかわらず、質問した本人と
+`OCHAKAI_ADMINS` の管理者しか読めない。
 
-**サーバーには Docker が要る。クライアントのコマンドにはバイナリが
-要る。** README のクイックスタートは `ochakai use`・`ochakai import`・
-`ochakai search` を手元で動かすので、compose の Docker に加えて CLI が
-要る — `go install github.com/na0fu3y/ochakai/cmd/ochakai@latest`
-(`go.mod` が名指す toolchain が要る。Go 1.21 以降ならそれを自動で
-取ってくる)か、
-[リリースアーカイブ](https://github.com/na0fu3y/ochakai/releases)である。
-**Docker だけで済ませる**なら、compose のコンテナが同じバイナリを
-持っている: `docker compose -f deploy/compose.yaml exec ochakai
-/ochakai import /examples/demo`(`examples/` はコンテナの `/examples`
-にマウントされている)。あるいは API を直接叩いてもよい — CLI が
-やっているのはそれだけなので、一行の `curl` で書き込む版は
-[データモデル](architecture.md#the-data-model)にある。
+**データベース。** PostgreSQL と、次の拡張が要る。CI とデプロイガイドは
+Postgres 17 を使っている。
+
+- `pg_trgm`: 必須。最初のマイグレーションが作る。`CREATE EXTENSION` の権限が
+  無いユーザーで動かすなら、管理者が先に一度だけ作っておく。デプロイガイドの
+  bootstrap SQL がこれに当たる。いまの検索では使っていない(migration 0036 で
+  `tsvector` の列に移した)が、0001 と 0016 が trigram 索引を作り、0036 が
+  それを消すので、マイグレーションを通すために要る。
+- `vector`(pgvector): セマンティック検索を使うときだけ要る。作り方は
+  `pg_trgm` と同じである。Google Cloud ではセマンティック検索が既定で有効に
+  なるが、pgvector を使えないデータベースなら、字句検索だけで動く。
+  `OCHAKAI_EMBEDDINGS` にモデルを指定したときは、代わりに起動を拒否する。
+
+**サーバーには Docker、クライアントのコマンドにはバイナリが要る。** README の
+クイックスタートは、手元で `ochakai use`・`ochakai import`・`ochakai search` を
+実行する。CLI は次のどちらかで入れる。
+
+- `go install github.com/na0fu3y/ochakai/cmd/ochakai@latest`。`go.mod` に
+  書かれた toolchain が要る。Go 1.21 以降なら自動で取得する。
+- [リリースアーカイブ](https://github.com/na0fu3y/ochakai/releases)を
+  ダウンロードする。
+
+Docker だけで済ませるなら、compose のコンテナに入っている同じバイナリを使う:
+`docker compose -f deploy/compose.yaml exec ochakai /ochakai import /examples/demo`
+(`examples/` はコンテナの `/examples` にマウントしてある)。API を直接呼んでも
+よい。`curl` で書き込む例は[データモデル](architecture.md#the-data-model)に
+ある。
 
 <a id="environment-variables"></a>
 
 ## 環境変数
 
-| 環境変数 | 説明 |
-|---|---|
-| `OCHAKAI_DATABASE_URL` | Cloud SQL の接続文字列(必須) |
-| `OCHAKAI_DB_IAM_AUTH` | `true` で Cloud SQL IAM データベース認証を有効にする: 接続パスワードは短命の IAM トークンになるので、接続文字列は秘密を運ばない |
-| `OCHAKAI_GCS_BUCKET` | ファイルの実体を置くバケット(認証は ADC — キーは無い)。既定: 未設定 — ファイルの実体は PostgreSQL に置かれる(1 オブジェクト 5 MiB まで。決定 [0156](decisions/0156-files-live-in-postgres-without-a-bucket.md))。ファイルが多い・大きいデプロイは名指す。**後から名指しても、それまで PostgreSQL に置いたファイルはそこから読まれ続け**、新しいファイルだけがバケットに行く |
-| `OCHAKAI_EMBEDDINGS` | このデプロイが**どう埋め込むか**を一語で言う(設計ドキュメント [0147](spec/search.md#どこでどのモデルで埋め込むか))。未設定 / `on`: Google Cloud 上で動いていれば、ochakai はメタデータサーバーから自分の**プロジェクト**を読み、製品既定のモデルで埋め込みを有効にする — 設定することは何も無い。**既定のモデルと場所は、データベース(ベース)が作られたときに決まる**(設計ドキュメント [0147](spec/search.md#どこでどのモデルで埋め込むか)): v0.29.0 より後のリリースで新しく作ったベースは `gemini-embedding-2` を **`global`** で使い(画像・PDF も中身で検索できる代わりに、本文と検索クエリは `global` の Vertex AI に送られる)、それ以前からあるベースは `gemini-embedding-001` を**動いているリージョン**で使い続ける(asia-northeast1 に立てたなら asia-northeast1 に送られる。アップグレードしても変わらない)。古いベースでリージョンが読めなかったときは埋め込みを有効にしない — 誰も選んでいないリージョンにテキストを送るより、字句検索で動くほうを選ぶ。その場所にモデルが無ければ起動時の問い合わせがそう答え、同じく字句検索に落ちる。export して別のデータベースに import し直したベースは新しいベースとして扱われる。実際に Vertex AI を呼べるかどうかは設定ではなく IAM(`roles/aiplatform.user`)が決め、起動時に一度だけ問い合わせる(設計ドキュメント [0147](spec/search.md#どこでどのモデルで埋め込むか))。Google Cloud の外にはメタデータサーバーが無く、何も有効にならない。`off`: 放っておけばハイブリッドになるデプロイを字句検索だけで動かす — Vertex AI は一度も呼ばれない。**Vertex AI のモデル resource name**(`projects/<project>/locations/<location>/publishers/google/models/<model>`): そのモデル・リージョン・プロジェクトで埋め込む。新しいベースでテキストをリージョンに留めたいなら `…/locations/<region>/publishers/google/models/gemini-embedding-001`、古いベースで画像・PDF のファイル検索を使いたいなら model を `gemini-embedding-2`、location を `global`(または `us`/`eu`)にして `ochakai reembed` を走らせる。名指したデプロイはセマンティック検索を**要求した**ことになり、Vertex AI が断る(権限が無い、その場所にモデルが無い)か pgvector が無ければ起動を拒否する。Vertex AI が一時的に答えないだけなら警告を出して起動し、答えるようになるまで字句検索で動く(検出しただけのデプロイが字句検索へフォールバックするのと対照的である)。ベクトルの次元は設定ではなくモデルごとの定数で(現在はどちらのモデルも 768)、ochakai が知らないモデルは起動エラーにする — 幅を推測すれば、保存済みのベクトルと比べられないものを書くことになる。ベクトルは concept が書かれたときに書かれるので、埋め込みが届く前に読み込んだベースや、model を変えた後のベースは、`ochakai reembed` を走らせるまで埋め込まれないままになる。三つのどれでもない綴りは、推測せず起動エラーにする。既定: 検出できた場所では on |
-| `OCHAKAI_AGENT` | このデプロイ自身の**データエージェント**を入れ、そのモデルを名指す(設計ドキュメント [0142](spec/architecture.md#データエージェント))。**既定は off で、未設定のあいだ ochakai は今日と一バイトも変わらない。** **勧めるモデルは `gemini-3.8-flash`** で、これは `global` にしか居ないので resource name で名指す: `projects/<project>/locations/global/publishers/google/models/gemini-3.8-flash` — 問いと読んだ concept は `global` で処理される。モデル id だけ(例 `gemini-2.5-flash`): メタデータサーバーから読んだこのデプロイの**プロジェクトとリージョン**で動かす — テキストは動いているリージョンで処理される。**リージョンごとに答えるモデルは違う**: 2026-09 の asia-northeast1 では `gemini-2.5-flash` が答え、`gemini-3.x` 系は `global` にしか無い(設計ドキュメント 0142 §10、2026-09-25 に `gemini-3.8-flash` でも確かめた)。**Vertex AI のモデル resource name**(`projects/<project>/locations/<location>/publishers/google/models/<model>`): そこで動かす。呼ぶのはサービスの身元で、API キーは読まない(`roles/aiplatform.user` が要る)。**名指したデプロイはエージェントを要求したことになり**、リージョンが読めない・モデルがそのリージョンで答えない・権限が無い、のどれでも起動を拒否する — 別のリージョンに黙って送ることはしない。エージェントは Web UI のレビュー画面と `POST /api/v1/agent` から使え、**呼び出した人として読み、書くのは新しい draft だけで(`process:ochakai via <呼び出した人>` として記録される。`read-only` では書かない)、何も裁定しない**。在る concept を書き換えるのは、裁定されていない draft の次の版をエージェントが提案し、問うた人が適用したときだけである(設計ドキュメント [0149](spec/architecture.md))。数字が要る問いには SQL を**提案**するが、サーバーは SQL を実行しない — 走らせるのはそれを読んだ人自身で、手元の `ochakai ui` ならそのまま走り(プロキシが本人の gcloud の身元で、BigQuery の dry run で SELECT と分かったものだけ、上限 10 GiB)、チームの Web UI では `OCHAKAI_OAUTH_CLIENT_ID` があれば走る。`OCHAKAI_MODE=public` / `sandbox` とは組み合わせられない(誰も名乗らない呼び出しに運用者のモデルを開かない)。`off` のような綴りは、off が既定なので起動エラーにする。既定: 未設定(off) |
-| `OCHAKAI_OAUTH_CLIENT_ID` | チームの Web UI(`serve-ui`)が BigQuery を**本人の身元で**読めるようにする Google OAuth の Web クライアント ID(`<number>-<id>.apps.googleusercontent.com`、設計ドキュメント [0142](spec/architecture.md#データエージェント))。使い道は二つ — エージェントが提案した SQL を走らせることと、ホームの「BigQuery から取り込む」でデータセットのスキーマを読み、テーブルの draft を作ること([0148](spec/seeding.md))。**secret ではない** — 公開の識別子で、`stats` がページに渡し、ページが Google のサインインをポップアップで開いて `bigquery.readonly` のトークンを受け取り、BigQuery を直接呼ぶ。トークンはページのメモリにだけあり、サーバーには届かない。実行するのは、提案を読んだ人が「実行」を押したとき、またはその人が会話ごとに一度「以後の SQL も確かめずに実行する」に同意したあとで(同意は会話が終われば消え、人が何も書かずに続けて走るのは 6 本まで)、一回の課金上限は 10 GiB。Google Cloud のコンソールで種類「ウェブアプリケーション」のクライアントを作り、**承認済みの JavaScript 生成元**に serve-ui のオリジン、**承認済みのリダイレクト URI** に `<オリジン>/oauth.html` を登録する。手元の `ochakai ui` はこれを使わない — ポップアップを出さず、プロキシが実行する(`OCHAKAI_AGENT` の行)。**`OCHAKAI_AGENT` 無しでも設定できる** — スキーマの取り込みはモデルを要らない。クライアントの作り方を含む手順の全体は[デプロイガイド §4c](../deploy/cloudrun/README.md#4c-optional-the-data-agent)にある。既定: 未設定(チームの Web UI は提案された SQL を見せるだけで、利用者が自分で走らせて結果を貼る) |
-| `OCHAKAI_BIGQUERY_PROJECT` | Web UI(`ochakai ui` と serve-ui のどちらも)が提案された SQL を走らせるとき、およびスキーマを取り込むときに**課金するプロジェクト**(Google Cloud のプロジェクト ID)。設定すると、ページは課金プロジェクトの欄を出さず、全員がこのプロジェクトで実行する — 利用者に要るのは、このプロジェクトで BigQuery のジョブを作る権限(`roles/bigquery.jobUser`)と、読むデータへの読み取り権限だけで、プロジェクト ID を知っている必要は無い。未設定なら、ページが実行のたびに欄を出し、利用者が自分のプロジェクトを書く(ブラウザごとに覚える)。`stats` の `agent.bigquery_project` としてページに渡る(エージェントが off でも載る)。`OCHAKAI_AGENT` 無しでも設定でき、プロジェクト ID として読めない綴りは起動エラーにする。既定: 未設定(利用者が書く) |
-| `OCHAKAI_ADMINS` | このデプロイを管理する principal をカンマ区切りで並べる — `human:<name>` / `process:<name>`、または全認証済み呼び出し元を指す `*`(台帳の actor と同じ綴り、設計ドキュメント [0065](spec/identity.md#記録される名前))。管理者は全部を読み書きでき、アクセスポリシー(`ochakai access`)を編集でき、バンドル全体を取る操作 — export の tar・`move`・`reembed` — を実行できる(`stats` は寄せていない: 範囲を持つ利用者も自分の数を読め、答えが何を数えたかを言う、設計ドキュメント [0123](spec/loop.md#get-apiv1stats))。他人のエージェントの turn を読めるのも管理者だけで、これはポリシーが無くても変わらない。**これがデータではなく設定なのは、ポリシーを編集できる者をポリシーの中で決められないからである**(編集できる者は自分に何でも付与できる)。secret は増えない: 増えるのは名前の一覧である。**空(既定)なら認可は存在しない** — 誰も他人の turn を読まないことを除いて。ただしアクセスポリシーの行が既にあるのに空だと、誰もそれを編集できないので**起動を断る**(設計ドキュメント [0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))。綴りが principal として読めない値も起動エラーである。既定: 空 |
-| `OCHAKAI_DELEGATING_CALLERS` | `Ochakai-On-Behalf-Of: human:tanaka@example.co.jp` でエンドユーザーの identity を転送してよい呼び出し元 identity を、カンマ区切りで並べる(`*` で認証済みの呼び出し元すべて)。ochakai を組み込み、多くの人に使わせるアプリケーションのためのもので — これが無いと、そのアプリの利用者は全員アプリの一つのサービスアカウントに潰れてしまう。記録されるのは常に両方の identity であり(`human:tanaka@… via process:app-sa@…`)、転送された側だけになることは無い。既定: 空、委譲は off。一覧に無い呼び出し元からのヘッダは、黙って無視せず 403 にする(設計ドキュメント [0065](spec/identity.md#記録される名前)) |
-| `OCHAKAI_PRODUCER` | `ochakai` CLI 専用: CLI を動かしているソフトウェアを `<producer>/<version>` の形で名乗る — 例 `claude-code/2026.07`。`Ochakai-Producer` として送られ、行為者の**隣に**記録される(`human:tanaka@… using claude-code/2026.07`)のであって、行為者に取って代わることは無い — CLI をシェルアウトで叩くエージェントが、操作者の名前だけの下に書き込むことをやめさせるためのものである。認証済みの呼び出し元は誰でもこのヘッダを送ってよい — 名乗るのは呼び出し元自身のビルドであって他人の identity ではないので、許可リストで絞る必要が無い — 不正な値は黙って捨てず 400 にする。MCP の面では、ヘッダが無ければ同じ値をクライアントの `initialize` 情報から取る。既定: 未設定、何も宣言しない(設計ドキュメント [0065](spec/identity.md#記録される名前)) |
-| `OCHAKAI_IAP_AUDIENCE` | `ochakai serve-ui` 専用: 検証する IAP JWT の audience。これにより、ブラウザからの編集が `process:<webui-sa>` ではなく、サインインした本人(`human:tanaka@… via process:<webui-sa>`)として記録されるようになる。サーバー側の `OCHAKAI_DELEGATING_CALLERS` に webui のサービスアカウントを入れておく必要がある。設定すると、IAP が署名していないリクエストはサービスアカウントとして記録せず、拒否するようになる。既定: 空、利用者ごとの provenance は off(設計ドキュメント [0065](spec/identity.md#記録される名前)) |
-| `OCHAKAI_MODE` | このデプロイが**何であるか**を一語で言う — 姿勢は排他的なので、綴れるのは一つだけである(設計ドキュメント [0066](spec/deployment.md#姿勢-ochakai_mode))。未設定は通常の姿勢: 誰が届くかは Cloud Run IAM が決め、届いた者は読み書きできる。`read-only` はナレッジを変えずに提供する — すべての書き込みは 403 になり、MCP は書き込み系のツールを一切提供せず、web UI も失敗するだけのボタンを描かなくなる。参照専用のインスタンスや、移行の間ベースを凍結する用途に。これは認可ではない: 呼び出し元を見ておらず、操作者も同じように拒否する(設計ドキュメント [0066](spec/deployment.md#姿勢-ochakai_mode))。`public` は誰でも届いてよいデプロイの姿勢である — デモや、配布用の参照専用コピーに。**identity を一切読まない**: `Authorization` ヘッダは無視され(手前に Cloud Run IAM が無ければ署名を誰も検証していないので、信じれば任意の呼び出し元が任意の人物を名乗れてしまう)、委譲も無視され、呼び出し元は全員 `human:anonymous` になり、誰も拒否されない。read-only を**含む** — 誰が尋ねたかを記録しないことは、何も書き込まれないときにしか正当化できないからである(設計ドキュメント [0066](spec/deployment.md#姿勢-ochakai_mode))。`dev` はローカル開発専用: 認証は off で、すべてが `human:anonymous` として動く — デプロイでは絶対に使わない。**そして dev も自分でそう言う**: `GET /api/v1/stats` が `insecure_dev: true` を返し、Web UI は全ページにバナーを出す。ここで消えるのは「人が確認した」の意味である — 誰も認証されていないベースでは、裁定に載る identity は名乗られたとおりのものでしかない。言われる必要があるのは、**言われても使ってしまった**デプロイのほうである。`sandbox` は**その四つ目のセルを意図して配る**姿勢である(設計ドキュメント [0087](spec/deployment.md)): 匿名で、書けて、運用者が定期的に復元する。ループを試せる唯一の公開姿勢で、`GET /api/v1/stats` が `sandbox: true` を返し Web UI がバナーを出す — **言わないサンドボックスは、そこに書いた人の作業を盗む**。miss は記録しない(public と同じ理由)。利用状況のテレメトリはどの姿勢でも記録される。サーバー自身の観測だからである。これらのどれでもない綴りは、推測せず起動エラーにする。既定: 未設定 |
-| `OCHAKAI_RECORD_MISSES` | `false` にすると、どの concept の言葉にも一致しなかった検索を ochakai が残さなくなる(埋め込むデプロイではベクトルが近いものを返していても数える)。miss はここで唯一、呼び出し元がキュレーションしたのではなく打ち込んだものなので、切り替えが用意されている: off にすると `ochakai stats` は `misses -` を返し、ゼロではなく「測っていない」と言う。それ以外のループの計測は変わらない。公開デプロイ(`OCHAKAI_MODE=public`)はどちらにしても何も残さない — identity を読まないので、見知らぬ相手が何を尋ねたかを集めない。生の利用イベントと同じく 180 日保持する(設計ドキュメント [0141](spec/loop.md))。既定: on |
-| `OCHAKAI_OIDC_ISSUER` | Google Cloud の外で**誰が呼んでいるかを言う二つ目の方法**(設計ドキュメント [0086](spec/identity.md#自分で検証するoidc))。OpenID Connect 発行者の URL(`https://` のみ)を書くと、ochakai が Bearer トークンの**署名・発行者・audience・有効期限を自分で検証する** — Cloud Run ではプロセスの手前で IAM が済ませているチェックを、ここでは中で行う。**secret は増えない**: 検証に使うのは発行者が公開している公開鍵であり、共有鍵系のアルゴリズムは受け付けない。`OCHAKAI_OIDC_AUDIENCE` と必ず対で設定する(片方だけは起動時エラー)。`OCHAKAI_MODE=dev` / `public` とは併用できない — どちらも「identity を読まない」と言っている姿勢だからである。**この経路は `Authorization` だけを読む**(設計ドキュメント [0121](spec/identity.md)) — Cloud Run 経路が `X-Serverless-Authorization` を優先するのは、二本のうち Google が検証したのがそちらだけだからで、自分で検証するデプロイにその理由は無い。だから **Cloud Run IAM の後ろにも置ける**: 到達は IAM が、誰であるかは発行者が決める。**`https://accounts.google.com`(Google Workspace)を名指すと**、JWT でない Google のアクセストークンを Google の tokeninfo に問い、この OAuth クライアントに発行されたこと・期限内・確かめられた email を確かめる(最長 5 分覚える)— Claude のコネクタの形で、`/mcp` の 401 が発行者と `scope="openid email"` を教える(設計ドキュメント [0151](spec/identity.md#mcp-クライアントに行き先を教える))。`OCHAKAI_DELEGATING_CALLERS=*` とは併用できない(検証された誰もが任意の人物を名乗れるため)。既定: 未設定(Cloud Run が検証したものを読む) |
-| `OCHAKAI_OIDC_AUDIENCE` | このデプロイが答える `aud` クレーム。省略できないのは、audience を見ない検証が、**同じ発行者が別のサービスのために発行したトークン**を受け入れてしまうからである(`aud` が存在する理由)。記録される名前は、発行者が verified と言った email なら人として、そうでなければ `sub` を process として記録する — 発行者が請け合わないアドレスで provenance を作れば、それは誰でも名乗れる名前になる。発行者が Google なら **OAuth クライアント ID**(`…apps.googleusercontent.com`)を書く — Google のアクセストークンの `aud` はそれである(0151) |
-| `PORT` | 待ち受けポート(既定 `8080`) |
-| `NO_COLOR` | 空でない値が入っていると、CLI は端末でも太字・dim を出さない(設計ドキュメント [0111](spec/faces.md))。ochakai が定義した名前ではなく、多くのプログラムが同じ意味で読む既存の綴りを読んでいる — 値は見ず、**在ることだけ**を見る。既定では、標準出力が端末のときだけ太字と dim が付き、パイプ・リダイレクト・`--json` には一切出ない。サーバー側の設定ではない |
+| 環境変数 | 設定すること | 既定(書かないとき) |
+|---|---|---|
+| `OCHAKAI_DATABASE_URL` | PostgreSQL(Cloud SQL)の接続文字列 | 必須。無ければ起動しない |
+| `OCHAKAI_DB_IAM_AUTH` | `true` で Cloud SQL IAM データベース認証を使う。短命の IAM トークンで接続するので、接続文字列にパスワードを書かなくてよい | 使わない |
+| `OCHAKAI_GCS_BUCKET` | ファイルの実体を置く Cloud Storage のバケット。認証は ADC で、キーは要らない。[くわしく](#ファイルの置き場所) | PostgreSQL に置く |
+| `OCHAKAI_EMBEDDINGS` | セマンティック検索の埋め込み。`on`、`off`、または Vertex AI のモデル resource name。[くわしく](#埋め込み) | `on`。Google Cloud 上なら有効になり、それ以外では字句検索だけになる |
+| `OCHAKAI_AGENT` | このデプロイのデータエージェントが使うモデル。[くわしく](#データエージェント) | エージェントは off |
+| `OCHAKAI_OAUTH_CLIENT_ID` | チームの Web UI(`serve-ui`)で、利用者が本人の権限で BigQuery を読むための OAuth クライアント ID。[くわしく](#web-ui-から-bigquery-を使う) | チームの Web UI は提案された SQL を表示するだけになる。利用者が自分で実行し、結果を貼る |
+| `OCHAKAI_BIGQUERY_PROJECT` | Web UI が BigQuery を使うときに課金するプロジェクトの ID。読めない綴りは起動エラー。[くわしく](#web-ui-から-bigquery-を使う) | 利用者が画面で自分のプロジェクトを書く |
+| `OCHAKAI_ADMINS` | 管理者のカンマ区切りの一覧。`human:<name>`、`process:<name>`、または `*`(認証済みの全員)。読めない綴りは起動エラー。[くわしく](#管理者) | 空。認可は無い。アクセスポリシーがすでにあれば起動しない |
+| `OCHAKAI_DELEGATING_CALLERS` | 利用者の名前を転送してよい呼び出し元のカンマ区切りの一覧。`*` で認証済みの全員。[くわしく](#記録される名前) | 空。転送は受け付けない |
+| `OCHAKAI_PRODUCER` | `ochakai` CLI 専用。CLI を動かしているソフトウェアを `<producer>/<version>` の形で書く。例: `claude-code/2026.07`。[くわしく](#記録される名前) | 何も送らない |
+| `OCHAKAI_IAP_AUDIENCE` | `ochakai serve-ui` 専用。検証する IAP JWT の audience。[くわしく](#記録される名前) | 空。画面からの編集は、サービスアカウントの名前で記録される |
+| `OCHAKAI_MODE` | デプロイの動作モード。`read-only`、`public`、`dev`、`sandbox` のどれか一つ。ほかの綴りは起動エラー。[くわしく](#動作モード) | 通常のモード。接続できる人は読み書きできる |
+| `OCHAKAI_RECORD_MISSES` | `false` で、どの concept の言葉にも一致しなかった検索を記録しない。[くわしく](#一致しなかった検索の記録) | 記録する(on) |
+| `OCHAKAI_OIDC_ISSUER` | Google Cloud の外で使う OpenID Connect 発行者の URL(`https://` のみ)。`OCHAKAI_OIDC_AUDIENCE` と必ず一緒に設定する。片方だけなら起動エラー。[くわしく](#authentication-has-no-configuration) | Cloud Run が検証した identity を読む |
+| `OCHAKAI_OIDC_AUDIENCE` | このデプロイが受け付けるトークンの `aud` クレーム。発行者が Google なら OAuth クライアント ID(`…apps.googleusercontent.com`)を書く | `OCHAKAI_OIDC_ISSUER` があれば起動エラー |
+| `PORT` | 待ち受けポート | `8080` |
+| `NO_COLOR` | CLI の表示用。空でない値なら、値によらず、端末でも太字と dim を付けない(設計ドキュメント [0111](spec/faces.md)) | 標準出力が端末のときだけ付ける。パイプ、リダイレクト、`--json` には付けない |
 
-クライアント側のコマンドは `OCHAKAI_URL` を読む — 話しかけるサーバーを、
-`ochakai use` で選んだものより優先する。残りは
+クライアント側のコマンドは `OCHAKAI_URL` も読む。接続先のサーバーを書く変数で、
+`ochakai use` で選んだものより優先する。ほかは
 [CLI リファレンス](cli.md)にある。
 
-**この表に無い `OCHAKAI_*` を置くと、`serve` と `serve-ui` は起動しない**
+**ochakai が読まない `OCHAKAI_*` があると、`serve` と `serve-ui` は起動しない**
 (設計ドキュメント
 [0112](spec/deployment.md#環境変数))。
-エラーはその名前を挙げ、ochakai が読む名前を並べる。打ち間違いと、畳まれた
-古い綴り(`OCHAKAI_VERTEX_PROJECT` など)がそのまま残っているデプロイを
-捕まえるためのもので、**どちらもこれまでは黙って既定値で起動していた**。
-Cloud Run では起動しないリビジョンにトラフィックは移らないので、直前の
-リビジョンが答え続ける。名前を消せば次のデプロイは通る。クライアント側の
-コマンドはこの検査をしない。
+打ち間違いや、廃止した名前(`OCHAKAI_VERTEX_PROJECT` など)が残ったまま、既定値で
+動いてしまうのを防ぐ。エラーには、その名前と、ochakai が読む名前の一覧が出る。
+Cloud Run では、起動しないリビジョンにトラフィックは移らず、直前のリビジョンが
+応答を続ける。その変数を消せば、次のデプロイは通る。クライアント側のコマンドは、
+この検査をしない。
 
-**素通りする名前が二種類ある。** この repo 自身の harness が使う
-`OCHAKAI_TEST_*` と、ochakai が配っているものが読む二つ —
-想起フックの `OCHAKAI_RECALL_LIMIT`
-([examples/claude-code](../examples/claude-code/README.md))と、BigQuery
-カタログの job の `OCHAKAI_ID_TOKEN` である。どちらもサーバーは読まない
-が、export した shell からサーバーを上げるのは誤設定ではないので止めない
-(0112 §4)。打ち間違いは素通りしない — 一覧に載っている綴りだけである。
+次の名前はサーバーが読まないが、設定してあっても起動する(0112 §4)。
+
+- `OCHAKAI_TEST_*`: このリポジトリのテストが使う。
+- `OCHAKAI_RECALL_LIMIT`: 想起フックが使う
+  ([examples/claude-code](../examples/claude-code/README.md))。
+- `OCHAKAI_ID_TOKEN`: BigQuery カタログの job が使う。
+
+### ファイルの置き場所
+
+`OCHAKAI_GCS_BUCKET` を書かなければ、ファイルの実体は PostgreSQL に置かれる
+(1 オブジェクト 5 MiB まで。決定
+[0156](decisions/0156-files-live-in-postgres-without-a-bucket.md))。ファイルが
+多いか大きいなら、バケットを指定する。あとから指定してもよい。新しい
+ファイルだけがバケットに入り、それまでのファイルは PostgreSQL から読まれ
+続ける。
+
+### 埋め込み
+
+`OCHAKAI_EMBEDDINGS` には、次の三つのどれかを書く。ほかの綴りは起動エラーに
+なる(設計ドキュメント
+[0147](spec/search.md#どこでどのモデルで埋め込むか))。
+
+- **`on`(未設定も同じ)。** Google Cloud 上なら、プロジェクトをメタデータ
+  サーバーから読み、既定のモデルで埋め込みを有効にする。Google Cloud の外では
+  有効にならない。
+- **`off`。** 字句検索だけで動かす。Vertex AI は呼ばない。
+- **Vertex AI のモデル resource name**
+  (`projects/<project>/locations/<location>/publishers/google/models/<model>`)。
+  そのプロジェクト、リージョン、モデルで埋め込む。
+
+Vertex AI を呼ぶには `roles/aiplatform.user` が要る。使えるかどうかは、起動時に
+一度だけ問い合わせて確かめる。Vertex AI か pgvector が使えないとき、`on` と
+未設定では字句検索だけで動く。モデルを指定していれば、次のようになる。
+
+- **Vertex AI が断る(権限が無い、その場所にモデルが無い)か、pgvector が無い。**
+  起動を拒否する。
+- **Vertex AI が一時的に答えない。** 警告を出して起動し、答えるようになるまで
+  字句検索だけで動く。
+
+既定のモデルと送り先は、データベースを作ったときの版で決まり、アップグレード
+しても変わらない(0147 §1.2)。
+
+| データベース | 既定のモデル | 本文と検索クエリの送り先 | 画像・PDF の中身の検索 |
+|---|---|---|---|
+| v0.29.0 より後のリリースで新しく作った | `gemini-embedding-2` | `global` の Vertex AI | できる |
+| それ以前からある | `gemini-embedding-001` | ochakai が動いているリージョン(asia-northeast1 で動かしていれば asia-northeast1) | できない |
+
+export して別のデータベースに import し直すと、新しいデータベースとして扱われる。
+以前からあるデータベースでは、リージョンを読めないときや、そのリージョンに
+モデルが無いときは、字句検索だけで動く。別のリージョンには送らない。
+
+既定を変えたいときは、resource name を書く。
+
+- 新しいデータベースで、テキストをリージョンの外に出したくない:
+  `…/locations/<region>/publishers/google/models/gemini-embedding-001`
+- 以前からあるデータベースで、画像と PDF の中身も検索したい: model を
+  `gemini-embedding-2`、location を `global`(または `us`/`eu`)にして、
+  `ochakai reembed` を実行する。
+
+ベクトルは concept を書いたときに作られる。埋め込みを有効にする前に書いた
+concept や、model を変える前の concept は、`ochakai reembed` を実行するまで
+埋め込まれない。ベクトルの次元はモデルごとに決まっていて(いまはどちらの
+モデルも 768)、設定では変えられない。ochakai が対応していないモデルを書くと、
+起動エラーになる。
+
+### データエージェント
+
+`OCHAKAI_AGENT` にモデルを書くと、エージェントが有効になる(設計ドキュメント
+[0142](spec/architecture.md#データエージェント))。書き方は
+二つある。
+
+- **resource name**(`projects/<project>/locations/<location>/publishers/google/models/<model>`)。
+  書いたプロジェクトとロケーションで動く。
+- **モデル id だけ**(例 `gemini-2.5-flash`)。ochakai が動いているプロジェクトと
+  リージョンで動き、テキストもそのリージョンで処理される。
+
+勧めるモデルは `gemini-3.8-flash` で、`global` にしか無いので resource name で
+書く: `projects/<project>/locations/global/publishers/google/models/gemini-3.8-flash`。
+この場合、質問、読んだ concept、SQL の結果は `global` で処理される。使えるモデルは
+リージョンによって違う。2026-09 の asia-northeast1 では `gemini-2.5-flash` が
+使え、`gemini-3.x` 系は `global` にしか無かった(0142 §10。2026-09-25 に
+`gemini-3.8-flash` でも確かめた)。
+
+モデルはサービスのサービスアカウントで呼ぶ。`roles/aiplatform.user` が要り、
+API キーは使わない。次のときは起動を拒否する。別のリージョンに送ることは無い。
+
+- リージョンを読めない。
+- モデルがそのリージョンで使えない。
+- 権限が無い。
+- `OCHAKAI_MODE=public` か `sandbox` と組み合わせた。誰でも使えるデプロイで、
+  運用者のモデルを使わせないためである。
+- `off` のような綴りを書いた。止めるには、変数ごと消す。
+
+エージェントは Web UI のレビュー画面と `POST /api/v1/agent` から使え、質問した
+人の権限で読む。できることは次のとおり。
+
+- **書くのは新しい draft だけである。** `process:ochakai via <呼び出した人>` と
+  記録される。`read-only` では書かない。検証も却下もしない。
+- **すでにある concept は直接書き換えない。** 検証も却下もされていない draft に
+  限って次の版を提案し、質問した人が適用したときに変わる(設計ドキュメント
+  [0149](spec/architecture.md))。
+- **SQL は提案するだけである。** 数字が要る質問には SQL を示し、それを読んだ人が
+  自分の権限で実行する。サーバーは SQL を実行しない。
+
+### Web UI から BigQuery を使う
+
+Web UI は、エージェントが提案した SQL の実行と、ホームの「BigQuery から
+取り込む」に BigQuery を使う。「BigQuery から取り込む」は、データセットの
+スキーマを読んで、テーブルの draft を作る(設計ドキュメント
+[0148](spec/seeding.md))。
+
+手元の `ochakai ui` では設定は要らない。プロキシが本人の gcloud の認証情報で
+実行する。実行するのは、BigQuery の dry run で SELECT と分かった SQL だけで、
+上限は 10 GiB である。
+
+チームの Web UI(`serve-ui`)では、`OCHAKAI_OAUTH_CLIENT_ID` に Google OAuth の
+Web クライアント ID(`<number>-<id>.apps.googleusercontent.com`)を書く(0142
+§4)。`OCHAKAI_AGENT` が無くても設定でき、スキーマの取り込みに使える。
+
+1. Google Cloud のコンソールで、種類が「ウェブアプリケーション」のクライアントを
+   作る。
+2. **承認済みの JavaScript 生成元**に、serve-ui のオリジンを登録する。
+3. **承認済みのリダイレクト URI** に、`<オリジン>/oauth.html` を登録する。
+
+くわしい手順は[デプロイガイド §4c](../deploy/cloudrun/README.md#4c-optional-the-data-agent)
+にある。クライアント ID は公開してよい識別子で、secret ではない。`stats` が
+ページに渡し、ページが Google のサインインをポップアップで開いて
+`bigquery.readonly` のトークンを受け取り、BigQuery を直接呼ぶ。トークンは
+ページのメモリにだけあり、サーバーには送られない。
+
+チームの Web UI が SQL を実行するのは、提案を読んだ人が「実行」を押したときか、
+「以後の SQL も確かめずに実行する」に同意したあとである。同意は会話ごとに要り、
+会話が終われば消える。人が何も書かないまま続けて実行できるのは 6 本までで、
+一回の課金の上限は 10 GiB である。
+
+`OCHAKAI_BIGQUERY_PROJECT` は、`ochakai ui` と `serve-ui` のどちらにも使われる。
+
+- 設定すると、全員がそのプロジェクトで実行し、課金プロジェクトの欄は画面に
+  出ない。利用者に要るのは、そのプロジェクトで BigQuery のジョブを作る権限
+  (`roles/bigquery.jobUser`)と、読むデータへの読み取り権限だけである。
+- 設定しなければ、実行のたびに欄が出て、利用者が自分のプロジェクトを書く。書いた
+  値はブラウザごとに保存される。
+- `OCHAKAI_AGENT` が無くても設定できる。値は `stats` の
+  `agent.bigquery_project` としてページに渡り、エージェントが off でも載る。
+
+### 管理者
+
+`OCHAKAI_ADMINS` に書いた管理者は、次のことができる。綴りは台帳の actor と同じ
+である(設計ドキュメント [0065](spec/identity.md#記録される名前))。
+
+- すべての concept を読み書きする。
+- アクセスポリシーを編集する(`ochakai access`)。
+- バンドル全体を対象にする操作(全体の export と `reembed`)を実行する。
+- ほかの人とエージェントの会話を読む。これはポリシーが無くても、管理者にしか
+  できない。
+
+次の操作は、管理者でなくてもできる。ディレクトリを読める人は、その部分だけを
+export できる(`--prefix`)。`move` は、書き換わるものすべてに書き込み権限が
+あればできる。
+
+`stats` も管理者でなくても使える。読める範囲が限られた利用者には、その範囲の数を
+返し、何を数えたかを `scope` に示す(設計ドキュメント
+[0123](spec/loop.md#get-apiv1stats))。
+
+管理者をアクセスポリシーの中で決めると、編集できる人が自分に何でも許可できて
+しまうので、環境変数で決める。アクセスポリシーの行がすでにあるのに空にすると、
+誰もポリシーを編集できなくなるため、起動を拒否する(設計ドキュメント
+[0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))。
+
+### 記録される名前
+
+誰が書いたかの記録に関わる変数は三つある(設計ドキュメント
+[0065](spec/identity.md#記録される名前)〜§5)。
+
+**`OCHAKAI_DELEGATING_CALLERS`** は、ochakai を組み込んだアプリのためのもので
+ある。設定しないと、アプリの利用者は全員、アプリのサービスアカウントとして記録
+される。ここに書いた呼び出し元は、
+`Ochakai-On-Behalf-Of: human:tanaka@example.co.jp` のように利用者の名前を送れる。
+記録には必ず両方が残る(`human:tanaka@… via process:app-sa@…`)。一覧に無い
+呼び出し元がこのヘッダを送ると、403 になる。
+
+**`OCHAKAI_PRODUCER`** は、CLI を実行するエージェントの書き込みを、本人が手で
+書いたものと見分けるためのものである。値は `Ochakai-Producer` ヘッダとして
+送られ、行為者の隣に記録される(`human:tanaka@… using claude-code/2026.07`)。
+行為者を置き換えることは無い。自分のソフトウェアの名前を伝えるだけなので、
+認証済みなら誰でも送れる。不正な値は 400 になる。MCP では、ヘッダが無ければ
+クライアントの `initialize` の情報を使う。
+
+**`OCHAKAI_IAP_AUDIENCE`** を設定すると、ブラウザからの編集が、`process:<webui-sa>`
+の代わりに、サインインした本人(`human:tanaka@… via process:<webui-sa>`)として
+記録される。サーバー側の `OCHAKAI_DELEGATING_CALLERS` に、webui のサービス
+アカウントも書いておく。設定したあとは、IAP が署名していないリクエストを
+拒否する。
+
+### 動作モード
+
+`OCHAKAI_MODE` に書けるモードは一つだけで、組み合わせられない(設計ドキュメント
+[0066](spec/deployment.md#姿勢-ochakai_mode))。
+
+| 値 | 書き込み | 呼び出し元 | 用途 |
+|---|---|---|---|
+| 未設定 | できる | Cloud Run IAM で接続できる人を決め、名前を記録する | 通常の運用 |
+| `read-only` | 全員 403 | 名前を見ずに、運用者の書き込みも断る | 参照専用、移行中の凍結 |
+| `public` | 全員 403 | identity を読まず、全員 `human:anonymous` | 公開デモ、配布用の参照専用コピー |
+| `dev` | できる | 認証せず、全員 `human:anonymous` | ローカル開発だけ。デプロイでは使わない |
+| `sandbox` | できる | 匿名 | 公開の試用環境。運用者が定期的に復元する |
+
+- **`read-only`**(0066 §2): MCP は書き込み系のツールを出さず、Web UI も書き込みの
+  ボタンを出さない。
+- **`public`**(0066 §3): `Authorization` ヘッダも委譲も無視する。手前に Cloud Run
+  IAM が無いと署名を誰も検証していないので、信じると誰の名前でも使えてしまう。
+  誰が書いたかを記録できないので、書き込みも断る。
+- **`dev`**: `GET /api/v1/stats` が `insecure_dev: true` を返し、Web UI は全ページに
+  バナーを出す。認証していないので、「人が検証した」という記録は信用できない。
+- **`sandbox`**(設計ドキュメント
+  [0087](spec/deployment.md)): 改善ループを試せる、ただ一つの
+  公開用モードである。書いた内容は復元のときに消えるので、
+  `GET /api/v1/stats` が `sandbox: true` を返し、Web UI がバナーで知らせる。
+
+`public` と `sandbox` は、一致しなかった検索を記録しない。利用状況の
+テレメトリは、どのモードでも記録する。
+
+### 一致しなかった検索の記録
+
+ochakai は、どの concept の言葉にも一致しなかった検索(miss)を記録し、180 日間
+保存する(設計ドキュメント [0141](spec/loop.md))。埋め込みが有効なデプロイでは、ベクトル検索が近いものを返していても数える。
+
+miss には利用者が入力した文字列がそのまま残る。残したくなければ、
+`OCHAKAI_RECORD_MISSES=false` にする。`ochakai stats` は、測っていないことを示す
+`misses -` を返すようになる。ほかの計測は変わらない。`OCHAKAI_MODE=public` と
+`sandbox` では、この変数の値によらず記録しない。
 
 <a id="authentication-has-no-configuration"></a>
 
-## 認証に設定はない
+## 認証とアクセスの範囲
 
-デプロイに届く者は誰でも、すべてを読み書きできる。それで何が買えるかは
-[README の refusal 表](../README.md#what-it-refuses)にある。
+デプロイに接続できる人は誰でも、すべてを読み書きできる。その代わりに省けるものは
+[README の表](../README.md#what-it-refuses)にある。
 
-**境界が要るなら、二つの答えがある。** 一つは変わらず**デプロイを分ける**
-ことで、Cloud Run のサービスと同じ Cloud SQL インスタンスの中の別データ
-ベースを足すだけで済み、到達(Cloud Run IAM)と DB(Cloud SQL IAM)の
-二層で効く([faq](faq.md#誰が読み書きできるか))。もう一つは、**同じ
-バンドルの中にディレクトリ単位の閲覧者と編集者を置く**ことである(設計
-ドキュメント [0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))
-— 部門ごとに秘匿しつつ全社の用語集を検証済みのまま共有する、という
-分割では買えないものが要るときの答えで、`ochakai access` が
-ポリシーの表示と置き換えを行う。管理者は `OCHAKAI_ADMINS` が名指し、
-バンドル全体を取る操作(export・`move`・`reembed`・ポリシー自身)は
-そこに寄せてある。**`stats` は寄せていない** — 範囲を持つ利用者は自分の
-数を読め、答えが `scope` で何を数えたかを言う(設計ドキュメント
-[0123](spec/loop.md#get-apiv1stats))。**塞げないものが一つある**: 読める concept の
-本文が隠した id を名指していれば、その id は本文の中で読める(0109 §4.1)。
+Cloud Run では、IAM の検査を通ったあとに転送される呼び出し元の identity を読み、
+provenance として記録する。人は `human:<email>`、サービスアカウントは
+`process:<sa-email>` になる。誰が接続できるかは Cloud Run IAM で決める。
+`OCHAKAI_MODE` は書き込みや名前の記録を止めるだけで、人によって扱いを変える
+ことは無い。
 
-**Google Cloud の外では、認証だけが第二の経路を持つ**(設計ドキュメント
-[0086](spec/identity.md#自分で検証するoidc))。
-`OCHAKAI_OIDC_ISSUER` と `OCHAKAI_OIDC_AUDIENCE` を設定したデプロイは
-トークンを自分で検証するので、`dev`(誰も認証しない)と `read-only`
-(誰も認証せず書き込みも断る)の二択ではなくなる。
+### 読み書きできる範囲を分ける
 
-**この経路は `Authorization` だけを読む**(設計ドキュメント
-[0121](spec/identity.md))。Cloud Run 経路が
-`X-Serverless-Authorization` を優先するのは、二本のうち Google が検証した
-のがそちらだけだからで、自分で検証するデプロイにその理由は無い。だから
-**OIDC を Cloud Run IAM の後ろに置ける** — 到達は Cloud Run IAM が、誰で
-あるかは運用者の発行者が決める二重の関門で、クライアントは Google の
-トークンを `X-Serverless-Authorization` に、発行者のトークンを
-`Authorization` に置く(Google が二本に分けているのはこのためである)。
-`X-Serverless-Authorization` しか無いリクエストは、そう名指して 401 に
-なる。**認可が生まれるわけ
-ではない** — 発行者が請け合った相手は、Cloud Run の場合と同じく全部を
-読み書きできる。検索は字句のみになる(埋め込みは Vertex AI か、無いか)。
+方法は二つある。
 
-ochakai は、Cloud Run が IAM チェックの後に転送してくる呼び出し元の
-identity(人には `human:<email>`、サービスアカウントには
-`process:<sa-email>`)を読み、provenance として記録する — それ以外の
-用途では参照しない。到達性 — そもそも誰がデプロイに届いてよいかを
-決めること — は完全に Cloud Run IAM の仕事である。上の `OCHAKAI_MODE`
-は、届いた呼び出し元にできることを絞る(`read-only`)か、誰であるかの
-記録自体をやめる(`public`)かのどちらかであり、どちらも認可ではない —
-どちらも、尋ねているのが誰かを見ていないからである。呼び出し元を見る
-仕組みはアクセスポリシー一つだけで、それは既定では空である(0109)。
+- **デプロイを分ける。** Cloud Run のサービスと、同じ Cloud SQL インスタンスの中の
+  別データベースを足す。接続(Cloud Run IAM)とデータベース(Cloud SQL IAM)の
+  両方で分かれる([FAQ](faq.md#誰が読み書きできるか))。
+- **アクセスポリシーを書く。** 同じバンドルの中で、ディレクトリごとに閲覧者と
+  編集者を決める(設計ドキュメント
+  [0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))。部門ごとの情報を
+  隠しながら、全社の用語集を検証済みのまま共有したいときに使う。
+  `OCHAKAI_ADMINS` に[管理者](#管理者)を書き、`ochakai access` でポリシーの表示と
+  置き換えを行う。
 
-コストを切り詰めたデプロイの完全な手順(月 $10 程度)は
-[deploy/cloudrun/README.md](../deploy/cloudrun/README.md) にある。
-セキュリティ強化のチェックリスト(org-policy によるガードレール、
-private IP、最後のパスワードを退役させる、など)もそこに含まれる。
+アクセスポリシーでは隠せないものが一つある。読める concept の本文に、隠した
+concept の id が書いてあれば、その id は読める(0109 §4.1)。
+
+### Google Cloud の外で認証する
+
+`OCHAKAI_OIDC_ISSUER` と `OCHAKAI_OIDC_AUDIENCE` を設定すると、ochakai が Bearer
+トークンの署名・発行者・audience・有効期限を自分で検証する(設計ドキュメント
+[0086](spec/identity.md#自分で検証するoidc))。検証には発行者が公開
+している公開鍵を使うので、secret は増えない。共有鍵系のアルゴリズムは受け付けない。
+
+- **認可は増えない。** 発行者が認証した相手は、Cloud Run の場合と同じく、すべてを
+  読み書きできる。
+- **audience は省略できない。** 確かめないと、同じ発行者がほかのサービスのために
+  発行したトークンも通ってしまう。
+- **記録される名前。** 発行者が verified とした email があれば人として、無ければ
+  `sub` を process として記録する。
+- **検索は字句検索だけになる。** メタデータサーバーが無いので、埋め込みは自動では
+  有効にならない。埋め込みに使えるのは Vertex AI だけである。
+- **併用できない設定。** `OCHAKAI_MODE=dev`・`public`・`sandbox` は identity を
+  読まないので、一緒に設定すると起動エラーになる。`OCHAKAI_DELEGATING_CALLERS=*` も
+  同じで、認証された誰もが、ほかの人の名前を使えてしまう。
+
+トークンは `Authorization` ヘッダだけから読む(設計ドキュメント
+[0121](spec/identity.md))。そのため、Cloud Run IAM の
+後ろでも使える。その場合は、接続できる人を IAM で、誰であるかを発行者で確かめる。
+クライアントは Google のトークンを `X-Serverless-Authorization` に、発行者の
+トークンを `Authorization` に入れる。`X-Serverless-Authorization` しか無い
+リクエストは、理由を示して 401 になる。OIDC を使わない Cloud Run のデプロイでは、
+Google が検証した `X-Serverless-Authorization` を優先して読む。
+
+発行者に `https://accounts.google.com`(Google Workspace)を書くと、JWT でない
+Google のアクセストークンも使える。Claude のコネクタがこの形で接続する(設計
+ドキュメント
+[0151](spec/identity.md#mcp-クライアントに行き先を教える))。
+Google の tokeninfo に問い合わせて、この OAuth クライアントに発行されたこと、
+期限内であること、email が確認済みであることを確かめ、結果を最長 5 分保存する。
+`/mcp` の 401 には、発行者と `scope="openid email"` が入る。
+
+### デプロイの手順
+
+費用を抑えたデプロイ(月 $10 程度)の手順は、
+[deploy/cloudrun/README.md](../deploy/cloudrun/README.md) にある。org-policy に
+よるガードレール、private IP、最後のパスワードの廃止などをまとめた、セキュリティ
+強化のチェックリストも載っている。
