@@ -335,8 +335,8 @@ gcloud run services update ochakai --region=$REGION \
   --update-env-vars=OCHAKAI_EMBEDDINGS=projects/$PROJECT_ID/locations/$REGION/publishers/google/models/gemini-embedding-001
 ```
 
-この書き方をすると、セマンティック検索が**必須**になり、使えなければ起動
-しない。
+この書き方をすると、セマンティック検索が**必須**になり、権限やモデルが
+無ければ起動しない。Vertex AI の一時的な障害のときは、字句検索だけで起動する。
 
 画像や PDF の検索と、`ochakai reembed` は
 [環境変数](../../docs/configuration.md#environment-variables)にある。

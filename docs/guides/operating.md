@@ -233,6 +233,7 @@ semantic search が無効なときは、`semantic search enabled` の代わり�
 |---|---|
 | `semantic search off: Vertex AI did not answer for this deployment; …` | 起動時の確認で Vertex AI が応答しなかった。原因は二つあり、`location=` を見て切り分ける。ロールが無いなら、`roles/aiplatform.user` を付与して再起動する。**その場所にモデルが無い**なら、別のリージョンを指定する(古いベースの `gemini-embedding-001` は、使えないリージョンが一部にある)。その場合、テキストは指定したリージョンへ送られる |
 | `semantic search off: this base embeds in the region it runs in, and that region could not be read …` | このリリースより前に作られたベースで、project は読めたが region が読めなかった。誰も選んでいないリージョンへは送らないので、字句検索だけで動いている。resource name でリージョンを指定すると有効になる |
+| `Vertex AI is not answering; starting anyway, …` | モデルを指定したデプロイで、起動時の確認が時間切れか 5xx などの一時的な失敗になった。障害が終われば、再起動しなくても埋め込みに戻る。その間に書いた concept にはベクトルが無いので、あとで `ochakai reembed` を実行する |
 | `semantic search is off: this database cannot hold vectors` | pgvector が無い。このロールでは作成できないことがあるので、admin ユーザーで extension を作成する(デプロイガイド §3) |
 | `semantic search off by configuration (OCHAKAI_EMBEDDINGS=off); using lexical search only` | 設定どおりに無効になっている。対処は要らない |
 | `semantic search disabled; using lexical search only` | モデルが指定されておらず、project も見つからなかった。Google Cloud の外で動いている |

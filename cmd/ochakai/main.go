@@ -463,9 +463,12 @@ const agentProbeTimeout = 30 * time.Second
 // answer is asked for, once, with a probe. That one probe covers two ways
 // of not having it: the identity may not call Vertex AI, or the location
 // may not carry the model. A deployment that named a model asked for
-// semantic search and is told when it cannot have it; a discovered one
-// falls back to lexical search, which is what it would have had before
-// this was the default.
+// semantic search, so a refusal stops its start; a discovered one falls
+// back to lexical search, which is what it would have had before this was
+// the default. Vertex AI not answering just now is neither: a named
+// deployment starts with a warning and keeps its embedder, because an
+// outage there is no reason to stop serving knowledge, and search is
+// lexical by itself until the outage ends.
 func semanticSearch(ctx context.Context, cfg *config.Config, log *slog.Logger, olderBase bool) (embed.Embedder, error) {
 	discoveredProject, discoveredRegion := "", ""
 	if cfg.Embedding == nil && !cfg.EmbeddingsOff {
@@ -490,19 +493,51 @@ func semanticSearch(ctx context.Context, cfg *config.Config, log *slog.Logger, o
 	}
 
 	v, err := embed.NewVertex(ctx, cfg.Embedding.Project, cfg.Embedding.Location, cfg.Embedding.Model, cfg.Embedding.Dim)
-	if err == nil && cfg.Embedding.Discovered {
-		// One embedding of one word, bounded so a cold start is not held
-		// up by an unreachable API. Without it a deployment whose service
-		// account was never granted roles/aiplatform.user would log a
-		// failure on every write forever.
-		probe, cancel := context.WithTimeout(ctx, vertexProbeTimeout)
-		defer cancel()
-		_, err = v.Embed(probe, embed.TaskQuery, []string{"ochakai"})
+	if err != nil && !cfg.Embedding.Discovered {
+		return nil, err
 	}
-	if err != nil {
-		if !cfg.Embedding.Discovered {
-			return nil, err
-		}
+	if err == nil {
+		err = probeEmbedding(ctx, v, vertexProbeTimeout)
+	}
+	return settleEmbedding(cfg, log, v, err)
+}
+
+// probeEmbedding embeds one word, bounded so a cold start is not held up
+// by an unreachable API. Without it a deployment whose service account was
+// never granted roles/aiplatform.user would log a failure on every write
+// forever.
+//
+// The call runs beside the wait because the deadline does not reach all of
+// it: getting the access token takes no context, and on a laptop whose
+// login waits to be reauthenticated it does not return.
+func probeEmbedding(ctx context.Context, e embed.Embedder, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.Embed(ctx, embed.TaskQuery, []string{"ochakai"})
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return fmt.Errorf("no answer within %s: %w", timeout, ctx.Err())
+	}
+}
+
+// settleEmbedding turns the probe's answer into what this deployment
+// starts with: the embedder, lexical search alone, or no start.
+func settleEmbedding(cfg *config.Config, log *slog.Logger, e embed.Embedder, err error) (embed.Embedder, error) {
+	switch {
+	case err == nil:
+	case !cfg.Embedding.Discovered && embed.Unavailable(err):
+		log.Warn("Vertex AI is not answering; starting anyway, and search is lexical until it does. Concepts written meanwhile are not embedded: run `ochakai reembed` afterwards",
+			"model", cfg.Embedding.Model, "project", cfg.Embedding.Project, "location", cfg.Embedding.Location, "err", err)
+	case !cfg.Embedding.Discovered:
+		return nil, fmt.Errorf("OCHAKAI_EMBEDDINGS: Vertex AI refused %s in %s (project %s). Grant roles/aiplatform.user to the service identity, enable aiplatform.googleapis.com, and check that this location carries the model — or set OCHAKAI_EMBEDDINGS=off to search lexically: %w",
+			cfg.Embedding.Model, cfg.Embedding.Location, cfg.Embedding.Project, err)
+	default:
 		log.Warn("semantic search off: Vertex AI did not answer for this deployment; using lexical search only. Grant roles/aiplatform.user to the service identity and enable aiplatform.googleapis.com to turn it on. If this location has no such model, name one that does with OCHAKAI_EMBEDDINGS — knowing that it is where the text will go",
 			"project", cfg.Embedding.Project, "location", cfg.Embedding.Location, "err", err)
 		cfg.Embedding = nil
@@ -511,11 +546,11 @@ func semanticSearch(ctx context.Context, cfg *config.Config, log *slog.Logger, o
 	log.Info("semantic search enabled", "model", cfg.Embedding.Model, "dim", cfg.Embedding.Dim,
 		"project", cfg.Embedding.Project, "location", cfg.Embedding.Location,
 		"discovered", cfg.Embedding.Discovered)
-	return v, nil
+	return e, nil
 }
 
 // vertexProbeTimeout bounds the one call that decides whether a
-// discovered deployment has semantic search. Cloud Run's startup
+// deployment has semantic search. Cloud Run's startup
 // allowance is not the place to wait out an API that is not answering.
 const vertexProbeTimeout = 10 * time.Second
 

@@ -10,6 +10,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"golang.org/x/oauth2"
 )
 
 // newTestVertex points a Vertex at a fake API and captures request bodies.
@@ -215,4 +217,52 @@ func TestVertexRetriesTransientFailures(t *testing.T) {
 	if calls != 1 {
 		t.Errorf("calls = %d, want no retry on a 400", calls)
 	}
+}
+
+// What the start of a deployment that named its model turns on: a refusal
+// is the configuration's, and not answering is Vertex AI's.
+func TestUnavailableTellsAnOutageFromARefusal(t *testing.T) {
+	old := vertexBackoff
+	vertexBackoff = time.Millisecond
+	t.Cleanup(func() { vertexBackoff = old })
+	for code, want := range map[int]bool{
+		http.StatusBadRequest: false, http.StatusUnauthorized: false,
+		http.StatusForbidden: false, http.StatusNotFound: false,
+		http.StatusRequestTimeout: true, http.StatusTooManyRequests: true,
+		http.StatusInternalServerError: true, http.StatusServiceUnavailable: true,
+	} {
+		v := newTestVertex(t, "gemini-embedding-001", false, func(w http.ResponseWriter, _ *http.Request) {
+			http.Error(w, "no", code)
+		})
+		_, err := v.Embed(context.Background(), TaskQuery, []string{"x"})
+		if err == nil || Unavailable(err) != want {
+			t.Errorf("%d: Unavailable(%v) = %v, want %v", code, err, !want, want)
+		}
+	}
+
+	srv := httptest.NewServer(http.NotFoundHandler())
+	gone := &Vertex{model: "m", dim: 4, base: srv.URL + "/m", client: srv.Client()}
+	srv.Close()
+	if _, err := gone.Embed(context.Background(), TaskQuery, []string{"x"}); !Unavailable(err) {
+		t.Errorf("a refused connection is not an outage: %v", err)
+	}
+
+	// The token endpoint's answer comes back as a failed request.
+	for code, want := range map[int]bool{http.StatusBadRequest: false, http.StatusServiceUnavailable: true} {
+		v := &Vertex{model: "m", dim: 4, base: "http://127.0.0.1:0/m", client: &http.Client{
+			Transport: &oauth2.Transport{Source: refusedToken(code)},
+		}}
+		if _, err := v.Embed(context.Background(), TaskQuery, []string{"x"}); Unavailable(err) != want {
+			t.Errorf("token endpoint %d: Unavailable(%v) = %v, want %v", code, err, !want, want)
+		}
+	}
+	if Unavailable(nil) {
+		t.Error("no error is an outage")
+	}
+}
+
+type refusedToken int
+
+func (c refusedToken) Token() (*oauth2.Token, error) {
+	return nil, &oauth2.RetrieveError{Response: &http.Response{StatusCode: int(c)}}
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -298,6 +299,35 @@ func (v *Vertex) post(ctx context.Context, url string, req any) ([]byte, error) 
 	return nil, lastErr
 }
 
+// unavailableError marks a failure that is Vertex AI's and may pass, as
+// against one the deployment's own configuration causes. It adds nothing
+// to the message.
+type unavailableError struct{ err error }
+
+func (e *unavailableError) Error() string { return e.err.Error() }
+func (e *unavailableError) Unwrap() error { return e.err }
+
+// Unavailable says whether err is Vertex AI not answering just now — a
+// timeout, a dropped connection, a 429 or a 5xx — rather than refusing
+// what this deployment asks for. The start of a deployment that named its
+// model turns on it: waiting mends the one and only an operator mends the
+// other.
+func Unavailable(err error) bool {
+	// A credential the token endpoint turned down arrives as a failed
+	// request, looking like a connection that dropped.
+	var refused *oauth2.RetrieveError
+	if errors.As(err, &refused) && refused.Response != nil {
+		return retryableStatus(refused.Response.StatusCode)
+	}
+	var u *unavailableError
+	return errors.As(err, &u) || errors.Is(err, context.DeadlineExceeded)
+}
+
+// retryableStatus says whether an HTTP status is worth asking again after.
+func retryableStatus(code int) bool {
+	return code == http.StatusRequestTimeout || code == http.StatusTooManyRequests || code >= 500
+}
+
 // vertexBackoff is the wait before the first retry; each further retry
 // waits four times longer. A variable so tests do not sleep for real.
 var vertexBackoff = 500 * time.Millisecond
@@ -312,12 +342,12 @@ func (v *Vertex) postOnce(ctx context.Context, url string, body []byte) (respBod
 
 	resp, err := v.client.Do(httpReq)
 	if err != nil {
-		return nil, true, fmt.Errorf("Vertex AI embeddings: %w", err)
+		return nil, true, &unavailableError{fmt.Errorf("Vertex AI embeddings: %w", err)}
 	}
 	defer resp.Body.Close()
 	respBody, err = io.ReadAll(io.LimitReader(resp.Body, 32<<20))
 	if err != nil {
-		return nil, true, err
+		return nil, true, &unavailableError{err}
 	}
 	if resp.StatusCode != http.StatusOK {
 		err := fmt.Errorf("Vertex AI embeddings: %s: %s", resp.Status, truncate(string(respBody), 500))
@@ -337,7 +367,10 @@ func (v *Vertex) postOnce(ctx context.Context, url string, body []byte) (respBod
 			slog.Warn("Vertex AI rejected the request and the reason was not recognized as a token limit;"+
 				" if it is one, the shorten-and-retry path is not running", "body", truncate(string(respBody), 200))
 		}
-		return nil, resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500, err
+		if retryableStatus(resp.StatusCode) {
+			return nil, true, &unavailableError{err}
+		}
+		return nil, false, err
 	}
 	return respBody, false, nil
 }

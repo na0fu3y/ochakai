@@ -128,6 +128,15 @@ last entry.
   second. The pool is four connections on a small instance, so about as
   many of these at once took them all and every request, reads included,
   hung until the callers gave up. Each now uses one connection.
+- **A deployment that names its embedding model is told at the start when
+  it cannot use it.** The refusal was documented and never made: only a
+  discovered model was tried, so a named one without permission, or in a
+  location that does not carry it, started and searched lexically with
+  nothing but warnings in the log. It now does not start, and the error
+  says what to grant. Vertex AI merely not answering — a timeout, a 429, a 5xx — is a
+  warning, and the server starts. Before upgrading a deployment that names
+  a model, check that its log has no Vertex AI errors. The Terraform
+  module now grants the role before it creates the service.
 - **Moving two concepts that link to each other at the same time no
   longer fails one of them with a 500.** Moves now run one at a time.
 - **Editing, deleting and verifying one concept at the same time no
