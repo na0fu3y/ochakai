@@ -30,8 +30,9 @@ import (
 // it here.
 //
 // Two things this deliberately does not become. It is not
-// authorization — whoever the issuer vouches for can still read and
-// write everything, exactly as on Cloud Run (0065 §1). And it is not a
+// authorization — whoever the issuer vouches for can read and write
+// everything, or what the directory grants name once there are any
+// (0109), exactly as on Cloud Run (0065 §1). And it is not a
 // second embedding provider: semantic search is Vertex AI or nothing
 // (0147), so a deployment off Google Cloud is lexical-only, which since
 // migration 0036 means Japanese terms are looked up in an index rather

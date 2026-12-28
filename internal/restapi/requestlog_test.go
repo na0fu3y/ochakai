@@ -82,7 +82,7 @@ func TestRequestLogRecordsTheRouteNotThePath(t *testing.T) {
 }
 
 // A failure logs the condition beside the status, because that is the
-// half a status cannot say: three conditions answer 409 (design doc
+// half a status cannot say: several conditions answer 409 (design doc
 // 0083), and an operator watching a rate wants to know which one moved.
 func TestRequestLogRecordsTheErrorCode(t *testing.T) {
 	buf := &bytes.Buffer{}

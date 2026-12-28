@@ -99,8 +99,9 @@ security:
 # names its own OIDC issuer (OCHAKAI_OIDC_ISSUER / OCHAKAI_OIDC_AUDIENCE)
 # verifies signature, issuer, audience and expiry in-process against the
 # issuer's published keys — still no secret to hold (design docs 0065 §1,
-# 0003). Either way there is no authorization: the identity is read to
-# record provenance, not to gate what a caller may do. The scheme below
+# 0003). Either way the identity is read to record provenance, and it
+# gates what a caller may do only on a deployment that has written
+# directory grants (/api/v1/access, design doc 0109). The scheme below
 # (components/securitySchemes/GoogleIDToken) documents the token; the
 # empty alternative beside it is the anonymous postures — a deployment
 # with OCHAKAI_MODE=public or dev answers with no Authorization header at
@@ -282,8 +283,9 @@ paths:
             the ordinary question, and two calls would produce two
             rankings that cannot be merged. Composes with q and with any
             sort. This is a filter, not an access control — any caller may
-            pass any prefix, and passing none returns the whole base
-            (design doc 0065 §1).
+            pass any prefix, and passing none searches everything the
+            caller may read: the whole base, unless the deployment has
+            written directory grants (design docs 0065 §1, 0109).
           schema: { type: array, items: { type: string } }
           explode: true
           # A path is segments joined by "/", so the separator travels
