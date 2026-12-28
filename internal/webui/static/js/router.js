@@ -165,7 +165,7 @@ export function route() {
   // content a screenful below the tap that asked for it — so a tap on a
   // tree entry looked like it did nothing. Navigating is the moment the
   // tree has served its purpose; close it, like a drawer.
-  if (matchMedia('(max-width: 800px)').matches) $('#side-details').open = false;
+  if (matchMedia('(max-width: 52.49em)').matches) $('#side-details').open = false;
   // A navigation replaced the main region in place. Focus follows it, so
   // the next Tab continues inside the new view and a screen reader reads
   // it out — but not on the first render, where the browser has just

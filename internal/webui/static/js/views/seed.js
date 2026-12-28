@@ -28,7 +28,7 @@ export function viewSeed() {
   pending = null;
   const runs = AGENT_CLIENT || PROXY_RUNS;
   view.innerHTML = `
-    <div class="section-title">BigQuery から取り込む</div>
+    <h1 class="section-title">BigQuery から取り込む</h1>
     <p class="seed-lead">データセットのスキーマ(<code>INFORMATION_SCHEMA</code>)を<strong>自分の権限で</strong>読み、テーブル一つにつき <code>BigQuery Table</code> の <strong>draft</strong> を一つ作ります。列の一覧は表として入ります。テーブルの用途や列の注意点は空のままなので、レビューで書き足してください。日付でシャードされたテーブル(<code>events_20260101</code>…)は一つにまとまります。<code>ochakai seed</code> と同じ結果です。</p>
     ${runs ? '' : `<div class="error-banner" role="alert">このデプロイでは、このページから BigQuery を読めません。運用者が <code>OCHAKAI_OAUTH_CLIENT_ID</code> を設定するか、手元で <code>ochakai ui</code> を使ってください。CLI なら <code>ochakai seed</code> が同じことをします。</div>`}
     <form id="seed-form" class="seed-form">

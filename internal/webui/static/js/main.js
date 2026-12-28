@@ -12,8 +12,8 @@ import { markAccessTab } from './views/access.js';
 // The sidebar disclosure mirrors the filter bar: forced open on wide
 // screens (its summary is hidden there), collapsed by default on mobile.
 export const sideDetails = $('#side-details');
-sideDetails.open = matchMedia('(min-width: 801px)').matches;
-matchMedia('(min-width: 801px)').addEventListener('change', e => { if (e.matches) sideDetails.open = true; });
+sideDetails.open = matchMedia('(min-width: 52.5em)').matches;
+matchMedia('(min-width: 52.5em)').addEventListener('change', e => { if (e.matches) sideDetails.open = true; });
 
 // Desktop sidebar toggle — the collapsed choice persists per browser.
 export const shell = $('#shell');

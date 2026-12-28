@@ -60,7 +60,7 @@ export function viewDir(rawPrefix) {
 export function viewHome() {
   view.innerHTML = `
     <div class="home-head">
-      <h1 class="home-title">🍵 ochakai</h1>
+      <h1 class="home-title">ochakai</h1>
       <p class="home-lead">ナレッジは <code>metrics/revenue</code> のようなパスで整理されています。左のツリーから開くか、検索してください。</p>
     </div>
     <div class="searchbox home-search">

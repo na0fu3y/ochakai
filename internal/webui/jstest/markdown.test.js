@@ -42,6 +42,8 @@ test('a GFM table becomes a table, with its alignment', () => {
   const html = md('| a | b |\n|:--|--:|\n| 1 | 2 |');
   assert.match(html, /<table><thead><tr><th class="al-left">a<\/th>/);
   assert.match(html, /<th class="al-right">b<\/th>/);
+  // Too wide for a phone, it scrolls in its own box, not the page.
+  assert.match(html, /^<div class="scroll-x"><table>.*<\/table><\/div>$/s);
   assert.match(html, /<tbody><tr><td[^>]*>1<\/td><td[^>]*>2<\/td><\/tr><\/tbody>/);
 });
 
