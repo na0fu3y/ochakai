@@ -54,6 +54,15 @@ last entry.
 - **Reading the access policy is no longer a 403 for a bounded
   caller.** It is a 200 with no editable rules and `mine`. Replacing it
   is refused exactly as before.
+- **The web UI has one design, and it is checked.** Spacing, type, lines
+  and breakpoints come from one scale; text keeps a contrast of 7:1 in
+  light and dark, and follows the OS's setting for more contrast; every
+  control is at least 32px tall, 44px on a touch screen or a narrow one;
+  a document's body holds to forty characters a line; and no page is
+  wider than a 390px phone, even with the text doubled. Cards, pills and
+  shadows are gone, and so is a second filled button on a screen. What
+  each page offers has not changed. docs/spec/webui.md (見た目) has the
+  values.
 
 ### Fixed
 

@@ -18,7 +18,7 @@ export const explore = { q: '', types: new Set(), statuses: new Set(), tag: '', 
 
 // If the viewport grows past the breakpoint while the filter disclosure is
 // collapsed, its summary disappears — reopen it so filters stay reachable.
-matchMedia('(min-width: 761px)').addEventListener('change', e => {
+matchMedia('(min-width: 52.5em)').addEventListener('change', e => {
   const d = document.getElementById('filter-details');
   if (d && e.matches) d.open = true;
 });
@@ -42,7 +42,7 @@ export function viewExplore() {
 `;
   // Filters collapse into a disclosure on narrow screens; keep it open on
   // wide ones (the summary is hidden there, so it could never be reopened).
-  const wide = matchMedia('(min-width: 761px)').matches;
+  const wide = matchMedia('(min-width: 52.5em)').matches;
   // A feed is a queue to work down, not a place to start writing: beside
   // its banner the create button grew to the banner's height and became
   // the largest control on a page whose job is re-checking.

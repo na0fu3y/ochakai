@@ -87,7 +87,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         </div>`;
 
   view.innerHTML = `
-    <div class="section-title">${editing ? `${esc(entryID)} を編集` : 'ナレッジの新規作成'}</div>
+    <h1 class="section-title">${editing ? `${esc(entryID)} を編集` : 'ナレッジの新規作成'}</h1>
     ${past ? `<div class="status-note" id="restoring">履歴の #${past.rev}(${esc(actorStr(past.changed_by))} · ${esc(fmtDate(past.changed_at))})のドキュメントを開いています。保存すると${deleted ? 'ナレッジが復活し' : 'いまの内容と置き換わり'}、履歴に新しい版として残ります。当時の検証は戻りません。</div>` : ''}
     <form class="form wide" id="editor">
       ${idField}

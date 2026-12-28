@@ -541,7 +541,7 @@ export async function viewDetail(id, heading = '') {
           <input type="file" id="att-file" multiple hidden>
           <button class="btn small" id="att-choose">ファイルを選択…</button>
           <span class="provenance" id="att-chosen"></span>
-          <button class="btn small primary" id="att-upload">ファイルを追加</button>
+          <button class="btn small" id="att-upload">ファイルを追加</button>
         </div>
         <p class="provenance write-only files-only">本文から参照しておくと
         (<code>![alt](${esc(lastSeg)}/name.png)</code> または <code>[name](${esc(lastSeg)}/name.txt)</code>)、埋め込みできるようになります。</p>`;

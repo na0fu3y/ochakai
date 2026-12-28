@@ -71,7 +71,7 @@ function save() {
 
 export function viewAsk() {
   view.innerHTML = `
-    <div class="section-title">エージェント</div>
+    <h1 class="section-title">エージェント</h1>
     <div id="ask-turns"></div>
     <div class="ask-form">
       <textarea id="ask-text" rows="3" placeholder="例: 先月の売上はどう数えればいい？(⌘/Ctrl + Enter で送る)" aria-label="エージェントへの質問"></textarea>
@@ -109,7 +109,7 @@ function draw(pending) {
   const out = turns.map((t, i) => t.role === 'user'
     ? (t.res || t.sqlFailed ? resultHTML(t, i)
       : `<div class="ask-turn ask-user">${t.sqlResult ? md(t.text) : esc(t.text).replace(/\n/g, '<br>')}</div>`)
-    : `<div class="card ask-turn ask-agent"><div class="ask-said">${md(t.text)}</div>`
+    : `<div class="card ask-turn ask-agent"><div class="ask-said md">${md(t.text)}</div>`
       + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>`).join('');
   // A conversation that ends with a result and no answer is one whose
   // answer failed: offer to ask for it again rather than to type.
@@ -170,7 +170,7 @@ function verdictHTML(t, i) {
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="一言"></textarea>
         <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> この問いを比較に使う</label>
-        <button type="button" class="btn primary small" data-judge data-i="${i}">記録</button>
+        <button type="button" class="btn small" data-judge data-i="${i}">記録</button>
       </div>
     </div>`;
 }
@@ -247,7 +247,7 @@ function proposalHTML(sql, open) {
       ${runs ? `<div class="toolbar">
         ${AGENT_PROJECT ? '' : `<label class="check">課金するプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project"></label>`}
         ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、以後の SQL も確かめずに実行する</label>'}
-        <button type="button" id="ask-run" class="btn primary">実行</button>
+        <button type="button" id="ask-run" class="btn">実行</button>
       </div>` : ''}
       ${held ? `<div class="hint">${esc(held)}</div>` : ''}
     </div>`;
@@ -366,7 +366,7 @@ function revisionsHTML(t, i) {
     return `<div class="ask-revision">
         <div class="hint">直す提案: ${link}${done ? '(適用しました。まだ draft なので、読んで確かめてから検証してください)' : ''}</div>
         <details data-rev-diff data-i="${i}" data-k="${k}"><summary>差分を見る</summary><div class="rev-diff hint">読み込んでいます…</div></details>
-        ${done ? '' : `<div class="write-only"><button type="button" class="btn small primary" data-apply data-i="${i}" data-k="${k}">適用</button> <span class="hint">エージェントの書き込みとして、あなたの名で記録されます。</span></div>`}
+        ${done ? '' : `<div class="write-only"><button type="button" class="btn small" data-apply data-i="${i}" data-k="${k}">適用</button> <span class="hint">エージェントの書き込みとして、あなたの名で記録されます。</span></div>`}
       </div>`;
   }).join('');
 }

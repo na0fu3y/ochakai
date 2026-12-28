@@ -158,10 +158,11 @@ export function md(src, resolveFile, resolveEntry) {
       });
       const row = (cells, tag) => '<tr>' + cells.map((c, ci) =>
         `<${tag}${aligns[ci] ? ` class="al-${aligns[ci]}"` : ''}>${inline(c)}</${tag}>`).join('') + '</tr>';
-      out += '<table><thead>' + row(splitRow(line), 'th') + '</thead><tbody>';
+      // A table is the one thing too wide to wrap, so it scrolls by itself.
+      out += '<div class="scroll-x"><table><thead>' + row(splitRow(line), 'th') + '</thead><tbody>';
       i += 2;
       for (; i < lines.length && lines[i].includes('|') && lines[i].trim(); i++) out += row(splitRow(lines[i]), 'td');
-      out += '</tbody></table>';
+      out += '</tbody></table></div>';
       i--;
       continue;
     }

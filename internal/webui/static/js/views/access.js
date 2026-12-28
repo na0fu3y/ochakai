@@ -60,12 +60,12 @@ export async function markAccessTab() {
 // viewAccess opens the page; focus narrows the effective view and the
 // check to one directory, which is where the browse page's link lands.
 export async function viewAccess(focus = '') {
-  view.innerHTML = `<div class="section-title">アクセス</div>${LOADING}`;
+  view.innerHTML = `<h1 class="section-title">アクセス</h1>${LOADING}`;
   let got;
   try {
     got = await api('/api/v1/access');
   } catch (e) {
-    view.innerHTML = `<div class="section-title">アクセス</div>` + (e.code === 'forbidden'
+    view.innerHTML = `<h1 class="section-title">アクセス</h1>` + (e.code === 'forbidden'
       ? `<div class="empty">アクセスポリシーを読めるのは、<code>OCHAKAI_ADMINS</code> が名指す管理者だけです。</div>`
       : `<div class="error-banner" role="alert">アクセスポリシーを読み込めませんでした: ${esc(e.message)}</div>`);
     return;
@@ -253,7 +253,7 @@ export function renderAccess(rules, version = '', mine, focus = '') {
   // ever 403.
   const mineBlock = bounded ? `<h2 class="access-h">あなたの範囲</h2>${mineHTML(mine)}` : '';
   if (bounded && !rules.length) {
-    view.innerHTML = `<div class="section-title">アクセス</div>${mineBlock}`;
+    view.innerHTML = `<h1 class="section-title">アクセス</h1>${mineBlock}`;
     return;
   }
   // The editor opens on the rules when there are none to add up —
@@ -266,7 +266,7 @@ export function renderAccess(rules, version = '', mine, focus = '') {
     : '';
 
   view.innerHTML = `
-    <div class="section-title">アクセス</div>
+    <h1 class="section-title">アクセス</h1>
     ${mineBlock}
     ${bounded ? '<h2 class="access-h">あなたが編集できる規則</h2>' : ''}
     ${focusNote}
