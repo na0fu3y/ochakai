@@ -100,6 +100,11 @@ work hierarchy should do, decoration standing in for meaning.
   it wrong — not under every control and beside every link?
 - **V4** Is a list shown as rows a reader can scan down one column (title,
   path, state), rather than as a stack of cards each laid out on its own?
+- **V5** Does the layout follow what the screen holds — rows for a list,
+  a text column for a document, an index for a tree — rather than one
+  arrangement of heading, explanation and boxes used for all of them?
+- **V6** Does the copy use the word the job already has (権限, 参照回数,
+  絞り込み) rather than a softer one made up for the page?
 
 ## Across the task (only on a task's stops in order)
 

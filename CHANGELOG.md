@@ -21,6 +21,32 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The web UI is laid out as a document store rather than a dashboard.**
+  Home is an index: the search box, what is waiting for review, then
+  every directory with the titles in it. A list — search results, a
+  directory, the review queue — is rows in fixed columns (title and
+  path, description, trust tier). A concept opens on its text, with its
+  type, tags, author and path in a column beside it. The type, status
+  and trust filters start collapsed under *絞り込み*, which names the
+  ones in force. The number tiles on the review page are now counts on its
+  tabs and a table under *利用状況*. No function was removed, and routes
+  and the REST API are unchanged.
+- **The web UI's Japanese uses the words data teams already use.** What
+  a reader of the manual or a script that matches labels will notice:
+  *取得* is now *参照*, *参照元* *リンク元*, *状態* *ステータス*,
+  *編集後未検証* *検証後に変更あり*, *サインイン* *ログイン*, and the
+  access page's tabs are *有効な権限*, *ルール* and *権限の確認*, with
+  the roles written *閲覧*, *編集* and *管理*. A failure message says
+  what failed, why, and what to do next, with the server's own sentence
+  after it.
+
+### Fixed
+
+- **The editor's document box has a name for a screen reader.** It was
+  announced as an unnamed text box beside fields that all had one.
+
 ## [0.35.0] - 2026-12-29
 
 ### Added

@@ -249,3 +249,56 @@ notes:
   two weights, one accent, badges of one height, tabular figures, …)
   overlap round 4's D1–D11. If the next round agrees, merge them into
   rubric.md as one list rather than keeping two lists beside it.
+
+## 2026-12-29 (round 6)
+
+signal: the owner, after rounds 1–5 and the redesign that followed them:
+the page *still* reads as AI-made, in its Japanese and in its design.
+The method was left open and up to eight hours given to it. Four
+research passes: what designers name as the tells of generated pages,
+what makes Japanese read as generated, how design systems lay out the
+same screens (lists, records, filters, empty states), and home pages
+people hold up as good.
+
+tasks: the tour at both widths, plus the concept, review, access and
+edit pages at eight widths from 320 to 1030px, with doubled text and
+with higher contrast.
+
+| method | proposed | accepted | fixed | needs a real case |
+|---|---|---|---|---|
+| signals | 1 | 1 | 1 | 0 |
+| research | 4 reports | — | the redesign | 0 |
+| blind critique | 3 rounds | — | most | 0 |
+| mechanical | 1 | — | 1 | 0 |
+
+Accepted is blank because the PR is the triage.
+
+What the diagnosis was: composition, not colour or spacing. A home page
+that greeted instead of listing, rounded panels inside a tinted ground,
+pills, bold everywhere, twenty filters before the first result, tiles
+of numbers, and a paragraph explaining each. Rounds 4 and 5 had tuned
+the tokens of that page; the page was the problem.
+
+mechanical: the editor's document box had no accessible name. It had
+been in `summary.md` since the box was written.
+
+notes:
+- **Start from the content's shape.** A list of forty things wants rows
+  in columns, a definition wants a text column with its record beside
+  it, a home page over a tree wants an index. Deciding that first made
+  most of the token questions go away.
+- **The one who made it does not judge it.** The critic was given
+  pictures only, old and new unlabelled, and asked which one a person
+  had designed and why. It named things the maker had stopped seeing.
+  Three rounds; the third found little.
+- **The copy problem was word choice.** The rule asking for ordinary
+  words had been applied to words the readers use at work, so 権限
+  became できること and 参照回数 became 使われた数. CONTRIBUTING.md now
+  says ordinary *in that work*. Ending forms and dashes, which the
+  checks look for, were a smaller part of it.
+- Setting the root font size from a script does not move `em` media
+  queries, so an overflow seen that way is an artefact. A 640px
+  viewport is what 200% zoom at 1280px amounts to.
+- Nothing here came from a person who uses the page, for the third
+  round running. Two or three data people reading the home, review and
+  concept pages would be worth more than a seventh round.

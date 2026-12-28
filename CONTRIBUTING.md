@@ -348,15 +348,14 @@ The bundle already carries the two drafts the review queue needs and a
 draft whose `stale_after` has passed. The re-verification feed is the one
 thing it cannot ship, because a failure report is an event rather than a
 document — report one, and read a few entries so the usage counts on the
-cards are not all zero:
+rows are not all zero:
 
 ```sh
-go run ./cmd/ochakai report queries/sales/monthly-revenue failed --note "先週の
-  レポートと数字が合わない。receipt を確かめたら先週の実行に job_id が無く、
-  比較が成立していなかった。"
+go run ./cmd/ochakai report computations/monthly-revenue failed \
+  --note "先週のレポートと数字が合わない"
 go run ./cmd/ochakai search "なぜ売上が落ちているのか"
-go run ./cmd/ochakai get metrics/repeat-purchase-rate   # the queue's cards
-go run ./cmd/ochakai get queries/sales/revenue-by-traffic-source
+go run ./cmd/ochakai get metrics/repeat-purchase-rate   # the queue's rows
+go run ./cmd/ochakai get computations/orders-by-session-source
 go run ./cmd/ochakai verify metrics/revenue   # the entry shot's ✓ human-reviewed
 ```
 
@@ -369,16 +368,16 @@ go run ./cmd/ochakai ui --port 8098
 Shoot four hash routes, at a 1440 CSS-px width and a device scale factor
 of 1.25 — 1800 px wide, which is what the committed files are and what
 keeps all four under 1 MB together. The heights are chosen so each shot
-ends just under its last card; the UI is a fixed-viewport shell whose
+ends just under its last row; the UI is a fixed-viewport shell whose
 panes scroll internally, so the height is a crop, not a measurement, and
 a UI change moves them.
 
 | Route | File | Height |
 |---|---|---|
-| `#/review` | `webui-review.png` | 890 |
-| `#/k/metrics/revenue` | `webui-entry.png` | 540 |
-| `#/search/reported-wrong` | `webui-wrong.png` | 700 |
-| `#/` | `webui-tree.png` | 744 |
+| `#/review` | `webui-review.png` | 706 |
+| `#/k/metrics/revenue` | `webui-entry.png` | 692 |
+| `#/search/reported-wrong` | `webui-wrong.png` | 360 |
+| `#/` | `webui-tree.png` | 706 |
 
 Three things have to be forced, or the pictures come out wrong in ways
 that are easy to miss:
@@ -598,6 +597,11 @@ reviewer has to.
 - **Ordinary words.** 質問 or 検索語, not 問い; 接続できる, not 届く;
   指定する, not 名指す. 「裁定」 means verify and reject together; when it
   is one of them, write 検証 or 却下.
+- **Ordinary means ordinary in that work.** Where the people who do the
+  job already have a word, use it: 権限, 参照回数, 集計, 絞り込み,
+  ログイン. A softer native word put in its place (できること, 使われた数,
+  数え方, 条件をしぼる) is unfamiliar to everyone and is what makes a page
+  read as machine-written.
 
 `docs/faq.md` is the worked example.
 
@@ -619,7 +623,7 @@ and one tooltip both at once.
 |---|---|
 | Prose, banners, hints | ですます |
 | Toasts, `confirm`, `prompt`, error banners | ですます, one sentence |
-| Buttons, tabs, column headings, badges, tile labels | 体言止め, ~8 characters |
+| Buttons, tabs, column headings, badges, labels | 体言止め, ~8 characters |
 | A dialog's confirming button | 〜する, naming the act (「削除する」「却下する」) |
 | `title` | ですます, one sentence, no 。, under 40 characters |
 | `aria-label` | 体言止め — it is the control's *name*, not a description |
@@ -634,8 +638,8 @@ do something that cannot be taken back, and a verb that names the act —
 「削除する」 beside 「キャンセル」 — is what keeps it from being pressed
 by habit.
 
-A tile label is a noun, not a clause: 「結果報告 / 利用」 rather than
-「使われた concept のうち結果が返ってきたもの」. A tooltip is a sentence,
+A label is a noun, not a clause: 「結果の報告」 rather than 「使われた
+ナレッジのうち結果が返ってきたもの」. A tooltip is a sentence,
 not a paragraph — needing a second one means the thing it explains
 belongs in the prose above it, where there is room.
 
@@ -653,6 +657,7 @@ the check enforces are one list, for the reason `DECISION-LINES` is:
     COPY-ENGLISH-TERMS: OKF SPEC YAML MiB REST MCP CLI API
       frontmatter markdown export import ochakai ui serve-ui access
       draft stable deprecated rejected unverified seed BigQuery Table
+      Cloud Storage
       machine-confirmed human-reviewed outcome failed
 
 Two or more English words in a row fail the check unless every word in
