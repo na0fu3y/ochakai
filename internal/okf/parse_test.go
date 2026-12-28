@@ -512,7 +512,7 @@ func TestParseStaleAfter(t *testing.T) {
 	// The canonical form composes from the fields, and the field holds
 	// the writer's date: a date is one of SPEC §5's two spellings, so
 	// ochakai has no reason to respell text it has (docs/spec/okf.md,
-	// 瞬間の綴り). Only the column, which holds a moment and no text, is
+	// 日時の書き方). Only the column, which holds a moment and no text, is
 	// spelled RFC 3339.
 	if !strings.Contains(string(canon), "stale_after: \"2026-12-31\"\n") {
 		t.Errorf("stale_after not kept as the writer's date in the canonical form:\n%s", canon)
