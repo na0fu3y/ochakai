@@ -345,10 +345,16 @@ func (s *Service) ApplyAgentRevision(ctx context.Context, turnID, conceptID stri
 	return updated, err
 }
 
+// ErrAgentWritesNoSkill refuses the deployment's own agent a Skill, new or
+// revised. A Skill is instructions that agents follow, so one an agent
+// writes is an agent instructing the next one; a person writes those.
+var ErrAgentWritesNoSkill = Invalidf("the agent does not write a %s: it is the procedure agents follow, and a person writes it; say in the answer what it should say",
+	domain.TypeSkills)
+
 // RevisableDraft parses document as the next version of the draft at id
 // and says whether the agent may propose it: the draft is the caller's to
-// write, nobody has ruled on it, it is still a draft, and the document
-// keeps it one (design doc 0149). It returns the knowledge to write.
+// write, nobody has ruled on it, it is still a draft, the document keeps it
+// one (design doc 0149), and neither of the two is a Skill. It returns the knowledge to write.
 func (s *Service) RevisableDraft(ctx context.Context, id, document string) (*domain.Knowledge, error) {
 	if err := s.readOnly(); err != nil {
 		return nil, err
@@ -380,6 +386,9 @@ func (s *Service) RevisableDraft(ctx context.Context, id, document string) (*dom
 		k.Status = domain.StatusDraft
 	default:
 		return nil, Invalidf("the document says status: %s; a revision keeps the draft a draft", k.Status)
+	}
+	if cur.Type == domain.TypeSkills || k.Type == domain.TypeSkills {
+		return nil, ErrAgentWritesNoSkill
 	}
 	return &k, nil
 }

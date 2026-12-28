@@ -112,7 +112,7 @@ draft である([seeding.md](seeding.md))。
 ### LLM が入らない場所
 
 - verify・却下・deprecate をしない。裁定済みの concept を書き換えない。
-  `type: Skill` を書かない。
+  `type: Skill` を書かない — 新しい draft でも、draft の次の版でも断る。
 - 検索と読みの順位。
 - 👍 は検証ではない。答えへの判定は、その答えが使った concept への
   人の結果報告になり、trust は動かさない。

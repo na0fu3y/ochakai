@@ -99,6 +99,11 @@ last entry.
   They are now compared with the concept's past revisions too, and
   dropped. Trust was not affected and is not. A concept that already
   carries such a claim loses it the next time its document is written.
+- **The data agent no longer writes a `Skill`.** A Skill is the
+  procedure agents follow, and the agent was meant never to write one;
+  nothing stopped it. A new draft of that type, a revision of one, and a
+  revision that turns a draft into one are now refused, and the model is
+  told to put what it would write in the answer.
 - **A few simultaneous writes no longer stop the server.** Deleting a
   concept, writing or deleting a file kept in PostgreSQL, and exporting
   files kept there each held one database connection while waiting for a
