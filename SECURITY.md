@@ -11,7 +11,7 @@ window and no backporting ([docs/compatibility.md](docs/compatibility.md)).
 ## Scope notes
 
 ochakai's security posture is deliberately narrow (see
-[docs/design/0065-identity-and-provenance.md](docs/design/0065-identity-and-provenance.md) and
+[docs/spec/identity.md](docs/spec/identity.md#記録される名前) and
 [requirements and configuration](docs/configuration.md#authentication-has-no-configuration)
 (Japanese)):
 
@@ -19,7 +19,7 @@ ochakai's security posture is deliberately narrow (see
 - By default it does **no authorization**: whoever can reach a
   deployment can read and write, and identity is recorded as provenance.
   The one opt-in exception is the access policy (design doc
-  [0109](docs/design/0109-a-directory-has-readers-and-writers.md)):
+  [0109](docs/spec/identity.md#認可-ディレクトリの閲覧者と編集者)):
   once an administrator (`OCHAKAI_ADMINS`) writes a rule, each principal
   reads and writes only the directories granted to it. The policy decides
   on the identity the platform verified, and does not make a public
@@ -29,7 +29,7 @@ ochakai's security posture is deliberately narrow (see
   reachable MCP OAuth connector service existed briefly and was retired
   in 0.9.0.)
 - The one exception is `OCHAKAI_MODE=public` (design doc
-  [0066 §3](docs/design/0066-four-postures-one-word.md)): safe to run publicly
+  [0066](docs/spec/deployment.md#姿勢-ochakai_mode)): safe to run publicly
   only because it reads no identity and refuses every write. A
   deployment that is publicly readable *and* writable is not a
   configuration ochakai accepts — a report that this posture reads a

@@ -2,14 +2,14 @@
 
 ナレッジベースは markdown + YAML frontmatter のバンドルとして丸ごと出て、
 丸ごと戻る(設計ドキュメント
-[0075](../design/0075-the-bundle-is-the-address-space.md) §1)。つまり
+[0075](../spec/okf.md#バンドルとオブジェクト))。つまり
 **チームがコードに対して既に持っているレビューの仕組みを、そのまま
 ナレッジに向けられる** — export した木を Git に置き、変更を PR で出し、
 merge してから import する。
 
 このページはその一周の手順と、**Git が引き受けるものと引き受けないもの**
 を書く。なぜ取り込みが provenance を読み戻さないかという決定そのものは
-[0009](../design/0009-provenance-portability.md) にある。
+[0009](../spec/okf.md#provenance-はインスタンスのものである) にある。
 
 **多くのチームには要らない。** エージェントが書いた draft を人が裁定する
 面は Web UI のレビューキューであり([改善ループ](../loop.md))、それで
@@ -41,7 +41,7 @@ ochakai import ./knowledge --dry-run --strict
 出すのと同じ判定**を、何も書かずに得られる — 判定の半分はサーバーの
 ものであってバンドルからは見えないので、クライアント側で作り直した
 検証では偽グリーンを踏む(設計ドキュメント
-[0136](../design/0136-a-concept-is-addressed-not-labelled.md) §6)。
+[0136](../spec/okf.md))。
 
 merge されたら取り込む。実行するのは merge した人か、CI の
 サービスアカウントである:
@@ -68,7 +68,7 @@ export された文書に付いている `generated` / `verified` / `x-ochakai-c
 `x-ochakai-received:` の下へ主張として落とすだけである(0075 §3.1)。リビジョン
 履歴も同じ扱いで、各段の `log.md` として出て行くが読み戻されない —
 却下の理由がそこに載るのはこのためである(設計ドキュメント
-[0135](../design/0135-a-rejection-is-a-deletion.md) §2)。バンドルが
+[0135](../spec/loop.md#裁定と-trust))。バンドルが
 運ばないのは利用回数と結果報告のほうで、レビューが裁くのは知識の側
 だけでよい。
 
@@ -112,7 +112,7 @@ CI で import を実行すると、記録される actor は CI のサービス�
 認証は他のすべてと同じで、置くトークンは無い: Workload Identity
 Federation で得た identity がそのまま actor になる
 ([REST を組み込む](rest-integration.md#認証する)、設計ドキュメント
-[0065](../design/0065-identity-and-provenance.md))。誰として話している
+[0065](../spec/identity.md#記録される名前))。誰として話している
 かは `ochakai whoami` が言う。
 
 ## 別のインスタンスへ渡すとき

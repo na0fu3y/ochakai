@@ -8,12 +8,9 @@ Format で、その横に第二の形式を発明しない**(P3)。資産は丸�
 
 ochakai が合わせているのは **OKF v0.3** で、留めているのは**コミット**
 `open-knowledge-format@527e81a` である。正典は
-[compatibility.md](../compatibility.md)。v0.2 は公開後に normative な規則を
-版番号を動かさずに変えたので、版ではなくコミットを留めてきた。v0.3 の
-SPEC §12 は公開後の normative な変更に新しい版を要求するので、いまは版と
-コミットが同じものを指す。それでもコミットを留めるのは、同期が diff を取る
-起点だからである。export はルートの `index.md` で `okf_version: "0.3"` を
-名乗る。
+[compatibility.md](../compatibility.md)。版だけでなくコミットを留めるのは、
+同期が diff を取る起点だからである。export はルートの `index.md` で
+`okf_version: "0.3"` を名乗る。
 
 ## バンドルとオブジェクト
 
@@ -27,9 +24,10 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 | **ファイル** | それ以外のすべて(`type` の無い `.md` を含む) | バケットがあれば GCS、無ければ DB |
 
 - **バンドルに入ったものは出てくる。** これが中心の不変条件である。取り込みが
-  `skipped` に落としてよいのは、バンドルパスとして不正なもの(文字種違反、
-  `..` の脱出、隠しパス)と、導出面の `index.md` / `log.md` と、書き込み経路が
-  concept として拒んだ文書だけで、どれも理由を添えて報告する。
+  理由を添えて飛ばすのは、バンドルパスとして不正なもの、空のファイル、上限を
+  超えるファイル、導出面の `log.md`、書き込み経路が concept として拒んだ文書
+  だけである。`.` で始まる名前を含むパス(`.git`、`.DS_Store`、`._*`)は
+  知識ではないので、報告せずに飛ばす。
 - **`type` の無い `.md` はファイルで、その `.md` の住所に置く**(SPEC §3.2
   規則 2)。frontmatter が無いか、`type` が無い・空(null・空文字列・空リスト)
   の `.md` は concept ではなく、適合にも影響しない — README.md・AGENTS.md・
@@ -48,10 +46,8 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   非適合とするのはこれだけで、export が非適合のバンドルを出さないためである。
   取り込みでは `.markdown` に改名して置き、note を出す。NUL を含む `type`
   (ochakai が持てない唯一の type)の `.md` も同じに扱う。
-- 以前の版(0100 の移行)が `.markdown` に改めた保存済みのファイルは、
-  そのまま `.markdown` である。移行は元の名前を記録しておらず、もともと
-  `.markdown` だったファイルと区別できないので、戻さない。
-- 上限は一オブジェクト 5 MiB、concept 本文 4 MiB。ファイルのバイト列は
+- 上限は、concept の文書もファイルも一つ 5 MiB で、JSON の本文は 4 MiB で
+  ある。REST は超えたものを 413 `too_large` で断る。ファイルのバイト列は
   `OCHAKAI_GCS_BUCKET` があれば GCS、無ければ PostgreSQL に置く — どの
   デプロイもバンドルを丸ごと往復できる(決定
   [0156](../decisions/0156-files-live-in-postgres-without-a-bucket.md))。
@@ -80,6 +76,11 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   producer の拡張キーとして保たれ、書かれたとおり返る。
 - **必須キーは `type` だけ。** `title` は任意で、無ければ id の末尾
   セグメントが名前になる。export は title が空のときだけ省く。
+- **書かれたとおりに読まなかったことは、その場で言う。** concept への書き込みの
+  応答は、読み替えと落としたものを JSON の本文の `notes` と `Ochakai-Note`
+  ヘッダーの両方で運ぶ(文書の表現で返す応答はヘッダーだけ)。MCP も `notes`
+  で返し、Web UI は保存のときに出す。`notes` は人とエージェントが読む散文で、
+  クライアントが分岐する語彙ではない。ファイルの書き込みには読み替えが無い。
 - **型の書かれていないキー**(`title`・`description`・`resource`・`status`・
   `x-ochakai-status-note`・`stale_after`・`runtime`・`computation`)が文字列以外の
   スカラーなら、書かれたテキストとして読み、note を出す。スカラーの位置に
@@ -184,8 +185,8 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
 **書き込みで保存するのは受け取ったバイト列そのもの**である。正準形は
 保存形ではなく導出値で、内容が変わったかの判定と索引にだけ使う。書き手の
 `type` の大小を直さず、書き手が書かなかった `status` を書かない — SPEC §5.4 の
-既定(`stable`)を適用するのは読み手である。保存前の正規化は **CRLF → LF**
-と**末尾の改行一つ**だけである。
+既定(`stable`)を適用するのは読み手である。保存前の正規化は **BOM を
+落とすこと**、**CRLF → LF**、**末尾の改行一つ**だけである。
 
 - **版(ETag)は保存したバイト列の SHA-256**、`generated.at`(内部の
   `content_changed_at`)を進めるかは**正準形の一致**で判定する。整形だけの
@@ -225,23 +226,17 @@ ochakai が持つのは**一つのバンドル — パスからオブジェク�
   する(`unchanged`)。比べる相手は、いまの concept と**その concept の
   過去のリビジョン**である。履歴から取り出した版も、最後の編集や検証より
   前に取った export も、自分の記録として戻る。どちらでも trust family は
-  捨てられるだけで、段は上がらない。0.33.0 より前の版が書いた
-  export 形は旧名を持つので、
-  この扱いを受けない — 取り込み直す前に、新しい版で export し直す。
-- 0.33.0 への更新では、migration 0060 が**このインスタンス自身の**保存形と
-  リビジョンの旧名(`received`・`status_note`、リビジョンでは `created_by` と
-  `generated`/`verified` の中の `via`・`producer` も)を新しい名前に書き換え、
-  ETag と `fm.` の索引を導き直す。保存された `status_note` は書き手を区別
-  できないが、それまで状態の理由として読み戻していたので ochakai のものとして
-  扱う。主張(`x-ochakai-received`)の中身は文書が書いたとおりで、書き換えない。
+  捨てられるだけで、段は上がらない。接頭辞の無い旧名を持つ export
+  (0.33.0 より前の版のもの)はこの扱いを受けないので、取り込み直す前に
+  export し直す。
 
 ### 瞬間の綴り
 
 `stale_after`・`sources[].last_modified`・`usage_window` の `from`/`to` は、
 **RFC 3339 の datetime か `YYYY-MM-DD` の日付**を取る。日付はそれが開く
 UTC の真夜中である。offset の無い datetime は取らない。これは SPEC §5 が
-定める二つの形そのものである(v0.2 は公開後に日付を取らなくなり、v0.3 が
-意味を固定して戻した)。
+定める二つの形そのものである。読めない `last_modified` と `usage_window` の端は、
+note を出して落とす(文書のバイト列には残る)。
 
 **出口では、ochakai は綴りを選ばない。** 手元にテキストがあればそのテキストを
 返す(frontmatter はタイムスタンプのノードを decode 前に文字列として保つ)。
@@ -316,6 +311,12 @@ datetime(あるいは offset の違う同じ datetime)を、`stale_after` の比
 一括取り込みの口は無い)。
 
 - tar に入れた形がそのまま構造である。アーカイブを自動で剥がさない。
+- **取り込みは足すだけで、消さない。** バンドルに無い concept はそのまま残る
+  ので、一部だけの export を取り込んでも他は失われない。
+- **subtree の export は、全体のバックアップでないことを自分で言う。** ルートの
+  `index.md` の見出しと一文、ファイル名 `ochakai-okf-<subtree>.tar.gz` がそれ
+  で、ASCII でない名前は percent-encode し、元の綴りを `filename*` に添える。
+  パスはバンドルのルートからのままで、frontmatter に範囲のキーは足さない。
 - **一文書の 400 はその文書のスキップ**として報告して続け、その文書が指して
   いたファイルは書く(帰属は導出なので、拒否を伝染させない)。認証・
   ネットワーク・5xx は中断する。
@@ -354,8 +355,9 @@ frontmatter は索引され、`fm.<key>=<value>` で引ける(完全一致と包
   `fm.` で名指すと 400 で、使うべきフィルタを名指す。同じキーが綴りによって
   別の問いになる(`status=stable` は書かなかった文書にも当たり、
   `fm.status=stable` は当たらない)からである。
-- **OKF が定義しないキー**(producer の拡張キー、`id` を含む)は引けず、
-  400 で引けるキーの一覧を返す。保存と往復には一切触れない。
+- **OKF が定義しないキー**(producer の拡張キー、ochakai 自身の `x-ochakai-*`、
+  `id` を含む)は引けず、400 で引けるキーの一覧を返す — 空の結果では、
+  打ち間違いと「該当なし」を区別できないからである。保存と往復には触れない。
 - 引ける集合は `domain.EnvelopeKeys` と、OKF が定義し列を持たないキー
   (`domain.OKFAttrKeys`: `superseded_by`)から導出する — OKF がキーを足し、
   どちらかの一覧が覚えた日に、マイグレーション無しで引ける。
@@ -370,29 +372,33 @@ frontmatter は索引され、`fm.<key>=<value>` で引ける(完全一致と包
   (日付と同じ)。文書のバイト列はそのまま保存し、書き込みは断らない。
 - `fm.` は REST と CLI にあり、MCP と Web UI には載せない。
 
-## やらないこと
+## 退けた案と戻す条件
 
-- Git や GCS を保存の本体にすること、型付き JSON の書き込み面、部分更新。
-- provenance の読み戻し・実行・dereference・採点。主張を索引・trust tier・
-  ワイヤの一級市民にすること。
-- ファイルの中身を解釈すること。
-- `fm.` に演算子(範囲・否定・論理式)を持たせること、キーごとの named
-  フィルタ。
-- export に `id:` を書くこと(住所の横に第二の綴りを置く)。
-- 他人の文書の日付を正規化すること。
-- `superseded_by` をたどって、検索や一覧の結果を後継に差し替えること
-  (SPEC §5.4 の SHOULD)。後継は文書が言い、`fm.` で引ける。
-- 第二の形式(Apache Ossie など)の読み書き。戻す条件は
+- **Git や GCS を保存の本体にする、型付き JSON の書き込み面、部分更新、
+  ファイルの中身の解釈。** 書き込みは文書のバイト列一つに揃える。文書が
+  指す計算の実行、外部リソースの取得、典拠の採点もしない。
+- **provenance の読み戻し・署名付きの持ち運び。** 主張を索引・trust tier・
+  ワイヤの一級市民にもしない。インスタンスの間で検証できる形で運ぶ必要が
+  実際に出たら、署名を考え直す。
+- **サーバー側の一括取り込みと `ochakai sync`。** 一件ずつの書き込みの合成で
+  足り、権限と検証の経路が一つで済む。
+- **subtree を根にして export する。** id が変わり、外へのリンクが切れる。
+- **`[[wikilink]]` と、型のある関係。** OKF のリンクは markdown のリンクで、
+  関係の意味は周りの文が運ぶ。型が本当に要る利用が出たら、SPEC §4.1 の
+  拡張キーで足す。
+- **`fm.` の演算子(範囲・否定・論理式)、キーごとの named フィルタ、`fm.` の
+  廃止。** `fm.resource=` は「この表を説明する concept はどれか」を引く唯一の
+  綴りなので残す。
+- **`dry_run` をヘッダーにする、判定をクライアントで再実装する。** 途中で
+  落ちたヘッダーは本当の書き込みになり、再実装はサーバーの答えとずれる。
+- **export に `id:` を書く、他人の文書の日付を正規化する。** 前者は住所の横に
+  第二の綴りを置き、後者は書き手の綴りを奪う。
+- **`superseded_by` をたどって、検索や一覧の結果を後継に差し替える**(SPEC
+  §5.4 の SHOULD)。後継は文書が言い、`fm.` で引ける。
+- **第二の形式(Apache Ossie など)の読み書き。** 戻す条件は
   [positioning](../positioning.md) にある。
 
-## 経緯
+## 関連
 
-設計記録 [0009](../design/0009-provenance-portability.md)・
-[0075](../design/0075-the-bundle-is-the-address-space.md)・
-[0079](../design/0079-taking-the-document.md)・
-[0100](../design/0100-md-is-how-a-concept-is-spelled.md)・
-[0135](../design/0135-a-rejection-is-a-deletion.md)・
-[0136](../design/0136-a-concept-is-addressed-not-labelled.md)・
-[0139](../design/0139-ochakai-does-not-choose-a-spelling.md)、決定
-[0162](../decisions/0162-a-md-without-type-is-a-file.md)・
+決定 [0162](../decisions/0162-a-md-without-type-is-a-file.md)・
 [0165](../decisions/0165-a-md-link-names-what-is-there.md)。

@@ -5,7 +5,7 @@ Date: 2026-11-29
 
 ## 背景
 
-[0100](../design/0100-md-is-how-a-concept-is-spelled.md) は、`type` の無い
+[0100](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0100-md-is-how-a-concept-is-spelled.md) は、`type` の無い
 `.md` の PUT を 400 にし、取り込みでは `.markdown` に改名した。根拠は
 SPEC v0.2 の二文 — §3.1「予約名以外の `.md` はすべて concept 文書」と、
 §11「frontmatter に空でない `type` があること」が適合の条件 — で、export が

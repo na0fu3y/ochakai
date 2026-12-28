@@ -51,7 +51,7 @@ them, so a forgotten bump is a red test rather than a stale page:
    gets applied, so a stale pin deploys the stale image
 
 `grep -rn '<prev>' --exclude-dir=.git .` catches a sixth if one appears;
-`CHANGELOG.md` and `docs/design` name old versions legitimately, so read
+`CHANGELOG.md` and `docs/decisions` name old versions legitimately, so read
 the hits rather than replacing them.
 
 Read the unreleased entries as you go and confirm they match what

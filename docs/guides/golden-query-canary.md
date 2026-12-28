@@ -10,7 +10,7 @@
 
 **golden query は `Attested Computation` concept として保存される。**
 ochakai はそのための専用の型を持たない(設計ドキュメント
-[0071](../design/0071-the-recommended-type-vocabulary.md) §2): OKF SPEC §10 が
+[0071](../spec/vocabulary.md#型は自由な文字列で推奨は-9-つ)): OKF SPEC §10 が
 既にこの概念を定義しているので、golden query は SQL がどの warehouse
 で動くかを `runtime` が言い、SQL 本体を `# Computation` の本文フェンス
 が持ち、それが答える質問を producer key の `question` が運ぶ、
@@ -49,7 +49,7 @@ hit は concept を手渡すのではなく名指すだけである: 順位付�
 `GET /api/v1/search?type=Attested%20Computation&trust=human-reviewed&sort=verified_at&limit=100`。
 MCP 経由では `list_concepts` に `sort: "verified_at"` を渡せば同じ
 フィードが返る(`search_concepts` は検索専用である — 設計ドキュメント
-[0096](../design/0096-a-listing-is-not-a-search-here-either.md))。`sort=verified_at` は検証時刻の古い順に並び、未検証の
+[0096](../spec/faces.md#同じ機能はどの面でも同じ意味を持つ))。`sort=verified_at` は検証時刻の古い順に並び、未検証の
 concept は最後に来る。「90 日間再検証されていない検証済みクエリ」が
 カナリア実行の出発点である。CI で OKF export をチェックアウトする
 (`ochakai export`、または `Accept: application/gzip` を付けた
@@ -104,7 +104,7 @@ ochakai は関与しない。
   `report` 行、Web UI なら詳細ページの「利用」タブで、新しい順に最大
   10 件。数は「どれを先に見るか」を決め、この一文が「何を直すか」を
   決めるので、**次に読むのは人である**つもりで書く(設計ドキュメント
-  [0141](../design/0141-a-miss-is-read-off-the-words.md) §3.1)。スタックトレース
+  [0141](../spec/loop.md))。スタックトレース
   ではなく、何を走らせて何が合わなかったかを一文で。生の報告は 180 日で
   消えるので、それより古い note は残らない。
   **`sort=failed` の失敗の報告のフィード**(`ochakai list failed --trust
@@ -167,7 +167,7 @@ verify しなければ `sort=verified_at` の並びは進まず、小さい `lim
 
 `ochakai usage queries/<id>`(REST: `GET /api/v1/usage/queries/<id>`。
 MCP には無い — 設計ドキュメント
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.1)は、そのクエリが実際に
+[0145](../spec/faces.md))は、そのクエリが実際に
 検索で返された回数や fetch された回数、worked と failed の報告数、
 最後に使われたのがいつかを返す。**長いあいだ誰も使っていない検証済み concept** はカナリアの
 優先度を下げる理由になる — あるいは deprecated を検討する理由にも

@@ -136,6 +136,12 @@ lexical の一覧が空だったかで決め、ベクトルは見ない(床が�
 | `misses.recording` | `outcomes.worked` / `.failed` / `misses.count` / `.queries` |
 | | `agent.turns.count` / `.good` / `.bad` |
 
+- `outcomes` は報告の数のほかに、窓の中で取得された concept の数
+  (`concepts_used`)と、そのうち報告が戻った数(`concepts_reported`)を
+  持つ。検索に出ただけのものは使ったと数えない。
+- `dropped` は、バッファが溢れたかデータベースに書けずに失った、利用の
+  イベントとミスの数である。上の数が実際より少ない分を言うもので、範囲で
+  絞らない。
 - キューの数は、そのキューを一覧するフィードと同じ述語で数える。
 - `status` と `trust` は語彙の全値を 0 込みで返す。
 - `review.weekly` は検証の台帳から数えた、今日から遡る 7 日ずつ 8 本
@@ -144,11 +150,14 @@ lexical の一覧が空だったかで決め、ベクトルは見ない(床が�
 - `misses.recording` が false のとき、`count` と `queries` は無意味である
   (CLI は `-`)。`queries` は最大 10 件。
 - `prefix` はミス以外のすべてを絞る(ミスには属する id が無い)。範囲を
-  持つ呼び出し元は自分の範囲を数え、答えの `scope` がそう言う
-  ([identity.md](identity.md))。範囲を持つ呼び出し元には `misses` も
-  `agent.turns` も返さない(どちらも属する id が無い)。
-- ほかに、このデプロイについて読む人に要ること — `embedding.vectors` /
-  `.truncated`([search.md](search.md))、`files`、`sandbox` — も載る。
+  持つ呼び出し元は自分の範囲を数える([identity.md](identity.md))。
+- **答えは、何を数えたかを `scope` で言う。** 数えた prefix の一覧で、
+  管理者が `prefix` を渡したときも付く。欄が無ければバンドル全体、空の
+  一覧なら何も見えていない。範囲を持つ呼び出し元の `misses` は
+  `withheld: true` になり(0 件という意味ではない)、`agent.turns` は出ない —
+  どちらも属する id が無く、渡せば他のチームの問いが見える。
+- ほかに、このデプロイについて読む人に要ること — `version`、`embedding`
+  ([search.md](search.md))、`files`、`sandbox`、`agent.model` — も載る。
 - ロールアップを持たず、すべてその場で数える。
 
 **押すのは数である。** `ochakai stats --exit-code` は、どれか一本でも
@@ -164,10 +173,20 @@ CI で、ochakai は通知もスケジューラも持たない。
 - ochakai 以外のエージェントも `POST /api/v1/agent/turns` で turn を残せ、
   `GET /api/v1/agent/turns` で読める(読めるのは問うた本人と
   `OCHAKAI_ADMINS` の管理者だけで、ポリシーの無いデプロイでも同じ)。
+  送るのは問い(1,000 バイトまで)・読んだ concept の id(100 件まで、必須で
+  空でもよい)・提案した SQL(16 KiB まで)で、超えれば切らずに 400 になる。
+  **答えの文と SQL の結果は受け取らない。** 送った人に読めない id は、
+  存在しない id と同じ 400 になる。どのエージェントの turn かは来歴
+  (`via`・`producer`)が言う。
+- 判定できるのは問うた本人で、一度だけである。👍 は読んだ concept すべてへの
+  `worked`、👎 は名指した concept だけへの `failed` になる。「比較に使う」は
+  👍 にだけ添えられる。
 - 人が「比較に使う」とした問いは、比較の問いのセットになる。`ochakai eval`
   はそれを `dry_run` のエージェントで再生し(何も書かず、何も数えない)、
-  読んだ concept と、SQL の結果の行が元の答えと一致するかを言う。SQL は
-  打った人の手元で本人として走る。`--exit-code` で回帰が 2 になる。
+  元の答えと比べる。SQL は打った人の手元で本人として走る。元の会話に SQL が
+  あれば結果の行の一致で決め(行の順は問わず、数は有効数字 9 桁まで比べ、
+  1,000 行を超える結果は比べない)、無ければ元が読んだ concept をすべて
+  読んだかで決める。`--exit-code` で、一致しない問いがあれば 2 になる。
 - 問いのセットは export に載らない(ナレッジではなくループの測定なので)。
 
 ## やらないこと
@@ -179,15 +198,17 @@ CI で、ochakai は通知もスケジューラも持たない。
   (監視の道具になる)。ミスからの自動生成や名寄せ(LLM が要る)。
 - 検索の後に何も取得されなかったことをミスとすること(呼び出しをまたぐ
   状態が要り、MCP は stateless である)。
+- ベクトルの距離に閾値を置いてミスを数えること、ミスの数を二つ並べること。
+  閾値はモデルとベースごとに変わり、数が何を言うのか分からなくなる。
 - 👍 を検証にすること。
+- turn に答えの文を受け取ること(ナレッジにならない文が溜まる)、数えない
+  ように頼むヘッダ(測る数を呼び出し元が選べてしまう)。
+- 答えを LLM に採点させること、比較の再生をサーバーで走らせること、その
+  結果をサーバーに残すこと。サーバーは SQL を実行しない。
+- turn を残す・読む口を MCP と CLI に置くこと、`eval` を Web UI に置くこと。
+  見直すのは、無くて実際に詰まった人が出たとき。
 
-## 経緯
+## 関連
 
-設計記録 [0141](../design/0141-a-miss-is-read-off-the-words.md)・
-[0068](../design/0068-how-a-face-is-added-and-removed.md) §4・
-[0135](../design/0135-a-rejection-is-a-deletion.md)・
-[0142](../design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §6・
-[0144](../design/0144-a-turn-is-kept-whoever-answered.md)・
-[0146](../design/0146-a-kept-question-is-replayed-where-the-person-runs-it.md)、
 決定 [0155](../decisions/0155-export-the-verifications-that-stand.md)。
 利用者向けの説明は [docs/loop.md](../loop.md)。

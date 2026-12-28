@@ -9,7 +9,7 @@ contact_links:
     url: https://github.com/na0fu3y/ochakai#readme
     about: >-
       README, the Cloud Run deploy guide under deploy/cloudrun, the guides under
-      docs/guides, and the numbered design docs under docs/design.
+      docs/guides, and how each area works and why under docs/spec.
   - name: Report a vulnerability
     url: https://github.com/na0fu3y/ochakai/security/advisories/new
     about: >-

@@ -124,8 +124,8 @@ the key each client spells the URL with.
 
 How each area works and why is in [docs/spec](spec/README.md), one page
 per area, in Japanese: the table there names the areas, so you can pick
-the page to machine-translate. The numbered records in
-[docs/design](design/README.md) are the history before that, frozen.
+the page to machine-translate. Numbers 0001–0152,
+cited in code comments, are resolved by [one table](decisions/records.md).
 Propose in whichever language you think in and say so in the
 pull request; [CONTRIBUTING.md](../CONTRIBUTING.md) is in English and
 describes the checks.

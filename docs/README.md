@@ -118,7 +118,7 @@ otherwise have to hunt for. Not a translation; a way in.
   する散文も同じで、これが九つ目の一覧であり、最も速く増えている。
 - [docs/spec](spec/README.md) — 領域ごとの現行仕様。いまどう動くか、
   なぜそうかを書き、振る舞いが変わるたびに書き換える。問い直されそうな
-  選択の理由は [決定ログ](decisions/README.md) に、2026-09 までの経緯は
-  凍結した [設計記録](design/README.md) にある。
+  選択の理由は [決定ログ](decisions/README.md) にある。0152 までの番号は
+  [対応表](decisions/records.md) で引ける。
 - [SECURITY.md](../SECURITY.md) — 脆弱性の報告方法、そして何が脆弱性に
   数えられるか。

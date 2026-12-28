@@ -12,7 +12,7 @@
 
 **データエージェントとしては、両立では逃げない。** ochakai は自分の
 エージェントを持ち(既定は off、
-[0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))、
+[0142](spec/architecture.md#データエージェント))、
 2026-09-25 にその目標を決めた — **それを入れたチームが、自分でデータ
 エージェントを作らなくて済むこと**
 ([ROADMAP](../ROADMAP.md#where-the-data-agent-is-going))。ブラウザしか
@@ -87,7 +87,7 @@ semantic layer は revenue = `SUM(price)` だと教えてくれる。100 とい�
 五つ目だけが置き方について言う — 丸ごと前置するより引かせるほうがよく、
 採る前に比べる門がループのいちばん重い部品である。ochakai は前者をすでに
 その形で持っている(想起フックが差し込むのはポインタ行だけで、本文は
-エージェントが search → get で取る。[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。
+エージェントが search → get で取る。[0145](spec/faces.md))。
 後者の比べる一手は利用者の手順に置いてあり
 ([最初のひと月](guides/onboarding.md) §3)、**育てるループそのものも
 クライアントの側に採った** — 答えられなかった問いと失敗報告を束ね、
@@ -95,7 +95,7 @@ semantic layer は revenue = `SUM(price)` だと教えてくれる。100 とい�
 比べる [棚卸しの skill](../examples/claude-code/bundle/skills/ochakai-triage.md)
 である。あちらでも LLM が走るのは層を**書く**エージェントの側で、MCP
 サーバー自体は引かれたものを返すだけなので、形は同じである。ochakai の
-検索と読みに LLM は入らない([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))。
+検索と読みに LLM は入らない([0142](spec/architecture.md#データエージェント))。
 
 **変えたところは三つある。** 門を二段にした — 比較(検索が悪化しないか)は
 残すかどうかだけを決め、採るかどうかは人が裁定する。あちらの門は検証
@@ -214,12 +214,12 @@ Catalog から来た `verified` を ochakai は裁定として読まない。OKF
 ある。ochakai の起点は人か、人の裁定を待つ draft を書くエージェントで
 あり、**却下は理由ごと履歴に残る**(G4、[ループ](loop.md)) — 次の
 書き手が読めるところに残るのであって、読ませる強制力は無い
-([0135](design/0135-a-rejection-is-a-deletion.md) §3)。「誰がいつ確かめたか」は status ではなく別立ての
-台帳であって([0065](design/0065-identity-and-provenance.md))、監査ログは
+([0135](spec/loop.md#裁定と-trust))。「誰がいつ確かめたか」は status ではなく別立ての
+台帳であって([0065](spec/identity.md#記録される名前))、監査ログは
 その代わりにならない。出口も向きが違う: メタデータは Cloud Storage へ
 export して BigQuery から読めるが、形式はカタログのものであって、丸ごと
 出て丸ごと戻る OKF v0.2 バンドルではない(P2・P3、
-[0075](design/0075-the-bundle-is-the-address-space.md))。収集で
+[0075](spec/okf.md#バンドルとオブジェクト))。収集で
 はなくキュレーションであることの意味は、下の「コンテキスト層としての
 カタログ」と「OSS の『Palantir 代替』」の二節が言うとおりである。
 
@@ -251,7 +251,7 @@ system entry が一つ自動で建ち、自動で入る required aspect は編�
 OKF の SPEC と参照バンドルは
 [GoogleCloudPlatform/open-knowledge-format](https://github.com/GoogleCloudPlatform/open-knowledge-format)
 にあり、ochakai の型語彙はその参照バンドルに合わせてある
-([0036](design/0036-okf-schema-first.md))。それまで置かれていた
+([0036](spec/okf.md#バンドルとオブジェクト))。それまで置かれていた
 `knowledge-catalog/okf` は、その README 自身が「凍結スナップショットで
 保守しない」と書く写しである。製品としての Knowledge Catalog はこの節の
 隣人であり、規格はもう競合と名前を共有していない。
@@ -275,7 +275,7 @@ concept は冗長である。残るのは semantic model の YAML に収まら�
 すべて — ベースライン、注意書き、しきい値、誰かが sanctioned とした
 クエリ、そしてウェアハウスをまたぐナレッジである。ochakai が SQL の
 生成をやめたのは意図した決定であり
-([0070](design/0070-what-was-retired-and-why.md) §3)、エージェントが
+([0070](spec/declined.md))、エージェントが
 必要とするのは検証済みのクエリとその周りの注意書きだからである。
 
 **その層は 2026 年に標準を持った — [Apache Ossie](https://github.com/apache/ossie)
@@ -294,8 +294,8 @@ revenue = `SUM(price)` の側で、ochakai が持つのは 100 が良いのか�
 の側である。決定的なのは、その `spec.yaml` に **provenance・検証・trust・
 鮮度・誰が書いたか を運ぶ構造が無い**ことで、あるのはベンダーごとの
 `custom_extensions` だけである。つまり OKF が中核に置いているもの —
-誰が書き、誰が確認し、いつ古びるか([0065](design/0065-identity-and-provenance.md)・
-[0141](design/0141-a-miss-is-read-off-the-words.md))— は Ossie の枠の
+誰が書き、誰が確認し、いつ古びるか([0065](spec/identity.md#記録される名前)・
+[0141](spec/loop.md))— は Ossie の枠の
 外にあり、**二つは同じものを二通りに言っているのではない**。重なって
 いないから、両方置ける。
 
@@ -304,7 +304,7 @@ revenue = `SUM(price)` の側で、ochakai が持つのは 100 が良いのか�
 断っている。ウェアハウス側の semantic model を ochakai の `Metric`
 concept に投影したいなら、その形は既にある — 自分のサービスアカウントで
 動く普通のクライアント([例](../examples/bigquery-catalog))であって、
-ochakai が持つコネクタではない([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §2)。
+ochakai が持つコネクタではない([0142](spec/architecture.md#データエージェント))。
 **見直す条件は書いておく**: Ossie が incubating を出て、かつ「この定義を
 人が確認した」を core が運ぶようになったとき。そのときは重なりが本物に
 なるので、OKF との対応を書く価値がある。2026-09-12 の時点で、その方向の
@@ -413,7 +413,7 @@ DataHub Cloud 2.3 は Context Evals を持ち、エージェントの変更は�
   ([arXiv:2604.21284](https://arxiv.org/abs/2604.21284))。**書き込みに
   LLM を使わないことは、もうこの節の差別化ではない。** ochakai が LLM に
   裁定させない理由 — 人の検証への信頼の根拠
-  ([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))— は
+  ([0142](spec/architecture.md#データエージェント))— は
   変わらないが、理由と差別化は同じものではない。
 - **「記憶は個体に属する」も言えない。** MemPalace は共有ハブを、Letta は
   クラウドの共有メモリと git のリモートを、mem0 は `app_id` / `org_id` の
@@ -434,10 +434,10 @@ DataHub Cloud 2.3 は Context Evals を持ち、エージェントの変更は�
 
 **残る差は一つに絞れる**: 裁定が**インスタンス自身の観測**として台帳に残り、
 その行が**認証された呼び出し元**を名指すこと
-([0075](design/0075-the-bundle-is-the-address-space.md) §3.1)。人が確かめた
+([0075](spec/okf.md#バンドルとオブジェクト))。人が確かめた
 のか機械かは、その台帳から導かれる tier が言い分ける — 中核に置いているのは
 `human-reviewed` の側である
-([0141](design/0141-a-miss-is-read-off-the-words.md) §2.4)。mem0 の
+([0141](spec/loop.md))。mem0 の
 history は old / new と `user_id` を持つが行為者の名前を持たず、feedback
 (POSITIVE / NEGATIVE / VERY_NEGATIVE と理由)は蓄えて自社のチューニングに
 使うもので、人が読む面が無い。**mem0 自身の 2026 年の報告が、誰が記憶を
@@ -445,7 +445,7 @@ history は old / new と `user_id` を持つが行為者の名前を持たず�
 ochakai は人の裁定の後ろにあるチーム共有のナレッジであり、却下は理由ごと
 リビジョンと `log.md` に残る — ただし**それが次の提案を止めるわけではない**。
 却下を削除にしたとき、塞ぐことはしないと決めている
-([0135](design/0135-a-rejection-is-a-deletion.md) §3)。
+([0135](spec/loop.md#裁定と-trust))。
 
 **形も近づいた。** Letta は 2026-02 にメモリを git 管理の markdown +
 YAML frontmatter に作り直した(MemFS)— `system/` の下だけが毎ターン
@@ -459,7 +459,7 @@ ochakai は Claude Code の[フック](../examples/claude-code)でそれに
 **期限切れの扱いは、そこで分かれる。** mem0 は期限の切れた記憶を既定で
 検索から隠すが(`show_expired` で戻せる)、ochakai の期限切れは「間違い」
 ではなく「再確認が要る」なので
-([0141](design/0141-a-miss-is-read-off-the-words.md) §7)、隠さず、順位も
+([0141](spec/loop.md))、隠さず、順位も
 動かさず、想起のポインタ行に印として出す。
 
 ### 自分の文書に対する RAG
@@ -539,12 +539,12 @@ verified query を使ったときにそれを `matchedQuery` で言う。**機�
 - **根拠が台帳に載る。** ochakai のエージェントの答えは、立った concept と、
   それを人が確かめたかどうかを言う。確かめたことは status ではなく、
   認証された呼び出し元を名指す台帳の行である
-  ([0065](design/0065-identity-and-provenance.md))。エージェントは裁定
+  ([0065](spec/identity.md#記録される名前))。エージェントは裁定
   しない — 提案するだけで、信頼の段を上げるのは裁定だけである(人の
   裁定か、人が委任した確認ジョブが `process:` として残す
   `machine-confirmed` — ジョブの中身は LLM でもよい、
   [0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))
-  ([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3)。
+  ([0142](spec/architecture.md#データエージェント))。
   Genie の重みも Cortex Sense の順位も、どの読み方を採るかを機械が決める
   — Business Ontology で承認された定義がある用語を除けば、であり、その
   承認は配るかどうかの関門であって、台帳から導く段ではない。
@@ -554,11 +554,11 @@ verified query を使ったときにそれを `matchedQuery` で言う。**機�
   エージェントが原因を名指して直す draft を書く — 書くのは draft だけで、
   裁定は人が下す。
 - **中身が丸ごと出る。** ナレッジは OKF v0.3 のバンドルとして往復し
-  ([0075](design/0075-the-bundle-is-the-address-space.md) §1)、同じ中身を
+  ([0075](spec/okf.md#バンドルとオブジェクト))、同じ中身を
   Claude Code にも、ホストされた MCP エージェントにも、CI にも同じ契約で
   配る。自分のエージェントを持っても、他人のエージェントは同じナレッジを
   読み、turn を残せる
-  ([0144](design/0144-a-turn-is-kept-whoever-answered.md))。大きな三つの
+  ([0144](spec/loop.md#エージェントの-turn-と比較の問い))。大きな三つの
   文脈はどれも、その製品の中で引かれるために集められている。
 
 **動かないものも書いておく。** 目標はエージェントが何をするかを変えるが、
@@ -650,12 +650,12 @@ FDE からエージェントに変わり、人には判断の要る中核の検�
 この意味で ochakai は**最小のオントロジー**と呼べる: concept とリンクが
 オブジェクトとリンクに、`verified` の台帳と provenance がガバナンスに
 対応し、全体が OKF バンドルとして持ち出せるので
-([0075](design/0075-the-bundle-is-the-address-space.md))、オントロジーが
+([0075](spec/okf.md#バンドルとオブジェクト))、オントロジーが
 プラットフォームのものになることはない。持たないものは意図して持たない。
 Action の実行基盤が要る、オペレーショナルな write-back が要る、
 kinetic の三つ目の要素 — 誰が実行してよいかの Role — や concept 単位の
-権限が要る([0065](design/0065-identity-and-provenance.md) §1)、
-Google Cloud の外で動かす([0003](design/0003-gcp-only.md)) — どれか
+権限が要る([0065](spec/identity.md#記録される名前))、
+Google Cloud の外で動かす([0003](spec/identity.md#google-cloud-の外)) — どれか
 一つでも真なら、FDE 型を買う理由はまだそこにある。買い方だけを外した
 OSS が同じ約束を名乗る場合は、この節の答えが効かないので次の節が扱う。
 
@@ -671,7 +671,7 @@ Source Palantir for AI Agents")は上の節の二つの支払いを両方とも�
 あちらは数十ソースを取り込み、プロセス内の ML(NER・関係抽出)で
 グラフを機械が建て、衝突検出や SHACL で後から統治する。ochakai は
 コネクタも取り込みも持たない
-([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §2)。
+([0142](spec/architecture.md#データエージェント))。
 どちらも「中核に LLM 不要」を名乗るが意味が逆で、あちらは抽出まで機械が
 やるための ML を中に持ち、こちらは LLM(エージェント)が外にいる前提で
 抽出の実装を一行も持たない — 読む・割る・書き起こすのはエージェントの
@@ -684,7 +684,7 @@ Intelligence が記録するのはエージェントの決定の因果であり�
 
 なお表面を数字で比べるなら、MCP だけは本数で語らないこと — ツール数は
 あちらが多いのに、実測の常駐バイトはツールが書き方を教えるこちらの方が
-重い([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.1 が「代金は本数ではなく
+重い([0145](spec/faces.md) が「代金は本数ではなく
 バイト」と言った当のトレードオフである)。数字を置いておく: ochakai は
 6 ツールで 10,485 バイト(2026-09-04、`tools/list` の応答を丸ごと数え、
 instructions の 1,037 を含む — [surface.md](surface.md) の `MCP-BYTES` が
@@ -745,13 +745,13 @@ ochakai の側の課題であり、ROADMAP の *Next* が並べている見直�
 ochakai の前提はその逆側にある: 人を通った数千の concept(下の「負ける
 ところ」の規模の項)であり、その規模に専用エンジンは要らない。多段の
 辿りは、リンクは本文の導出でどの concept も `linked_from` を連れて
-返るから([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)、
+返るから([0145](spec/faces.md))、
 エージェントの search → get で足りる。型付き
 リレーションは持たない — `rel` は機械可読な型として導入され、機械が
 一度も読まなかったので、関係の種類は周囲の散文が運ぶ
-([0136 §2](design/0136-a-concept-is-addressed-not-labelled.md))。
+([0136](spec/okf.md))。
 書き込み時のスキーマ強制も同じ向きで断っている: 型は開いた語彙
-([0038](design/0038-type-vocabulary-realignment.md))で、品質は制約では
+([0038](spec/vocabulary.md#型は自由な文字列で推奨は-9-つ))で、品質は制約では
 なく人の裁定で買う(G4)。
 
 対比が最も鋭いのは成熟モデルの終点である。あちらの四段階の最終段 —
@@ -760,7 +760,7 @@ AI が生んだ洞察を人が検証してオントロジーへ還流する閉�
 中核であり(draft → 裁定 → verified、`report_outcome`、
 [ループ](loop.md))、その段が言う「LLM は推測せず、決定論的な意味の層に
 問う」は ochakai の検索と読みに LLM が入らない理由と同じ線である
-([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3)。
+([0142](spec/architecture.md#データエージェント))。
 実体が数十億で機械的な多段推論が仕事ならあちらを買う。足りないのが
 誰かが確かめたナレッジとそのループなら、グラフ DB を運用していても
 この枠は別に残る。
@@ -809,9 +809,9 @@ bundle is also a valid OKF bundle」と書きつつ、**パスではない恒久
 (`depends-on`・`supersedes`・`contradicts` と逆向き)、`confidence`、
 namespace による federation、`manifest.aix.yaml` を足す。この四つのうち
 前二つは、ochakai が**明示的に断った**ものである — 住所はパスであり
-([0075](design/0075-the-bundle-is-the-address-space.md) §2)、`rel` は
+([0075](spec/okf.md#バンドルとオブジェクト))、`rel` は
 機械が一度も読まなかったので落ちた
-([0136](design/0136-a-concept-is-addressed-not-labelled.md) §2)。
+([0136](spec/okf.md))。
 断り自体は今も筋が通っているが、**同じ穴を別の答えで埋める形式が出て
 きたこと**は、次にこの二つを問い直す人が読むべき事実である。
 
@@ -820,15 +820,15 @@ namespace による federation、`manifest.aix.yaml` を足す。この四つの
 [#13](https://github.com/GoogleCloudPlatform/open-knowledge-format/issues/13)
 は `verified` の反対 — 見て、成り立たないと判断した — を記録する
 `refuted` を提案する。ochakai の答えは
-[0135](design/0135-a-rejection-is-a-deletion.md) で、却下は削除であり、
+[0135](spec/loop.md#裁定と-trust) で、却下は削除であり、
 理由は `log.md` とリビジョンに残り、再提案は塞がない。
 [#15](https://github.com/GoogleCloudPlatform/open-knowledge-format/issues/15)
 は他のバンドルから取り込んだ concept を、向こうの `verified` を洗浄せずに
 再発行する `imported` を提案する。ochakai の答えは
-[0009](design/0009-provenance-portability.md) §3.2 で、持ち込まれた
+[0009](spec/okf.md#provenance-はインスタンスのものである) で、持ち込まれた
 `verified` は `x-ochakai-received` の下に分かれ、台帳に載るのはこのインスタンス自身の
 観測だけである。#16 は型付きの関係で、上の aix と同じ穴であり
-([0136](design/0136-a-concept-is-addressed-not-labelled.md) §2)、その上に
+([0136](spec/okf.md))、その上に
 #22 が `supersedes` と `contested_by` の query 時の意味を登録する提案を
 重ねている(2026-09-12)。**規格がここで別の答えを採れば P3 の綴りが動く
 ので、この三つは追う。** 追うことと向こうで発言することは別で、後者は
@@ -857,7 +857,7 @@ frontmatter も本文もバイト一致で戻った。** 動いたのは 0009 §
 そう言っているとおりである。`fm.id` は 400 で断られ、その文面が立場の
 説明になっている(「a producer's own key is stored and handed back
 exactly as written, not asked for」)。**恒久 id を足すことは、
-[0139](design/0139-ochakai-does-not-choose-a-spelling.md) がちょうど
+[0139](spec/okf.md#瞬間の綴り) がちょうど
 畳んだ「規格が綴りを定めているものの二つ目の綴り」を足し直すこと**でも
 ある — 住所を定めているのは SPEC §2 である。
 
@@ -876,7 +876,7 @@ exactly as written, not asked for」)。**恒久 id を足すことは、
 重なりは表面的ではない — **物理的な形が同じ**なのである。`ochakai
 export` のバンドルは YAML frontmatter を持つ markdown ファイルの
 ディレクトリで、その関係は普通の本文リンクである
-([0136](design/0136-a-concept-is-addressed-not-labelled.md) §2)。
+([0136](spec/okf.md))。
 つまり**それはどのツールでも開く**。良いエディタとグラフビューで
 ナレッジベースを眺めたいのなら、それがその道具であり、ここにあるものは
 何も競合しない。
@@ -897,7 +897,7 @@ demo.ochak.ai のバンドル(18 concept + `export` が生む 22 の
 **入口は机上のとおりだった。** エントリ名はファイルパスそのもので
 (`.../entryGroups/ochakai_probe/entries/metrics/revenue`)、それは
 ochakai の id である
-([0075](design/0075-the-bundle-is-the-address-space.md) §2)。`title` /
+([0075](spec/okf.md#バンドルとオブジェクト))。`title` /
 `description` / `tags` は Documents Layout の上段へ、OKF の信号 11 キーは
 `okf` aspect へ、`type` は `okf_type`、`resource` はエントリの resource へ。
 **modeled でないキーは `extra` に `[path, value]` の対として退避され、
@@ -933,7 +933,7 @@ normative な規則を変え、版番号を動かさなかった。**
   定めている。**この変更はどちらでもない** — 妥当だった値が妥当で
   なくなった。**それでも版は動いていない。**
 
-つまり [0133](design/0133-an-okf-moment-is-an-instant.md) §1 の
+つまり [0133](spec/okf.md#瞬間の綴り) の
 「SPEC はそう言っていない」は、**書かれた時点の SPEC については正しく、
 ochakai の過去のコードについては誤っている**。あの規則は誤読ではなく、
 七日前まで規格そのものだった。**0133 の決定(二つの綴りを取る)は、
@@ -957,7 +957,7 @@ ochakai の過去のコードについては誤っている**。あの規則は�
 読んでいた。** 0133 §2 が「この製品が名指しで断ってきた形」と呼んだ
 **黙って値を落とす**が、読む面から出口の面へ移っただけで残っていた。
 
-**これは [0139](design/0139-ochakai-does-not-choose-a-spelling.md) で
+**これは [0139](spec/okf.md#瞬間の綴り) で
 畳んだ。** 入り(二つの綴りを取る)は動かさず、出口で
 **ochakai が綴りを選ばない**ことにした — 手元にテキストがあればそれを
 返し、瞬間で持っている `stale_after` の列だけを RFC 3339 で綴る。
@@ -971,7 +971,7 @@ ochakai の過去のコードについては誤っている**。あの規則は�
 **二つ目 — 向こうが索引する `verified` 欄は、40 件すべてで空だった。**
 demo の 18 concept はどれもトップレベルの `verified:` を持たない。検証の
 申告は `x-ochakai-received` の中にあり
-([0009](design/0009-provenance-portability.md) §3.2)、`x-ochakai-received` は
+([0009](spec/okf.md#provenance-はインスタンスのものである))、`x-ochakai-received` は
 modeled でないので `extra` の JSON 文字列に落ちる。
 
 **人の裁定を持つベースなら、向きは逆である。** export の `verified` は
@@ -979,8 +979,8 @@ modeled でないので `extra` の JSON 文字列に落ちる。
 `x-ochakai-received.verified` に分かれている(0009 §3.2)。誰かが verify した
 ベースを push すれば、その行は向こうの modeled な `verified` 欄に入る。
 **測ったのは裁定が一つも無いベースである** — demo は
-[サンドボックス](design/0087-a-sandbox-says-it-is-one.md)で、
-[0066](design/0066-four-postures-one-word.md) §3 の下では誰も名前のある
+[サンドボックス](spec/deployment.md#退けた案と戻す条件)で、
+[0066](spec/deployment.md#姿勢-ochakai_mode) の下では誰も名前のある
 人間になれない。
 
 **そして削れないのはこちらである。** 向こうは `verified` に入っている
@@ -995,12 +995,12 @@ ochakai の中核は人の裁定が台帳に載ることだが、その区別は
 先で何が読めるかの話**である。
 
 **渡らないものを三つ書いておく。** `.md` でないファイルは残る(向こうの
-README がそう書いており、[0131](design/0131-a-deployment-says-what-it-cannot-do.md)
+README がそう書いており、[0131](spec/webui.md#このデプロイができないことを出さない)
 のファイルはローカルのままになる)。本文のリンクは markdown のまま運ばれ、
 カタログのネイティブなエッジにはならないので、`linked_from`
-([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)に当たるものは
+([0145](spec/faces.md))に当たるものは
 向こうに無い。そして **`synonyms` は `extra` の JSON に入る** — ochakai では
-索引が読む鍵([0105](design/0105-a-concept-answers-to-its-other-names.md))
+索引が読む鍵([0105](spec/search.md))
 だが、向こうでは検索できる欄ではなくなる。G5 の機構は、バンドルと一緒には
 旅をしない。
 
@@ -1013,7 +1013,7 @@ README がそう書いており、[0131](design/0131-a-deployment-says-what-it-c
 本体で、こちらは LLM が人の段を名乗らない — 自分のエージェントを入れた
 デプロイでも、そのエージェントは提案するだけで、`human-reviewed` を立てる
 のは人の裁定だけである(人が委任した LLM の確認は `machine-confirmed` に
-留まる、[0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))。
+留まる、[0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))([0142](spec/architecture.md#データエージェント))。
 その代表実装 [llm-wiki-compiler](https://github.com/atomicstrata/llm-wiki-compiler)
 (2.0k、MIT、OKF の producer と consumer、レビューキュー、MCP サーバー)
 の v1.1.0 に、2026-09-05、当時の `examples/demo` の十八文書と `kb/bundle` の
@@ -1043,7 +1043,7 @@ README がそう書いており、[0131](design/0131-a-deployment-says-what-it-c
   `references/` が向こうの予約名なので `references/thelook-dataset.md`
   は `concepts/` へ**動かされ**、それを指す 8 リンクは元の住所を指した
   ままになった。0075 §2 の「住所はパスである」と
-  [0129](design/0129-a-move-runs-when-its-rewrite-fits.md) の「リンクが
+  [0129](spec/addressing.md#範囲を持つ呼び出し元) の「リンクが
   収まらない move は動かない」が、向こうには無い。`timestamp:` は import
   した時刻(2026-09-05)になり、文書は持たなかった時刻を得る。`index.md`
   は `okf_version: "0.1"` を名乗る。**それでも ochakai の側は戻りを
@@ -1064,7 +1064,7 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
 
 - **単位。** ノートは誰かが自分の理由で書いた文書である。ochakai の
   concept は、自分のライフサイクル・`verified` の台帳・provenance を
-  [OKF](design/0075-the-bundle-is-the-address-space.md) 自身のキーで
+  [OKF](spec/okf.md#バンドルとオブジェクト) 自身のキーで
   運ぶ主張である。それらのキーは普通の YAML なので vault にも置ける —
   そしてまさにそこに違いが出る。vault では、人の名前が書かれた
   `verified` の concept は誰かがタイプした一行である — **kaut だけは
@@ -1073,8 +1073,8 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   観測でもない。ここではそれは、
   認証された呼び出し元についてインスタンスが観測したことであり、文書
   から読み戻されることは決してない
-  ([0009](design/0009-provenance-portability.md)、
-  [0075](design/0075-the-bundle-is-the-address-space.md) §3.1) —
+  ([0009](spec/okf.md#provenance-はインスタンスのものである)、
+  [0075](spec/okf.md#バンドルとオブジェクト)) —
   ファイルには観測者がいない。vault の中の何一つ、その台帳に追記も
   しなければ、そこから trust tier を導きも、それに反する書き込みを
   拒みも、最後の確認が古びた concept を浮かせもしない。
@@ -1085,29 +1085,29 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   検証の古さのフィード、concept に基づいて動いて間違いだったと分かった
   エージェントからの結果報告、そして**答えの無かった問い**
   ([ループ](loop.md)、
-  [0141](design/0141-a-miss-is-read-off-the-words.md) §1)。裁定を持つ
+  [0141](spec/loop.md))。裁定を持つ
   ものは増えたが、**裁定の効き目を数で持つものは、まだ見ていない。**
 - **向き。** vault は人が人のために書き、エージェントは読み手である —
   最近は書き手でもあるが、監査もされず測られもしない。ochakai の賭けは
   逆で、エージェントが幅を下書きし、人が判断の要る中核を検証する。
 - **複数の書き手。** vault はフォルダであり、その並行性の話はファイル
   同期である。共有された vault は衝突を生む。ochakai は ETag /
-  `If-Match` の楽観ロック([0030](design/0030-optimistic-locking.md))を
+  `If-Match` の楽観ロック([0030](spec/concurrency.md#前提条件楽観ロック))を
   持つサーバーであり、人が裁定したものをエージェントが上書きできない
   という面の規則を持つ
   ([FAQ](faq.md#can-an-agent-overwrite-or-delete-knowledge-a-human-verified))。
 - **identity、そして secret が無いこと(P5)。** vault の MCP サーバーは
   たいてい、クライアントの設定に API キーを書いたローカル REST API
   プラグインの後ろで動く — それこそ ochakai の設計が拒んでいる当の
-  トークンである([0065](design/0065-identity-and-provenance.md) §1、
-  [0003](design/0003-gcp-only.md))。そして呼び出し元には記録すべき
+  トークンである([0065](spec/identity.md#記録される名前)、
+  [0003](spec/identity.md#google-cloud-の外))。そして呼び出し元には記録すべき
   identity が無い: 「これを書いたのは誰か」は「誰のノート PC だったか」
   である。
 - **到達(G2、G3)。** vault は一台のマシンの上にあり、その MCP サーバー
   も同じである。ホストされたエージェント、CI ジョブ、そして自分の Web
   サービスに埋め込める REST API は、そこには無い。
 - **検索。** 埋め込みを既定でオンにした hybrid search
-  ([0147](design/0147-search-and-the-default-a-base-was-made-with.md) §1)、住所で
+  ([0147](spec/search.md#どこでどのモデルで埋め込むか))、住所で
   絞る検索、画像や PDF の中身に対するファイル検索 — 人のブラウズでは
   なくエージェントの問いの形に合わせた読み取りである。
 - **型。** vault は型に無関心であり、それはノートには正しく、ここでは
@@ -1128,10 +1128,9 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   いま比べれば上の「データエージェント製品」に機能で負ける。いまある
   のは、一度の同意の後はエージェントが自分のクエリを走らせ、失敗を読んで
   直し、結果を表と、形が許せばグラフで見せるところまでである(ROADMAP
-  の一段目、[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md)
-  §1・§5.4)。どのグラフにするかはページが結果の形だけから決めるので、
+  の一段目、[0145](spec/faces.md))。どのグラフにするかはページが結果の形だけから決めるので、
   描き方を問いに合わせて選ぶことはできない。走るのは BigQuery だけで
-  ([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §4)、
+  ([0142](spec/architecture.md#データエージェント))、
   Slack もモバイルもスケジュールも無い。ダッシュボード — 保存し、ピン
   留めし、定期に走らせ、共有するボード — は、目標が動いても作らない。
 - **初日。** Genie Ontology はチームに hand-curate を求めず、Cortex Sense
@@ -1147,13 +1146,13 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   文脈を増やせる。ochakai は配る中身を人の裁定でしか変えないので、裁定
   する人の手がそのまま上限になる — エージェントを持つと決めた理由の一つ
   が、流入がその手を超えたことだった
-  ([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §1)。
+  ([0142](spec/architecture.md#データエージェント))。
   そして上の Snowflake の数字は、自動で掘った文脈が、ある評価セットでは
   人の手を上回ったと言っている。
 - **書く体験。** Obsidian とそのエコシステムは、書く場所としても眺める
   場所としてもはるかに優れている。同梱の Web UI はキュレーションと
   エージェントに問うための面であって、執筆環境でも BI ツールでもない
-  ([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §1)。
+  ([0145](spec/faces.md))。
 - **Google Cloud なら純正がある。** 上の Knowledge Catalog は同じ IAM の
   上で立てるものが無く、収集は自動で、MCP も持っている。ochakai の
   プロジェクトと Postgres と月 $10 とセットアップは、人の裁定・却下の
@@ -1170,9 +1169,9 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   5 分でもない。
 - **Google Cloud 推奨、外は認証だけ。** P5 の secret-zero という性質は
   Cloud Run IAM と Cloud SQL IAM で無設定に買われている
-  ([0003](design/0003-gcp-only.md))。外で動かす道は認証には開いた —
+  ([0003](spec/identity.md#google-cloud-の外))。外で動かす道は認証には開いた —
   OIDC 発行者を名指せば ochakai が公開鍵で自分で検証し、secret は
-  増えない([0086](design/0086-a-second-way-to-say-who-is-calling.md))
+  増えない([0086](spec/identity.md#自分で検証するoidc))
   — が、埋め込みは Vertex AI か無いかで検索は lexical のみになり、
   データベースの資格情報は運用者の仕事に戻る。失格要件が一つ消えた
   だけで、Google Cloud の外が快適になったわけではない。
@@ -1182,7 +1181,7 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   MRR = 0.91(74 問が 1 位、85 問が 3 位以内)である
   ([CONTRIBUTING](../CONTRIBUTING.md) の *The search eval harness*)。
   日本語を二文字窓で引くのは lexical 側の機構である
-  ([0147](design/0147-search-and-the-default-a-base-was-made-with.md) §1)から、
+  ([0147](spec/search.md#どこでどのモデルで埋め込むか))から、
   そうなるのは設計上の筋でもある。**二つ添えて読むこと。** ベースは
   29 concept で、下の「規模」が言う数千ではない — 数が増えれば希釈は
   効くので、これは上限に近い floor であって予測ではない。そして埋め込みが
@@ -1191,8 +1190,8 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
   「埋め込みは要らない」ではない。
 - **認可は既定で無く、あってもディレクトリ単位である。** 何も書かなければ
   デプロイに到達できる者がすべてを読み書きする
-  ([0065](design/0065-identity-and-provenance.md) §1)。ディレクトリごとの
-  閲覧者・編集者は書ける([0109](design/0109-a-directory-has-readers-and-writers.md))
+  ([0065](spec/identity.md#記録される名前))。ディレクトリごとの
+  閲覧者・編集者は書ける([0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))
   が、concept ごとの権限も役割(role)も無く、読める concept の本文が
   隠した id を名指していればその id は読める(0109 §4.1)。**境界が要る
   ときの最初の答えは認可ではなくデプロイを分けることで**、それで足りない
@@ -1275,10 +1274,10 @@ Wiki のコンパイルの出口を OKF で ochakai に入れる道は上の測�
 
 このページは生きた答えであり、代替が変われば変わることを前提にして
 いる。その裏にある調査の日付入りスナップショットは
-[0001](design/0001-architecture.md) §2 で取られた — カタログが
+[0001](spec/architecture.md#データエージェント) で取られた — カタログが
 コンテキスト層になっていることとウェアハウス native の semantic layer に
 ついての 2026-07-16 のノート、そしてメモリ層についての 2026-07-17 の
-ノートである。0001 は [0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)
+ノートである。0001 は [0142](spec/architecture.md#データエージェント)
 が置き換えたので、あの二つのノートは墓標が指す全文のコミットにある —
 **日付の付いた調査は書き換えないので、動かすのではなく置いてきた。**
 landscape は決定ではないので、代わりにここで追う。その後の日付入りの

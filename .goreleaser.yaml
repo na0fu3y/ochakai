@@ -124,7 +124,7 @@ release:
 # needs a second repository (na0fu3y/homebrew-tap) and a PAT, because
 # GITHUB_TOKEN cannot write across repositories — and a long-lived
 # token in CI is exactly the secret this project otherwise refuses to
-# hold (docs/design/0002, 0003).
+# hold (docs/spec/identity.md).
 #
 # To turn it on: create na0fu3y/homebrew-tap, store a PAT with `contents:
 # write` on it as the HOMEBREW_TAP_TOKEN secret, then uncomment the

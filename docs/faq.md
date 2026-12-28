@@ -26,10 +26,10 @@ README が前提にしているのに、一箇所では書いていないこと�
 Google Cloud API だけである: 常に Cloud SQL(ファイルのバイト列も、
 `OCHAKAI_GCS_BUCKET` を設定していなければここ)、設定していれば GCS、そして意味的検索が有効なら Vertex AI — Google Cloud
 の上で動く以上、これが既定である(設計ドキュメント
-[0147](design/0147-search-and-the-default-a-base-was-made-with.md))。
+[0147](spec/search.md#どこでどのモデルで埋め込むか))。
 `OCHAKAI_EMBEDDINGS=off` — このデプロイがどう埋め込むかを言う唯一の変数
 (設計ドキュメント
-[0147](design/0147-search-and-the-default-a-base-was-made-with.md))— がそれを断り、
+[0147](spec/search.md#どこでどのモデルで埋め込むか))— がそれを断り、
 `roles/aiplatform.user` を与えないことでも同じことになる。どちらでも、
 インスタンスは自分のデータベースとしか話さなくなる。
 
@@ -69,7 +69,7 @@ AI を呼べるなら hybrid search を有効にする。埋め込みが効く�
 ### エージェントは裁定済みのナレッジを上書き・削除できるか
 
 MCP からはできない。削除はそもそもツールですらない — 設計ドキュメント
-[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.1 が `delete_concept` をこの面
+[0145](spec/faces.md) が `delete_concept` をこの面
 から降ろした。ナレッジを消すことは裁定であり、MCP は取り消せる裁定さえ
 運んでいないからである。`put_concept` は裁定の立った concept —
 verified・deprecated — を拒み、拒否は代わりに何をすべきかを
@@ -91,7 +91,7 @@ verified・deprecated — を拒み、拒否は代わりに何をすべきかを
 に業務説明を後から足したいなら、追記は別の concept として書き、本文から
 そのテーブルにリンクする — テーブルを取ったエージェントは `linked_from`
 でその追記に出会う(設計ドキュメント
-[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。検証は信頼の
+[0145](spec/faces.md))。検証は信頼の
 印であると同時に、この面に対する書き込みの門でもある。
 
 これは認可ではない — 同じデプロイに届く呼び出し元は、REST からも CLI
@@ -112,7 +112,7 @@ machine-confirmed で止まる。** `POST /api/v1/review/{id}` は打った
 呼び出し元を台帳に記録するだけで、actor の kind で分岐しない。tier は
 その台帳から導かれ、**立っている検証に `human:` の行が一つでもあれば
 human-reviewed、無ければ machine-confirmed** である(設計ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §2.4)。
+[0141](spec/loop.md))。
 [golden query のカナリア](guides/golden-query-canary.md)は、CI の
 サービスアカウントがこれを打つ運用そのものである — 承認としてではなく、
 「この日、このクエリは走った」という記録として。
@@ -126,7 +126,7 @@ human-reviewed、無ければ machine-confirmed** である(設計ドキュメ�
 [`OCHAKAI_DELEGATING_CALLERS`](configuration.md) の一覧で、そこに載せた
 呼び出し元は、誰の名でも human-reviewed を付けられる。載せるのは、本人の
 サインインを自分で確かめるアプリだけにする(設計ドキュメント
-[0065](design/0065-identity-and-provenance.md) §3)。
+[0065](spec/identity.md#記録される名前))。
 
 **検索の順位は二つの tier を区別しない。** 加点は「いまの内容を誰かが
 確かめた」に対して 1 順位ぶん付き、人か機械かでは重み付けしない(設計
@@ -138,7 +138,7 @@ human-reviewed、無ければ machine-confirmed** である(設計ドキュメ�
 変わるのは human-reviewed の段が空になることで、それは台帳が正直に
 そう言っている状態である。ochakai が代わりに保証することはない — 誰が
 確かめたかを記録し、判断は参照側が provenance を見て行う(設計
-ドキュメント [0065](design/0065-identity-and-provenance.md) §1)。
+ドキュメント [0065](spec/identity.md#記録される名前))。
 自分の書いた draft を自分で検証したエージェントも同じで、台帳には
 `created_by` と検証者の両方が残るので、**同じ actor かどうかは読めば
 分かる** — 読むのは、それを信じるかを決める側である。
@@ -186,11 +186,11 @@ Run はリクエスト課金なので、境界一つの限界費用はほぼゼ�
 分割が効かない形が一つある — **チームどうしが語彙を共有しているとき**で
 ある。全社の用語集を各バンドルにコピーすると、取り込みは provenance を
 読み戻さないので(設計ドキュメント
-[0075](design/0075-the-bundle-is-the-address-space.md) §3.1)、コピーは
+[0075](spec/okf.md#バンドルとオブジェクト))、コピーは
 `unverified` で着地する。**分割の代金が「検証済みという事実」になる。**
 
 そのための任意の機構が
-[0109](design/0109-a-directory-has-readers-and-writers.md) である:
+[0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者) である:
 `ochakai access` がポリシーを表示し、`-f` で置き換える。一行は
 「この principal はこのディレクトリ以下を読める(`may_write` なら書ける)」
 で、拒否規則は無く、照合はセグメント境界(`sales` は `sales/orders` に
@@ -242,7 +242,7 @@ Git をレビュー経路にする運用そのものは
 できるサービスは存在しない。誰かが複数の組織の運用を引き受ける日が
 来ても、形は変わらない — 組織ごとにデプロイか、上の問いのディレクトリ
 で、運用者は IAM の principal であって鍵の持ち主ではない(設計ドキュメント
-[0119](design/0119-an-operated-fleet-is-deployments-or-directories.md))。
+[0119](spec/identity.md))。
 
 ### 自分のウェアハウスに接続したり、SQL を実行したりするか
 

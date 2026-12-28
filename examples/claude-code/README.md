@@ -15,12 +15,12 @@
      をエージェントが作業を始める前にコンテキストへ差し込み、
      何を指したかを下の Stop フックのために記録する。自動の想起である。
      ナレッジ本体は注入しない(設計ドキュメント
-     [0145](../../docs/design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4):
+     [0145](../../docs/spec/faces.md)):
      fetch はエージェント自身の選択で、`ochakai get` で取った concept は
      自分を指す concept を `linked_from` として連れてくる。期限の印は
      隠しも減点もしない — 期限切れは「間違い」ではなく「再確認が要る」
      なので(設計ドキュメント
-     [0141](../../docs/design/0141-a-miss-is-read-off-the-words.md) §7)、
+     [0141](../../docs/spec/loop.md))、
      順位を動かさずに伝えるのがこの一語である。
    - `ochakai-write-back.sh`(**Stop**)はデータ作業のセッションごとに
      一度、エージェントが止まる直前に割り込み、再利用できるクエリと

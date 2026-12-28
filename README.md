@@ -38,7 +38,7 @@ else's knowledge, then hold your own, then run it for a team.
 
 A public demo already holds the knowledge base below. It reads no
 identity ([design doc
-0066](docs/design/0066-four-postures-one-word.md) §3), so there is no
+0066](docs/spec/deployment.md#姿勢-ochakai_mode)), so there is no
 account and nothing to configure:
 
 ```sh
@@ -66,7 +66,7 @@ below — an agent drafts, a human rules — something you can try without
 standing anything up first. The price is that the base is restored on a
 schedule and everything written to it goes: a sandbox that did not say so
 would be taking your work ([design doc
-0087](docs/design/0087-a-sandbox-says-it-is-one.md) §3). `ochakai whoami`
+0087](docs/spec/deployment.md)). `ochakai whoami`
 says it on the `posture:` line, and `ochakai stats` on its first.
 
 #### What those two calls are worth
@@ -75,7 +75,7 @@ Search ranks what bears on the question; `get` hands one concept over in
 full, and its `linked_from` rows name what points back at it — which is
 how the caveat that says *how to read* a metric reaches whoever reads the
 metric ([design doc
-0145 §4](docs/design/0106-a-read-carries-what-points-at-it.md)). Here is
+0145](docs/spec/faces.md)). Here is
 part of what the insight above holds, condensed — the quoted sentences
 are verbatim, and the English beside them is this page's rendering of
 what the demo actually says:
@@ -116,7 +116,7 @@ reports were built on — comes back too, by name, for the same reason.
 return what people wrote and verified, with the provenance still
 attached, whether or not a deployment has turned on its own agent; the
 reading is your agent's job ([design doc
-0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3).
+0142](docs/spec/architecture.md#データエージェント)).
 
 ### Ten minutes: a base of your own
 
@@ -285,7 +285,7 @@ The bundle is on the [releases page](https://github.com/na0fu3y/ochakai/releases
 (macOS and Windows). The connector holds no secret: the OAuth client's
 secret stays in Claude's organization settings
 ([deploy guide §5e](deploy/cloudrun/README.md#5e-optional-the-claude-connector), Japanese;
-[design doc 0151](docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md), Japanese).
+[design doc 0151](docs/spec/identity.md#mcp-クライアントに行き先を教える), Japanese).
 Every other client: [connecting an MCP client](docs/guides/mcp-clients.md) (Japanese).
 
 Then copy [examples/claude-code/CLAUDE.md](examples/claude-code/CLAUDE.md)
@@ -315,7 +315,7 @@ for what they still don't do:
   corpus. Latin words stem on the way, so `revenues` finds `revenue`.
   There is no setting for any of this, and semantic search sits beside it
   by default on Google Cloud ([design doc
-  0147](docs/design/0147-search-and-the-default-a-base-was-made-with.md)).
+  0147](docs/spec/search.md#どこでどのモデルで埋め込むか)).
 - **A write-back loop with a memory.** Agents write learnings back as
   drafts and a human promotes them, with provenance on every concept and
   every change kept as a revision. A proposal that doesn't make it is
@@ -353,7 +353,7 @@ for what they still don't do:
 - **Against the data-agent platforms: a ruling on record, and an exit.**
   Databricks Genie, Snowflake Cortex Agents, BigQuery Conversational
   Analytics and Hex Threads are finished data agents, and ochakai's own
-  agent ([0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md),
+  agent ([0142](docs/spec/architecture.md#データエージェント),
   Japanese) now competes with them head-on — and today loses on features:
   BigQuery only, no Slack, mobile or schedules, and an empty base on day
   one where Genie Ontology and Cortex Sense harvest context automatically
@@ -384,12 +384,12 @@ ochakai loses, and says who should pick something else.
 
 | ochakai has no… | because |
 |---|---|
-| LLM that rules without a person's delegation, or one on by default | a deployment can turn on its own data agent (`OCHAKAI_AGENT`, off by default — [0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md), Japanese). It answers from the knowledge and writes new drafts, and it verifies, rejects and rewrites nothing: only a ruling raises trust — a person's, or a confirmation job's a person delegated, which reads as `machine-confirmed` and may be an LLM run ([0160](docs/decisions/0160-ruling-is-a-tier-and-a-delegation.md), Japanese) — and search and reads return what people wrote, verbatim, whether the agent is on or not. Its model runs on Vertex AI in your own project, called as the service's identity with no API key; a bare model id runs in the deployment's region, and the recommended `gemini-3.8-flash` exists only in `global`, so naming it sends questions there. With semantic search on, concept bodies and the queries people type are sent to a Vertex AI embedding model in your own project — a deterministic encoder that returns vectors and writes no text. A base created after v0.29.0 embeds in `global` by default and an older one in the deployment's region; one variable pins either to a region ([docs/guides/operating.md](docs/guides/operating.md), Japanese). `OCHAKAI_EMBEDDINGS=off` is the switch |
+| LLM that rules without a person's delegation, or one on by default | a deployment can turn on its own data agent (`OCHAKAI_AGENT`, off by default — [0142](docs/spec/architecture.md#データエージェント), Japanese). It answers from the knowledge and writes new drafts, and it verifies, rejects and rewrites nothing: only a ruling raises trust — a person's, or a confirmation job's a person delegated, which reads as `machine-confirmed` and may be an LLM run ([0160](docs/decisions/0160-ruling-is-a-tier-and-a-delegation.md), Japanese) — and search and reads return what people wrote, verbatim, whether the agent is on or not. Its model runs on Vertex AI in your own project, called as the service's identity with no API key; a bare model id runs in the deployment's region, and the recommended `gemini-3.8-flash` exists only in `global`, so naming it sends questions there. With semantic search on, concept bodies and the queries people type are sent to a Vertex AI embedding model in your own project — a deterministic encoder that returns vectors and writes no text. A base created after v0.29.0 embeds in `global` by default and an older one in the deployment's region; one variable pins either to a region ([docs/guides/operating.md](docs/guides/operating.md), Japanese). `OCHAKAI_EMBEDDINGS=off` is the switch |
 | SQL execution | it holds no warehouse credentials. A query runs as whoever asked — your agent, or a person in the web UI running what the deployment's agent proposed |
 | connector ingestion | knowledge is curated, not harvested. Trust density over volume — and a harvester would need warehouse credentials the server does not hold, so a catalog projection runs as an ordinary client under your own service account ([example](examples/bigquery-catalog) (Japanese)) |
-| dashboards | the bundled web UI is where people curate, and where a person without an agent of their own asks the deployment's agent (off by default). An answer shows the result of the query the person ran, as a table and, when the result's shape allows one reading, a chart. Nothing is saved, pinned or scheduled as a board ([0145](docs/design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.4, Japanese) |
+| dashboards | the bundled web UI is where people curate, and where a person without an agent of their own asks the deployment's agent (off by default). An answer shows the result of the query the person ran, as a table and, when the result's shape allows one reading, a chart. Nothing is saved, pinned or scheduled as a board ([0145](docs/spec/faces.md), Japanese) |
 | secrets | Cloud Run IAM decides who reaches it and Cloud SQL authenticates the service account — nothing to issue or rotate |
-| roles, a user database, per-concept permissions | reachability is the access model, and the one boundary ochakai does hold is grants of read and write **under a directory**, off unless you write one ([0109](docs/design/0109-a-directory-has-readers-and-writers.md), Japanese) — see [requirements and configuration](docs/configuration.md#authentication-has-no-configuration) (Japanese) |
+| roles, a user database, per-concept permissions | reachability is the access model, and the one boundary ochakai does hold is grants of read and write **under a directory**, off unless you write one ([0109](docs/spec/identity.md#認可-ディレクトリの閲覧者と編集者), Japanese) — see [requirements and configuration](docs/configuration.md#authentication-has-no-configuration) (Japanese) |
 | telemetry | nothing is reported anywhere. The only hosts ochakai contacts are Google Cloud APIs in your own project |
 
 ## Requirements
@@ -397,7 +397,7 @@ ochakai loses, and says who should pick something else.
 - **Google Cloud**, recommended: Cloud Run IAM and Cloud SQL IAM are how
   ochakai holds no secret of its own without any configuration. Off
   Google Cloud, naming your own OpenID Connect (OIDC) issuer
-  ([0086](docs/design/0086-a-second-way-to-say-who-is-calling.md)) is a
+  ([0086](docs/spec/identity.md#自分で検証するoidc)) is a
   second, supported authentication path — ochakai verifies the bearer
   token itself against the issuer's published keys, which introduces no
   secret either, so it costs secret-zero nothing. Embeddings stay Vertex
@@ -417,7 +417,7 @@ ochakai loses, and says who should pick something else.
 - **No authorization by default**, as above: deciding who may reach a
   deployment is Cloud Run IAM's job. A deployment that needs a boundary
   inside one bundle can grant read and write under a directory prefix
-  ([0109](docs/design/0109-a-directory-has-readers-and-writers.md),
+  ([0109](docs/spec/identity.md#認可-ディレクトリの閲覧者と編集者),
   Japanese), which is off until the first grant is written.
 
 Details, and every environment variable:
@@ -456,7 +456,7 @@ in the version you are running.
   keeps, the goals it exists for, and everything counted against them, and
   [docs/spec](docs/spec/README.md), how each area works today and why
   (Japanese; [docs/en.md](docs/en.md) is the way in), with the decision
-  log and the frozen design records behind it.
+  log behind it.
 
 ## Contributing
 

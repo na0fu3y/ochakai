@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         `ochakai` stays small by refusing things — the README table and
-        [docs/design/0015](https://github.com/na0fu3y/ochakai/blob/main/docs/design/0015-surface-consistency.md)
+        [docs/spec/faces.md](https://github.com/na0fu3y/ochakai/blob/main/docs/spec/faces.md)
         list what is deliberately absent, and
         [ROADMAP.md](https://github.com/na0fu3y/ochakai/blob/main/ROADMAP.md)
         collects the refusals in English. Worth a look before writing: the
@@ -37,7 +37,7 @@ body:
       label: Surfaces this would land on
       description: >-
         Every feature lands consistently across surfaces, including the
-        deliberate omissions (design doc 0015). REST is the only contract — the
+        deliberate omissions (docs/spec/faces.md). REST is the only contract — the
         other three are its clients — so anything that exists at all exists
         there.
       multiple: true
@@ -76,7 +76,7 @@ body:
         - label: >-
             Google Cloud only, secret-zero — auth is Cloud Run IAM + Cloud SQL
             IAM, and this introduces no token, password, or API key to issue or
-            rotate (design docs 0002, 0003).
+            rotate (docs/spec/identity.md).
           required: true
 
   - type: dropdown
@@ -84,10 +84,9 @@ body:
     attributes:
       label: Does this need a design doc?
       description: >-
-        A change that alters an accepted decision — a new interface, a new
-        dependency on a Google Cloud service, a change to the auth model — adds
-        a numbered doc under docs/design in the same PR. Additions inside
-        existing decisions do not.
+        A change a user can observe edits its area's document under docs/spec
+        in the same PR. A choice somebody is likely to reopen also adds a short
+        entry under docs/decisions.
       options:
         - "No: it fits inside decisions already recorded"
         - "Yes: it changes an accepted decision"

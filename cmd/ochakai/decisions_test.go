@@ -11,12 +11,12 @@ import (
 
 // docs/decisions holds the short, never-rewritten entries that say why a
 // choice went one way (CONTRIBUTING.md, "Design: spec and decisions").
-// Their numbers continue the frozen records in docs/design, so a citation
-// "0153" means one thing wherever it appears.
+// Their numbers continue those of the design records they replaced
+// (records.md), so a citation "0153" means one thing wherever it appears.
 const decisionsDir = "../../docs/decisions"
 
 // firstDecision is the first number docs/decisions may use: records
-// 0001–0152 are docs/design's.
+// 0001–0152 are the design records' (records_test.go).
 const firstDecision = 153
 
 type decisionEntry struct {
@@ -56,24 +56,17 @@ var (
 
 // TestDecisionEntriesAreWellFormed holds each entry to the shape
 // docs/decisions/README.md gives it: a number of its own, after the
-// frozen records, repeated in the title; a date; and the spec document
+// design records', repeated in the title; a date; and the spec document
 // of the area it belongs to — the entry says why, the spec says what,
 // and a reader has to be able to get from one to the other.
 func TestDecisionEntriesAreWellFormed(t *testing.T) {
-	records := map[string]bool{}
-	for _, r := range designRecords(t) {
-		records[r.number] = true
-	}
 	seen := map[string]string{}
 	for _, d := range decisionEntries(t) {
 		if !decisionFileRe.MatchString(d.file) {
 			t.Errorf("docs/decisions/%s: name it NNNN-kebab-case-slug.md", d.file)
 		}
 		if n, err := strconv.Atoi(d.number); err != nil || n < firstDecision {
-			t.Errorf("docs/decisions/%s: numbers start at %04d — 0001–0152 are docs/design's records", d.file, firstDecision)
-		}
-		if records[d.number] {
-			t.Errorf("docs/decisions/%s reuses %s, a docs/design record's number", d.file, d.number)
+			t.Errorf("docs/decisions/%s: numbers start at %04d — 0001–0152 are the design records', in records.md", d.file, firstDecision)
 		}
 		if other, dup := seen[d.number]; dup {
 			t.Errorf("docs/decisions/%s and %s share the number %s", d.file, other, d.number)

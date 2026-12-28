@@ -10,12 +10,9 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
   (README.md など)のどちらか一つが座る([okf.md](okf.md))。
 - **どの concept のものかは導出する**: その concept の本文がリンクや画像で
   指すファイル(`.md` のファイルを含む)と、`<id>/` 名前空間の直下にある
-  ファイル。添付という操作は無く、
-  置くのは `PUT`、外すのは `DELETE` である。どの concept からも指されない
+  ファイル。添付という操作は無く、置くのは `PUT`、外すのは `DELETE` である。どの concept からも指されない
   ファイルも、置いたパスにそのまま残り、export に出る。
-- **直下は一段だけである。** ファイルの置かれたディレクトリが `<id>/` その
-  ものであるときだけ、そのファイルは名前空間によってその concept のもので
-  ある。`m/sub/q.png` は `m/sub` のもので、`m` のものではない — `m/sub` が
+- **直下は一段だけである。** `m/sub/q.png` は `m/sub` のもので、`m` のものではない — `m/sub` が
   生きていても、削除済みでも、書かれたことが無くても同じである。OKF が
   バンドルに与える構造はディレクトリの木だけで(SPEC §2)、その木で
   `m/sub/q.png` の親は `m/sub/` である(決定
@@ -48,8 +45,10 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
 
 - **ファイル名は字句検索に入る**ので、どのデプロイでも名前で見つかる。
 - 埋め込むデプロイでは、ファイルもベクトルを持ち(パスで引く)、検索では
-  そのファイルを持つ concept のヒットとして数える。画像と PDF のバイト列を
-  埋め込めるのは `gemini-embedding-2` 系で、テキストのファイルはどのモデル
+  そのファイルを持つ concept のヒットとして数える。どの concept からも
+  指されないファイルも置いた時に埋め込むので、後からリンクすればその場で
+  効く。画像と PDF のバイト列を埋め込めるのは
+  `gemini-embedding-2` 系で、テキストのファイルはどのモデル
   でも本文を埋め込む([search.md](search.md))。
 - **ochakai はファイルを解釈しない** — OCR も要約も、PDF のテキスト抽出も
   しない。ファイルで分かったことは concept の本文に書く。そこが検索される。
@@ -58,7 +57,9 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
 
 - **REST**: `/api/v1/bundle/{path}` の GET・PUT・DELETE。
 - **CLI**: `ochakai put`・`get`・`delete` がファイルも扱う(拡張子のある
-  パスがファイルの住所)。`ochakai get <パス>` はバイト列を標準出力に出す。
+  パスがファイルの住所)。`ochakai get <パス>` はバイト列を標準出力に出し、
+  テキストでなければ端末には出さない(リダイレクトする)。`--json` と
+  `--download` は concept のもので、ファイルのパスに付ければ断る。
   `ochakai get <id> --download <dir>` は concept が持つファイルを落とす。
   取り込みと export はファイルも運ぶ。
 - **MCP**: `get_file` で一つ読むだけ。ファイルを書くツールは持たない
@@ -69,18 +70,13 @@ concept でないバンドルのオブジェクト — 図、PDF、attester の�
 ## やらないこと
 
 - ファイルの中身の解釈(OCR・抽出・キャプション)、どのファイルが当たったか
-  の表示、中身の DB への複製。
+  の表示。
 - 形式の許可リスト。
-- 一 concept あたりのファイル数の上限(帰属が導出になったので意味が無い)。
+- 一 concept あたりのファイル数の上限(帰属は導出なので意味が無い)。
 - MCP からファイルを書くこと。
 
-## 経緯
+## 関連
 
-設計記録 [0075](../design/0075-the-bundle-is-the-address-space.md) §1・§5・
-[0091](../design/0091-a-file-vector-is-keyed-by-its-path.md)・
-[0099](../design/0099-a-purge-reaches-the-bytes.md)・
-[0131](../design/0131-a-deployment-says-what-it-cannot-do.md)・
-[0140](../design/0140-one-address-reads-as-well-as-writes.md)、
 決定 [0156](../decisions/0156-files-live-in-postgres-without-a-bucket.md)・
 [0165](../decisions/0165-a-md-link-names-what-is-there.md)・
 [0169](../decisions/0169-a-concepts-files-are-one-level-deep.md)。

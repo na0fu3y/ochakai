@@ -14,7 +14,7 @@ ochakai 自体をデプロイしようとしていて、すでに動いている
 [デプロイガイド](../../deploy/cloudrun/README.md)から始めるとよい。
 
 **REST は `/api/v1` で凍結されている**(設計ドキュメント
-[0064](../design/0064-rest-stops-at-api-v1.md)): このページが説明する
+[0064](../spec/rest-stability.md)): このページが説明する
 契約は、セキュリティ修正を除いて動かない — マイナーリリースでも変わり
 うる MCP・CLI・保存形式とは違う。完全な方針は
 [docs/compatibility.md](../compatibility.md)にある。
@@ -22,8 +22,8 @@ ochakai 自体をデプロイしようとしていて、すでに動いている
 ## 認証する
 
 Cloud Run IAM が ochakai に届く者を決め(設計ドキュメント
-[0065](../design/0065-identity-and-provenance.md) §1、
-[0003](../design/0003-gcp-only.md)) — ochakai 自身が発行したり検証したり
+[0065](../spec/identity.md#記録される名前)、
+[0003](../spec/identity.md#google-cloud-の外)) — ochakai 自身が発行したり検証したり
 する API キーやベアラートークンは無い。すべてのリクエストは、あなたの
 ochakai サービスの URL に audience が紐づいた Google 署名の **ID
 トークン**を `Authorization: Bearer <token>` として運ぶ。Cloud Run は
@@ -74,7 +74,7 @@ provenance — ochakai が売るものの大半 — が一つの名前に潰れ�
 
 あなたのアプリケーションが利用者に代わって identity を転送すること
 を ochakai に伝える(設計ドキュメント
-[0065](../design/0065-identity-and-provenance.md) §3)。記録されるのは常に
+[0065](../spec/identity.md#記録される名前))。記録されるのは常に
 両方の identity であり — `human:tanaka@… via process:app-sa@…` —
 転送された側だけになることは無い。だから、あなたのアプリケーション
 を通した書き込みは、その人が直接行った書き込みと区別できるままに
@@ -115,14 +115,14 @@ Ochakai-On-Behalf-Of: human:tanaka@example.co.jp
 - **これは認可ではない。** 決めるのは誰の identity が記録されるかで
   あって、誰が何をしてよいかではない — ochakai に届く呼び出し元は
   誰でもすでにすべてを読み書きできる(設計ドキュメント
-  [0065](../design/0065-identity-and-provenance.md) §1)。到達性は引き続き IAM の
+  [0065](../spec/identity.md#記録される名前))。到達性は引き続き IAM の
   仕事である。
 
 ## 何が書いたかを宣言する: Ochakai-Producer
 
 それを保証する identity の隣に、あなたのソフトウェアの名前を置く
 (設計ドキュメント
-[0065](../design/0065-identity-and-provenance.md) §4):
+[0065](../spec/identity.md#記録される名前)):
 
 ```
 Ochakai-Producer: insightflow/1.4.0
@@ -143,7 +143,7 @@ Ochakai-Producer: insightflow/1.4.0
 の正規の OKF ドキュメントのハッシュを引用符付きで、本文にも
 `summary.content_hash` として返す — そして、古い値を持った
 `If-Match` を添えた `PUT` は `412` になり、何も書き込まない
-(設計ドキュメント [0030](../design/0030-optimistic-locking.md)、
+(設計ドキュメント [0030](../spec/concurrency.md#前提条件楽観ロック)、
 0075 §3.2):
 
 ```sh

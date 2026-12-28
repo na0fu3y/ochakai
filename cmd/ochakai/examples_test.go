@@ -167,7 +167,7 @@ func exampleBundleRoots(t *testing.T) []string {
 // exampleProgramFiles lists the runnable files under examples/: the ones
 // that call the API rather than describe it. Markdown is left out because
 // examples/README.md and the guides beside it explain what was removed
-// and have to be able to name it — the same exemption docs/design gets
+// and have to be able to name it — the same exemption docs/decisions gets
 // from TestRetiredSpellingsAreNotTaught, for the same reason.
 func exampleProgramFiles(t *testing.T) []string {
 	t.Helper()

@@ -13,8 +13,9 @@ Two places, two promises (CONTRIBUTING.md, *Design: spec and decisions*):
 - **`docs/decisions/NNNN-<slug>.md`** — a choice somebody will reopen:
   context, decision, alternatives turned down, what would bring it back.
   Short (`DECISION-LINES`), never rewritten, numbered from 0153.
-- **`docs/design/`** — records 0001–0152. Frozen history. Do not edit a
-  record, its `Status:` header or its index entry.
+- **`docs/decisions/records.md`** — where each number 0001–0152 lives
+  now. The records themselves are deleted; edit a row only when the spec
+  heading it links to moves.
 
 ## When
 
@@ -51,8 +52,7 @@ cheaper means would do.
 ## Steps
 
 **1. Find the area.** [docs/spec/README.md](../../../docs/spec/README.md)
-lists the areas, one document each; that document is what you edit. The
-design records and their index are frozen history — do not touch them.
+lists the areas, one document each; that document is what you edit.
 
 **2. Edit the spec** in the same PR as the change. Say what is true now;
 delete what stopped being true rather than annotating it. Cite a
@@ -95,7 +95,7 @@ and what can be folded away in exchange. `cmd/ochakai/surface_test.go` fails unt
 what the build offers — the failure prints the section as it should read,
 so the bookkeeping is free and the judgment is the part to spend on.
 
-If the change adds or changes a feature, [0067](../../../docs/design/0067-four-faces-and-what-they-decline.md)
+If the change adds or changes a feature, [0067](../../../docs/spec/faces.md)
 requires the PR to state, per surface, where it lands — **including the
 deliberate omissions**:
 

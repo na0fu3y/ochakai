@@ -36,7 +36,7 @@ marker="${TMPDIR:-/tmp}/ochakai-write-back-$session"
 [ -e "$marker" ] && exit 0
 
 # Only sessions that worked on the tree deserve the interruption.
-grep -qE 'scripts/check|docs/design|internal/|cmd/ochakai|deploy/|webui' "$transcript" || exit 0
+grep -qE 'scripts/check|docs/spec|docs/decisions|internal/|cmd/ochakai|deploy/|webui' "$transcript" || exit 0
 : >"$marker"
 
 recalled_file="${TMPDIR:-/tmp}/ochakai-recalled-$session"
