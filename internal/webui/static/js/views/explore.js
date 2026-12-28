@@ -99,7 +99,7 @@ export function viewExplore() {
           <div class="fb-opts">
             <label class="chip" title="最後の検証が古い順に並べます"><input
               type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
-            <label class="chip" title="失敗の報告にまだ応えていないナレッジを並べます"><input
+            <label class="chip" title="失敗の報告のあと、まだ検証し直していないナレッジを並べます"><input
               type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
             <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
               type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
@@ -263,7 +263,7 @@ export async function runSearch(append = false) {
     }
     if (weak.length) {
       html += `<details class="weak-matches"><summary>弱い一致 ${weak.length} 件
-        (関係の薄いものです)</summary>${weak.map(hitCard).join('')}</details>`;
+        (関係が薄いかもしれません)</summary>${weak.map(hitCard).join('')}</details>`;
     }
     if (explore.cursor) {
       html += `<div class="truncation-note">ナレッジ ${hits.length} 件を表示 ·
@@ -271,7 +271,7 @@ export async function runSearch(append = false) {
     } else if (!isFeed && hits.length >= limit) {
       // A search does not page: 50 is the whole contract, and the way on
       // is a narrower question rather than a next page (0050 §2.2).
-      html += `<div class="truncation-note">先頭 ${limit} 件を表示しています(サーバー側の上限)。絞り込むか、より具体的な問いで範囲を狭めてください。</div>`;
+      html += `<div class="truncation-note">先頭 ${limit} 件を表示しています(サーバー側の上限)。絞り込むか、検索語をもっと具体的にしてください。</div>`;
     }
     out.innerHTML = scopeNote + html;
     // The words that were typed, marked in the text they matched. It

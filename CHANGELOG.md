@@ -66,6 +66,10 @@ last entry.
   shadow. The home page opens with the search and says how many drafts
   and reported failures are waiting. What each page offers has not
   changed. docs/spec/webui.md (見た目) has the values.
+- **The web UI's Japanese is plainer.** Around twenty messages on the
+  access, agent, search, seeding and concept pages were reworded; what
+  each one says has not changed. The checkbox under a 👍 now reads
+  「この質問を比較に使う」.
 
 ### Fixed
 

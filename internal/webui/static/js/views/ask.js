@@ -118,7 +118,7 @@ function draw(pending) {
     ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn small">再回答を依頼</button></div>' : '';
   $('#ask-turns').innerHTML = out + retry + (pending
     ? `<div class="empty" id="ask-pending">${pending === 'run' ? '提案された SQL を実行しています…' : 'エージェントが読んでいます…'}</div>`
-    : (turns.length ? '' : '<div class="empty">まだ何も訊いていません。</div>'));
+    : (turns.length ? '' : '<div class="empty">まだ質問はありません。</div>'));
   clearInterval(ticking);
   if (pending === 'read') tick(Date.now());
   $('#ask-auto-state').innerHTML = auto
@@ -160,7 +160,7 @@ function tick(start) {
 // refuses reports.
 function verdictHTML(t, i) {
   if (!t.turn) return '';
-  if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較に使う問いに入れました)' : ''}</div>`;
+  if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較に使う質問に入れました)' : ''}</div>`;
   if (t.verdict) {
     return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn small" data-diagnose data-i="${i}">原因の調査と修正</button> <span class="hint">エージェントが誤りの原因を調べ、修正の draft をレビューに置きます。</span></div>`}`;
   }
@@ -169,7 +169,7 @@ function verdictHTML(t, i) {
       <button type="button" class="btn small" data-verdict="bad" data-i="${i}" title="この答えは違っていると記録します" aria-label="誤った答え">👎</button>
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="一言"></textarea>
-        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> この問いを比較に使う</label>
+        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> この質問を比較に使う</label>
         <button type="button" class="btn small" data-judge data-i="${i}">記録</button>
       </div>
     </div>`;
@@ -181,7 +181,7 @@ function openVerdict(e) {
   box.hidden = box.dataset.verdict === verdict ? !box.hidden : false;
   box.dataset.verdict = verdict;
   if (box.hidden) return;
-  $('#note-' + i).placeholder = verdict === 'good' ? '何が良かったか(省いてよい)' : '何が違っていたか';
+  $('#note-' + i).placeholder = verdict === 'good' ? '何が良かったか(任意)' : '何が違っていたか';
   $('#keep-box-' + i).hidden = verdict !== 'good';
   box.querySelector('[data-judge]').onclick = judge;
   $('#note-' + i).focus();

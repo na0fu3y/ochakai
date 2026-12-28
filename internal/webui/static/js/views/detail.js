@@ -103,7 +103,7 @@ export async function viewMissing(id) {
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1))}</nav>
     <div class="detail-head"><h1>${esc(name)}</h1></div>
     <p class="provenance"><code>${esc(id)}</code></p>
-    <div class="status-note" id="missing-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。<span class="bounded-only"> あるいは、あなたには見えない場所です — 表に無いディレクトリは、あなたには存在しないものとして扱われます。<a href="#/access">あなたの範囲</a>で確かめられます。</span></div>
+    <div class="status-note" id="missing-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。<span class="bounded-only"> あなたに見えないディレクトリの場合も、この表示になります。見える範囲は<a href="#/access">あなたの範囲</a>で確かめられます。</span></div>
     <div class="toolbar">
       <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
       <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
@@ -291,7 +291,7 @@ export async function viewDetail(id, heading = '') {
       </span>
     </div>
     <div class="detail-meta">
-      <span class="badge status-pick ${statusClass(entry.status)}" title="${esc(entry.status)} — ステータスを変更します">
+      <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(いまは ${esc(entry.status)})">
         <span aria-hidden="true">${esc(entry.status)}</span>
         <select class="write-only" id="act-status" aria-label="ステータス">
           ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
@@ -488,7 +488,7 @@ export async function viewDetail(id, heading = '') {
       }).join('');
       return `
         <div class="section-title">リンク先${links.length ? ` (${links.length})` : ''}</div>
-        ${rows || '<div class="empty">本文はまだ他のナレッジを指していません。</div>'}
+        ${rows || '<div class="empty">本文に、ほかのナレッジへのリンクはありません。</div>'}
         <div id="linked-sec">${linkedHTML || '<div class="section-title">参照元</div>' + LOADING}</div>`;
     },
     // A deployment with no bucket holds markdown concepts only (design
@@ -719,7 +719,7 @@ export async function viewDetail(id, heading = '') {
       // is the entry's and a row that overrides it says so in place.
       const window_ = windowText(values.usage_window);
       return () => {
-        if (!rows.length) return '<div class="empty">このナレッジは出典を挙げていません。</div>';
+        if (!rows.length) return '<div class="empty">出典はありません。</div>';
         const trs = rows.map(r => {
           const meta = [];
           for (const [key, label] of SOURCE_FIELDS) {
@@ -763,7 +763,7 @@ export async function viewDetail(id, heading = '') {
     try {
       const { hits = [] } = await api('/api/v1/search?links_to=' + encodeURIComponent(entry.id) + '&limit=100');
       html = linkedHTML = `<div class="section-title">参照元${hits.length ? ` (${hits.length})` : ''}</div>`
-        + (hits.length ? linkedGroups(hits) : '<div class="empty">このナレッジを指しているものは、まだありません。</div>');
+        + (hits.length ? linkedGroups(hits) : '<div class="empty">このナレッジへのリンクは、まだありません。</div>');
     } catch (e) {
       // Nothing is cached, so opening the tab again asks again.
       html = `<div class="section-title">参照元</div>
