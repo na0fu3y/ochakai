@@ -10,7 +10,7 @@ import (
 )
 
 // A filter value means what the same text means in a frontmatter
-// (docs/spec/okf.md, 問いの語彙): the document's YAML reads `True`, `+5`,
+// (docs/spec/okf.md, frontmatter の検索): the document's YAML reads `True`, `+5`,
 // `0x1F` and `.5` as a boolean and numbers, so the index holds those, and
 // a filter spelling them — or spelling the value another way YAML reads
 // the same — finds the document. One that YAML reads as text finds only

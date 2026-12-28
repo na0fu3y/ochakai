@@ -1,117 +1,127 @@
 # golden query をカナリアとして実行する
 
-検証済みの golden query は静かに壊れる: warehouse がカラム名を変え、
-テーブルの分割のされ方が変わり、裏側のデータの形が変わる。ナレッジ
-ベースはそれに気づかない。このガイドは、検証済みクエリをスケジュール
-実行して**評価カナリア**とし、結果を書き戻すやり方を説明する — OpenAI
-の社内データエージェントが自社の golden query に対して継続的に行って
-いるやり方であり、text-to-SQL 評価の execution-accuracy 指標が使う
-手法でもある。
+検証済みの golden query も、時間がたつと動かなくなったり、結果が合わなくなったり
+する。warehouse のカラム名、テーブルの分割のしかた、データの形が変わるからで
+ある。ochakai はこの変化を検出しない。
 
-**golden query は `Attested Computation` concept として保存される。**
-ochakai はそのための専用の型を持たない(設計ドキュメント
-[0071](../spec/vocabulary.md#型は自由な文字列で推奨は-9-つ)): OKF SPEC §10 が
-既にこの概念を定義しているので、golden query は SQL がどの warehouse
-で動くかを `runtime` が言い、SQL 本体を `# Computation` の本文フェンス
-が持ち、それが答える質問を producer key の `question` が運ぶ、
-Attested Computation である。これより前のベースなら、`Golden Query`
-型の concept は free type として引き続き動く — 下の `--type` フィルタ
-ではその綴りに置き換える。
+このガイドでは、検証済みのクエリを定期的に実行し(**評価カナリア**)、結果を
+ochakai に書き戻す方法を説明する。OpenAI の社内データエージェントが、自社の
+golden query に対して続けているやり方である。text-to-SQL の評価で使う
+execution-accuracy 指標も、同じ手法を使う。
 
-**ochakai は SQL を実行しない。** カナリアはあなたの側 — CI ジョブや
-スケジュール実行されるエージェント — で走り、warehouse の認証情報も
-そちら側に留まる。ochakai が渡すのは材料であり、見つかったことを
-記録するだけである。
+**golden query は `Attested Computation` 型の concept として保存する。**
+OKF SPEC §10 が定義している型で、ochakai 独自の型は無い(設計ドキュメント
+[0071](../spec/vocabulary.md#型は自由な文字列で推奨は-9-つ))。中身は次の
+とおり。
 
-## サイクル
+| 場所 | 内容 |
+|---|---|
+| `runtime` | どの warehouse で動かすか |
+| 本文の `# Computation` のフェンス | SQL |
+| `question`(producer key) | その SQL が答える質問 |
 
-### 1. List — 最後に検証されてから最も間が空いたもの順
+古いベースにある `Golden Query` 型の concept も、free type としてそのまま使える。
+その場合は、下の `--type` フィルタの値をその綴りに置き換える。
+
+**ochakai は SQL を実行しない。** カナリアは、自分の CI ジョブやスケジュール
+実行のエージェントで動かす。warehouse の認証情報もそちらに置く。ochakai は、
+実行するクエリを渡し、結果を記録する。
+
+## 手順
+
+### 1. 検証から時間が経ったものを選ぶ
 
 ```sh
 ochakai list verified_at --type 'Attested Computation' --trust human-reviewed --limit 100 --json \
   | jq -r '.hits[] | [.id, .verified_at, (.title // (.id | split("/") | last))] | @tsv'
 ```
 
-`title` は任意である(OKF SPEC §4.1)。宣言していない concept では
-キーごと無いので、表示名は id の末尾セグメントで補う — 上の `//` が
-それである。取り込んだばかりのベースでこれが空なら、カナリアが壊れて
-いるのではなく、まだ誰も裁定していない — `--trust human-reviewed` が
-答えるのは import ではなく `ochakai verify` である。
+検証時刻の古い順に並び、未検証の concept は最後に来る。まずは、90 日間再検証
+されていない検証済みクエリを実行の対象にするとよい。
 
-hit は concept を手渡すのではなく名指すだけである: 順位付けこそが
-フィードの仕事であり、「このうちどれが期限切れか」に答えるために
-百件のドキュメントを丸ごと渡せば、実行しない分まで呼び出し元の
-コンテキストを消費してしまう。これから実行する分だけ `ochakai get
-<id>` で取得する — question、`runtime`、`# Computation` フェンスまで
-含めてドキュメントを出力する。
+取り込んだばかりのベースでは、まだ誰も検証していないので、結果は空になる。
+import では検証済みにならないので、`ochakai verify` で検証する。
 
-素の REST なら
-`GET /api/v1/search?type=Attested%20Computation&trust=human-reviewed&sort=verified_at&limit=100`。
-MCP 経由では `list_concepts` に `sort: "verified_at"` を渡せば同じ
-フィードが返る(`search_concepts` は検索専用である — 設計ドキュメント
-[0096](../spec/faces.md#同じ機能はどの面でも同じ意味を持つ))。`sort=verified_at` は検証時刻の古い順に並び、未検証の
-concept は最後に来る。「90 日間再検証されていない検証済みクエリ」が
-カナリア実行の出発点である。CI で OKF export をチェックアウトする
-(`ochakai export`、または `Accept: application/gzip` を付けた
-`GET /api/v1/bundle/`)のでも同じように動く。
+`title` は省略でき(OKF SPEC §4.1)、書いていない concept ではキーごと無い。
+上の `//` は、そのとき id の末尾を表示名にする指定である。
 
-### 2. Run — 自分の認証情報で
+一覧に concept の本文は入らない。実行するものだけを `ochakai get <id>` で
+取得すると、question、`runtime`、`# Computation` フェンスを含むドキュメントが
+出る。
 
-各 concept の `# Computation` フェンスを warehouse に対して実行する
-(BigQuery なら `bq query`)。どの warehouse かは `runtime` を読んで
-判断する。フェンスこそが computation である — SPEC §10.2 が
-frontmatter のキーではなくそこに置いているのは、attester が実行を
-正規化する対象を一つのコピーだけにするためである。この段階に
-ochakai は関与しない。
+同じ一覧は、ほかの方法でも取れる。
 
-### 3. Judge
+- REST:
+  `GET /api/v1/search?type=Attested%20Computation&trust=human-reviewed&sort=verified_at&limit=100`
+- MCP: `list_concepts` に `sort: "verified_at"` を渡す。`search_concepts` は
+  検索専用なので使えない(設計ドキュメント
+  [0096](../spec/faces.md#同じ機能はどの面でも同じ意味を持つ))
+- CI で OKF export を取り出す: `ochakai export`、または
+  `Accept: application/gzip` を付けた `GET /api/v1/bundle/`
+
+### 2. 自分の認証情報で実行する
+
+各 concept の `# Computation` フェンスの SQL を、warehouse で実行する(BigQuery
+なら `bq query`)。どの warehouse かは `runtime` で分かる。SQL の置き場所は
+フェンスだけで、frontmatter のキーには無い(SPEC §10.2)。
+
+### 3. 結果を判定する
 
 | 結果 | 判定 |
 |---|---|
-| 実行エラー(テーブルやカラムが無くなっている) | **失敗** — スキーマ変更でクエリが壊れた |
-| 行数やヘッドライン集計が閾値を超えて動いた | **警告** — データが変わったか、定義がずれた |
+| 実行エラー(テーブルやカラムが無くなっている) | **失敗**。スキーマ変更でクエリが壊れた |
+| 行数やヘッドライン集計が閾値を超えて動いた | **警告**。データが変わったか、定義がずれた |
 | 正常 | 再検証として記録する(→ 4) |
 
-### 4. Write back — 承認としてではなく記録として
+### 4. 結果を書き戻す
 
-- **実行して結果まで合った場合**: 再検証を記録する — `ochakai verify
-  queries/<id>`(REST: `POST /api/v1/review/queries/<id>` に
-  `{"ruling":"verified"}`)。呼び出し元と現在時刻が concept の検証
-  台帳に追記され、concept は次の `sort=verified_at` フィードの末尾に
-  移る — 台帳が言うのは最後にいつ確認したかだけでなく、何回確認
-  されたかでもある。`update` にはこれが言えない: 何も変えない
-  update は何も書かないので、「もう一度確かめた、まだ正しい」は
-  どこにも残らない。それこそが verify の存在理由である(設計
-  ドキュメント 0141 §2)。MCP に対応するツールは無い — 裁定はその面に
-  置かない(設計ドキュメント 0145 §5.1)。CI で走るカナリアは CI 自身の
-  身元で記録され、その検証は machine-confirmed で止まる
-  ([FAQ](../faq.md#エージェントは検証できるか))。
-- **失敗または警告の場合**: 影響を受けた concept に対して draft の
-  `Insight`(`kind: caveat`)を作るか、理由を書いた `x-ochakai-status-note` 付き
-  で `status: deprecated` を提案する。人が provenance を見て判断
-  する。concept が誤りだと確定したら `ochakai delete <id> --note
-  "…"` になる — 却下は理由を添えた削除であり、理由は履歴に残るが
-  その id への書き戻しは塞がれない(設計ドキュメント 0135 §3)。裁定は MCP の外(Web UI / CLI / REST)から行う:
-  エージェントがカナリアを走らせている場合、検証済み concept の上書きと status の
-  変更はどちらも MCP 経由では拒否されるので(設計ドキュメント 0145 §6)、エージェントの出口は下の `report_outcome failed` と、別
-  id での draft 作成になる。
-- **どちらの場合も、結果を記録する**: `ochakai report queries/<id>
-  worked` / `ochakai report queries/<id> failed --note "何が起きた
-  か"`(REST: `POST /api/v1/usage/queries/<id>`、MCP:
-  `report_outcome`)。worked と failed の合計は `/usage` に出るので、
-  失敗が積み上がった検証済み concept を優先して再検証できる。
-  **`--note` に書いた内容もそこに出る** — `ochakai usage <id>` の
-  `report` 行、Web UI なら詳細ページの「利用」タブで、新しい順に最大
-  10 件。数は「どれを先に見るか」を決め、この一文が「何を直すか」を
-  決めるので、**次に読むのは人である**つもりで書く(設計ドキュメント
-  [0141](../spec/loop.md))。スタックトレース
-  ではなく、何を走らせて何が合わなかったかを一文で。生の報告は 180 日で
-  消えるので、それより古い note は残らない。
-  **`sort=failed` の失敗の報告のフィード**(`ochakai list failed --trust
-  human-reviewed`、REST: `GET /api/v1/search?sort=failed`、MCP:
-  `list_concepts` に `sort: "failed"`)は、間違いだと報告された
-  回数が多い順に並べる。時間にもとづく `sort=verified_at` を補う、
-  証拠にもとづく入口である(設計ドキュメント 0141 §2.1)。
+**実行して結果まで合った場合**は、再検証を記録する。
+`ochakai verify queries/<id>` を実行するか、REST で
+`POST /api/v1/review/queries/<id>` に `{"ruling":"verified"}` を送る。
+
+- concept の検証の記録に、呼び出し元と現在時刻が追記される。何回検証されたかも
+  分かる。concept は `sort=verified_at` フィードの末尾に移る。
+- `update` では代わりにならない。内容が変わらない update は何も書かないので、
+  確かめたという記録が残らない(設計ドキュメント 0141 §2)。
+- MCP には検証するツールが無い(設計ドキュメント 0145 §5.1)。
+- CI で動かすカナリアの検証は、CI 自身の identity で記録され、
+  machine-confirmed になる([FAQ](../faq.md#エージェントは検証できるか))。
+
+**失敗または警告の場合**は、次のどちらかで人に知らせる。
+
+- 影響を受けた concept について、draft の `Insight`(`kind: caveat`)を作る
+- 理由を書いた `x-ochakai-status-note` を付けて、`status: deprecated` を提案する
+
+人が provenance を見て判断し、concept が誤りだと分かったら
+`ochakai delete <id> --note "…"` で却下する。理由は履歴に残り、その id には
+あとからまた書ける(設計ドキュメント 0135 §3)。検証や却下は、Web UI、CLI、REST
+から行う。
+
+エージェントがカナリアを動かしている場合、検証済み concept の上書きと status の
+変更は、どちらも MCP では拒否される(設計ドキュメント 0145 §6)。エージェントは、
+下の `report_outcome failed` で報告するか、別の id で draft を作る。
+
+**どちらの場合も、結果を報告する。**
+
+- CLI: `ochakai report queries/<id> worked` /
+  `ochakai report queries/<id> failed --note "何が起きたか"`
+- REST: `POST /api/v1/usage/queries/<id>`
+- MCP: `report_outcome`
+
+worked と failed の合計は `/usage` に出る。`--note` の内容もそこに出て、
+`ochakai usage <id>` の `report` 行か、Web UI の詳細ページの「利用」タブで、
+新しい順に最大 10 件まで読める。人が読んで直すところが分かるように、何を実行して
+何が合わなかったかを一文で書く。スタックトレースは貼らない(設計ドキュメント
+[0141](../spec/loop.md))。報告は 180 日で
+消え、それより古い note は残らない。
+
+**`sort=failed` の失敗の報告のフィード**には、間違いだと報告された回数が多い順に
+concept が並ぶ。`sort=verified_at` と合わせて使うと、失敗の多い検証済み concept を
+先に再検証できる(設計ドキュメント 0141 §2.1)。
+
+- CLI: `ochakai list failed --trust human-reviewed`
+- REST: `GET /api/v1/search?sort=failed`
+- MCP: `list_concepts` に `sort: "failed"` を渡す
 
 ## CI のスニペット(GitHub Actions + BigQuery)
 
@@ -149,27 +159,26 @@ jobs:
             done
 ```
 
-この例は失敗だけを書き戻し、通っても `verify` を呼ばない。`--dry_run`
-が確立するのはクエリがまだコンパイルできるということだけで、
-`verified_at` を進めるのが正直なのは、実際にクエリを実行して結果を
-比較したときだからである。そこまで確かめるカナリアなら、一致した
-ときにステップ 4 の `POST /api/v1/review/{id}` を足す。
-verify しなければ `sort=verified_at` の並びは進まず、小さい `limit` では
-毎回同じ先頭だけを見ることになる。だから例は 1 ページの上限の 1000 件を
-取る。それを超えるなら `cursor` で続きを辿る。
+この例は、失敗だけを書き戻す。`--dry_run` で分かるのはクエリがまだコンパイル
+できることだけなので、通っても `verify` は呼ばない。クエリを実行して結果まで
+比べるカナリアなら、一致したときにステップ 4 の `POST /api/v1/review/{id}` を
+足す。
 
-`--dry_run` はスキーマ変更による破損 — ステップ 3 の「失敗」の行 —
-を無償で捕まえる。結果のドリフトまで見るには、クエリを実行して前回
-の実行と比較する。行数といくつかのヘッドライン集計を artifact として
-保存し、それを diff するのが簡単なやり方である。
+verify しなければ `sort=verified_at` の並びは変わらず、`limit` が小さいと毎回
+同じ先頭だけを見ることになる。そのため、この例は 1 ページの上限の 1000 件を
+取っている。それより多ければ、`cursor` で続きを取る。
+
+`--dry_run` は無料で、スキーマ変更による破損(ステップ 3 の「失敗」)を見つけ
+られる。結果のずれまで見るには、クエリを実行して前回の結果と比べる。行数と
+いくつかのヘッドライン集計を artifact として保存し、diff を取るのが簡単である。
 
 ## 補助的なシグナル: usage テレメトリ
 
-`ochakai usage queries/<id>`(REST: `GET /api/v1/usage/queries/<id>`。
-MCP には無い — 設計ドキュメント
-[0145](../spec/faces.md))は、そのクエリが実際に
-検索で返された回数や fetch された回数、worked と failed の報告数、
-最後に使われたのがいつかを返す。**長いあいだ誰も使っていない検証済み concept** はカナリアの
-優先度を下げる理由になる — あるいは deprecated を検討する理由にも
-なる。**failure が積み上がった検証済み concept** はその逆で、先に
-再検証する理由になる。
+`ochakai usage queries/<id>`(REST: `GET /api/v1/usage/queries/<id>`)で、その
+クエリが検索で返された回数、fetch された回数、worked と failed の報告数、最後に
+使われた日時が分かる。MCP には無い(設計ドキュメント
+[0145](../spec/faces.md))。
+
+- **長いあいだ誰も使っていない検証済み concept**: カナリアの優先度を下げるか、
+  deprecated にすることを検討する。
+- **failure が多い検証済み concept**: 先に再検証する。
