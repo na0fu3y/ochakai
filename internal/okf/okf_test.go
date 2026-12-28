@@ -85,7 +85,7 @@ func TestDocumentFrontmatterAndBody(t *testing.T) {
 		"status": "stable",
 		// The entry holds the writer's date, so the date is what comes
 		// out: ochakai does not choose a spelling for text it has
-		// (docs/spec/okf.md, 瞬間の綴り). Quoted, so it reads back as text.
+		// (docs/spec/okf.md, 日時の書き方). Quoted, so it reads back as text.
 		"stale_after":          "2026-12-31",
 		"x-ochakai-created-by": "process:claude-code",
 	} {

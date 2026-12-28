@@ -11,8 +11,8 @@ import (
 )
 
 // REST stops at /api/v1 (design doc 0064): api/openapi.yaml is the address
-// list a client can hold onto, and after the freeze the only thing that may
-// still break it is a security defect (§11, docs/compatibility.md). Nothing
+// list a client can hold onto, and after the freeze only the four reasons
+// docs/compatibility.md lists may still break its OKF core. Nothing
 // checked that. The counters in surface_test.go read the same file, but they
 // count names in a list — a rename that keeps the count is invisible to
 // them, and `concepts` → `entries`, `Ochakai-Plan` → `Ochakai-Planned`, a
@@ -130,20 +130,25 @@ same PR and say in the description what the addition is for:
 %s
 The OKF core of REST is frozen (design docs 0064 and 0107,
 docs/compatibility.md): these lines are the part of the contract a client
-holds onto forever, and after the freeze the only reasons to move one are
-a security defect (0064 §11) and OKF conformance (0100, 0102). Prose is
-not fingerprinted, so a documentation edit never lands here. An operation
-outside the core does not land here either — a diff showing one means
-frozenCorePaths itself was edited, which is a change to the promise.
+holds onto forever, and after the freeze there are four reasons to move one:
+
+  1. a security defect
+  2. output or input that does not conform to OKF
+  3. folding away a second spelling of something OKF already defines
+  4. a field left behind by a capability that was withdrawn
+
+Prose is not fingerprinted, so a documentation edit never lands here. An
+operation outside the core does not land here either — a diff showing one
+means frozenCorePaths itself was edited, which is a change to the promise.
 
 What 0082 and 0101 leave outside the freeze is narrower than this diff:
 properties *added* to a schema no `+"`requestBody`"+` can reach, and *optional query
 parameters* added to an operation. A line that disappeared or changed — a
 rename, a type, a requiredness, an address — is the freeze itself, and only
-a security defect or an OKF conformance defect moves it.
+one of the four reasons moves it.
 
 If this change is meant, regenerate the golden in the same PR and say in the
-description which security defect it closes:
+description which of the four reasons it is:
 
 	go test ./cmd/ochakai -run TestFrozenWireHasNotMoved -update`,
 		wireDiff(want, got))

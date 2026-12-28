@@ -116,6 +116,8 @@ fuzzing.
   `CONTRIBUTING.md` and this file. No page gets a translated mirror —
   one page, one language, because nobody can tell which half of a pair
   went stale (CONTRIBUTING.md, *Translating a manual page*).
+  Write it the way a person would explain it: that section lists the
+  habits to avoid, and `docs/faq.md` is the example.
 - Cutting a release is a reviewed PR, then a tag, then verification —
   use the `release` skill rather than working from memory. A pushed tag
   is permanent.

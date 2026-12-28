@@ -522,7 +522,7 @@ func Canonical(k *domain.Knowledge) ([]byte, error) { return render(k, false) }
 func render(k *domain.Knowledge, serverKeys bool) ([]byte, error) {
 	// stale_after is written as held: the writer's text when the entry
 	// came from one (a date stays a date), and the column's RFC 3339 when
-	// it came from the row (docs/spec/okf.md, 瞬間の綴り). It used to be
+	// it came from the row (docs/spec/okf.md, 日時の書き方). It used to be
 	// respelled the way the column hands it back, which turned a
 	// date-only stale_after into a midnight datetime on the way out.
 	// SameContent compares the moment, not the spelling, so the two forms
