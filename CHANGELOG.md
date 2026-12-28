@@ -58,11 +58,14 @@ last entry.
   and breakpoints come from one scale; text keeps a contrast of 7:1 in
   light and dark, and follows the OS's setting for more contrast; every
   control is at least 32px tall, 44px on a touch screen or a narrow one;
-  a document's body holds to forty characters a line; and no page is
-  wider than a 390px phone, even with the text doubled. Cards, pills and
-  shadows are gone, and so is a second filled button on a screen. What
-  each page offers has not changed. docs/spec/webui.md (見た目) has the
-  values.
+  a document's body holds to forty characters a line; no page is
+  wider than a 390px phone, even with the text doubled; and a screen has
+  one filled button. The page you work on is a white sheet on a
+  tea-green frame that carries the top bar and the tree; corners follow
+  the size of the thing, and only menus, dialogs and notices cast a
+  shadow. The home page opens with the search and says how many drafts
+  and reported failures are waiting. What each page offers has not
+  changed. docs/spec/webui.md (見た目) has the values.
 
 ### Fixed
 

@@ -30,8 +30,18 @@ test('a length is a variable', () => {
 
 test('type is on the scale', () => {
   for (const [, prop, value] of rules.matchAll(/(?<![\w-])(font-size|line-height|font-weight):\s*([^;}]+)/g)) {
-    assert.match(value.trim(), /^(var\(--[\w-]+\)|inherit|400|700|0)$/, `${prop}: ${value}`);
+    assert.match(value.trim(), /^(var\(--[\w-]+\)|inherit|400|600|0)$/, `${prop}: ${value}`);
   }
+});
+
+test('a corner is one of the five', () => {
+  for (const [, value] of rules.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;}]+)/g)) {
+    for (const v of value.trim().split(/\s+/)) assert.match(v, /^(var\(--(?:r4|r8|r12|r16|round)\)|50%|0|inherit)$/, value);
+  }
+});
+
+test('only what floats has a shadow', () => {
+  for (const [, value] of rules.matchAll(/box-shadow:\s*([^;}]+)/g)) assert.match(value.trim(), /^(var\(--float\)|none)$/);
 });
 
 test('a colour is a variable', () => {
@@ -88,9 +98,12 @@ for (const [name, dark, more] of [['light', false, false], ['dark', true, false]
   test(`text reads at 7:1 and marks at 4.5:1: ${name}`, () => {
     const c = palette(dark, more);
     const pairs = ['--ink', '--sub', '--miss', '--ok', '--draft', '--old', '--machine']
-      .flatMap(t => [[t, '--bg', 7], [t, '--panel', 7]]);
-    pairs.push(['--ink', '--mark', 7], ['--ink', '--add', 7], ['--ink', '--del', 7],
-      ['--brand', '--bg', 4.5], ['--brand', '--panel', 4.5]);
+      .flatMap(t => ['--ground', '--bg', '--panel', '--raised'].map(s => [t, s, 7]));
+    // Only --ink is written on a tint, and a control's edge is seen at 3:1.
+    pairs.push(...['--tint', '--field', '--mark', '--add', '--del'].map(s => ['--ink', s, 7]),
+      ['--miss', '--del', 7], ['--on-fill', '--fill', 7],
+      ...['--ground', '--bg', '--panel'].map(s => ['--brand', s, 4.5]),
+      ...['--bg', '--panel', '--raised'].map(s => ['--edge', s, 3]));
     for (const [fg, bg, least] of pairs) {
       const got = contrast(c(fg), c(bg));
       assert.ok(got >= least, `${fg} on ${bg} is ${got.toFixed(2)}:1, under ${least}:1`);

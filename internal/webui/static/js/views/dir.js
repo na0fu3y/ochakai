@@ -7,6 +7,7 @@ import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, idPath } from '../format.js';
 import { accessHash } from './access.js';
+import { fillQueueCounts } from '../queues.js';
 import { browse, revealInTree } from '../tree.js';
 import { groupByType, typeLabel } from '../vocab.js';
 import { explore } from './explore.js';
@@ -30,7 +31,7 @@ export async function loadDirIndex(container, prefix, emptyText) {
     const files = (res.files || []).map(fileCard).join('');
     const note = res.truncated
       ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。件数が多いときは、サブディレクトリに分けてください。</div>` : '';
-    container.innerHTML = (dirs + concepts + files + note) || `<div class="empty">${emptyText}</div>`;
+    container.innerHTML = ((dirs && `<div class="dirs">${dirs}</div>`) + concepts + files + note) || `<div class="empty">${emptyText}</div>`;
   } catch (e) {
     if (!container.isConnected) return;
     container.innerHTML = `<div class="error-banner" role="alert">一覧を読み込めませんでした: ${esc(e.message)}</div>`;
@@ -59,26 +60,28 @@ export function viewDir(rawPrefix) {
 
 export function viewHome() {
   view.innerHTML = `
-    <div class="home-head">
-      <h1 class="home-title">ochakai</h1>
+    <section class="home-field">
+      <svg class="home-bowl" aria-hidden="true" viewBox="52 18 96 124"><path d="M56,90 A44,44 0 0 0 144,90 Z"/><path d="M87,128 L113,128 L110,139 L90,139 Z"/><circle cx="107" cy="73" r="4"/><circle cx="96" cy="56" r="6.4"/><circle cx="104" cy="33" r="10.4"/><path class="bowl-line" d="M60,98 H140"/></svg>
+      <h1 class="home-title">ナレッジを探す</h1>
       <p class="home-lead">ナレッジは <code>metrics/revenue</code> のようなパスで整理されています。左のツリーから開くか、検索してください。</p>
-    </div>
-    <div class="searchbox home-search">
-      <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off" aria-label="検索語">
-      <a class="btn" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
-    </div>
-    <!-- What each link does is its tooltip: a gloss after every link made
-         the row a paragraph, and the five read as one sentence. -->
-    <ul class="home-links">
-      <li><a href="#/review" title="エージェントが書いた draft を検証・却下します">レビューキュー</a></li>
-      <li><a href="#/search/reported-wrong" title="使った人が誤りを報告したナレッジを並べます">失敗の報告</a></li>
-      <!-- Gated twice on purpose: the link is the write affordance, and the
-           item around it would otherwise leave a gap in the row. -->
-      <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
-      <li class="write-only bigquery-only"><a class="write-only" href="#/seed" title="データセットのスキーマから、テーブルの draft を作ります">BigQuery から取り込む</a></li>
-      <li class="archive-only"><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
-    </ul>
+      <div class="searchbox home-search">
+        <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off" aria-label="検索語">
+        <a class="btn primary" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
+      </div>
+      <!-- What each link does is its tooltip: a gloss after every link made
+           the row a paragraph, and the five read as one sentence. -->
+      <ul class="home-links">
+        <li><a href="#/review" title="エージェントが書いた draft を検証・却下します">レビューキュー<span class="qn" data-queue="drafts"></span></a></li>
+        <li><a href="#/search/reported-wrong" title="使った人が誤りを報告したナレッジを並べます">失敗の報告<span class="qn" data-queue="failed"></span></a></li>
+        <!-- Gated twice on purpose: the link is the write affordance, and the
+             item around it would otherwise leave a gap in the row. -->
+        <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
+        <li class="write-only bigquery-only"><a class="write-only" href="#/seed" title="データセットのスキーマから、テーブルの draft を作ります">BigQuery から取り込む</a></li>
+        <li class="archive-only"><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
+      </ul>
+    </section>
     <div id="home-index">${LOADING}</div>`;
+  fillQueueCounts();
   $('#home-q').addEventListener('keydown', e => {
     if (e.key === 'Enter') { explore.q = e.target.value; location.hash = '#/search'; }
   });
