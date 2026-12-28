@@ -165,7 +165,11 @@ export async function api(path, opts = {}) {
   // that serve a file by default — index.md and log.md are documents,
   // and this page asks for the listing behind them (design doc 0046
   // §§3.7-3.8).
-  const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' } };
+  //
+  // no-store because a concept's ETag covers its document and not its tier
+  // or its files: a copy the browser kept would come back after a verify.
+  // The server says so too, but not for the copies kept before it did.
+  const init = { method: opts.method || 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' };
   if (opts.raw !== undefined) {
     init.body = opts.raw; // raw bytes (file upload), no JSON envelope
   } else if (opts.doc !== undefined) {

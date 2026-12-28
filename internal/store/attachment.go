@@ -148,14 +148,15 @@ func (s *Store) ListAttachmentsBatch(ctx context.Context, ids []string) (map[str
 	return out, rows.Err()
 }
 
-// AttachmentBytes returns the content-addressed bytes behind an
-// attachment. Paired with ExportSnapshot.FileMeta for streaming
-// export.
-func (s *Store) AttachmentBytes(ctx context.Context, sha256 string) ([]byte, error) {
-	if s.blobs == nil {
+// FileBytes returns the bytes behind a file FileMeta listed, read on
+// the snapshot's own connection where the database holds them: going to
+// the pool for a second one is what withTx says not to do, and a few
+// downloads at once would wait on each other for good.
+func (e *ExportSnapshot) FileBytes(ctx context.Context, sha256 string) ([]byte, error) {
+	if e.store.blobs == nil {
 		return nil, ErrNoBlobStore
 	}
-	return s.blobs.Get(ctx, sha256)
+	return e.store.blobs.Get(withBlobTx(ctx, e.tx), sha256)
 }
 
 // PutFile writes a file object at a bundle path, replacing whatever file
@@ -186,11 +187,24 @@ func (s *Store) PutFile(ctx context.Context, p, mediaType string, data []byte, a
 		if err := lockBlobsShared(ctx, tx); err != nil {
 			return err
 		}
-		if err := s.blobs.Put(ctx, hash, mediaType, data); err != nil {
+		if err := s.blobs.Put(withBlobTx(ctx, tx), hash, mediaType, data); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO blob (sha256, media_type, size)
 			VALUES ($1, $2, $3) ON CONFLICT (sha256) DO NOTHING`, hash, mediaType, int64(len(data))); err != nil {
+			return err
+		}
+		// The same bytes again are not a change, as they are not for a
+		// concept: re-importing a bundle must not write a line in the log
+		// for every file in it. Asked after the Put above, which restores
+		// bytes the blob store has lost.
+		err := tx.QueryRow(ctx, `SELECT created_by_kind, created_by_name, created_at FROM object
+			WHERE path=$1 AND id IS NULL AND blob_hash=$2 AND media_type=$3 FOR UPDATE`, p, hash, mediaType).
+			Scan(&createdBy.Kind, &createdBy.Name, &createdAt)
+		if err == nil {
+			return nil
+		}
+		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
 		// (xmax = 0) is Postgres's own tell for "this row was inserted,
@@ -231,7 +245,11 @@ func (s *Store) PutFile(ctx context.Context, p, mediaType string, data []byte, a
 			`DELETE FROM attachment_embedding WHERE path=$1`, p); err != nil {
 			return err
 		}
-		return s.addFileRevision(ctx, tx, p, "create", actor)
+		change := "update"
+		if created {
+			change = "create"
+		}
+		return s.addFileRevision(ctx, tx, p, change, actor)
 	})
 	if err != nil {
 		return nil, false, err

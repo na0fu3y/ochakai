@@ -178,6 +178,11 @@ func execTolerateMissingTable(ctx context.Context, tx pgx.Tx, sql string, args .
 	return sp.Commit(ctx)
 }
 
+// withTx runs fn in one transaction. fn must do all its database work on
+// tx: a call that goes back to the pool holds one connection while it
+// waits for another, and as many such writes at once as the pool has
+// connections stop the whole server, reads included, until a request is
+// given up.
 func (s *Store) withTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -188,6 +193,21 @@ func (s *Store) withTx(ctx context.Context, fn func(tx pgx.Tx) error) error {
 		return err
 	}
 	return tx.Commit(ctx)
+}
+
+// lockConcept takes the row lock on the concept holding id, live or
+// deleted, for the rest of tx. No row is not an error: the statement
+// that follows finds the same nothing and answers for it.
+//
+// A write that reads one table to change another takes it first. A
+// statement that waited for a row re-reads that row, but its subqueries
+// go on seeing the tables as they were before the wait, so without the
+// lock two acts on one concept can both read the same newest revision
+// or miss each other's verification. Locked first, the statements after
+// it start from what the other act committed.
+func lockConcept(ctx context.Context, tx pgx.Tx, id string) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM object WHERE id=$1 FOR UPDATE`, id)
+	return err
 }
 
 // knowledgeJSON carries the entry's jsonb columns, encoded once per write.

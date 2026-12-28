@@ -940,6 +940,11 @@ func validate(k *domain.Knowledge) error {
 	if err := refuseNUL(k); err != nil {
 		return err
 	}
+	// A document in another encoding (Shift_JIS, say) is named as one
+	// rather than left for the database to refuse.
+	if !utf8.ValidString(k.Doc) || !utf8.ValidString(k.Body) {
+		return Invalidf("%s", domain.UTF8Refusal("the document"))
+	}
 	if !domain.ValidStaleAfter(k.StaleAfter) {
 		return Invalidf("invalid stale_after %q (an absolute moment: %s)", k.StaleAfter, domain.InstantsHint)
 	}

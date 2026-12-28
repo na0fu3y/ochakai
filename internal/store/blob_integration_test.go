@@ -91,8 +91,8 @@ func TestIntegrationBlobStoreOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer snap.Close(ctx)
 	metas, err := snap.FileMeta(ctx, "")
-	snap.Close(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,9 +101,9 @@ func TestIntegrationBlobStoreOnly(t *testing.T) {
 		if m.Path != k.ID+"/chart.png" {
 			continue
 		}
-		data, err := s.AttachmentBytes(ctx, m.SHA256)
+		data, err := snap.FileBytes(ctx, m.SHA256)
 		if err != nil {
-			t.Fatalf("AttachmentBytes: %v", err)
+			t.Fatalf("FileBytes: %v", err)
 		}
 		if string(data) != string(png) {
 			t.Errorf("export read %q, want %q", data, png)

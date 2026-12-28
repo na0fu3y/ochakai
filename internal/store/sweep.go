@@ -71,7 +71,7 @@ func (s *Store) SweepBlobs(ctx context.Context) (int, error) {
 			// nothing left to name them.
 			if s.blobs != nil {
 				for _, sha := range shas {
-					if err := s.blobs.Delete(ctx, sha); err != nil {
+					if err := s.blobs.Delete(withBlobTx(ctx, tx), sha); err != nil {
 						return err
 					}
 				}
@@ -84,11 +84,10 @@ func (s *Store) SweepBlobs(ctx context.Context) (int, error) {
 		// Then, whatever the ledger held, the bytes this database keeps
 		// (blob_bytes, decision 0156) that no ledger row names. Under the
 		// exclusive lock no writer is between its upload and its commit,
-		// so every such row is an orphan: the bytes of a write whose
-		// transaction failed after its upload (the upload commits on a
-		// connection of its own, and the rollback takes only the ledger
-		// row), or of a ledger row swept by a Store whose blob store did
-		// not hold them. The ledger sweep above can
+		// so every such row is an orphan: the bytes of a write that failed
+		// after its upload, from when the upload committed on its own, or
+		// of a ledger row swept by a Store whose blob store did not hold
+		// them. The ledger sweep above can
 		// see neither — it reads hashes off the ledger, and these have
 		// none — so without this they stayed for good. The same
 		// transaction, so a ledger row and the bytes it named here leave
