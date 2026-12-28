@@ -46,6 +46,8 @@ last entry.
 
 - **The editor's document box has a name for a screen reader.** It was
   announced as an unnamed text box beside fields that all had one.
+- **The copy button on a code block shows its icon on Linux.** It was a
+  character many Linux fonts lack, and appeared as an empty box.
 
 ## [0.35.0] - 2026-12-29
 

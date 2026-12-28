@@ -31,6 +31,11 @@ export async function copyText(text, doneMsg) {
 
 const BUTTON = 'copy-btn';
 
+// Two squares offset, the shape every copy control uses. Drawn rather
+// than typed: the character for it (U+29C9) is missing from common Linux
+// fonts, where the button showed an empty box.
+export const COPY_ICON = '<svg class="copy-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+
 // decorate puts a button in every code block that has none. It is
 // idempotent because it must be: appending the button is itself a
 // mutation, so the observer sees its own work and comes straight back.
@@ -42,7 +47,7 @@ function decorate(root) {
     btn.className = BUTTON;
     btn.title = 'コピー';
     btn.setAttribute('aria-label', 'コピー');
-    btn.textContent = '⧉';
+    btn.innerHTML = COPY_ICON;
     pre.appendChild(btn);
   }
 }
@@ -71,7 +76,7 @@ export function initCopyButtons() {
     }
     const pre = btn.closest('pre');
     if (!pre) return;
-    // The block's text without the button's own glyph: a copy of the
+    // The block's text without the button in it: a copy of the
     // element, minus what this module put in it.
     const clone = pre.cloneNode(true);
     clone.querySelectorAll('.' + BUTTON).forEach(b => b.remove());

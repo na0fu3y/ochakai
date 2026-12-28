@@ -4,7 +4,7 @@
 import { applyStatus, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard, tierMark } from '../cards.js';
-import { copyText } from '../clipboard.js';
+import { COPY_ICON, copyText } from '../clipboard.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, failed, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows } from '../format.js';
@@ -146,10 +146,6 @@ export async function viewMissing(id) {
 // The record's rows: what happened, who did it, and when.
 const recordRows = rows => rows.map(r => `<dt>${r.label}</dt>
   <dd>${r.who ? esc(r.who) + ' ' : ''}<span class="when">${esc(fmtDate(r.at))}${r.count > 1 ? `(計 ${r.count} 回)` : ''}</span></dd>`).join('');
-
-// Two squares offset, the shape every copy control uses: the word beside
-// it says what is copied, the icon says it is a copy and not a link.
-const COPY_ICON = '<svg class="copy-ico" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M10.5 3.5v-.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
 // What points at a concept, a group per type, the insights first: the
 // concept that says how to read a metric is the reason a reader opens
