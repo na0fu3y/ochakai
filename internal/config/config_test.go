@@ -291,8 +291,7 @@ func TestModeDefaultsToTheOrdinaryPosture(t *testing.T) {
 
 // Misses are recorded unless the operator says otherwise: a measurement
 // nobody switches on is a measurement nobody has (design doc 0051 §3.4).
-// It is the only default-on boolean here, so it is the only one that
-// reads anything but "true" as on.
+// It is the only default-on boolean here.
 func TestRecordMissesDefaultsOn(t *testing.T) {
 	t.Setenv("OCHAKAI_DATABASE_URL", "postgres://x/y")
 	cfg, err := FromEnv()
@@ -307,6 +306,50 @@ func TestRecordMissesDefaultsOn(t *testing.T) {
 		t.Fatal(err)
 	} else if cfg.RecordMisses {
 		t.Error("OCHAKAI_RECORD_MISSES=false did not turn recording off")
+	}
+}
+
+// A boolean spelled some other way stops the start: read as the default,
+// "off" left the recording on and "1" left IAM authentication off.
+func TestUnreadableBooleansStopTheStart(t *testing.T) {
+	for _, name := range []string{"OCHAKAI_RECORD_MISSES", "OCHAKAI_DB_IAM_AUTH"} {
+		for _, v := range []string{"off", "0", "1", "no", "TRUE", "False"} {
+			t.Run(name+"="+v, func(t *testing.T) {
+				t.Setenv("OCHAKAI_DATABASE_URL", "postgres://x/y")
+				t.Setenv(name, v)
+				if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), name) {
+					t.Errorf("err = %v, want a refusal naming %s", err, name)
+				}
+			})
+		}
+	}
+}
+
+func TestDBIAMAuthReadsTrueAndFalse(t *testing.T) {
+	t.Setenv("OCHAKAI_DATABASE_URL", "postgres://x/y")
+	for v, want := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Setenv("OCHAKAI_DB_IAM_AUTH", v)
+		cfg, err := FromEnv()
+		if err != nil {
+			t.Fatalf("%q: %v", v, err)
+		}
+		if cfg.DBIAMAuth != want {
+			t.Errorf("%q read as %v", v, cfg.DBIAMAuth)
+		}
+	}
+}
+
+// A delegating caller spelled as a principal, the way OCHAKAI_ADMINS
+// takes one, would match nobody.
+func TestDelegatingCallersTakeABareIdentity(t *testing.T) {
+	t.Setenv("OCHAKAI_DATABASE_URL", "postgres://x/y")
+	t.Setenv("OCHAKAI_DELEGATING_CALLERS", "web@p.iam.gserviceaccount.com, process:app@p.iam.gserviceaccount.com")
+	if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), `"app@p.iam.gserviceaccount.com"`) {
+		t.Errorf("err = %v, want the spelling that works", err)
+	}
+	t.Setenv("OCHAKAI_DELEGATING_CALLERS", "web@p.iam.gserviceaccount.com,auth0:42")
+	if _, err := FromEnv(); err != nil {
+		t.Errorf("a bare identity was refused: %v", err)
 	}
 }
 

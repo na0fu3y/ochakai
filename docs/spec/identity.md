@@ -120,7 +120,9 @@ OIDC 経路で `email_verified` が無い email は、verified とみなす。
 埋め込みホストは自分のサービスアカウントで到達するので、放っておくと
 利用者全員が一つの名前に潰れる。`OCHAKAI_DELEGATING_CALLERS`(カンマ区切り、
 `*` は認証済みの全員、**既定は空で委譲無効**)に載った呼び出し元は、
-`Ochakai-On-Behalf-Of: <kind>:<identity>` で利用者を名乗れる。
+`Ochakai-On-Behalf-Of: <kind>:<identity>` で利用者を名乗れる。一覧に書くのは
+kind を付けない identity で、`process:` や `human:` を付けた綴りは起動エラーに
+する(誰にも一致しないので)。
 
 - kind は `human` か `process` で、推測しない。空白を含む・320 バイト超・
   未知の kind は 400。

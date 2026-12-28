@@ -462,13 +462,13 @@ func TestSurfaceDocCountsEnvironmentVariables(t *testing.T) {
 }
 
 // envVarsReadBySource names every environment variable the program reads,
-// off the os.Getenv and envOr calls in the non-test Go. Two tests want
+// off the os.Getenv, envOr and envBool calls in the non-test Go. Two tests want
 // this list for different questions — how many there are, and whether
 // config.Known is all of ochakai's own — so it is read once here rather
 // than by two regexps that could drift apart.
 func envVarsReadBySource(t *testing.T) []string {
 	t.Helper()
-	varRe := regexp.MustCompile(`(?:os\.Getenv|envOr)\("([A-Za-z][A-Za-z0-9_]*)"`)
+	varRe := regexp.MustCompile(`(?:os\.Getenv|envOr|envBool)\("([A-Za-z][A-Za-z0-9_]*)"`)
 	osOwned := map[string]bool{"XDG_CONFIG_HOME": true, "AppData": true}
 	seen := map[string]bool{}
 	for _, root := range []string{"../../internal", "../../cmd"} {

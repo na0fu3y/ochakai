@@ -210,6 +210,22 @@ type EmbeddingConfig struct {
 	Discovered bool
 }
 
+// envBool reads a variable that is true or false, or def when it is unset.
+// Any other spelling is an error rather than def: OCHAKAI_RECORD_MISSES=off
+// left the recording on, for an operator who had just turned it off.
+func envBool(name string, def bool) (bool, error) {
+	switch v := os.Getenv(name); v {
+	case "":
+		return def, nil
+	case "true":
+		return true, nil
+	case "false":
+		return false, nil
+	default:
+		return false, fmt.Errorf("%s is %q; it takes true or false, or is unset for the default (%t)", name, v, def)
+	}
+}
+
 // splitList parses a comma-separated env var, dropping blanks.
 func splitList(v string) []string {
 	var out []string
@@ -404,19 +420,26 @@ func FromEnv() (*Config, error) {
 	if err := CheckEnv(); err != nil {
 		return nil, err
 	}
+	dbIAMAuth, err := envBool("OCHAKAI_DB_IAM_AUTH", false)
+	if err != nil {
+		return nil, err
+	}
+	// The only default-on boolean here.
+	recordMisses, err := envBool("OCHAKAI_RECORD_MISSES", true)
+	if err != nil {
+		return nil, err
+	}
 	cfg := &Config{
 		Addr:        ":" + envOr("PORT", "8080"),
 		DatabaseURL: os.Getenv("OCHAKAI_DATABASE_URL"),
-		DBIAMAuth:   os.Getenv("OCHAKAI_DB_IAM_AUTH") == "true",
+		DBIAMAuth:   dbIAMAuth,
 		Admins:      splitList(os.Getenv("OCHAKAI_ADMINS")),
 		Delegators:  splitList(os.Getenv("OCHAKAI_DELEGATING_CALLERS")),
 		GCSBucket:   os.Getenv("OCHAKAI_GCS_BUCKET"),
 		OIDCIssuer:  os.Getenv("OCHAKAI_OIDC_ISSUER"),
 
 		OIDCAudience: os.Getenv("OCHAKAI_OIDC_AUDIENCE"),
-		// The only default-on boolean here, so the only one read as
-		// "anything but false": an operator turning it off writes false.
-		RecordMisses: os.Getenv("OCHAKAI_RECORD_MISSES") != "false",
+		RecordMisses: recordMisses,
 	}
 	switch mode := os.Getenv("OCHAKAI_MODE"); mode {
 	case ModeDefault:
@@ -467,6 +490,15 @@ func FromEnv() (*Config, error) {
 		if !domain.ValidPrincipal(a) {
 			return nil, fmt.Errorf("OCHAKAI_ADMINS has %q; spell each one human:<name>, process:<name>, or %q",
 				a, domain.AnyPrincipal)
+		}
+	}
+	for _, d := range cfg.Delegators {
+		// The same failure from the other side: this list takes the bare
+		// identity a caller authenticates as, so an entry spelled the way
+		// OCHAKAI_ADMINS wants it would match nobody, and every request
+		// that application forwards would be a 403.
+		if kind, name, ok := strings.Cut(d, ":"); ok && domain.ValidActorKind(kind) {
+			return nil, fmt.Errorf("OCHAKAI_DELEGATING_CALLERS has %q; it takes the caller's identity without the kind: %q", d, name)
 		}
 	}
 
