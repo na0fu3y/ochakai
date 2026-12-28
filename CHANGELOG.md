@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-29
+
 ### Added
 
 - **The web UI goes back to a past version.** Each row of a concept's
@@ -51,6 +53,26 @@ last entry.
 
 ### Changed
 
+- **BREAKING (deployment): a setting spelled in a way ochakai cannot read
+  stops the start instead of meaning its opposite.**
+  `OCHAKAI_RECORD_MISSES=off` went on recording searches and
+  `OCHAKAI_DB_IAM_AUTH=1` left IAM authentication off; both now take
+  `true` or `false` and refuse anything else. An
+  `OCHAKAI_DELEGATING_CALLERS` entry written with its kind
+  (`process:app@…`) matched nobody, and is now refused with the spelling
+  that works. **What to do about it**: correct these three variables
+  before upgrading, or read the name off the failed revision's startup
+  log.
+- **BREAKING (deployment): a deployment that names its embedding model
+  does not start when it cannot use it.** The refusal was documented and
+  never made: only a discovered model was tried, so a named one without
+  permission, or in a location that does not carry it, started and
+  searched lexically with nothing but warnings in the log. The error now
+  says what to grant. Vertex AI merely not answering (a timeout, a 429,
+  a 5xx) is a warning, and the server starts. **What to do about it**: if
+  `OCHAKAI_EMBEDDINGS` names a model, check before upgrading that the log
+  has no Vertex AI errors. The Terraform module now grants the role
+  before it creates the service.
 - **The design records are gone; `docs/spec` says how and why.** The 148
   records behind the numbers 0001–0152 were checked against the code,
   what still held was folded into the area documents, and the directory
@@ -79,14 +101,6 @@ last entry.
 
 ### Fixed
 
-- **A setting spelled in a way ochakai cannot read stops the start
-  instead of meaning its opposite.** `OCHAKAI_RECORD_MISSES=off` went on
-  recording searches and `OCHAKAI_DB_IAM_AUTH=1` left IAM authentication
-  off; both now take `true` or `false` and refuse anything else. An
-  `OCHAKAI_DELEGATING_CALLERS` entry written with its kind
-  (`process:app@…`) matched nobody, and is now refused with the spelling
-  that works. A deployment that carries one of these will not start on
-  this version until it is corrected.
 - **The web UI shows a verification, and an uploaded file, as soon as it
   is made.** Verifying a stable concept or adding a file does not move
   the concept's ETag, so the browser revalidated the copy it had, was
@@ -128,15 +142,6 @@ last entry.
   second. The pool is four connections on a small instance, so about as
   many of these at once took them all and every request, reads included,
   hung until the callers gave up. Each now uses one connection.
-- **A deployment that names its embedding model is told at the start when
-  it cannot use it.** The refusal was documented and never made: only a
-  discovered model was tried, so a named one without permission, or in a
-  location that does not carry it, started and searched lexically with
-  nothing but warnings in the log. It now does not start, and the error
-  says what to grant. Vertex AI merely not answering — a timeout, a 429, a 5xx — is a
-  warning, and the server starts. Before upgrading a deployment that names
-  a model, check that its log has no Vertex AI errors. The Terraform
-  module now grants the role before it creates the service.
 - **Moving two concepts that link to each other at the same time no
   longer fails one of them with a 500.** Moves now run one at a time.
 - **Editing, deleting and verifying one concept at the same time no
@@ -151,6 +156,9 @@ last entry.
   `update` rather than a second `create`.
 - **`ochakai export <dir>` creates the directory** when it is not there,
   instead of failing on the example its own help shows.
+- **An MCP tool takes a whole number written as `3.0` or `1e2` again.**
+  0.34.0 answered `"limit": 3.0` with an error about unmarshalling; the
+  regression was the MCP SDK's, and its 1.9.1 fixes it.
 
 ## [0.34.0] - 2026-12-21
 
@@ -8927,7 +8935,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/na0fu3y/ochakai/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/na0fu3y/ochakai/compare/v0.33.4...v0.34.0
 [0.33.4]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...v0.33.4
 [0.33.3]: https://github.com/na0fu3y/ochakai/compare/v0.33.2...v0.33.3
