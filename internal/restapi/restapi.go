@@ -2266,8 +2266,8 @@ func writeError(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrConflict):
 		// The If-Match precondition failed: the concept changed since read.
 		status, code = http.StatusPreconditionFailed, domain.CodePreconditionFailed
-	// The three conditions that share 409 are the reason the code exists:
-	// on the wire they were one status and three sentences, and the
+	// The two conditions that share 409 are the reason the code exists:
+	// on the wire they were one status and two sentences, and the
 	// sentences are the half the compatibility policy lets move.
 	case errors.Is(err, store.ErrAlreadyExists):
 		status, code = http.StatusConflict, domain.CodeAlreadyExists

@@ -520,12 +520,13 @@ func (s *Service) Plan(ctx context.Context, k *domain.Knowledge, actor domain.Ac
 // so the caller can pass it as an If-Match precondition and close the
 // window between this check and the write.
 //
-// The rule is about preconditions, not authority. Design doc 0002 settled
-// that ochakai has no authorization and that verification is judged from
-// provenance, and this does not reopen it: an agent may still create, may
-// still edit drafts, may still promote a draft to verified. What it may
-// not do from a surface with no If-Match channel (MCP, design doc 0030
-// §3.4) is silently replace a state a human put there.
+// The rule is about preconditions, not authority. Who may write here is
+// the directory grants' question (design doc 0109), and verification is
+// judged from provenance (0065 §1); this reopens neither: an agent may
+// still create, may still edit drafts, may still promote a draft to
+// verified. What it may not do from a surface with no If-Match channel
+// (MCP, design doc 0030 §3.4) is silently replace a state a human put
+// there.
 //
 // A rejection is not one of the rulings a live concept can carry: it is a
 // deletion (design doc 0135), so the id holds a tombstone and the guard

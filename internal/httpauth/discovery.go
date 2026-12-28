@@ -34,9 +34,11 @@ import (
 // (0066) does not move and the deployment records who wrote what,
 // exactly as it does behind Cloud Run IAM.
 //
-// No scopes are advertised, because there are none: whoever the issuer
-// vouches for may read and write everything (0065 §1). This publishes
-// where to authenticate, not what anyone may do.
+// No scope that grants anything is advertised, because none does:
+// whoever the issuer vouches for may read and write everything (0065 §1),
+// or what the directory grants name once there are any (0109), and
+// neither is read out of the token's scopes. This publishes where to
+// authenticate, not what anyone may do.
 type Discovery struct {
 	// resourceMetadataURL is the absolute address the challenge names.
 	// Empty when the resource is read off the request (google).
@@ -125,8 +127,8 @@ func (d *Discovery) Mount(mux *http.ServeMux) {
 				"authorization_servers":    []string{GoogleIssuer},
 				"bearer_methods_supported": []string{"header"},
 				// openid to sign in, email so Google will say whose
-				// the token is. Identity only: whoever Google vouches
-				// for reads and writes what a person may (0065 §1).
+				// the token is. Identity only: neither scope decides
+				// what the caller may read or write (0065 §1, 0109).
 				"scopes_supported": []string{"openid", "email"},
 			})
 			_, _ = w.Write(body)

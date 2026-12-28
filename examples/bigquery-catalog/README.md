@@ -1,35 +1,34 @@
 # BigQuery カタログの同期
 
-BigQuery のテーブルメタデータを `BigQuery Table` concept として、
-データセットごとの一覧を `BigQuery Dataset` concept として ochakai に
-投影する、毎日のジョブ。`shop.orders` について訊いたエージェントが、
-カラムと、忘れてはいけないパーティションフィルタと、その後に人が下に
-書き足したことを見つけられるようにする。
+BigQuery のテーブルメタデータを ochakai に毎日取り込むジョブ。テーブルは
+`BigQuery Table` concept に、データセットごとの一覧は `BigQuery Dataset`
+concept になる。`shop.orders` について質問されたエージェントは、カラム、必須の
+パーティションフィルタ、人があとから書き足したことを、ここで見つけられる。
 
-人が verify した項目にも**追従する**。テーブルの形(カラム・型・
-パーティション・ビュー・説明)が変われば書き直し、立っていた検証は
-失効して、項目は `unverified` として確認を待つ。追従を止めるのは、人が
-項目に**書き込んだ**ときだけである。待っている項目は、人か、同じ
-ファイルを `--confirm` で走らせる**確認ジョブ**が確かめ直す。確認ジョブは
-同期とは別の身元で動き、BigQuery と形が合う公開済みの項目だけを
-`machine-confirmed` として確かめる — 人の確認を名乗ることはない
-(決定 [0160](../../docs/decisions/0160-ruling-is-a-tier-and-a-delegation.md))。
+人が verify した項目も、テーブルの変更に合わせて更新する。テーブルの形
+(カラム、型、パーティション、ビュー、説明)が変わると、項目を書き直す。
+それまでの検証は失効し、項目は `unverified` になって確認を待つ。人が項目の
+**本文を編集する**と、その項目は以後更新しない。
 
-**これは例であって機能ではない。** ochakai はいまコネクタを持たない:
-サーバーの中に住む収集器は、ochakai が意図して持たないウェアハウスの
-資格情報を要るからである(README の「断るもの」の表、設計ドキュメント
+確認を待つ項目は、人が確かめるか、同じファイルを `--confirm` で実行する
+**確認ジョブ**が確かめる。確認ジョブは同期とは別の identity で動かす。確かめる
+のは、BigQuery と形が合う公開済みの項目だけで、`machine-confirmed` と記録
+される。人の確認としては記録されない(決定
+[0160](../../docs/decisions/0160-ruling-is-a-tier-and-a-delegation.md))。
+
+**これは例で、ochakai の機能ではない。** サーバーにはコネクタが無い。サーバーの
+中で取り込むには、ウェアハウスの資格情報をサーバーに持たせる必要があるので、
+作っていない(README の *What it refuses*、設計ドキュメント
 [0142](../../docs/spec/architecture.md#データエージェント))。
-それは手段であって性質ではない — 追従した内容は段が落ちて配られるので、
-裁定を飛ばしてはいない(0160)。それは*あなたが*カタログを埋めることを
-何ら妨げない — このジョブは外で、CLI が使うのと同じ REST API の普通の
-クライアントとして、あなた自身のサービスアカウントで動く。
+このジョブはサーバーの外で、あなたのサービスアカウントで動く。CLI と同じ
+REST API を呼ぶ、普通のクライアントである。
 
 ## その前に: 初日の一回なら `ochakai seed`
 
-ここにあるのは**毎日走る同期**である(receipt、attester、差分)。
-最初の一回だけ、空のベースにテーブルを入れて眺めたいなら、Python も
-receipt も要らない — 自分で実行したクエリの答えを `ochakai seed` に渡すと、
-draft の OKF バンドルになって出てくる([0085](../../docs/spec/seeding.md)):
+このページのジョブは、receipt と attester、差分の確認を備えた**毎日の同期**で
+ある。空のベースに一回だけテーブルを入れて試すなら、Python も receipt も
+要らない。自分で実行したクエリの結果を `ochakai seed` に渡すと、draft の OKF
+バンドルが出力される([0085](../../docs/spec/seeding.md))。
 
 ```sh
 bq query --max_rows=100000 --format=json --nouse_legacy_sql \
@@ -41,78 +40,77 @@ bq query --max_rows=100000 --format=json --nouse_legacy_sql \
   | ochakai seed --project proj - | ochakai import -
 ```
 
-`--max_rows` はここでは飾りではない。`bq query` は既定で先頭 100 行しか
-出さず、打ち切りを何も言わない — カラムが 100 本を超えるデータセットは、
-黙って一部のテーブルだけが入る。`seed` の「seeded N tables」を自分の
-テーブル数と突き合わせること。
+`--max_rows` は必ず付ける。`bq query` は既定で先頭 100 行しか出力せず、
+打ち切ったことも表示しない。カラムが 100 本を超えるデータセットでは、一部の
+テーブルだけが入ることになる。`seed` が表示する「seeded N tables」の数を、
+自分のテーブル数と比べること。
 
-`seed` もウェアハウスには接続しない — 実行するのはあなたの `bq` であり、
-ochakai が受け取るのはその出力だけである。出てくる draft の中身を
-書き始めて、同期を毎日回したくなったときに読むのが以下である。
+`seed` もウェアハウスには接続しない。クエリを実行するのはあなたの `bq` で、
+ochakai が受け取るのはその出力だけである。draft の中身を書き始め、毎日同期
+したくなったら、この先を読む。
 
-## スクリプトの入ったフォルダではなく、ナレッジとして出荷される
+## バンドルの中身と import
 
-`bundle/` は 5 concept と、それが名指す 3 つの `.py` ファイルの OKF バンドルで
-ある。これを import すると、ジョブは自分が書き込むナレッジベースの中で
-自分自身を説明する:
+`bundle/` は、5 つの concept と、そこから参照する 3 つの `.py` ファイルの
+OKF バンドルである。import すると、ジョブの説明もコードもナレッジベースに
+入る。
 
 ```sh
 ochakai import examples/bigquery-catalog/bundle
 ```
 
-ファイルは `OCHAKAI_GCS_BUCKET` が無いデプロイでも入る — そのときバイトは
-PostgreSQL に置かれる([0156](../../docs/decisions/0156-files-live-in-postgres-without-a-bucket.md))。
+`OCHAKAI_GCS_BUCKET` を設定していないデプロイでも、ファイルは入る。その場合、
+中身は PostgreSQL に置かれる([0156](../../docs/decisions/0156-files-live-in-postgres-without-a-bucket.md))。
 
 | Concept | 型 | |
 |---|---|---|
-| [`skills/build-the-first-catalog`](bundle/skills/build-the-first-catalog.md) | Skill | **ここから** — day-one の順序: 小さく範囲を決め、住所を確定し、テーブルを投影し、一つ verify し、それからやっと computation を付ける |
-| [`jobs/sync-bigquery-catalog`](bundle/jobs/sync-bigquery-catalog.md) | Attested Computation | `runtime: python`、パラメータ、receipt、そして投影が下すすべての判断 |
-| [`jobs/confirm-bigquery-catalog`](bundle/jobs/confirm-bigquery-catalog.md) | Attested Computation | 同じファイルの `--confirm`。同期が追従して検証が失効した項目のうち、BigQuery と形が合うものを**別の身元で** `machine-confirmed` として確かめ直す |
-| [`jobs/draft-from-query-history`](bundle/jobs/draft-from-query-history.md) | Attested Computation | **コールドスタートのもう半分** — 何度も実行されているクエリを golden query の draft として書き戻す |
-| [`skills/run-a-python-job`](bundle/skills/run-a-python-job.md) | Skill | `executor` が指しているもの: どの identity で走らせるか、IAM ロール、receipt のフィールド |
+| [`skills/build-the-first-catalog`](bundle/skills/build-the-first-catalog.md) | Skill | **ここから**。初日の手順: 範囲を小さく決め、置き場所を決め、テーブルを取り込み、一つ verify し、それから computation を付ける |
+| [`jobs/sync-bigquery-catalog`](bundle/jobs/sync-bigquery-catalog.md) | Attested Computation | `runtime: python`、パラメータ、receipt、取り込みの規則 |
+| [`jobs/confirm-bigquery-catalog`](bundle/jobs/confirm-bigquery-catalog.md) | Attested Computation | 同じファイルの `--confirm`。同期で検証が失効した項目のうち、BigQuery と形が合うものを**別の identity で** `machine-confirmed` として確かめ直す |
+| [`jobs/draft-from-query-history`](bundle/jobs/draft-from-query-history.md) | Attested Computation | 何度も実行されているクエリを golden query の draft にする。空のベースを始めるときに使う |
+| [`skills/run-a-python-job`](bundle/skills/run-a-python-job.md) | Skill | `executor` の参照先: 実行に使う identity、IAM ロール、receipt のフィールド |
 
-concept と一緒に 2 つのファイルが旅をする。
+ジョブのコードは
 [`sync-bigquery-catalog.py`](bundle/jobs/sync-bigquery-catalog/sync-bigquery-catalog.py)
-は computation そのものである。`# Computation` フェンスに貼り込むのでは
-なく concept の `computation` キーがファイルとして名指している —
-インラインに書くには長すぎる computation のために
-[OKF SPEC](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
-§10.2 が与えている形である — そして concept と一緒にファイルとして旅を
-するので、`ochakai get jobs/sync-bigquery-catalog --download .` が契約と
-一緒にコードを持ち帰る。置かれているのは文書の隣、concept の名前の
-ディレクトリの中で、そこは `ochakai export` がファイルを置く場所であり、
-Web UI のファイルタブが参照せよと言う場所でもある(設計ドキュメント
+である。`# Computation` フェンスに書くには長いので、concept の `computation`
+キーでファイルを指定している
+([OKF SPEC](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+§10.2)。`ochakai get jobs/sync-bigquery-catalog --download .` で、concept と
+コードを一緒に取得できる。ファイルは、文書の隣にある concept と同じ名前の
+ディレクトリに置く。`ochakai export` もここに書き出し、Web UI のファイルタブが
+示す置き場所もここである(設計ドキュメント
 [0075](../../docs/spec/okf.md#バンドルとオブジェクト))。
 
-もう一つの [`catalog-sync.py`](bundle/attesters/catalog-sync.py) は
-`attester.resource` が名指すもの: その実行が有効だったかを判定する
-コードである。sanctioned な範囲で走ったか(項目の id はそこから導かれる
-ので、間違った prefix で走った実行は黙って二つ目のカタログを作る)、
-数が保存されるか、そしてカタログが一晩で崩れていないかを確かめる。
-ネットワークも LLM も無く、ナレッジベースを読みもしない。receipt と
-authorized な値が入力のすべてである。OKF リファレンスバンドルの
-`attesters/sql_equality.py` に倣っており、あちらは SQL の実行について
-最初の二つの問いを立てる。
+[`catalog-sync.py`](bundle/attesters/catalog-sync.py) は、`attester.resource` で
+指定した、実行結果が有効かどうかを判定するコードである。次のことを確かめる。
 
-同期そのものと同じくらい、**この形**が要点である。カタログを更新せよと
-言われたエージェントが受け取るのは、*これらのパラメータを与えてこの
-ファイルを走らせよ*と言う契約であり、SPEC §10.3 は「代わりに computation
-を自分で書いてはならない」と明言している。自分の保守ジョブが自分の中の
-concept になっているナレッジベースは、誰も読まない README の中に住むもの
-が一つ減っている。
+- 決めた範囲で実行したか。項目の id は範囲から作るので、prefix を間違えると、
+  気づかないうちに二つ目のカタログができる。
+- 件数の合計が合うか。
+- 更新した項目が一つはあるか。すべて対象外なら、同期が止まっているのと
+  変わらない。
+- 前回からカタログが大きく減っていないか。
 
-3 つの concept は **draft** として import される。これは意図的である。
-自分のプロジェクトでジョブを走らせ、receipt がきれいに返ってきてから
-verify すること — それはちょうど、IAM ロールを実際に付与したとおりに
-直したくなる瞬間でもある。
+入力は receipt と authorized な値だけで、ネットワークも LLM も使わず、
+ナレッジベースも読まない。OKF リファレンスバンドルの
+`attesters/sql_equality.py` にならったもので、そちらは SQL の実行について、
+初めの二つを確かめる。
 
-## 何が既に訊かれているか: `draft-from-query-history`
+この形にすると、カタログの更新を頼まれたエージェントは、どのファイルをどの
+パラメータで実行するかを concept から知る。SPEC §10.3 により、エージェントが
+computation を自分で書いてはならない。
 
-テーブルが入っただけのベースは、**カラム名は答えるが、誰も何を訊いて
-いるかは知らない**。ウェアハウスの側にその記録がある — ジョブ履歴である。
+5 つの concept は、すべて **draft** として import される。自分のプロジェクトでジョブを
+実行し、receipt に問題が無いことを確かめてから verify する。IAM ロールの記述も、
+そのときに実際に付与したものへ直しておく。
 
-`seed` と同じ形で受け取る。あなたが自分の identity でクエリを実行し、
-答えをパイプで渡す:
+## よく使われるクエリを draft にする: `draft-from-query-history`
+
+テーブルを入れただけのベースでは、カラム名は分かっても、よく聞かれる質問は
+分からない。その記録は、ウェアハウスのジョブ履歴にある。
+
+使い方は `seed` と同じである。自分の identity でクエリを実行し、結果をパイプで
+渡す。
 
 ```sh
 bq query --max_rows=100000 --format=json --nouse_legacy_sql \
@@ -124,22 +122,20 @@ bq query --max_rows=100000 --format=json --nouse_legacy_sql \
   ochakai import -
 ```
 
-ここでも `--max_rows` が要る。既定の 100 行では 90 日分のつもりが直近の
-100 ジョブになり、「5 回以上」の敷居に届くものがほとんど無くなる —
-`jobs_read` の数を見ること。
+ここでも `--max_rows` が要る。既定の 100 行では、90 日分のつもりが直近の
+100 ジョブだけになり、「5 回以上」の条件を満たすクエリがほとんど無くなる。
+`jobs_read` の数を確かめること。
 
-リテラルとコメントと空白だけが違う実行は**一つにまとまり**、5 回以上
-実行されたものが draft として着地する。**LLM は入っていない** — 「この
-クエリは何の問いに答えるのか」だけは書けないので、各 draft は空の見出し
-を持って出てくる。そこを埋めるのはあなたか、**あなたの**エージェントで
-ある。サーバーは決定論のままである。
+リテラル、コメント、空白だけが違う実行は**一つにまとめ**、5 回以上実行された
+ものを draft にする。LLM は使わないので、そのクエリがどんな質問に答えるかは
+書けない。各 draft の見出しは空になっているので、自分で書くか、**自分の**
+エージェントに書かせる。
 
-これで初日の一続きが揃う: `seed` でテーブル、この二つ目で問い、そして
-[レビューキュー](../../docs/loop.md)で人が裁定する。全部 draft で着地
-するのは、**何度も実行されていることは「大事だ」の証拠であって
-「正しい」の証拠ではない**からである。
+`seed` でテーブルを、このジョブでよく使われるクエリを入れたら、
+[レビューキュー](../../docs/loop.md)で人が検証か却下をする。どちらも draft で
+入る。**何度も実行されているクエリは、よく使われてはいるが、正しいとは限らない。**
 
-## 何にも触らずに試す
+## 書き込まずに試す(`--dry-run`)
 
 ```sh
 pip install google-cloud-bigquery google-auth requests
@@ -149,8 +145,8 @@ python bundle/jobs/sync-bigquery-catalog/sync-bigquery-catalog.py \
   --ochakai-url https://ochakai-<hash>.run.app --dry-run
 ```
 
-`--dry-run` は書き込むはずだった concept を印字するだけで、ochakai の
-資格情報を一切要らない。それ以外のすべて — 毎日のスケジュール、IAM の
-付与、人が書いたものをジョブが踏み潰さないための所有権の規則、そして
-意図して外してあるもの(Looker、推奨テーブルのフラグ、削除)— は
-2 つの concept の中にある。
+`--dry-run` は、書き込む予定の concept を表示するだけで、ochakai の資格情報は
+要らない。毎日のスケジュール、IAM の付与、人が書いた項目を上書きしない規則、
+対象外にしたもの(Looker、推奨テーブルのフラグ、削除)は、
+[`jobs/sync-bigquery-catalog`](bundle/jobs/sync-bigquery-catalog.md) と
+[`skills/run-a-python-job`](bundle/skills/run-a-python-job.md) に書いてある。
