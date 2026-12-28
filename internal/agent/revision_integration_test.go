@@ -61,3 +61,39 @@ func TestAConceptTooLongToReadWholeIsNotRevisedIntegration(t *testing.T) {
 		t.Errorf("a short draft could not be revised: %v", err)
 	}
 }
+
+// A Skill is instructions agents follow, so the agent neither revises one
+// nor turns a draft of another type into one.
+func TestTheAgentRevisesNothingIntoASkillIntegration(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.New(ctx, testdb.URL(t), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	svc := &service.Service{Store: s, Log: slog.New(slog.DiscardHandler), Config: &config.Config{Version: "v9"}}
+	ns := testdb.Unique(t, "agentit-skill-")
+	asker := domain.Actor{Kind: domain.ActorHuman, Name: ns + "@example.com"}
+	askerCtx := httpauth.WithActor(ctx, asker)
+	r := &run{svc: svc, read: []string{}, seen: map[string]bool{}}
+	for _, c := range []struct{ was, becomes domain.Type }{
+		{domain.TypeSkills, domain.TypeSkills},
+		{domain.TypeSkills, domain.TypeMetrics},
+		{domain.TypeMetrics, domain.TypeSkills},
+	} {
+		id := fmt.Sprintf("%s/%s-to-%s", ns, strings.ToLower(string(c.was)), strings.ToLower(string(c.becomes)))
+		if err := s.Create(ctx, &domain.Knowledge{Type: c.was, ID: id, Status: domain.StatusDraft,
+			CreatedBy: asker, Body: "手順"}, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.proposeRevision(askerCtx, id, "---\ntype: "+string(c.becomes)+"\n---\n\n新しい手順\n"); err == nil || !strings.Contains(err.Error(), "does not write a Skill") {
+			t.Errorf("%s to %s: err = %v, want the refusal", c.was, c.becomes, err)
+		}
+	}
+	if len(r.revisions) != 0 {
+		t.Errorf("revisions = %v", r.revisions)
+	}
+}

@@ -228,13 +228,14 @@ func TestAWriteThatCannotHappenIsAnAnswer(t *testing.T) {
 	m := &scripted{turns: []*llm.Turn{
 		call("write_draft", map[string]any{"id": "a/b"}),
 		call("write_draft", map[string]any{"id": "a/b", "document": "---\ntype: Metric\nstatus: deprecated\n---\nx\n"}),
+		call("write_draft", map[string]any{"id": "a/b", "document": "---\ntype: Skill\n---\nx\n"}),
 		text("書けませんでした"),
 	}}
 	ans, err := Run(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []string{"needs an id and a document", "drafts only"} {
+	for i, want := range []string{"needs an id and a document", "drafts only", "does not write a Skill"} {
 		resp := m.seen[i+1].Contents[len(m.seen[i+1].Contents)-1].Parts[0].FunctionResponse
 		if e, _ := resp.Response["error"].(string); !strings.Contains(e, want) {
 			t.Errorf("write %d handed back %v, want %q", i+1, resp.Response, want)

@@ -412,6 +412,9 @@ func (r *run) writeDraft(ctx context.Context, id, document string) (any, error) 
 	default:
 		return nil, fmt.Errorf("the document says status: %s; the agent writes drafts only — leave status out or write draft", k.Status)
 	}
+	if k.Type == domain.TypeSkills {
+		return nil, service.ErrAgentWritesNoSkill
+	}
 	created, err := r.svc.CreateKeepingCurated(ctx, &k, r.svc.AgentActor(ctx))
 	if err != nil {
 		return nil, err
