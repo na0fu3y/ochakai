@@ -27,7 +27,9 @@ type Stats struct {
 	// snapshot of one instant, since each is its own query.
 	At time.Time `json:"at"`
 	// Scope is the subtrees the counts cover, absent when they cover the
-	// whole bundle. It is what lets a partial answer be read as one:
+	// whole bundle and an empty list when they cover nothing: a caller no
+	// rule names. omitzero is what keeps those apart — omitempty drops
+	// both, and nothing then reads as everything. It is what lets a partial answer be read as one:
 	// design doc 0109 §3 pooled these numbers on the administrator
 	// because a subset of them would be "a second meaning for numbers the
 	// loop is measured by", and the second meaning came from the answer
@@ -39,7 +41,7 @@ type Stats struct {
 	// (design doc 0069), which is why a scoped caller gets them withheld
 	// rather than narrowed, and Dropped counts events the server lost
 	// before it knew what they were about.
-	Scope []string `json:"scope,omitempty"`
+	Scope []string `json:"scope,omitzero"`
 	// WindowDays is how far back the flow numbers reach.
 	WindowDays int `json:"window_days"`
 

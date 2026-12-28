@@ -208,6 +208,13 @@ func moveFiles(ctx context.Context, tx pgx.Tx, oldPrefix, newPrefix, which strin
 		return nil, err
 	}
 	news, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if isUniqueViolation(err) {
+		// The new id is free and its namespace is not: files can sit under
+		// a directory no concept names. The destination is taken all the
+		// same, and the caller reads the answer they get for a taken id.
+		return nil, fmt.Errorf("%w: %s/ already holds a file under a name one of the moving files has",
+			ErrAlreadyExists, newPrefix)
+	}
 	if err != nil {
 		return nil, err
 	}
