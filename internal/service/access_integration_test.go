@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -811,6 +812,15 @@ func TestStatsOutsideEveryGrantCountNothingAndSaySoIntegration(t *testing.T) {
 	}
 	if st.Scope == nil || len(st.Scope) != 0 {
 		t.Errorf("declared scope = %v, want an empty list", st.Scope)
+	}
+	// And on the wire, where dropping the empty list would say the counts
+	// cover the whole bundle.
+	wire, err := json.Marshal(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(wire), `"scope":[]`) {
+		t.Errorf("the answer does not say it covers nothing: %s", wire)
 	}
 	if st.Concepts.Total != 0 {
 		t.Errorf("counted %d concepts the caller cannot see", st.Concepts.Total)

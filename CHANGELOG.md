@@ -98,6 +98,16 @@ last entry.
 - **The contract says what `DELETE` does to a file.** `If-Match` there is
   a 400, not ignored, and bytes nothing references any more are swept,
   not kept. The server already did both.
+- **`stats` says so when a caller can see nothing.** For somebody no
+  access rule names, `scope` is an empty list; the server left it out,
+  which is how it says the counts cover the whole bundle, and the web UI
+  offered them the export of everything, a button that answers 403.
+- **Moving a concept onto a directory that already holds one of its
+  files is a 409, not a 500.** The id was free and the file's name was
+  not. Nothing moves, as before.
+- **The contract's example of a moved concept says `unverified`.** It
+  said `human-reviewed`, and a move has always ended the confirmation's
+  standing.
 - **A document out of a concept's own history is no longer filed as
   somebody else's claim.** Writing back a past revision, or an export
   taken before the last edit or verification, kept the `generated` and

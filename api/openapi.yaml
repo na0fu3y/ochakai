@@ -1997,7 +1997,10 @@ paths:
                   description: >
                     The id changed and nothing the document says did, so
                     content_hash — and the ETag — are what they were
-                    before the move.
+                    before the move. The confirmation it carried stays in
+                    `verified` and no longer counts: a move puts its
+                    author on the content, so trust is unverified until
+                    somebody confirms it again.
                   value:
                     id: metrics/finance/revenue
                     document: |
@@ -2028,7 +2031,7 @@ paths:
                       tags: [finance, core]
                       status: stable
                       stale_after: "2026-12-31T00:00:00Z"
-                      trust: human-reviewed
+                      trust: unverified
                       verified_at: "2026-07-14T02:33:41.019778Z"
                       created_by: { kind: human, name: tanaka@example.co.jp }
                       links:

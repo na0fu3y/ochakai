@@ -185,6 +185,33 @@ func TestMovePrefixRefusesWholeIntegration(t *testing.T) {
 	})
 }
 
+// A one-concept move onto a free id whose directory already holds a file
+// of the same name is a destination that is taken, not a server error,
+// and it leaves both files where they were.
+func TestMoveRefusesAFileAlreadyAtTheDestinationIntegration(t *testing.T) {
+	ctx, s := movePrefixStore(t)
+	lockLiveAttachments(t, testdb.URL(t))
+	run := testdb.Unique(t, "stit-move-file-taken-")
+	actor := domain.Actor{Kind: domain.ActorHuman, Name: "mover"}
+	old, dest := run+"/old", run+"/new"
+	if err := s.Create(ctx, &domain.Knowledge{
+		Type: "Metric", ID: old, Title: "Old", Body: "b", Status: domain.StatusStable, CreatedBy: actor,
+	}, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{old + "/x.sql", dest + "/x.sql"} {
+		if _, _, err := s.PutFile(ctx, p, "application/sql", []byte("-- "+p), actor); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.Move(ctx, old, dest, actor, nil); !errors.Is(err, ErrAlreadyExists) {
+		t.Fatalf("err = %v, want ErrAlreadyExists", err)
+	}
+	if _, err := s.Get(ctx, old); err != nil {
+		t.Errorf("the refused move took the concept with it: %v", err)
+	}
+}
+
 func movePrefixStore(t *testing.T) (context.Context, *Store) {
 	t.Helper()
 	ctx := context.Background()
