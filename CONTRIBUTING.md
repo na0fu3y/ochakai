@@ -375,10 +375,10 @@ a UI change moves them.
 
 | Route | File | Height |
 |---|---|---|
-| `#/review` | `webui-review.png` | 790 |
-| `#/k/metrics/revenue` | `webui-entry.png` | 360 |
-| `#/search/reported-wrong` | `webui-wrong.png` | 395 |
-| `#/` | `webui-tree.png` | 700 |
+| `#/review` | `webui-review.png` | 890 |
+| `#/k/metrics/revenue` | `webui-entry.png` | 540 |
+| `#/search/reported-wrong` | `webui-wrong.png` | 700 |
+| `#/` | `webui-tree.png` | 744 |
 
 Three things have to be forced, or the pictures come out wrong in ways
 that are easy to miss:

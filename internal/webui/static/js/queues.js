@@ -22,6 +22,7 @@ export async function refreshQueues() {
   } catch {
     waiting = null; // a nudge that cannot load must not become an error banner
   }
+  fillQueueCounts();
   const badge = $('#nav-waiting');
   const total = waiting
     ? waiting.drafts + waiting.failed + waiting.stale_after + (waiting.edited || 0)
@@ -29,6 +30,12 @@ export async function refreshQueues() {
   badge.textContent = total;
   badge.hidden = !total;
   badge.title = total ? `未処理 ${total} 件(draft ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・編集後未検証 ${waiting.edited || 0})` : '';
+}
+
+// The count beside a link into a queue, on the home page: absent while
+// there is nothing waiting, as on the tab.
+export function fillQueueCounts() {
+  for (const el of document.querySelectorAll('[data-queue]')) el.textContent = waiting?.[el.dataset.queue] || '';
 }
 
 // The same four numbers as links into the feed each one counts. Zero is
