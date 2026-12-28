@@ -140,7 +140,7 @@ func cmdEval(ctx context.Context, args []string) error {
 	}
 	kept := keptTurns(turns, *limit)
 	if len(kept) == 0 {
-		return errors.New("no question has been kept for comparison yet: give an answer a 👍 with \"この問いを比較に使う\" in the web UI")
+		return errors.New("no question has been kept for comparison yet: give an answer a 👍 with \"この質問を比較に使う\" in the web UI")
 	}
 	bill := *project
 	if bill == "" {

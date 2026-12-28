@@ -66,7 +66,7 @@ export async function viewAccess(focus = '') {
     got = await api('/api/v1/access');
   } catch (e) {
     view.innerHTML = `<h1 class="section-title">アクセス</h1>` + (e.code === 'forbidden'
-      ? `<div class="empty">アクセスポリシーを読めるのは、<code>OCHAKAI_ADMINS</code> が名指す管理者だけです。</div>`
+      ? `<div class="empty">アクセスポリシーを読めるのは、<code>OCHAKAI_ADMINS</code> に書かれた管理者だけです。</div>`
       : `<div class="error-banner" role="alert">アクセスポリシーを読み込めませんでした: ${esc(e.message)}</div>`);
     return;
   }
@@ -100,7 +100,7 @@ function whereHTML(prefix) {
 
 function mineHTML(mine) {
   if (!mine.length) {
-    return `<div class="empty">あなたを名指す付与はありません。このナレッジベースにあなたから見えるものはありません。</div>`;
+    return `<div class="empty">あなたへの付与はありません。このナレッジベースで、あなたに見えるものはありません。</div>`;
   }
   const rows = mine.map(r => `<tr>
     <td>${whereHTML(r.prefix)}</td>
@@ -110,7 +110,7 @@ function mineHTML(mine) {
   return `<div class="scroll-x"><table class="rules">
       <thead><tr><th>ディレクトリ</th><th>あなたとして当たる名前</th><th>できること</th></tr></thead>
       <tbody>${rows}</tbody></table></div>
-    <p class="access-note">あなたを名指す行と、認証された全員(<code>*</code>)の行だけを出しています。表に無いディレクトリは、あなたには存在しないものとして扱われます(一覧にも検索にも出ません)。「書込」は「読取」を、「付与」は「書込」を含みます。</p>`;
+    <p class="access-note">あなたを対象にした行と、認証された全員(<code>*</code>)の行だけを出しています。表に無いディレクトリは、あなたには見えません(一覧にも検索にも出ません)。「書込」は「読取」を、「付与」は「書込」を含みます。</p>`;
 }
 
 // ---- 有効権限: the grid ----
@@ -161,7 +161,7 @@ function checkHTML(rules, principal, focus) {
       const name = d || 'ナレッジベース全体';
       if (e.level === null) {
         return `<tr><td><code class="mono">${esc(name)}</code></td><td><span class="muted">—</span></td>
-          <td class="muted">当たる行がありません。この人には、このディレクトリは存在しません</td></tr>`;
+          <td class="muted">当たる行がありません。この人には、このディレクトリは見えません</td></tr>`;
       }
       const why = e.via.map(i => `行 ${i + 1}(${rules[i].prefix || 'ナレッジベース全体'} に ${
         rules[i].principal === ANY_PRINCIPAL ? '全員' : 'この人'} の ${LEVEL_LABELS[levelOf(rules[i])]})`).join('、');
@@ -235,7 +235,7 @@ function rulesHTML(rules) {
       </table>
     </div>
     <p class="access-note">付与だけの表です。拒否の行はありません。<strong>「書込」は「読取」を、「付与」は「書込」を含みます。</strong>「付与」を持つ人は、そのディレクトリ以下の<em>規則</em>も編集できます。他のディレクトリの規則は見えず、保存しても消えません。ナレッジベース全体への「付与」は置けません。全体の管理者は、運用者が <code>OCHAKAI_ADMINS</code> で決めます。ディレクトリは名前の単位で照合するため、
-    <code>sales</code> は <code>sales/orders</code> に当たり、<code>sales-legacy/orders</code> には当たりません。権限は深い行と浅い行の足し算で、深い行が浅い行を打ち消すことはありません。表に無いところは、その人には存在しないものとして扱われます。</p>
+    <code>sales</code> は <code>sales/orders</code> に当たり、<code>sales-legacy/orders</code> には当たりません。権限は深い行と浅い行の足し算で、深い行が浅い行を打ち消すことはありません。表に無いところは、その人には見えません。</p>
     <p class="access-note">ナレッジベース全体にまたがる操作
     (集計・書き出し・ディレクトリの移動・このポリシー自身)は管理者だけが行えます。なお、読めるナレッジの本文に隠したパスが書かれていれば、そのパスは本文の中で読めます。この表で隠せるのは、一覧・検索・取得・書き出し・履歴に<em>出てくること</em>までです。</p>`;
 }
@@ -445,14 +445,14 @@ async function saveAccess(rules, version, mine, focus) {
   if (!rules.length && next.length && !await askConfirm('アクセス制限を始めますか？',
     'これが最初の一行です。保存すると、いま全部を読み書きできている全員に、同時にアクセス制限がかかります。', '保存する')) return;
   if (rules.length && !next.length && !await askConfirm('付与をすべて削除しますか？',
-    'アクセス制限が無くなり、ここに届く人はまた全部を読み書きできます。', 'すべて削除する')) return;
+    'アクセス制限が無くなり、接続できる人は全員、また全部を読み書きできます。', 'すべて削除する')) return;
   // Every other save says what it changes before it does. The document
   // is replaced whole, and the way a dropped row used to be noticed was
   // the person it dropped saying they could not read any more.
   if (rules.length && next.length) {
     const lines = changeLines(rules, next, knownDirs());
     if (!lines.length) {
-      if (!await askConfirm('変更はありません', '行は変わりましたが、誰のできることも変わりません。このまま保存しますか？', '保存する')) return;
+      if (!await askConfirm('変更はありません', '行は変わりましたが、誰の権限も変わりません。このまま保存しますか？', '保存する')) return;
     } else if (!await askConfirm('この保存で変わること', lines.join('\n'), '保存する')) return;
   }
   try {
@@ -475,7 +475,7 @@ async function saveAccess(rules, version, mine, focus) {
     if (e.code === 'precondition_failed') {
       message = 'このページを開いたあとに、別の誰かがポリシーを保存しました。上書きせずに止めています。書いたものは残っているので、ページを読み込み直して編集をやり直してください。';
     } else if (e.code === 'forbidden') {
-      message = 'アクセスポリシーを編集できるのは <code>OCHAKAI_ADMINS</code> が名指す管理者だけです。付与が一つも無いあいだは誰でもこのページを読めますが、最初の一行を置けるのは管理者だけです。保存はしていません。';
+      message = 'アクセスポリシーを編集できるのは <code>OCHAKAI_ADMINS</code> に書かれた管理者だけです。付与が一つも無いあいだは誰でもこのページを読めますが、最初の一行を置けるのは管理者だけです。保存はしていません。';
     } else {
       message = `保存できませんでした: ${esc(e.message)}`;
     }
