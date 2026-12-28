@@ -26,7 +26,7 @@
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { conceptURL, entryHash } from '../format.js';
+import { conceptURL, entryHash, failed } from '../format.js';
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
@@ -74,7 +74,7 @@ export function viewAsk() {
     <h1 class="section-title">エージェント</h1>
     <div id="ask-turns"></div>
     <div class="ask-form">
-      <textarea id="ask-text" rows="3" placeholder="例: 先月の売上はどう数えればいい？(⌘/Ctrl + Enter で送る)" aria-label="エージェントへの質問"></textarea>
+      <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信)" aria-label="エージェントへの質問"></textarea>
       <div class="toolbar">
         <button type="button" id="ask-send" class="btn primary">送信</button>
         <button type="button" id="ask-new" class="btn">新しい会話</button>
@@ -115,18 +115,18 @@ function draw(pending) {
   // answer failed: offer to ask for it again rather than to type.
   const tail = turns.at(-1);
   const retry = !pending && tail && tail.role === 'user' && (tail.sqlResult || tail.sqlFailed)
-    ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn small">再回答を依頼</button></div>' : '';
+    ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn">再試行</button></div>' : '';
   $('#ask-turns').innerHTML = out + retry + (pending
-    ? `<div class="empty" id="ask-pending">${pending === 'run' ? '提案された SQL を実行しています…' : 'エージェントが読んでいます…'}</div>`
-    : (turns.length ? '' : '<div class="empty">まだ質問はありません。</div>'));
+    ? `<div class="empty" id="ask-pending">${pending === 'run' ? '提案された SQL を実行しています…' : 'エージェントが回答を作成しています…'}</div>`
+    : (turns.length ? '' : '<div class="empty">売上などの指標の定義や集計条件を質問できます。</div>'));
   clearInterval(ticking);
   if (pending === 'read') tick(Date.now());
   $('#ask-auto-state').innerHTML = auto
-    ? '<span class="hint">この会話では SQL を自動で実行しています</span> <button type="button" id="ask-auto-off" class="btn small">自動実行を停止</button>'
+    ? '<span class="hint">SQL の自動実行: オン</span> <button type="button" id="ask-auto-off" class="btn">自動実行を停止</button>'
     : '';
   $('#ask-auto-off')?.addEventListener('click', () => { setAuto(false); draw(); });
   const left = MAX_TURNS - turns.length;
-  $('#ask-count').textContent = left <= 6 ? `この会話はあと ${Math.max(0, Math.floor(left / 2))} 往復まで` : '';
+  $('#ask-count').textContent = left <= 6 ? `この会話の残り送信回数: ${Math.max(0, Math.floor(left / 2))} 回` : '';
   $('#ask-send').disabled = !!pending || left < 1;
   $('#ask-run')?.addEventListener('click', runProposal);
   $('#ask-retry')?.addEventListener('click', () => answer());
@@ -144,8 +144,8 @@ function tick(start) {
     const el = $('#ask-pending');
     if (!el) { clearInterval(ticking); return; }
     const s = Math.round((Date.now() - start) / 1000);
-    el.textContent = `エージェントが読んでいます…(${s} 秒)`
-      + (s >= 15 ? ' ナレッジを何件か読んでから答えるので、一分ほどかかることがあります。' : '');
+    el.textContent = `エージェントが回答を作成しています…(${s} 秒)`
+      + (s >= 15 ? ' 1 分ほどかかる場合があります。' : '');
   }, 1000);
 }
 
@@ -160,17 +160,17 @@ function tick(start) {
 // refuses reports.
 function verdictHTML(t, i) {
   if (!t.turn) return '';
-  if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較に使う質問に入れました)' : ''}</div>`;
+  if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較用の質問に追加しました)' : ''}</div>`;
   if (t.verdict) {
-    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn small" data-diagnose data-i="${i}">原因の調査と修正</button> <span class="hint">エージェントが誤りの原因を調べ、修正の draft をレビューに置きます。</span></div>`}`;
+    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}">修正案を作成</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`}`;
   }
   return `<div class="ask-verdict write-only">
-      <button type="button" class="btn small" data-verdict="good" data-i="${i}" title="この答えは合っていると記録します" aria-label="正しい答え">👍</button>
-      <button type="button" class="btn small" data-verdict="bad" data-i="${i}" title="この答えは違っていると記録します" aria-label="誤った答え">👎</button>
+      <button type="button" class="btn" data-verdict="good" data-i="${i}" title="正しい回答として記録します" aria-label="正しい回答">👍</button>
+      <button type="button" class="btn" data-verdict="bad" data-i="${i}" title="誤った回答として記録します" aria-label="誤った回答">👎</button>
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
-        <textarea id="note-${i}" rows="2" aria-label="一言"></textarea>
-        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> この質問を比較に使う</label>
-        <button type="button" class="btn small" data-judge data-i="${i}">記録</button>
+        <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
+        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> 比較用の質問に追加する</label>
+        <button type="button" class="btn" data-judge data-i="${i}">記録</button>
       </div>
     </div>`;
 }
@@ -181,7 +181,7 @@ function openVerdict(e) {
   box.hidden = box.dataset.verdict === verdict ? !box.hidden : false;
   box.dataset.verdict = verdict;
   if (box.hidden) return;
-  $('#note-' + i).placeholder = verdict === 'good' ? '何が良かったか(任意)' : '何が違っていたか';
+  $('#note-' + i).placeholder = verdict === 'good' ? '良かった点(任意)' : '誤っていた点';
   $('#keep-box-' + i).hidden = verdict !== 'good';
   box.querySelector('[data-judge]').onclick = judge;
   $('#note-' + i).focus();
@@ -204,7 +204,7 @@ async function judge(e) {
     draw();
   } catch (err) {
     e.currentTarget.disabled = false;
-    toast('記録できませんでした: ' + err.message, 6000);
+    toast(failed('記録できませんでした', err), 6000);
   }
 }
 
@@ -218,7 +218,7 @@ async function diagnose(e) {
   t.diagnosed = true;
   turns.push({
     role: 'user',
-    text: `この答えは違っていました${t.note ? `: ${t.note}` : '。'}\n誤りの原因を調べて、修正の draft を書いてください。`,
+    text: `この回答は誤っています${t.note ? `: ${t.note}` : '。'}\n原因を調べて、修正案の draft を作成してください。`,
   });
   save();
   if (!await answer()) { t.diagnosed = false; save(); draw(); }
@@ -235,18 +235,18 @@ function proposalHTML(sql, open) {
   try { project = localStorage.getItem(PROJECT_KEY) || ''; } catch { /* asked each time */ }
   const runs = AGENT_CLIENT || PROXY_RUNS;
   const who = PROXY_RUNS
-    ? 'ochakai ui を動かしているあなたの Google アカウントの権限で、SELECT であることを確かめてから実行します。'
-    : 'あなたの Google アカウントの権限(BigQuery の読み取りだけ)で実行します。';
+    ? 'ochakai ui を起動した Google アカウントの権限で実行します。実行できるのは SELECT だけです。'
+    : '自分の Google アカウントの読み取り権限で実行します。';
   const how = runs
-    ? `${who}${AGENT_PROJECT ? `課金はプロジェクト ${AGENT_PROJECT} で、` : ''}一回の上限は ${fmtBytes(MAX_BYTES_BILLED)} です。`
-    : 'このデプロイには、このページから実行するためのサインインが設定されていません。自分で実行して、結果を次のメッセージに貼ってください(手元の ochakai ui からなら、そのまま実行できます)。';
+    ? `${who}${AGENT_PROJECT ? `課金先は ${AGENT_PROJECT}、` : ''}1 回のスキャン量の上限は ${fmtBytes(MAX_BYTES_BILLED)} です。`
+    : 'この環境では、BigQuery への接続が設定されていません。SQL を別の環境で実行し、結果を次のメッセージに貼り付けてください。';
   return `
     <div class="ask-proposal">
-      <div class="hint">エージェントはこの SQL の実行を提案しています。${esc(how)}</div>
+      <div class="hint">エージェントが SQL を提案しています。${esc(how)}</div>
       <textarea id="ask-sql" rows="${Math.min(14, sql.query.split('\n').length + 1)}" aria-label="提案された SQL">${esc(sql.query)}</textarea>
       ${runs ? `<div class="toolbar">
-        ${AGENT_PROJECT ? '' : `<label class="check">課金するプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project"></label>`}
-        ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、以後の SQL も確かめずに実行する</label>'}
+        ${AGENT_PROJECT ? '' : `<label class="check">課金先のプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project"></label>`}
+        ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、次回から SQL を自動で実行する</label>'}
         <button type="button" id="ask-run" class="btn">実行</button>
       </div>` : ''}
       ${held ? `<div class="hint">${esc(held)}</div>` : ''}
@@ -274,10 +274,10 @@ function project() {
 // heldBecause says why a proposal waits for a click although the person
 // agreed to automatic runs, or '' when the page may run it by itself.
 function heldBecause() {
-  if (!AGENT_CLIENT && !PROXY_RUNS) return 'このデプロイでは、このページから実行できません。';
-  if (!project()) return '課金するプロジェクトを入れて、一度実行してください。';
-  if (autoRuns() >= MAX_AUTO_RUNS) return `続けて ${MAX_AUTO_RUNS} 回実行したので止まっています。続けるなら実行するか、何か書いてください。`;
-  if (!PROXY_RUNS && !hasToken()) return 'Google のサインインが切れました。実行するとサインインし直します。';
+  if (!AGENT_CLIENT && !PROXY_RUNS) return 'この環境では、SQL を実行できません。';
+  if (!project()) return '課金先のプロジェクトを入力して実行してください。';
+  if (autoRuns() >= MAX_AUTO_RUNS) return `SQL を ${MAX_AUTO_RUNS} 回続けて実行したため、自動実行を停止しました。続ける場合は「実行」を押してください。`;
+  if (!PROXY_RUNS && !hasToken()) return 'Google へのログインの有効期限が切れました。「実行」を押すと、再度ログインします。';
   return '';
 }
 
@@ -310,7 +310,7 @@ async function execute(query, proj) {
 // the page's line, not the person's words, so it is not drawn as theirs.
 function resultHTML(t, i) {
   if (t.sqlFailed) {
-    return `<div class="ask-turn ask-result"><div class="hint">実行できませんでした(エージェントに返しました)</div><pre><code>${esc(t.error)}</code></pre></div>`;
+    return `<div class="ask-turn ask-result"><div class="hint">実行できませんでした</div><pre><code>${esc(t.error)}</code></pre></div>`;
   }
   const r = t.res;
   const shown = r.rows.length < r.total ? `、先頭 ${r.rows.length} 行` : '';
@@ -320,7 +320,7 @@ function resultHTML(t, i) {
   const head = r.fields.map((f, i) => td('th', f, i)).join('');
   const body = r.rows.map(row => `<tr>${row.map((c, i) => td('td', c, i)).join('')}</tr>`).join('');
   return `<div class="ask-turn ask-result">
-      <div class="hint">実行結果(${esc(fmtBytes(r.bytes))} 読み取り、全 ${r.total} 行${shown})</div>
+      <div class="hint">実行結果(全 ${r.total} 行${shown}、スキャン量 ${esc(fmtBytes(r.bytes))})</div>
       ${chartHTML(r)}
       <div class="ask-table"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
     </div>`;
@@ -329,18 +329,18 @@ function resultHTML(t, i) {
 async function runProposal() {
   const query = $('#ask-sql').value.trim();
   const proj = AGENT_PROJECT || $('#ask-project').value.trim();
-  if (!query || !proj) { toast('SQL と課金するプロジェクトが要ります。'); return; }
+  if (!query || !proj) { toast('SQL と課金先のプロジェクトを入力してください。'); return; }
   if (!AGENT_PROJECT) {
     try { localStorage.setItem(PROJECT_KEY, proj); } catch { /* remembered for this run only */ }
   }
   if ($('#ask-auto')?.checked) setAuto(true);
   const btn = $('#ask-run');
   btn.disabled = true;
-  btn.textContent = '実行しています…';
+  btn.textContent = '実行中…';
   try {
     await execute(query, proj);
   } catch (e) {
-    toast('実行できませんでした: ' + e.message, 8000);
+    toast(failed('実行できませんでした', e), 8000);
     btn.disabled = false;
     btn.textContent = '実行';
   }
@@ -349,7 +349,7 @@ async function runProposal() {
 function readLine(ids) {
   if (!ids || !ids.length) return '';
   const links = ids.map(id => `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
-  return `<div class="hint">読んだナレッジ: ${links}</div>`;
+  return `<div class="hint">参照したナレッジ: ${links}</div>`;
 }
 
 // revisionsHTML lists the changes the agent proposed to drafts nobody
@@ -364,9 +364,9 @@ function revisionsHTML(t, i) {
     const link = `<a href="${esc(entryHash({ id: r.id }))}"><code>${esc(r.id)}</code></a>`;
     const done = t.applied && t.applied[r.id];
     return `<div class="ask-revision">
-        <div class="hint">直す提案: ${link}${done ? '(適用しました。まだ draft なので、読んで確かめてから検証してください)' : ''}</div>
-        <details data-rev-diff data-i="${i}" data-k="${k}"><summary>差分を見る</summary><div class="rev-diff hint">読み込んでいます…</div></details>
-        ${done ? '' : `<div class="write-only"><button type="button" class="btn small" data-apply data-i="${i}" data-k="${k}">適用</button> <span class="hint">エージェントの書き込みとして、あなたの名で記録されます。</span></div>`}
+        <div class="hint">修正案: ${link}${done ? '(適用済み。内容を確認して検証してください)' : ''}</div>
+        <details data-rev-diff data-i="${i}" data-k="${k}"><summary>差分</summary><div class="rev-diff hint">読み込み中…</div></details>
+        ${done ? '' : `<div class="write-only"><button type="button" class="btn" data-apply data-i="${i}" data-k="${k}">適用</button> <span class="hint">履歴には、自分の更新(エージェント使用)として記録されます。</span></div>`}
       </div>`;
   }).join('');
 }
@@ -383,10 +383,10 @@ async function showRevisionDiff(e) {
     const cur = await api(conceptURL(r.id));
     const diff = diffHTML(cur.document || '', r.document);
     out.classList.remove('hint');
-    out.innerHTML = diff || '<span class="hint">今の draft と同じです。</span>';
+    out.innerHTML = diff || '<span class="hint">現在の draft と同じ内容です。</span>';
     d.dataset.loaded = '1';
   } catch (err) {
-    out.textContent = '読めませんでした: ' + err.message;
+    out.textContent = failed('差分を読み込めませんでした', err);
   }
 }
 
@@ -403,7 +403,9 @@ async function applyRevision(e) {
     draw();
   } catch (err) {
     btn.disabled = false;
-    toast((err.code === 'precondition_failed' ? 'この draft は提案のあとで変わっています。差分を見直してください: ' : '適用できませんでした: ') + err.message, 8000);
+    toast(err.code === 'precondition_failed'
+      ? '修正案の作成後に draft が更新されたため、適用できませんでした。差分を確認し、エージェントに修正を依頼し直してください。'
+      : failed('適用できませんでした', err), 8000);
   }
 }
 
@@ -412,7 +414,7 @@ async function applyRevision(e) {
 function draftLine(ids) {
   if (!ids || !ids.length) return '';
   const links = ids.map(id => `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
-  return `<div class="hint">書いた draft(<a href="#/review">レビュー</a>で検証を待っています): ${links}</div>`;
+  return `<div class="hint">作成した draft: ${links}</div>`;
 }
 
 async function send() {
@@ -449,7 +451,7 @@ async function answer() {
     draw();
     // Not awaited: the answer is in, and a sign-in that fails while the
     // page runs the next query by itself is said where it happened.
-    autoRun().catch(e => { toast('実行できませんでした: ' + e.message, 8000); draw(); });
+    autoRun().catch(e => { toast(failed('実行できませんでした', e), 8000); draw(); });
     return true;
   } catch (e) {
     // A query's result stays: it ran, as the person, and was paid for —
@@ -459,7 +461,7 @@ async function answer() {
     const last = turns.at(-1);
     if (!(last && (last.sqlResult || last.sqlFailed))) turns.pop();
     save();
-    toast('エージェントが答えられませんでした。少し待ってからもう一度お試しください: ' + e.message, 8000);
+    toast(failed('回答を取得できませんでした', e), 8000);
     draw();
     return false;
   }

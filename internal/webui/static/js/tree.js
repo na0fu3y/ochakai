@@ -2,11 +2,11 @@
 // navigation (design docs 0014, 0016).
 
 import { READ_ONLY, api } from './api.js';
+import { statusDot } from './cards.js';
 import { descendSingleRoad } from './descend.js';
 import { $, LOADING } from './dom.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, idPath } from './format.js';
-import { statusClass } from './vocab.js';
+import { dirHash, displayTitle, failed, idPath } from './format.js';
 
 // The folder view of the ID hierarchy (design docs 0014, 0016) is the
 // primary navigation: a persistent sidebar where the id's segments are
@@ -54,7 +54,7 @@ async function loadTree() {
     browse.root = walked.prefix;
     const body = levelHTML(walked.level, walked.prefix);
     tree.innerHTML = (walkedFromHTML(walked.prefix) + body)
-      || '<div class="empty">まだナレッジがありません。</div>';
+      || '<div class="empty">ナレッジはありません。</div>';
     wireNodes(tree);
     // A deep link may have rendered before the tree existed (boot) or
     // before this refresh; re-reveal the current entry or directory in
@@ -66,7 +66,7 @@ async function loadTree() {
     else if (dm) revealInTree(dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/'));
     else markTreeSelection();
   } catch (e) {
-    tree.innerHTML = `<div class="error-banner" role="alert">ツリーを読み込めませんでした: ${esc(e.message)}</div>`;
+    tree.innerHTML = `<div class="error-banner" role="alert">${esc(failed('ツリーを読み込めませんでした', e))}</div>`;
   }
 }
 $('#tree-refresh').addEventListener('click', refreshTree);
@@ -77,8 +77,8 @@ $('#tree-refresh').addEventListener('click', refreshTree);
 // line the page would be claiming an address it does not have.
 function walkedFromHTML(prefix) {
   if (!prefix) return '';
-  return `<div class="walked-from"><a href="${dirHash('')}" title="ルートの索引を開きます">/</a>${
-    esc(prefix.replace(/\/$/, ''))} から表示しています</div>`;
+  return `<div class="walked-from"><a href="${dirHash('')}" title="ホームを開きます">/</a>${
+    esc(prefix.replace(/\/$/, ''))} 以下を表示しています</div>`;
 }
 
 export function nodeHTML(prefix, label, count) {
@@ -105,12 +105,12 @@ export function nodeHTML(prefix, label, count) {
 export function levelHTML(res, prefix) {
   const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/',
     `<a class="dir-name" href="${dirHash(prefix + dir.name)}"
-       title="${esc(prefix + dir.name)}/ の索引を開きます">${esc(dir.name)}</a>`, dir.count)).join('');
+       title="${esc(prefix + dir.name)}/ を開きます">${esc(dir.name)}</a>`, dir.count)).join('');
   const concepts = (res.concepts || []).map(e => `
     <a class="tree-entry" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
-       title="${esc(e.id)} · ${esc(e.status)}">
+       title="${esc(e.id)}(${esc(e.status)})">
       <span class="entry-title">${esc(displayTitle(e))}</span>
-      ${e.status === 'stable' ? '' : `<span class="status-dot ${statusClass(e.status)}" role="img" aria-label="${esc(e.status)}" title="${esc(e.status)}"></span>`}
+      ${statusDot(e.status)}
     </a>`).join('');
   return dirs + concepts;
 }
@@ -141,13 +141,13 @@ export function loadNode(d) {
       const res = await api(`/api/v1/bundle/${idPath(prefix)}/index.md`);
       const body = levelHTML(res, prefix);
       const note = res.truncated
-        ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。件数が多いときは、サブディレクトリに分けてください。</div>` : '';
-      box.innerHTML = (body + note) || '<div class="empty">空です。</div>';
+        ? `<div class="truncation-note">先頭の 1000 件を表示しています。</div>` : '';
+      box.innerHTML = (body + note) || '<div class="empty">ナレッジはありません。</div>';
       wireNodes(box);
       markTreeSelection();
     } catch (e) {
       d._load = null; // reopen retries
-      box.innerHTML = `<div class="error-banner" role="alert">ディレクトリを読み込めませんでした: ${esc(e.message)}</div>`;
+      box.innerHTML = `<div class="error-banner" role="alert">${esc(failed('ディレクトリを読み込めませんでした', e))}</div>`;
     }
   })();
   return d._load;

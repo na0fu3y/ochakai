@@ -6,7 +6,7 @@ import { READ_ONLY, api, toast } from './api.js';
 import { askConfirm } from './dialog.js';
 import { withStatus } from './documents.js';
 import { $ } from './dom.js';
-import { conceptURL, idPath } from './format.js';
+import { conceptURL, failed, idPath } from './format.js';
 import { refreshQueues } from './queues.js';
 import { refreshTree } from './tree.js';
 
@@ -27,7 +27,7 @@ export async function moveEntry(from, to) {
     }
     return true;
   } catch (e) {
-    toast('移動できませんでした: ' + e.message);
+    toast(failed('移動できませんでした', e), 6000);
     return false;
   }
 }
@@ -53,7 +53,7 @@ export async function movePrefixEntry(from, to) {
     }
     return true;
   } catch (e) {
-    toast('移動できませんでした: ' + e.message);
+    toast(failed('移動できませんでした', e), 6000);
     return false;
   }
 }
@@ -133,13 +133,12 @@ export async function movePrefixEntry(from, to) {
       // concepts end up (design doc 0135 §6). The server refuses it too;
       // refusing here keeps the gesture from looking like it worked.
       if ((to + '/').startsWith(from + '/')) return;
-      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\n配下のすべて(却下されたもの・削除済みのもの・ファイルを含む)が` +
-        `まとめて動きます。途中で止まることはありません。`, '移動する')) {
+      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\nディレクトリ内のナレッジとファイルをすべて移動します。却下済みと削除済みのナレッジも含まれます。`, '移動する')) {
         movePrefixEntry(from, to);
       }
       return;
     }
-    if (await askConfirm('移動しますか？', `${from} → ${to}\nこのナレッジを指している参照は自動で書き換わり、履歴も付いていきます。`, '移動する')) {
+    if (await askConfirm('移動しますか？', `${from} → ${to}\nこのナレッジへのリンクは自動で更新され、履歴も引き継がれます。`, '移動する')) {
       moveEntry(from, to);
     }
   });

@@ -2,39 +2,37 @@
 // index.md the OKF export writes at every level (design doc 0046 §3.7).
 
 import { api, downloadBundle } from '../api.js';
-import { dirCard, fileCard, hitCard } from '../cards.js';
+import { dirCard, fileCard, hitCard, statusDot } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { crumbTrail, idPath } from '../format.js';
+import { crumbTrail, dirHash, displayTitle, entryHash, failed, idPath, plainSnippet } from '../format.js';
 import { accessHash } from './access.js';
 import { fillQueueCounts } from '../queues.js';
 import { browse, revealInTree } from '../tree.js';
 import { groupByType, typeLabel } from '../vocab.js';
 import { explore } from './explore.js';
 
+const TRUNCATED = 'この階層の先頭 1000 件を表示しています。残りを表示するには、サブディレクトリに分けてください。';
+
 // loadDirIndex fetches one browse level and renders it into container
-// (which the caller seeded with a placeholder). Concept cards reuse the
-// search result card — browse concepts carry no attrs/files, so
-// they render as title, status, and description. A level holding more
-// than one type groups its concepts under a heading per type; a level
-// of one type stays a plain list.
+// (which the caller seeded with a placeholder). Concept rows are the
+// search result's — browse concepts carry no attrs/files, so they render
+// as title, status, and description. The concepts are grouped under a
+// heading per type, which is what lets a row leave its type out.
 export async function loadDirIndex(container, prefix, emptyText) {
   try {
     const res = await api(prefix ? `/api/v1/bundle/${idPath(prefix)}/index.md` : '/api/v1/bundle/index.md');
     if (!container.isConnected) return; // navigated away while loading
     const dirs = (res.dirs || []).map(d => dirCard(prefix, d)).join('');
-    const groups = groupByType(res.concepts || []);
-    const concepts = groups.length > 1
-      ? groups.map(g => `<h3 class="type-group"><span class="type-name" title="型: ${esc(g.type)}">${esc(typeLabel(g.type))}</span> <span class="count">${g.concepts.length} 件</span></h3>`
-        + g.concepts.map(hitCard).join('')).join('')
-      : (res.concepts || []).map(hitCard).join('');
+    const concepts = groupByType(res.concepts || []).map(g =>
+      `<h2 class="type-group"><span class="type-name" title="型: ${esc(g.type)}">${esc(typeLabel(g.type))}</span> <span class="count">${g.concepts.length} 件</span></h2>`
+      + g.concepts.map(h => hitCard(h, { inDir: true })).join('')).join('');
     const files = (res.files || []).map(fileCard).join('');
-    const note = res.truncated
-      ? `<div class="truncation-note">この階層の先頭 1000 件を表示しています。件数が多いときは、サブディレクトリに分けてください。</div>` : '';
+    const note = res.truncated ? `<div class="truncation-note">${TRUNCATED}</div>` : '';
     container.innerHTML = ((dirs && `<div class="dirs">${dirs}</div>`) + concepts + files + note) || `<div class="empty">${emptyText}</div>`;
   } catch (e) {
     if (!container.isConnected) return;
-    container.innerHTML = `<div class="error-banner" role="alert">一覧を読み込めませんでした: ${esc(e.message)}</div>`;
+    container.innerHTML = `<div class="error-banner" role="alert">${esc(failed('一覧を読み込めませんでした', e))}</div>`;
   }
 }
 
@@ -49,38 +47,76 @@ export function viewDir(rawPrefix) {
     <div class="toolbar">
       <h1 class="section-title flush">${esc(segs.at(-1) || '/')}</h1>
       <span class="grow"></span>
-      ${clean ? `<a class="btn small" href="#/search/in/${idPath(clean)}"
-        title="${esc(prefix)} の下だけを検索します">ここを検索</a><a class="btn small policy-only" href="${accessHash(clean)}"
-        title="${esc(prefix)} の下で誰が何をできるかを表示します">ここのアクセス</a>` : ''}
-      <a class="btn small write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ここにナレッジを作成</a>
+      ${clean ? `<a class="btn" href="#/search/in/${idPath(clean)}"
+        title="${esc(prefix)} の下だけを検索します">このディレクトリを検索</a><a class="btn policy-only" href="${accessHash(clean)}"
+        title="${esc(prefix)} の下で誰が何をできるかを表示します">アクセス権限</a>` : ''}
+      <a class="btn write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ナレッジを作成</a>
     </div>
     <div id="dir-index">${LOADING}</div>`;
-  loadDirIndex($('#dir-index'), prefix, 'このパスの下にはナレッジがありません。');
+  loadDirIndex($('#dir-index'), prefix, 'このディレクトリにナレッジはありません。');
+}
+
+// How many titles stand for a directory on the home page before "ほか N 件".
+const TITLES_PER_DIR = 8;
+
+// The home page's table of contents: every directory at the level the
+// tree starts at, with the titles in it. A directory's name says little
+// to somebody new to the base ("references"), and its titles say what a
+// search could find. The most used come first.
+//
+// Two reads the page already has: the level's index.md, and the listing.
+// The listing is an extra — a base that refuses it, or a directory whose
+// titles are past its first hundred, falls back to the description.
+async function loadHomeIndex(container, root, emptyText) {
+  const at = root ? `/api/v1/bundle/${idPath(root.replace(/\/$/, ''))}/index.md` : '/api/v1/bundle/index.md';
+  const under = root ? `&prefix=${encodeURIComponent(root)}` : '';
+  try {
+    const [index, listing] = await Promise.all([
+      api(at), api(`/api/v1/search?sort=usage&limit=100${under}`).catch(() => ({ hits: [] })),
+    ]);
+    if (!container.isConnected) return; // navigated away while loading
+    const titles = {};
+    for (const h of listing.hits || []) {
+      const [dir, ...rest] = h.id.slice(root.length).split('/');
+      if (rest.length) (titles[dir] ||= []).push(h);
+    }
+    const dirs = (index.dirs || []).map(d => {
+      const href = dirHash(root + d.name);
+      const shown = (titles[d.name] || []).slice(0, TITLES_PER_DIR);
+      const more = d.count - shown.length;
+      const links = shown.map(h => `<span><a href="${entryHash(h)}">${esc(displayTitle(h))}</a>${statusDot(h.status)}</span>`).join('');
+      return `<section class="idx-row">
+        <h2 class="idx-dir"><a href="${href}">${esc(d.name)}</a><span class="count">${d.count}</span></h2>
+        <p class="idx-titles">${links}${links && more > 0 ? `<a class="more" href="${href}">ほか ${more} 件</a>` : ''}${links ? '' : esc(plainSnippet(d.description || ''))}</p>
+      </section>`;
+    }).join('');
+    const rest = (index.concepts || []).map(h => hitCard(h)).join('') + (index.files || []).map(fileCard).join('');
+    const note = index.truncated ? `<div class="truncation-note">${TRUNCATED}</div>` : '';
+    container.innerHTML = dirs + rest + note || `<div class="empty">${emptyText}</div>`;
+  } catch (e) {
+    if (!container.isConnected) return;
+    container.innerHTML = `<div class="error-banner" role="alert">${esc(failed('一覧を読み込めませんでした', e))}</div>`;
+  }
 }
 
 export function viewHome() {
   view.innerHTML = `
-    <section class="home-field">
-      <svg class="home-bowl" aria-hidden="true" viewBox="52 18 96 124"><path d="M56,90 A44,44 0 0 0 144,90 Z"/><path d="M87,128 L113,128 L110,139 L90,139 Z"/><circle cx="107" cy="73" r="4"/><circle cx="96" cy="56" r="6.4"/><circle cx="104" cy="33" r="10.4"/><path class="bowl-line" d="M60,98 H140"/></svg>
-      <h1 class="home-title">ナレッジを探す</h1>
-      <p class="home-lead">ナレッジは <code>metrics/revenue</code> のようなパスで整理されています。左のツリーから開くか、検索してください。</p>
-      <div class="searchbox home-search">
-        <input type="text" id="home-q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…" autocomplete="off" aria-label="検索語">
-        <a class="btn primary" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
-      </div>
-      <!-- What each link does is its tooltip: a gloss after every link made
-           the row a paragraph, and the five read as one sentence. -->
-      <ul class="home-links">
-        <li><a href="#/review" title="エージェントが書いた draft を検証・却下します">レビューキュー<span class="qn" data-queue="drafts"></span></a></li>
-        <li><a href="#/search/reported-wrong" title="使った人が誤りを報告したナレッジを並べます">失敗の報告<span class="qn" data-queue="failed"></span></a></li>
-        <!-- Gated twice on purpose: the link is the write affordance, and the
-             item around it would otherwise leave a gap in the row. -->
-        <li class="write-only"><a class="write-only" href="#/new">＋ ナレッジを作成</a></li>
-        <li class="write-only bigquery-only"><a class="write-only" href="#/seed" title="データセットのスキーマから、テーブルの draft を作ります">BigQuery から取り込む</a></li>
-        <li class="archive-only"><a href="#" id="home-export" title="ナレッジベースを OKF バンドル(tar.gz)として書き出します">OKF の書き出し</a></li>
-      </ul>
-    </section>
-    <div id="home-index">${LOADING}</div>`;
+    <h1 class="sr-only">ホーム</h1>
+    <div class="searchbox home-search">
+      <input type="text" id="home-q" placeholder="指標、クエリ、用語、テーブルを検索" autocomplete="off" aria-label="検索語">
+      <a class="btn primary" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
+    </div>
+    <p class="home-waiting">
+      <a href="#/review" hidden>レビュー待ちの draft が <span data-queue="drafts"></span> 件</a><a href="#/search/reported-wrong" hidden>失敗の報告が <span data-queue="failed"></span> 件</a><a href="#/search/stale" hidden>期限切れが <span data-queue="stale_after"></span> 件</a><a href="#/search/edited" hidden>検証後の変更が <span data-queue="edited"></span> 件</a>
+    </p>
+    <div id="home-index">${LOADING}</div>
+    <ul class="home-links">
+      <!-- Gated twice on purpose: the link is the write affordance, and the
+           item around it would otherwise leave a gap in the row. -->
+      <li class="write-only"><a class="write-only" href="#/new">ナレッジを作成</a></li>
+      <li class="write-only bigquery-only"><a class="write-only" href="#/seed">BigQuery から取り込む</a></li>
+      <li class="archive-only"><a href="#" id="home-export" title="ナレッジベース全体を OKF 形式(tar.gz)でダウンロードします">OKF 形式でエクスポート</a></li>
+    </ul>`;
   fillQueueCounts();
   $('#home-q').addEventListener('keydown', e => {
     if (e.key === 'Enter') { explore.q = e.target.value; location.hash = '#/search'; }
@@ -103,6 +139,6 @@ export function viewHome() {
     const start = document.body.classList.contains('reads-bigquery') && !document.body.classList.contains('read-only')
       ? '<a href="#/seed">BigQuery から取り込む</a>か、最初のナレッジを作成してください。'
       : '最初のナレッジを作成してください。';
-    loadDirIndex(box, browse.root, 'まだナレッジがありません。' + start);
+    loadHomeIndex(box, browse.root, 'ナレッジはまだありません。' + start);
   });
 }

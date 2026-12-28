@@ -13,7 +13,7 @@
     { "go": "#/new" }, { "shot": "editor-new" },
     { "go": "#/seed" }, { "shot": "seed" },
     { "go": "#/access" }, { "shot": "access" },
-    { "click": "規則" }, { "shot": "access-rules" },
-    { "click": "確かめる" }, { "type": "human:sato@example.co.jp", "into": "この人は何が見えるか" }, { "shot": "access-check" }
+    { "click": "ルール" }, { "shot": "access-rules" },
+    { "click": "権限の確認" }, { "type": "human:sato@example.co.jp", "into": "確認するユーザー" }, { "shot": "access-check" }
   ]
 }

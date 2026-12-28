@@ -82,7 +82,7 @@ export function tocHTML(headings) {
   const items = (headings || []).filter(h => h.level <= 3);
   if (items.length < TOC_MIN) return '';
   const top = Math.min(...items.map(h => h.level));
-  return '<details class="toc" open><summary>目次</summary><ol>'
+  return '<details class="toc"><summary>目次</summary><ol>'
     + items.map(h => `<li class="lv${h.level - top}"><a href="#${esc(h.id)}">${h.text}</a></li>`).join('')
     + '</ol></details>';
 }

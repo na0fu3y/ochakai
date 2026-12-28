@@ -45,7 +45,7 @@
 </head>
 <body>
 <header class="topbar">
-  <button id="side-toggle" title="ナレッジツリーを開閉します" aria-label="サイドバーの開閉">☰</button>
+  <button id="side-toggle" title="サイドバーを開閉" aria-label="サイドバーを開閉">☰</button>
   <!-- The name, and the build answering as it. One flex item rather than
        two, because the topbar's own gap is the distance between
        controls: at that distance the version reads as belonging to the
@@ -59,7 +59,7 @@
          both the moment they do not — which is a state the deploy
          tooling can produce on purpose (`webui_image_tag`) and the one
          the operating guide's first upgrade trap is about. -->
-    <span class="ver" id="ver" title="このデプロイの ochakai のバージョンです" hidden></span>
+    <span class="ver" id="ver" title="ochakai のバージョン" hidden></span>
   </span>
   <nav class="topnav" id="topnav" aria-label="メインナビゲーション">
     <a href="#/search" data-route="search">検索</a><a href="#/review" data-route="review">レビュー<span class="waiting" id="nav-waiting" hidden></span></a>
@@ -77,7 +77,7 @@
        anywhere. The button is the discoverable half; the shortcut it
        names is the fast one, and palette.js swaps the hint to ⌘K where
        the keyboard has one. -->
-  <button id="palette-btn" class="palette-btn" title="どこからでもナレッジを検索して開けます" aria-label="クイックオープン"><svg class="ico" aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>ナレッジを開く</span><kbd>Ctrl+K</kbd></button>
+  <button id="palette-btn" class="palette-btn" aria-label="ナレッジを開く"><svg class="ico" aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>ナレッジを開く</span><kbd>Ctrl+K</kbd></button>
 </header>
 <div class="shell" id="shell">
   <aside class="sidebar">
@@ -85,8 +85,8 @@
       <summary>ナレッジツリー</summary>
       <div class="side-head">
         <span class="lbl">ナレッジ</span>
-        <button class="btn small" id="tree-refresh" title="ツリーを読み込み直します" aria-label="ツリーを再読み込み">↻</button>
-        <a class="btn small write-only" href="#/new" title="ナレッジを新規作成します" aria-label="ナレッジを新規作成">＋</a>
+        <button class="btn" id="tree-refresh" title="再読み込み" aria-label="再読み込み">↻</button>
+        <a class="btn write-only" href="#/new" title="ナレッジを作成" aria-label="ナレッジを作成">＋</a>
       </div>
       <div id="tree" class="browse"><div class="loading" role="status" aria-label="読み込み中"><span></span><span></span><span></span></div></div>
     </details>
@@ -96,7 +96,7 @@
        bundle. Absolutely positioned, so the grid still has exactly two
        cells. Pointer-only by design — the default width needs no
        adjustment to use the page, so it carries no keyboard surface. -->
-  <div class="side-resize" id="side-resize" aria-hidden="true" title="ドラッグで幅を調整、ダブルクリックで元に戻します"></div>
+  <div class="side-resize" id="side-resize" aria-hidden="true" title="ドラッグすると幅を変更できます。ダブルクリックすると元に戻ります"></div>
   <!-- The banners are content, not a column. Left as siblings of <main>
        they were grid items of their own: a displayed one took the
        content cell and pushed the view into the second row of the
@@ -108,10 +108,10 @@
          not to deploy it, which is why the page says it too — the
          deployments that need telling are the ones that did it anyway. -->
     <div class="dev-note" role="status">
-      <strong>認証が無効です(<code>OCHAKAI_MODE=dev</code>)。</strong>開発専用です。
+      <strong>認証が無効です(<code>OCHAKAI_MODE=dev</code>)。</strong>開発用の設定のため、本番環境では使用しないでください。
     </div>
     <div class="sandbox-note" role="status">
-      <strong>ここはサンドボックスです。</strong>誰でも書き込めて、全体が定期的に初期化されます。<strong>失って困るものは置かないでください。</strong>
+      <strong>サンドボックス環境です。</strong>誰でも書き込むことができ、定期的に初期化されます。消えると困る内容は登録しないでください。
     </div>
     <!-- tabindex="-1" so the router can move focus here after a
        navigation: the view is replaced in place, and without it a
@@ -124,11 +124,11 @@
      showModal() is the focus trap and the Esc handling — the page has no
      framework to reimplement either in. Empty until opened; the list is
      written by the module from /api/v1/search. -->
-<dialog id="palette" aria-label="クイックオープン">
-  <input type="text" id="palette-q" placeholder="ナレッジを検索して移動…" autocomplete="off"
+<dialog id="palette" aria-label="ナレッジを開く">
+  <input type="text" id="palette-q" placeholder="ナレッジのタイトルまたはパス" autocomplete="off"
          role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="palette-list" aria-label="ナレッジを検索">
   <div id="palette-list" role="listbox" aria-label="候補"></div>
-  <div class="palette-hint">↑↓ で選択 · Enter で開く · Esc で閉じる</div>
+  <div class="palette-hint"><span><kbd>↑</kbd> <kbd>↓</kbd> 選択</span><span><kbd>Enter</kbd> 開く</span><span><kbd>Esc</kbd> 閉じる</span></div>
 </dialog>
 <!-- The questions the page asks before it acts (dialog.js): a yes/no,
      or a yes/no with a reason. A <dialog> for the reason the palette is

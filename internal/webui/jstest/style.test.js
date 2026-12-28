@@ -34,9 +34,9 @@ test('type is on the scale', () => {
   }
 });
 
-test('a corner is one of the five', () => {
+test('a corner is one of the two', () => {
   for (const [, value] of rules.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;}]+)/g)) {
-    for (const v of value.trim().split(/\s+/)) assert.match(v, /^(var\(--(?:r4|r8|r12|r16|round)\)|50%|0|inherit)$/, value);
+    for (const v of value.trim().split(/\s+/)) assert.match(v, /^(var\(--(?:r4|r8)\)|50%|0|inherit)$/, value);
   }
 });
 
@@ -97,12 +97,12 @@ function contrast(a, b) {
 for (const [name, dark, more] of [['light', false, false], ['dark', true, false], ['light, more contrast', false, true], ['dark, more contrast', true, true]]) {
   test(`text reads at 7:1 and marks at 4.5:1: ${name}`, () => {
     const c = palette(dark, more);
-    const pairs = ['--ink', '--sub', '--miss', '--ok', '--draft', '--old', '--machine']
-      .flatMap(t => ['--ground', '--bg', '--panel', '--raised'].map(s => [t, s, 7]));
-    // Only --ink is written on a tint, and a control's edge is seen at 3:1.
-    pairs.push(...['--tint', '--field', '--mark', '--add', '--del'].map(s => ['--ink', s, 7]),
+    const pairs = ['--ink', '--sub', '--link', '--miss', '--ok', '--draft', '--old']
+      .flatMap(t => ['--bg', '--panel', '--raised'].map(s => [t, s, 7]));
+    // Only --ink is written on a coloured ground, and a control's edge is seen at 3:1.
+    pairs.push(...['--pick', '--mark', '--add', '--del'].map(s => ['--ink', s, 7]),
       ['--miss', '--del', 7], ['--on-fill', '--fill', 7],
-      ...['--ground', '--bg', '--panel'].map(s => ['--brand', s, 4.5]),
+      ...['--bg', '--panel'].map(s => ['--brand', s, 4.5]),
       ...['--bg', '--panel', '--raised'].map(s => ['--edge', s, 3]));
     for (const [fg, bg, least] of pairs) {
       const got = contrast(c(fg), c(bg));

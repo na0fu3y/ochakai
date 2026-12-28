@@ -7,7 +7,7 @@ import { hitCard, linkCard, tierMark } from '../cards.js';
 import { copyText } from '../clipboard.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceLine, receivedLine } from '../format.js';
+import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, failed, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets, targetPath } from '../links.js';
 import { descHTML, md } from '../markdown.js';
@@ -56,8 +56,8 @@ export const TAB_LABELS = {
 // name rather than dropped — a reading of the document that showed less
 // than the document says would be worth less than the document.
 const SOURCE_FIELDS = [
-  ['author', '作成者'],
-  ['last_modified', '最終更新'],
+  ['author', '作成者', v => v.replace(/^human:/, '')],
+  ['last_modified', '最終更新', fmtDate],
 ];
 const SOURCE_KNOWN = new Set(['resource', 'id', 'title', 'usage_count', 'usage_window',
   ...SOURCE_FIELDS.map(([k]) => k)]);
@@ -102,11 +102,10 @@ export async function viewMissing(id) {
   view.innerHTML = `
     <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1))}</nav>
     <div class="detail-head"><h1>${esc(name)}</h1></div>
-    <p class="provenance"><code>${esc(id)}</code></p>
-    <div class="status-note" id="missing-note">このナレッジはまだありません。リンクをたどってここに来た場合は、リンク元が古いか、まだ誰も書いていません。<span class="bounded-only"> あなたに見えないディレクトリの場合も、この表示になります。見える範囲は<a href="#/access">あなたの範囲</a>で確かめられます。</span></div>
+    <div class="status-note" id="missing-note">このパスにナレッジはありません。移動または削除されたか、まだ作成されていません。<span class="bounded-only"> 閲覧権限がない場合も、この表示になります。自分の権限は<a href="#/access">アクセス</a>で確認できます。</span></div>
     <div class="toolbar">
-      <button class="btn small" id="missing-search" title="この名前で検索します">「${esc(name)}」を検索</button>
-      <a class="btn small write-only" href="#/new/${idPath(id)}" title="このパスにナレッジを作成します">＋ ここに作成</a>
+      <button class="btn" id="missing-search" >「${esc(name)}」を検索</button>
+      <a class="btn write-only" href="#/new/${idPath(id)}" >ここに作成</a>
     </div>
     <div id="missing-history"></div>
     <div id="missing-near"></div>`;
@@ -127,7 +126,7 @@ export async function viewMissing(id) {
     $('#missing-note').textContent = revs[0].note
       ? `このナレッジは却下されました。理由: ${revs[0].note}`
       : 'このナレッジは削除されています。';
-    past.innerHTML = '<div class="section-title">履歴</div>' + historyHTML(id, revs, { live: false });
+    past.innerHTML = '<h2 class="section-title">履歴</h2>' + historyHTML(id, revs, { live: false });
   }).catch(() => { /* never written, or not this reader's to know */ });
   // Whatever the base does have under that name, in place. A search that
   // fails says nothing here: the page's answer is already given above,
@@ -137,18 +136,16 @@ export async function viewMissing(id) {
   try {
     const { hits = [] } = await api('/api/v1/search?q=' + encodeURIComponent(name) + '&limit=5');
     if (!near.isConnected || !hits.length) return;
-    near.innerHTML = `<div class="section-title">近い名前のナレッジ</div>` + hits.map(hitCard).join('');
+    near.innerHTML = `<h2 class="section-title">「${esc(name)}」の検索結果</h2>` + hits.map(h => hitCard(h)).join('');
   } catch { /* the page stands without it */ }
 }
 
 // Rejecting is a ruling, like verifying, and on a draft it is the other
 // of the two answers the reader came to give — so there it stands beside
 // 検証する, and on anything else it waits in the menu.
-// A provenance line as its groups — one actor and what they did — each
-// kept whole, so a narrow column breaks between two people rather than
-// leaving a date's last character on a line of its own.
-const provHTML = line => String(line).split(' · ')
-  .map(g => `<span class="prov-group">${esc(g)}</span>`).join('');
+// The record's rows: what happened, who did it, and when.
+const recordRows = rows => rows.map(r => `<dt>${r.label}</dt>
+  <dd>${r.who ? esc(r.who) + ' ' : ''}<span class="when">${esc(fmtDate(r.at))}${r.count > 1 ? `(計 ${r.count} 回)` : ''}</span></dd>`).join('');
 
 // Two squares offset, the shape every copy control uses: the word beside
 // it says what is copied, the icon says it is a copy and not a link.
@@ -169,7 +166,7 @@ function linkedGroups(hits) {
 }
 
 function rejectButton(cls) {
-  return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを取り下げます">却下…</button>`;
+  return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>`;
 }
 
 export async function viewDetail(id, heading = '') {
@@ -187,7 +184,7 @@ export async function viewDetail(id, heading = '') {
     // draw a concept page around nothing.
     if (!v.summary) {
       const href = BASE + conceptURL(id);
-      view.innerHTML = `<div class="empty">${esc(id)}.md はナレッジではなく、型の無い markdown ファイルです。` +
+      view.innerHTML = `<div class="empty">${esc(id)}.md には型(type)がないため、ナレッジとして表示できません。` +
         ` <a href="${href}" target="_blank" rel="noopener">ファイルを開く</a></div>`;
       return;
     }
@@ -202,7 +199,7 @@ export async function viewDetail(id, heading = '') {
     // nobody has written — which is a page of its own, with the two ways
     // on: find what does exist, or write it.
     if (e.code === 'not_found') { viewMissing(id); return; }
-    view.innerHTML = `<div class="error-banner" role="alert">${esc(id)} を読み込めませんでした: ${esc(e.message)}</div>`;
+    view.innerHTML = `<div class="error-banner" role="alert">${esc(failed(`${id} を読み込めませんでした`, e))}</div>`;
     return;
   }
   // The body, cut from the document at the closing delimiter. Cutting on
@@ -213,13 +210,13 @@ export async function viewDetail(id, heading = '') {
     return (m ? m[1] : document_).trim();
   })();
 
-  // The pair the page is read by: generated is who the content stands by
-  // and when it last meaningfully changed (OKF SPEC §5.2), verified is
-  // who confirmed it and when. Both, and the creation, are one line —
-  // grouped under whoever did them, so an actor is named once
-  // (format.js, provenanceLine).
+  // Whether to trust the page, and why, is one line under its title: the
+  // tier, who gave it and when. Everything else ochakai recorded about
+  // the concept is read afterwards or not at all, so it stands beside
+  // the document rather than between the title and the first sentence.
   const edited = editedSinceVerified(observed);
-  const prov = provenanceLine(entry, observed);
+  const lv = lastVerification(observed);
+  const times = (observed.verified || []).length;
 
   // The document's own frontmatter, parsed once by the server and shared
   // by everything on this page that needs a key out of it — the claim
@@ -250,72 +247,62 @@ export async function viewDetail(id, heading = '') {
   // now, and what to fix is the document's own value.
   const staleAt = entry.stale_after ? Date.parse(entry.stale_after) : NaN;
   const staleNote = entry.stale_after === 'malformed'
-    ? '<div class="status-note">確認期限(<code>stale_after</code>)が日時として読めないため、期限切れとして扱っています。内容を確かめ、確認期限を直してください。</div>'
+    ? '<div class="status-note">確認期限(<code>stale_after</code>)が日時として読み取れないため、期限切れとして扱っています。内容を確認し、確認期限を修正してください。</div>'
     : !Number.isNaN(staleAt) && staleAt <= Date.now()
-      ? `<div class="status-note">${esc(entry.stale_after)} から期限切れです。内容を確かめ直してください。</div>`
+      ? `<div class="status-note">確認期限(${esc(String(entry.stale_after).slice(0, 10))})を過ぎています。内容を確認し、編集画面で確認期限を更新してください。</div>`
       : '';
 
   // Tags are words to find the concept by, not marks of its state, so
-  // they are set as quiet text under the title rather than as pills
-  // beside it: in the title row they were the same green as the tier,
-  // and three of them outweighed the one mark a reader came to check.
-  const tags = (entry.tags || []).length
-    ? `<span class="tag-list" title="タグ">${entry.tags.map(t => `<span class="tag-word">${esc(t)}</span>`).join('')}</span>`
-    : '';
+  // they are in the record and not beside the tier.
+  const tags = (entry.tags || []).map(esc).join('、');
   const atts = entry.files || [];
 
   view.innerHTML = `
-    <nav class="crumbs"><span class="crumb-trail">${crumbTrail(entry.id.split('/').slice(0, -1))}</span> <span class="crumb-type" title="型: ${esc(entry.type)}">${esc(typeLabel(entry.type))}</span>
-      <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
-              data-copy-done="ochakai:// のアドレスをコピーしました。"
-              title="ochakai://${esc(entry.id)} をコピーします" aria-label="アドレスをコピー">${COPY_ICON}アドレスをコピー</button></nav>
+    <nav class="crumbs mono">${crumbTrail(entry.id.split('/').slice(0, -1))}</nav>
     <div class="detail-head">
       <h1>${esc(displayTitle(entry))}</h1>
-      ${tierMark(entry)}
-      ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">編集後未検証</span>` : ''}
+      <div class="standing">
+        ${tierMark(entry)}
+        ${lv ? `<span class="who">${esc(actorStr(lv.by))} が ${esc(fmtDate(lv.at))}に検証${times > 1 ? `(計 ${times} 回)` : ''}</span>` : ''}
+        ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">検証後に変更あり</span>` : ''}
+        <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(現在は ${esc(entry.status)})">
+          <span aria-hidden="true">${esc(entry.status)}</span>
+          <select class="write-only" id="act-status" aria-label="ステータス">
+            ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
+            ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+        </span>
+      </div>
       <span class="actions write-only">
-        <button class="btn small" id="act-verify" title="${isVerified(entry)
-          ? 'いまの内容を確かめて、検証を追記します'
-          : '表示中の内容を、確かめたものとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
-        ${entry.status === 'draft' ? rejectButton('btn small danger') : ''}
-        <a class="btn small" href="#/edit/${idPath(entry.id)}">編集</a>
+        <button class="btn" id="act-verify" title="${isVerified(entry)
+          ? '表示中の内容に、検証の記録を追加します'
+          : '表示中の内容を、検証済みとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
+        ${entry.status === 'draft' ? rejectButton('btn danger') : ''}
+        <a class="btn" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
-          <summary class="btn small" title="その他の操作" aria-label="その他の操作">⋯</summary>
+          <summary class="btn" title="その他の操作" aria-label="その他の操作">⋯</summary>
           <div class="menu-body">
             ${entry.status === 'draft' ? '' : rejectButton('danger')}
-            <button id="act-move" title="別のパスへ移します(参照は自動で書き換わります)">移動…</button>
+            <button id="act-move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
             <hr>
             <button class="danger" id="act-delete">削除…</button>
           </div>
         </details>
       </span>
     </div>
-    <div class="detail-meta">
-      <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(いまは ${esc(entry.status)})">
-        <span aria-hidden="true">${esc(entry.status)}</span>
-        <select class="write-only" id="act-status" aria-label="ステータス">
-          ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
-          ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
-        </select>
-      </span>
-      ${tags}
-    </div>
-    <div class="provenance" id="prov-line">${provHTML(prov)}</div>
-    <div class="provenance received-claim" id="received-line" hidden></div>
     <div id="move-panel" hidden>
       <div class="toolbar">
         <input type="text" id="move-to" class="mono" list="move-dirs" value="${esc(entry.id)}"
                aria-label="新しいパス">
         <datalist id="move-dirs"></datalist>
-        <button class="btn small primary" id="move-go">移動</button>
-        <button class="btn small" id="move-cancel">キャンセル</button>
+        <button class="btn primary" id="move-go">移動</button>
+        <button class="btn" id="move-cancel">キャンセル</button>
       </div>
-      <p class="provenance">ナレッジの新しいパスです。ここを指している参照は自動で書き換わり、履歴・利用回数・ファイルもナレッジに付いていきます。</p>
+      <p class="provenance">新しいパスを入力してください。このナレッジへのリンクは自動で更新されます。履歴、利用状況、ファイルも引き継がれます。</p>
     </div>
     ${entry.status_note ? `<div class="status-note">${esc(entry.status_note)}</div>` : ''}
     ${staleNote}
     <div id="failed-note"></div>
-    ${entry.resource ? `<div class="provenance">resource: ${resourceHTML(entry.resource)}</div>` : ''}
     <div class="tabs" id="tabs">
       <button data-tab="overview" class="active">${TAB_LABELS.overview}</button>
       <button data-tab="document">${TAB_LABELS.document}</button>
@@ -325,29 +312,38 @@ export async function viewDetail(id, heading = '') {
       <button data-tab="usage">${TAB_LABELS.usage}</button>
       <button data-tab="history">${TAB_LABELS.history}</button>
     </div>
-    <div id="tab-body"></div>`;
+    <div class="concept-cols">
+      <div id="toc-slot"></div>
+      <div id="tab-body"></div>
+      <aside class="record" aria-label="ナレッジの記録">
+        <dl id="prov-line">
+          <dt>型</dt><dd title="${esc(entry.type)}">${esc(typeLabel(entry.type))}</dd>
+          ${tags ? `<dt>タグ</dt><dd>${tags}</dd>` : ''}
+          ${recordRows(provenanceRows(entry, observed))}
+          ${entry.resource ? `<dt>リソース</dt><dd>${resourceHTML(entry.resource)}</dd>` : ''}
+          <dt>パス</dt><dd><span class="mono">${esc(entry.id)}</span>
+            <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
+              data-copy-done="URI をコピーしました。"
+              title="ochakai://${esc(entry.id)} をコピーします" aria-label="URI をコピー">${COPY_ICON}</button></dd>
+        </dl>
+        <div id="received-line" hidden></div>
+      </aside>
+    </div>`;
 
   // A concept this instance received rather than wrote says who the
   // bundle claimed made and confirmed it. The line stays hidden when
   // there is no claim, which is every concept written here — so a base
   // nobody imported into looks exactly as it did.
   //
-  // It is drawn under the ledger's own line and says which one it is,
-  // because the two disagree by design: an import rules on nothing
-  // (design doc 0009 §3.2), so a document asserting a human confirmed it
-  // arrives, correctly, as unverified.
+  // It is drawn under the ledger's own rows, with a heading that says
+  // whose record it is, because the two disagree by design: an import
+  // rules on nothing (design doc 0009 §3.2), so a document asserting a
+  // human confirmed it arrives, correctly, as unverified.
   frontmatter().then(({ values = {} } = {}) => {
-    const line = receivedLine(values['x-ochakai-received']);
+    const rows = receivedRows(values['x-ochakai-received']);
     const el = $('#received-line');
-    if (!line || !el) return;
-    // Two lines that both say "verified", one above the other, left the
-    // reader to guess which one the ✓ stands on. So when there are two,
-    // each says whose record it is, and the claim says outright that it
-    // has not been confirmed here.
-    const own = $('#prov-line');
-    if (own) own.innerHTML = '<span class="prov-src">この ochakai の記録</span>' + provHTML(prov);
-    el.innerHTML = '<span class="prov-src">バンドルの申告(この ochakai では未確認)</span>' + provHTML(line);
-    el.title = '取り込んだバンドルの自己申告で、検証には数えません';
+    if (!rows.length || !el) return;
+    el.innerHTML = `<h2 title="取り込んだファイルに書かれていた記録です。ochakai での検証には含まれません">取り込み元の記録(未確認)</h2><dl>${recordRows(rows)}</dl>`;
     el.hidden = false;
   });
 
@@ -420,6 +416,10 @@ export async function viewDetail(id, heading = '') {
     return id ? '#/k/' + idPath(id) : null;
   };
 
+  // The body's table of contents, which the overview fills and showTab
+  // puts beside it (above it, where there is no beside).
+  let outline = '';
+
   const tabs = {
     overview: () => {
       // The body with its outline: ids on the headings, and a table of
@@ -430,17 +430,10 @@ export async function viewDetail(id, heading = '') {
       // Each heading also gains a link to itself, so a section can be
       // sent as an address rather than described.
       const bodyHTML = body_.html ? permalinks(body_.html, entry.id) : '';
-      // Wrapped so that, on a wide pane, CSS can move the outline into
-      // a column beside the body (app.css, .overview). Source order stays
-      // lead, outline, body, which is what narrow screens and screen
-      // readers get.
-      const toc = tocHTML(body_.headings);
-      return `<div class="overview${toc ? ' has-toc' : ''}">
-      ${entry.description ? descHTML(entry.description, 'lead') : ''}
-      ${toc}
+      outline = tocHTML(body_.headings);
+      return `${entry.description ? descHTML(entry.description, 'lead') : ''}
       ${docBody ? `<div class="md prose">${bodyHTML}</div>` : ''}
-      ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}
-      </div>`;
+      ${!entry.description && !docBody ? '<div class="empty">説明も本文もありません。</div>' : ''}`;
     },
     // The document, whole and unrendered. It replaced tabs that each
     // redrew a slice of the frontmatter in some other shape — which is
@@ -481,15 +474,15 @@ export async function viewDetail(id, heading = '') {
         // body itself; the path beside them is what it resolves to, read
         // when two titles are alike rather than clicked.
         //
-        // The same row the 参照元 list below draws, so the tab reads as one
+        // The same row the リンク元 list below draws, so the tab reads as one
         // list in two directions rather than a table and then cards.
         return `<div class="card compact"><div class="head">${href ? `<a class="title" href="${href}">${esc(text)}</a>` : `<span class="title">${esc(text)}</span>`}</div>
           <div class="row-meta"><span class="row-id mono">${esc(target)}</span></div></div>`;
       }).join('');
       return `
-        <div class="section-title">リンク先${links.length ? ` (${links.length})` : ''}</div>
-        ${rows || '<div class="empty">本文に、ほかのナレッジへのリンクはありません。</div>'}
-        <div id="linked-sec">${linkedHTML || '<div class="section-title">参照元</div>' + LOADING}</div>`;
+        <h2 class="section-title">リンク先${links.length ? ` <span class="count">${links.length} 件</span>` : ''}</h2>
+        ${rows || '<div class="empty">本文に他のナレッジへのリンクはありません。</div>'}
+        <div id="linked-sec">${linkedHTML || '<h2 class="section-title">リンク元</h2>' + LOADING}</div>`;
     },
     // A deployment with no bucket holds markdown concepts only (design
     // doc 0075 §1), so everything that would add a file can only be
@@ -514,11 +507,11 @@ export async function viewDetail(id, heading = '') {
           ${thumb}
           <div class="att-meta">
             <span class="mono">${esc(a.name)}</span>
-            <span class="meta">${esc(a.media_type || '')} · ${fmtSize(a.size)}${a.created_by && a.created_by.name ? ' · ' + esc(actorStr(a.created_by)) : ''}${a.created_at ? ' · ' + esc(fmtDate(a.created_at)) : ''}</span>
+            <span class="meta">${esc([a.media_type, fmtSize(a.size), actorStr(a.created_by), fmtDate(a.created_at)].filter(Boolean).join('、'))}</span>
             <span class="meta" data-pointed-by="${addr}" hidden></span>
-            <span class="meta">本文からの参照: <code>${ref}</code></span>
+            <span class="meta">本文での書き方: <code>${ref}</code></span>
             <pre class="att-preview" data-preview="${addr}" hidden></pre>
-            <button class="btn small danger write-only" data-remove-file="${esc(a.path)}" data-name="${esc(a.name)}">外す</button>
+            <button class="btn danger write-only" data-remove-file="${esc(a.path)}" data-name="${esc(a.name)}">削除</button>
           </div>
         </div>`;
       }).join('');
@@ -534,17 +527,16 @@ export async function viewDetail(id, heading = '') {
       // it" has always been settled (domain.InlineServable).
       return `
         ${cards || '<div class="empty files-only">ファイルはありません。</div>'}
-        <div class="empty files-off">このデプロイはファイルを保存しません。${FILES_VARIABLE
-          ? `<br><code>${esc(FILES_VARIABLE)}</code> にバケットを設定すると添付できるようになります。`
+        <div class="empty files-off">この環境ではファイルを保存できません。${FILES_VARIABLE
+          ? `<br><code>${esc(FILES_VARIABLE)}</code> に Cloud Storage のバケットを設定すると、保存できるようになります。`
           : ''}</div>
         <div class="toolbar write-only files-only" id="att-bar">
           <input type="file" id="att-file" multiple hidden>
-          <button class="btn small" id="att-choose">ファイルを選択…</button>
+          <button class="btn" id="att-choose">ファイルを選択…</button>
           <span class="provenance" id="att-chosen"></span>
-          <button class="btn small" id="att-upload">ファイルを追加</button>
+          <button class="btn" id="att-upload">ファイルを追加</button>
         </div>
-        <p class="provenance write-only files-only">本文から参照しておくと
-        (<code>![alt](${esc(lastSeg)}/name.png)</code> または <code>[name](${esc(lastSeg)}/name.txt)</code>)、埋め込みできるようになります。</p>`;
+        <p class="provenance write-only files-only">画像は <code>![説明](${esc(lastSeg)}/ファイル名)</code> で本文に表示できます。ほかのファイルは <code>[名前](${esc(lastSeg)}/ファイル名)</code> でリンクします。</p>`;
     },
     usage: () => LOADING,
     history: () => LOADING,
@@ -563,7 +555,7 @@ export async function viewDetail(id, heading = '') {
     for (const el of body.querySelectorAll('[data-pointed-by]')) {
       const keys = pointedBy.get(el.dataset.pointedBy) || [];
       el.innerHTML = keys.length
-        ? 'frontmatter からの参照: ' + keys.map(k => `<code>${esc(k)}</code>`).join('、')
+        ? '参照している frontmatter のキー: ' + keys.map(k => `<code>${esc(k)}</code>`).join('、')
         : '';
       el.hidden = !keys.length;
     }
@@ -623,23 +615,23 @@ export async function viewDetail(id, heading = '') {
     });
     $('#att-upload').addEventListener('click', async () => {
       const files = [...fileInput.files];
-      if (!files.length) { toast('先にファイルを選んでください。'); return; }
+      if (!files.length) { toast('ファイルを選択してください。'); return; }
       try {
         for (const f of files) {
           await api(attPath(canonicalPath(f.name)), { method: 'PUT', raw: f });
         }
         toast(files.length > 1 ? `${files.length} 件のファイルを追加しました。` : 'ファイルを追加しました。');
         viewDetail(entry.id);
-      } catch (e) { toast('ファイルを追加できませんでした: ' + e.message); }
+      } catch (e) { toast(failed('ファイルを追加できませんでした', e), 6000); }
     });
     body.querySelectorAll('[data-remove-file]').forEach(b => b.addEventListener('click', async () => {
       const path = b.dataset.removeFile;
-      if (!await askConfirm('ファイルを外しますか？', `${b.dataset.name} を外します。変更は履歴に残ります。`, '外す')) return;
+      if (!await askConfirm('ファイルを削除しますか？', `${b.dataset.name} を削除します。変更は履歴に残ります。`, '削除する', { danger: true })) return;
       try {
         await api(attPath(path), { method: 'DELETE' });
-        toast('ファイルを外しました。');
+        toast('ファイルを削除しました。');
         viewDetail(entry.id);
-      } catch (e) { toast('ファイルを外せませんでした: ' + e.message); }
+      } catch (e) { toast(failed('ファイルを削除できませんでした', e), 6000); }
     }));
   }
 
@@ -649,7 +641,7 @@ export async function viewDetail(id, heading = '') {
   // for.
   //
   // Only the reports carrying a note are here, so the heading says the
-  // count of notes rather than of reports: the tiles above are the
+  // count of notes rather than of reports: the numbers above are the
   // report counts, and two numbers that look alike and mean different
   // things is worse than one.
   const reportsHTML = (reports) => {
@@ -666,7 +658,7 @@ export async function viewDetail(id, heading = '') {
     return `
       <h3 class="report-title">報告された内容(${reports.length} 件)</h3>
       <ul class="reports">${rows}</ul>
-      <p class="provenance">コメント付きの報告を、新しい順に最大 10 件表示します。報告は 180 日で消えます。</p>`;
+      <p class="provenance">コメント付きの報告を新しい順に最大 10 件表示します。報告は 180 日後に削除されます。</p>`;
   };
 
   // The incoming half of the links tab, once it has been fetched. It is
@@ -683,7 +675,7 @@ export async function viewDetail(id, heading = '') {
   usage().then(u => {
     const since = lastVerification(observed)?.at;
     const html = failedNoteHTML(failedSince(u.reports, since),
-      since ? '最後の検証のあとに失敗の報告があります: ' : '失敗の報告があります: ');
+      since ? '最後の検証より後に、失敗の報告があります: ' : '失敗の報告があります: ');
     const box = $('#failed-note');
     if (box && box.isConnected) box.innerHTML = html;
   }).catch(() => { usageOnce = undefined; });
@@ -697,13 +689,13 @@ export async function viewDetail(id, heading = '') {
     usage: async () => {
       const u = await usage();
       return () => `
-        <div class="stat-tiles">
-          <div class="tile"><div class="num">${u.search_hits ?? 0}</div><div class="lbl">検索ヒット</div></div>
-          <div class="tile"><div class="num">${u.fetches ?? 0}</div><div class="lbl">取得</div></div>
-          <div class="tile"><div class="num">${u.worked ?? 0}</div><div class="lbl">成功</div></div>
-          <div class="tile"><div class="num">${u.failed ?? 0}</div><div class="lbl">失敗</div></div>
-        </div>
-        <p class="provenance">${u.last_used_at ? '最終利用日: ' + esc(fmtDate(u.last_used_at)) : 'まだ使われていません'}</p>
+        <table class="kv counts">
+          <tr><td class="k">検索結果への表示</td><td class="n">${u.search_hits ?? 0}</td></tr>
+          <tr><td class="k">参照</td><td class="n">${u.fetches ?? 0}</td></tr>
+          <tr><td class="k">成功の報告</td><td class="n">${u.worked ?? 0}</td></tr>
+          <tr><td class="k">失敗の報告</td><td class="n">${u.failed ?? 0}</td></tr>
+          <tr><td class="k">最終利用日</td><td class="n">${u.last_used_at ? esc(fmtDate(u.last_used_at)) : 'なし'}</td></tr>
+        </table>
         ${reportsHTML(u.reports)}`;
     },
     // The frontmatter as structure, from the one face that reads it
@@ -722,8 +714,8 @@ export async function viewDetail(id, heading = '') {
         if (!rows.length) return '<div class="empty">出典はありません。</div>';
         const trs = rows.map(r => {
           const meta = [];
-          for (const [key, label] of SOURCE_FIELDS) {
-            if (r[key] !== undefined && r[key] !== null && r[key] !== '') meta.push(`${label} ${scalarText(r[key])}`);
+          for (const [key, label, say] of SOURCE_FIELDS) {
+            if (r[key] !== undefined && r[key] !== null && r[key] !== '') meta.push(`${label} ${say(scalarText(r[key]))}`);
           }
           if (r.usage_count !== undefined && r.usage_count !== null) {
             const own = windowText(r.usage_window);
@@ -738,13 +730,13 @@ export async function viewDetail(id, heading = '') {
           const name = r.title || r.id || '';
           return `<tr>
             <td class="k">${esc(name)}</td>
-            <td>${r.resource ? resourceHTML(r.resource) : '<span class="provenance">場所がありません</span>'}
-              ${meta.length ? `<div class="provenance">${esc(meta.join(' · '))}</div>` : ''}
-              ${r.id ? `<div class="provenance">本文からの参照: <code>[^${esc(r.id)}]</code></div>` : ''}
+            <td>${r.resource ? resourceHTML(r.resource) : '<span class="provenance">URL の記載なし</span>'}
+              ${meta.length ? `<div class="provenance">${esc(meta.join('、'))}</div>` : ''}
+              ${r.id ? `<div class="provenance">本文での書き方: <code>[^${esc(r.id)}]</code></div>` : ''}
             </td></tr>`;
         }).join('');
         return `<table class="kv">${trs}</table>
-          ${window_ ? `<p class="provenance">参照回数を数えた期間: ${esc(window_)}</p>` : ''}`;
+          ${window_ ? `<p class="provenance">参照回数の集計期間: ${esc(window_)}</p>` : ''}`;
       };
     },
     history: async () => {
@@ -762,12 +754,12 @@ export async function viewDetail(id, heading = '') {
     let html;
     try {
       const { hits = [] } = await api('/api/v1/search?links_to=' + encodeURIComponent(entry.id) + '&limit=100');
-      html = linkedHTML = `<div class="section-title">参照元${hits.length ? ` (${hits.length})` : ''}</div>`
-        + (hits.length ? linkedGroups(hits) : '<div class="empty">このナレッジへのリンクは、まだありません。</div>');
+      html = linkedHTML = `<h2 class="section-title">リンク元${hits.length ? ` <span class="count">${hits.length} 件</span>` : ''}</h2>`
+        + (hits.length ? linkedGroups(hits) : '<div class="empty">このナレッジにリンクしているナレッジはありません。</div>');
     } catch (e) {
       // Nothing is cached, so opening the tab again asks again.
-      html = `<div class="section-title">参照元</div>
-        <div class="error-banner" role="alert">参照元を読み込めませんでした: ${esc(e.message)}</div>`;
+      html = `<h2 class="section-title">リンク元</h2>
+        <div class="error-banner" role="alert">${esc(failed('リンク元を読み込めませんでした', e))}</div>`;
     } finally {
       asking = false;
     }
@@ -798,8 +790,14 @@ export async function viewDetail(id, heading = '') {
   async function showTab(name) {
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     spy?.disconnect();
+    outline = '';
     body.innerHTML = tabs[name]();
-    if (name === 'overview') spy = spyOutline(body);
+    $('#toc-slot').innerHTML = outline;
+    // Open beside the document, where it costs the text no room; above it,
+    // on a narrow pane, it waits to be asked for.
+    const toc = $('#toc-slot .toc');
+    if (toc) toc.open = getComputedStyle($('.concept-cols')).gridTemplateColumns.includes(' ');
+    if (name === 'overview') spy = spyOutline($('.concept-cols'));
     if (name === 'files') wireFiles();
     if (name === 'links') fillLinked();
     if (lazy[name]) {
@@ -809,7 +807,7 @@ export async function viewDetail(id, heading = '') {
         if (document.querySelector('#tabs button.active')?.dataset.tab === name) body.innerHTML = tabs[name]();
       } catch (e) {
         if (document.querySelector('#tabs button.active')?.dataset.tab === name) {
-          body.innerHTML = `<div class="error-banner" role="alert">${esc(TAB_LABELS[name] || name)} を読み込めませんでした: ${esc(e.message)}</div>`;
+          body.innerHTML = `<div class="error-banner" role="alert">${esc(failed(`${TAB_LABELS[name] || name}を読み込めませんでした`, e))}</div>`;
         }
       }
     }
@@ -878,12 +876,12 @@ export async function viewDetail(id, heading = '') {
     const status = statusPick.value;
     try {
       if (await applyStatus(entry.id, status)) {
-        toast(`ステータスを ${status} にしました。`);
+        toast(`ステータスを ${status} に変更しました。`);
         refreshTree(); // the tree shows status badges
         viewDetail(entry.id);
         return;
       }
-    } catch (e) { toast('ステータスを変更できませんでした: ' + e.message); }
+    } catch (e) { toast(failed('ステータスを変更できませんでした', e), 6000); }
     statusPick.value = entry.status;
   });
   // The Move panel: a destination input seeded with the current path,
@@ -897,22 +895,22 @@ export async function viewDetail(id, heading = '') {
     // and says what it records: this version, under the person's name.
     const again = isVerified(entry);
     if (!await askConfirm(again ? '再検証しますか？' : '検証しますか？',
-      `いま表示している ${entry.id} の内容を、確かめたものとして記録します。記録はあなたの名前で履歴に残ります。`
-        + (entry.status === 'draft' ? 'draft は stable になります。' : ''),
+      `表示中の ${entry.id} の内容を検証済みとして記録します。検証者として、自分の名前が記録されます。`
+        + (entry.status === 'draft' ? 'ステータスは draft から stable に変わります。' : ''),
       again ? '再検証する' : '検証する')) return;
     try {
       // The version this page shows, so the ruling stands on what the
       // person read and not on an edit that landed while it was open.
       await verifyEntry(entry.id, version);
-      toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、stable にしました。' : '検証しました。');
+      toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、ステータスを stable に変更しました。' : '検証しました。');
       viewDetail(entry.id);
     } catch (e) {
       if (e.code === 'precondition_failed') {
-        toast('この画面を開いてから内容が変わったため、検証していません。新しい版を表示したので、読み直してから検証してください。');
+        toast('この画面を開いた後に内容が更新されたため、検証できませんでした。最新の内容を表示したので、確認してからもう一度検証してください。');
         viewDetail(entry.id);
         return;
       }
-      toast('検証できませんでした: ' + e.message);
+      toast(failed('検証できませんでした', e), 6000);
     }
   });
   $('#act-reject')?.addEventListener('click', async () => {
@@ -924,7 +922,7 @@ export async function viewDetail(id, heading = '') {
       toast('却下しました。');
       refreshTree();
       location.hash = '#/';
-    } catch (e) { toast('却下できませんでした: ' + e.message); }
+    } catch (e) { toast(failed('却下できませんでした', e), 6000); }
   });
   $('#act-move').addEventListener('click', () => {
     closeMenu();
@@ -940,12 +938,12 @@ export async function viewDetail(id, heading = '') {
   });
   $('#act-delete').addEventListener('click', async () => {
     closeMenu();
-    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する')) return;
+    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する', { danger: true })) return;
     try {
       await api(conceptURL(entry.id), { method: 'DELETE' });
       toast('削除しました。');
       refreshTree();
       location.hash = '#/';
-    } catch (e) { toast('削除できませんでした: ' + e.message); }
+    } catch (e) { toast(failed('削除できませんでした', e), 6000); }
   });
 }

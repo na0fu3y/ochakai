@@ -15,7 +15,7 @@
 // key.
 
 import { esc } from './escape.js';
-import { KNOWN_TYPES, STATUSES, foldType } from './vocab.js';
+import { KNOWN_TYPES, STATUSES, foldType, typeLabel } from './vocab.js';
 
 // The runtimes SPEC §10.2 names as examples. A suggestion list rather
 // than a vocabulary: the key takes any string, and ochakai stores what
@@ -36,30 +36,30 @@ const RUNTIMES = ['bigquery', 'postgres', 'dbt', 'python', 'looker'];
 export const FIELDS = [
   // Verbatim, like the status: a type is the producer's string exactly,
   // surrounding space and lines included (decision 0167).
-  { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, required: true, verbatim: true },
+  { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, optionLabel: typeLabel, required: true, verbatim: true },
   { key: 'title', kind: 'text', label: 'タイトル' },
-  { key: 'description', kind: 'prose', label: '説明', hint: '一文で。検索結果と一覧に出ます。' },
+  { key: 'description', kind: 'prose', label: '説明', hint: '検索結果と一覧に表示されます。1 文で入力してください。' },
   {
-    key: 'resource', kind: 'text', label: '実体の場所',
+    key: 'resource', kind: 'text', label: 'リソース',
     placeholder: 'bigquery://project/dataset/table',
-    hint: 'このナレッジが指すものの URI。テーブル、ダッシュボード、外部ページなど。',
+    hint: '対象のテーブル、ダッシュボード、Web ページなどの URI です。',
   },
   { key: 'tags', kind: 'list', label: 'タグ', placeholder: 'sales' },
   {
     key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を追加',
-    hint: 'このナレッジの元になった資料です。',
+    hint: 'このナレッジの根拠となる資料です。',
     columns: [
-      { name: 'resource', label: '場所', placeholder: 'bigquery://project/dataset/table' },
-      { name: 'title', label: '見出し' },
-      { name: 'id', label: '識別子' },
+      { name: 'resource', label: 'URI', placeholder: 'bigquery://project/dataset/table' },
+      { name: 'title', label: 'タイトル' },
+      { name: 'id', label: 'ID' },
       { name: 'author', label: '作成者', placeholder: 'human:tanaka@example.co.jp' },
       { name: 'usage_count', label: '参照回数', kind: 'number' },
       { name: 'last_modified', label: '最終更新', kind: 'date' },
     ],
   },
   {
-    key: 'usage_window', kind: 'object', label: '参照回数を数えた期間', onlyIfPresent: true,
-    hint: '上の参照回数を数えた期間です。',
+    key: 'usage_window', kind: 'object', label: '参照回数の集計期間', onlyIfPresent: true,
+    hint: '出典の参照回数を集計した期間です。',
     columns: [
       { name: 'from', label: '開始', kind: 'date' },
       { name: 'to', label: '終了', kind: 'date' },
@@ -75,12 +75,12 @@ export const FIELDS = [
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
     types: ['Attested Computation'],
-    hint: 'クエリでは必須です。ochakai は記録するだけで、実行はしません。',
+    hint: '型が「計算」の場合は必須です。ochakai はクエリを実行しません。',
   },
   {
     key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを追加',
     types: ['Attested Computation'],
-    hint: '実行するときにエージェントが値を入れる引数です。',
+    hint: '実行時にエージェントが値を指定する引数です。',
     columns: [
       { name: 'name', label: '名前', placeholder: 'year' },
       { name: 'type', label: '型', placeholder: 'integer' },
@@ -88,23 +88,23 @@ export const FIELDS = [
     ],
   },
   {
-    key: 'computation', kind: 'text', label: '計算の置き場所',
+    key: 'computation', kind: 'text', label: '計算コードの URI',
     types: ['Attested Computation'],
-    hint: '空のままなら、本文の <code># Computation</code> のコードブロックが計算です。',
+    hint: '空欄の場合は、本文の <code># Computation</code> にあるコードブロックが使われます。',
   },
   {
-    key: 'executor', kind: 'object', label: '実行のしかた',
+    key: 'executor', kind: 'object', label: '実行方法',
     types: ['Attested Computation'],
     columns: [
-      { name: 'resource', label: '手順・コードの場所' },
-      { name: 'receipt', label: '実行が返すべき項目', kind: 'list' },
+      { name: 'resource', label: '手順またはコードの URI' },
+      { name: 'receipt', label: '実行結果に含める項目', kind: 'list' },
     ],
   },
   {
     key: 'attester', kind: 'object', label: '実行結果の照合',
     types: ['Attested Computation'],
-    hint: '実行結果が正しいかを確かめるコードの場所です。',
-    columns: [{ name: 'resource', label: 'コードの場所' }],
+    hint: '実行結果を照合するコードの URI です。',
+    columns: [{ name: 'resource', label: 'コードの URI' }],
   },
 ];
 
@@ -224,14 +224,14 @@ export function fieldMarkup(field, value) {
 function groupMarkup(field, inner) {
   return `
       <div class="fieldset" data-fm-field="${field.key}">
-        <div class="legend" title="ドキュメントでは ${field.key} と書きます">${esc(field.label)}${field.required ? ' <span class="req">必須</span>' : ''}</div>
+        <div class="legend" title="キー: ${field.key}">${esc(field.label)}${field.required ? ' <span class="req">必須</span>' : ''}</div>
         ${inner}
         ${hintMarkup(field)}
       </div>`;
 }
 
 function labelMarkup(field, id) {
-  return `<label class="top" for="${id}" title="ドキュメントでは ${field.key} と書きます">${esc(field.label)}`
+  return `<label class="top" for="${id}" title="キー: ${field.key}">${esc(field.label)}`
     + `${field.required ? ' <span class="req">必須</span>' : ''}</label>`;
 }
 
@@ -281,7 +281,7 @@ function inputMarkup(field, id, key, path, value, col) {
         return `<textarea id="${id}" ${at} class="mono" rows="${Math.min(value.split('\n').length, 6)}">${esc(value)}</textarea>`;
       }
       return `<input type="text" id="${id}" ${at} list="fm-list-${key}" value="${esc(value ?? '')}"${place}>`
-        + `<datalist id="fm-list-${key}">${spec.options.map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>`;
+        + `<datalist id="fm-list-${key}">${spec.options.map(o => `<option value="${esc(o)}">${spec.optionLabel ? esc(spec.optionLabel(o)) : ''}</option>`).join('')}</datalist>`;
     default:
       return `<input type="text" id="${id}" ${at} value="${esc(value ?? '')}"${place}>`;
   }
@@ -293,7 +293,7 @@ function listMarkup(field, value) {
   const items = Array.isArray(value) ? value : [];
   const rows = items.map((v, i) => listItemMarkup(field.key, '', i, v, field)).join('');
   return `<div class="fm-list" data-fm-list="${field.key}">${rows}</div>`
-    + `<button type="button" class="btn small fm-add" data-fm-add="${field.key}">＋</button>`;
+    + `<button type="button" class="btn fm-add" data-fm-add="${field.key}">＋</button>`;
 }
 
 // listItemMarkup is one string of a list of strings, with the button
@@ -303,7 +303,7 @@ export function listItemMarkup(key, path, i, value, field) {
   const place = field && field.placeholder ? ` placeholder="${esc(field.placeholder)}"` : '';
   return `<div class="fm-item">`
     + `<input type="text" data-fm-key="${key}"${path ? ` data-fm-path="${path}"` : ''} data-fm-i="${i}" value="${esc(value ?? '')}"${place}>`
-    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="行の削除">×</button>`
+    + `<button type="button" class="btn fm-del" aria-label="行の削除">×</button>`
     + `</div>`;
 }
 
@@ -313,12 +313,12 @@ function objectMarkup(field, value) {
     const id = `f-${field.key}-${col.name}`;
     if (col.kind === 'list') {
       const items = Array.isArray(v[col.name]) ? v[col.name] : [];
-      return `<div class="field"><label class="top" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
+      return `<div class="field"><label class="top" title="キー: ${col.name}">${esc(col.label)}</label>`
         + `<div class="fm-list" data-fm-list="${field.key}" data-fm-list-path="${col.name}">`
         + items.map((s, i) => listItemMarkup(field.key, col.name, i, s)).join('')
-        + `</div><button type="button" class="btn small fm-add" data-fm-add="${field.key}" data-fm-add-path="${col.name}">＋</button></div>`;
+        + `</div><button type="button" class="btn fm-add" data-fm-add="${field.key}" data-fm-add-path="${col.name}">＋</button></div>`;
     }
-    return `<div class="field"><label class="top" for="${id}" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
+    return `<div class="field"><label class="top" for="${id}" title="キー: ${col.name}">${esc(col.label)}</label>`
       + inputMarkup(field, id, field.key, col.name, v[col.name], col)
       + (col.hint ? `<div class="hint">${col.hint}</div>` : '')
       + `</div>`;
@@ -328,7 +328,7 @@ function objectMarkup(field, value) {
 function rowsMarkup(field, value) {
   const rows = Array.isArray(value) ? value : [];
   return `<div class="rows" data-fm-rows="${field.key}">${rows.map((r, i) => rowMarkup(field, i, r)).join('')}</div>`
-    + `<button type="button" class="btn small fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を追加')}</button>`;
+    + `<button type="button" class="btn fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を追加')}</button>`;
 }
 
 // rowMarkup is one repeated object — one source, one parameter. Exported
@@ -338,14 +338,14 @@ export function rowMarkup(field, i, row) {
   const cells = field.columns.map(col => {
     const id = `f-${field.key}-${i}-${col.name}`;
     return `<div class="field">`
-      + `<label class="top" for="${id}" title="ドキュメントでは ${col.name} と書きます">${esc(col.label)}</label>`
+      + `<label class="top" for="${id}" title="キー: ${col.name}">${esc(col.label)}</label>`
       + inputMarkup(field, id, field.key, col.name, r[col.name], { ...col, kind: col.kind || 'text' })
       + (col.hint ? `<div class="hint">${col.hint}</div>` : '')
       + `</div>`;
   }).join('');
   return `<div class="row-card" data-fm-i="${i}">`
     + `<div class="row-head"><span class="n">${i + 1}</span>`
-    + `<button type="button" class="btn small fm-del" title="この行を消します" aria-label="行の削除">×</button></div>`
+    + `<button type="button" class="btn fm-del" aria-label="行の削除">×</button></div>`
     + `<div class="row-trio">${cells}</div></div>`;
 }
 

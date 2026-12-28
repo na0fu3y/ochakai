@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { PREVIEW_CHARS, PREVIEW_LINES, actorStr, conceptURL, crumbTrail, daysSince, dirHash, displayTitle, editedSinceVerified, entryHash, fmtAge, fmtDateTime, fmtSize, headingHash, isVerified, lastVerification, parseActorText, parseKPath, plainSnippet, previewHead, provenanceLine, receivedLine, trustOf } from '../static/js/format.js';
+import { PREVIEW_CHARS, PREVIEW_LINES, actorStr, causeOf, conceptURL, crumbTrail, daysSince, dirHash, displayTitle, editedSinceVerified, entryHash, failed, fmtAge, fmtDateTime, fmtSize, headingHash, isVerified, lastVerification, parseActorText, parseKPath, plainSnippet, previewHead, provenanceRows, receivedRows, trustOf } from '../static/js/format.js';
 import { esc } from '../static/js/escape.js';
 
 test('an id keeps its slashes and encodes everything else', () => {
@@ -57,7 +57,7 @@ test('a concept without a title is named by its last segment', () => {
 });
 
 test('a breadcrumb links every directory and escapes every name', () => {
-  assert.equal(crumbTrail([]), '<a href="#/" title="ルートの索引を開きます">/</a>');
+  assert.equal(crumbTrail([]), '<a href="#/" title="ホームを開きます">/</a>');
   assert.match(crumbTrail(['a', 'b']), /<a href="#\/dir\/a">a\/<\/a><a href="#\/dir\/a\/b">b\/<\/a>/);
   // The leaf is the current page's own name, as text.
   assert.match(crumbTrail(['a'], '<x>'), /&lt;x&gt;$/);
@@ -76,50 +76,28 @@ test('an actor never loses who it was acting through', () => {
   assert.equal(actorStr({ kind: 'human' }), '');
 });
 
-test('the provenance line names an actor once, however many events it did', () => {
-  // The case that made the line unreadable: one person, writing through
-  // an embedded application, created a concept and later edited it. The
-  // delegation chain is two identities wide and is never dropped (design
-  // doc 0065 §3), so it filled a phone's header twice over.
+test('the record names who made it and who changed it, chain and all', () => {
+  // The delegation chain is two identities wide and is never dropped
+  // (design doc 0065 §3).
   const na0 = { kind: 'human', name: 'na0@x.jp', via: 'process:ui@p.iam.gserviceaccount.com' };
-  const line = provenanceLine(
-    { created_at: '2026-08-25T00:00:00Z', updated_at: '2026-08-31T00:00:00Z' },
-    { created_by: na0, generated: { by: na0, at: '2026-08-31T00:00:00Z' } });
-  assert.equal(line.split('process:ui@p.iam.gserviceaccount.com').length - 1, 1);
-  assert.match(line, /^na0@x\.jp\(process:ui@p\.iam\.gserviceaccount\.com 経由\) が作成 .+・更新 .+$/);
-
-  // Two actors are two names: the fold is a repeat removed, not an
-  // identity dropped. Each group keeps the order it first appeared in.
   const agent = { kind: 'process', name: 'sa@p', producer: 'claude/1' };
-  const two = provenanceLine(
+  assert.deepEqual(provenanceRows(
     { created_at: '2026-08-25T00:00:00Z', updated_at: '2026-08-31T00:00:00Z' },
-    {
-      created_by: agent,
-      verified: [{ by: na0, at: '2026-08-26T00:00:00Z' }],
-      generated: { by: agent, at: '2026-08-31T00:00:00Z' },
-    });
-  assert.match(two, /^process:sa@p\(claude\/1 使用\) が作成 .+・更新 .+ · na0@x\.jp\(.+ 経由\) が検証 .+$/);
+    { created_by: agent, generated: { by: na0, at: '2026-08-31T00:00:00Z' } }), [
+    { label: '作成', who: 'process:sa@p(claude/1 使用)', at: '2026-08-25T00:00:00Z' },
+    { label: '更新', who: 'na0@x.jp(process:ui@p.iam.gserviceaccount.com 経由)', at: '2026-08-31T00:00:00Z' },
+  ]);
 });
 
-test('the provenance line says only what the ledgers say', () => {
+test('the record says only what the ledgers say', () => {
   // Nothing was written after the creation, so there is no 更新 — and an
   // updated_at that only moved for a reformat is not one either, because
   // the date comes from generated.at (OKF SPEC §5.2).
   const created = { created_at: '2026-08-25T00:00:00Z', updated_at: '2026-08-31T00:00:00Z' };
-  assert.match(provenanceLine(created, { created_by: { kind: 'human', name: 'a@b' }, generated: { at: '2026-08-25T00:00:00Z' } }),
-    /^a@b が作成 [^·]+$/);
-  // Events nobody recorded an actor for are a group of their own: the
-  // dates still stand, with no name in front of them.
-  assert.match(provenanceLine(created, {}), /^作成 .+・更新 .+$/);
-  // Confirmed more than once, the newest is the one shown, and the line
-  // says how many there were.
-  const twice = provenanceLine(created, {
-    created_by: { kind: 'human', name: 'a@b' },
-    verified: [{ by: { kind: 'human', name: 'a@b' }, at: '2026-08-26T00:00:00Z' },
-      { by: { kind: 'human', name: 'a@b' }, at: '2026-08-27T00:00:00Z' }],
-    generated: { at: '2026-08-25T00:00:00Z' },
-  });
-  assert.match(twice, /^a@b が作成 .+・検証 .+\(計 2 件\)$/);
+  assert.deepEqual(provenanceRows(created, { created_by: { kind: 'human', name: 'a@b' }, generated: { at: '2026-08-25T00:00:00Z' } })
+    .map(r => [r.label, r.who]), [['作成', 'a@b']]);
+  // Events nobody recorded an actor for keep their dates, with no name.
+  assert.deepEqual(provenanceRows(created, {}).map(r => [r.label, r.who]), [['作成', ''], ['更新', '']]);
 });
 
 test('trust defaults to unverified, and the newest verification wins', () => {
@@ -207,39 +185,27 @@ test('a document spells an actor as text, and only a named kind is a kind', () =
 
 test('a received claim is read like the ledger, and is empty when there is none', () => {
   // The bundle said an agent wrote it and a person confirmed it. That is
-  // a claim (design doc 0046 §2.2) — the trust tier is not this line's
-  // business — but it is read the same way, with an actor named once.
-  const line = receivedLine({
+  // a claim (design doc 0046 §2.2) — the trust tier is not this row's
+  // business — but its actors are spelled the way the ledger's are.
+  assert.deepEqual(receivedRows({
     generated: { by: 'analysis_agent/claude-fable-5', at: '2026-07-25T05:40:00Z' },
     verified: [{ by: 'human:tanaka@example.co.jp', at: '2026-07-29T02:15:00Z' }],
-  });
-  assert.match(line, /^process:analysis_agent\/claude-fable-5 が生成 .+ · tanaka@example\.co\.jp が検証 .+$/);
-
-  // One actor that did both is named once, the same fold provenanceLine
-  // applies to the other ledger.
-  const same = receivedLine({
-    generated: { by: 'human:tanaka@example.co.jp', at: '2026-07-25T05:40:00Z' },
-    verified: [{ by: 'human:tanaka@example.co.jp', at: '2026-07-29T02:15:00Z' }],
-  });
-  assert.equal(same.split('tanaka@example.co.jp').length - 1, 1);
-  assert.match(same, /が生成 .+・検証 .+$/);
+  }), [
+    { label: '生成', who: 'process:analysis_agent/claude-fable-5', at: '2026-07-25T05:40:00Z' },
+    { label: '検証', who: 'tanaka@example.co.jp', at: '2026-07-29T02:15:00Z', count: 1 },
+  ]);
 
   // The newest confirmation is the one shown, and the rest are counted —
   // stored oldest-first, like the ledger's.
-  const many = receivedLine({
+  assert.deepEqual(receivedRows({
     verified: [
       { by: 'human:a@x', at: '2026-07-01T00:00:00Z' },
       { by: 'human:b@x', at: '2026-07-29T00:00:00Z' },
     ],
-  });
-  assert.match(many, /^b@x が検証 .+\(計 2 件\)$/);
+  }), [{ label: '検証', who: 'b@x', at: '2026-07-29T00:00:00Z', count: 2 }]);
 
-  // A concept written here carries no claim, and the line it would fill
-  // stays away entirely rather than drawing an empty rule.
-  assert.equal(receivedLine(undefined), '');
-  assert.equal(receivedLine({}), '');
-  assert.equal(receivedLine({ verified: [] }), '');
-  assert.equal(receivedLine({ verified: [{}] }), '');
+  // A concept written here carries no claim, and nothing is drawn.
+  for (const none of [undefined, {}, { verified: [] }, { verified: [{}] }]) assert.deepEqual(receivedRows(none), []);
 });
 
 // The head of a text file, for the card that lists it (design doc 0140
@@ -277,4 +243,20 @@ test('a snippet loses the markdown it was cut from and keeps its words', () => {
   assert.equal(plainSnippet('[月次売上](/computations/monthly-revenue.md) と `min_units`'), '月次売上 と min_units');
   // A snippet with nothing to strip comes back as it was.
   assert.equal(plainSnippet('直近24か月の売上を暦月ごとに出す'), '直近24か月の売上を暦月ごとに出す');
+});
+
+test('a failure is said in the reader\'s words, with the server\'s own kept as the detail', () => {
+  const err = (message, more) => Object.assign(new Error(message), more);
+  // The code decides, and the English sentence behind it comes last.
+  assert.equal(failed('保存できませんでした', err('needs write on metrics/', { code: 'forbidden', status: 403 })),
+    '保存できませんでした。権限がありません。必要な場合は、管理者に権限の付与を依頼してください。(詳細: needs write on metrics/)');
+  // Google Cloud's own proxy refuses without a code of ochakai's.
+  assert.match(causeOf(err('Forbidden', { status: 403 })), /^権限がありません。/);
+  assert.match(causeOf(err('Unauthorized', { status: 401 })), /^ログインの有効期限/);
+  assert.match(causeOf(err('Bad Gateway', { status: 502 })), /^サーバーでエラーが発生しました。/);
+  assert.match(causeOf(err('Failed to fetch', { code: 'unreachable' })), /^サーバーに接続できません。/);
+  // A code this page has no sentence for still shows what the server said.
+  assert.equal(causeOf(err('no', { code: 'method_not_allowed', status: 405 })), '(詳細: no)');
+  // What the page raised itself is already the reason.
+  assert.equal(failed('実行できませんでした', err('ログイン画面が閉じられました。')), '実行できませんでした。ログイン画面が閉じられました。');
 });

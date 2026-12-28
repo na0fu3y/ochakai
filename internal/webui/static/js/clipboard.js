@@ -24,7 +24,7 @@ export async function copyText(text, doneMsg) {
     toast(doneMsg || 'コピーしました。');
     return true;
   } catch {
-    toast('コピーできなかったため、選択してコピーしてください。');
+    toast('コピーできませんでした。テキストを選択してコピーしてください。');
     return false;
   }
 }
@@ -40,7 +40,7 @@ function decorate(root) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = BUTTON;
-    btn.title = 'コピーします';
+    btn.title = 'コピー';
     btn.setAttribute('aria-label', 'コピー');
     btn.textContent = '⧉';
     pre.appendChild(btn);

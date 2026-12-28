@@ -129,9 +129,9 @@ function columns(p, group, slot, ts, y0, y1) {
     const v = s.values[i];
     if (v === null) return '';
     const left = x(r.t) - groupW / 2 + k * (cw + gap);
-    return `<path class="bar s${slot(s)}" d="${columnPath(left, cw, y(0), y(v))}"><title>${esc(r.label)} · ${esc(s.name)}: ${esc(fmtNum(v))}</title></path>`;
+    return `<path class="bar s${slot(s)}" d="${columnPath(left, cw, y(0), y(v))}"><title>${esc(r.label)}、${esc(s.name)}: ${esc(fmtNum(v))}</title></path>`;
   }).join('')).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(group.map(s => s.name).join('・'))} を ${esc(p.label)} ごとに">`
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.label)}別の${esc(group.map(s => s.name).join('、'))}">`
     + grid + marks + xt + '</svg>';
 }
 
@@ -159,11 +159,11 @@ function bars(p, group, slot, ts, y0, y1) {
       const v = s.values[i];
       if (v === null) return '';
       const yy = top + k * (bh + gap);
-      return `<path class="bar s${slot(s)}" d="${barPath(x(0), x(v), yy, bh)}"><title>${esc(r.label)} · ${esc(s.name)}: ${esc(fmtNum(v))}</title></path>`;
+      return `<path class="bar s${slot(s)}" d="${barPath(x(0), x(v), yy, bh)}"><title>${esc(r.label)}、${esc(s.name)}: ${esc(fmtNum(v))}</title></path>`;
     }).join('');
     return label + marks;
   }).join('');
-  return `<svg class="chart" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(group.map(s => s.name).join('・'))} を ${esc(p.label)} ごとに">`
+  return `<svg class="chart" viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(p.label)}別の${esc(group.map(s => s.name).join('、'))}">`
     + grid + rows + '</svg>';
 }
 

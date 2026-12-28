@@ -53,7 +53,7 @@ export function route() {
     // there was no way out short of saving.
     const target = hash || '#/';
     history.replaceState(null, '', route._current || '#/');
-    askConfirm('変更を破棄しますか？', '保存していない変更があります。このページを離れると失われます。', '破棄して移動')
+    askConfirm('変更を破棄しますか？', '保存していない変更は失われます。', '破棄して移動')
       .then(discard => {
         if (!discard) return;
         unsaved = null;

@@ -17,7 +17,7 @@ let pending = null;
 // ask shows the dialog and resolves to the note (trimmed) when note is
 // set, true when it is not, or null when the person backed out
 // (キャンセル, Esc, or a click on the backdrop).
-function ask({ title, message, ok, note = false, placeholder = '' }) {
+function ask({ title, message, ok, note = false, placeholder = '', danger = false }) {
   pending?.(null);
   const d = $('#ask-dialog');
   const form = $('#ask-form');
@@ -26,6 +26,7 @@ function ask({ title, message, ok, note = false, placeholder = '' }) {
   $('#ask-title').textContent = title;
   $('#ask-message').textContent = message;
   $('#ask-ok').textContent = ok;
+  $('#ask-ok').classList.toggle('danger', danger);
   text.hidden = !note;
   text.value = '';
   text.placeholder = placeholder;
@@ -69,17 +70,18 @@ function ask({ title, message, ok, note = false, placeholder = '' }) {
 }
 
 // askConfirm resolves to true when the person chose ok, false otherwise.
-export async function askConfirm(title, message, ok) {
-  return (await ask({ title, message, ok })) === true;
+export async function askConfirm(title, message, ok, { danger = false } = {}) {
+  return (await ask({ title, message, ok, danger })) === true;
 }
 
 // askRejectNote resolves to the reason a reject records, trimmed, or null.
 export function askRejectNote(id) {
   return ask({
     title: '却下の理由',
-    message: `${id} を却下します。理由は履歴に残ります。`,
+    message: `${id} を却下します。一覧と検索結果に表示されなくなり、理由は履歴に残ります。`,
     ok: '却下する',
+    danger: true,
     note: true,
-    placeholder: '何が正しくないか、どこを読めば分かるか',
+    placeholder: '誤っている点と、正しい情報の参照先',
   });
 }

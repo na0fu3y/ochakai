@@ -41,12 +41,12 @@ export function signIn(clientId) {
     state,
   });
   const popup = window.open(url, 'ochakai-oauth', 'width=480,height=640');
-  if (!popup) return Promise.reject(new Error('ポップアップが止められました。このサイトのポップアップを許可してください'));
+  if (!popup) return Promise.reject(new Error('ポップアップがブロックされたため、Google にログインできません。このサイトのポップアップを許可して、もう一度実行してください。'));
   return new Promise((resolve, reject) => {
     const done = (fn, v) => { clearInterval(watch); window.removeEventListener('message', onMessage); fn(v); };
     const onMessage = e => {
       if (e.origin !== location.origin || e.data?.kind !== 'ochakai-oauth' || e.data.state !== state) return;
-      if (e.data.error || !e.data.token) return done(reject, new Error('サインインできませんでした: ' + (e.data.error || 'トークンが無い')));
+      if (e.data.error || !e.data.token) return done(reject, new Error(`Google にログインできませんでした。もう一度お試しください。(詳細: ${e.data.error || 'トークンなし'})`));
       token = { value: e.data.token, expires: Date.now() + e.data.expiresIn * 1000 };
       done(resolve, token.value);
     };
@@ -55,7 +55,7 @@ export function signIn(clientId) {
     // or Google refusing this origin (redirect_uri_mismatch) — the page
     // cannot tell which, so the message names what an operator would fix.
     const watch = setInterval(() => {
-      if (popup.closed && !token) done(reject, new Error(`サインインが閉じられました。Google の画面にエラー(redirect_uri_mismatch)が出ていたなら、このページのアドレス ${location.origin} が OAuth クライアントに登録されていません。運用者に伝えてください`));
+      if (popup.closed && !token) done(reject, new Error(`ログイン画面が閉じられたため、Google にログインできませんでした。redirect_uri_mismatch と表示された場合は、${location.origin} を OAuth クライアントに登録するよう管理者に依頼してください。`));
     }, 500);
   });
 }
@@ -90,7 +90,7 @@ export async function run(tok, project, query) {
 export async function runAll(tok, project, query, limit) {
   const { r: first, call } = await start(tok, project, query, 10000);
   const total = Number(first.totalRows || 0);
-  if (total > limit) throw new Error(`結果が ${total} 行あり、上限の ${limit} 行を超えています。テーブル一つか、名前の先頭(例: county_*)で絞ってください`);
+  if (total > limit) throw new Error(`結果が ${total} 行で上限の ${limit} 行を超えたため、読み込めません。テーブルを 1 つ指定するか、events_* のように前方一致で絞り込んでください。`);
   const fields = (first.schema?.fields || []).map(f => f.name);
   const out = [];
   const take = r => (r.rows || []).forEach(row => out.push(Object.fromEntries(row.f.map((c, i) => [fields[i], c.v]))));
@@ -126,7 +126,7 @@ async function start(tok, project, query, maxResults) {
       location: job.location || '', timeoutMs: '10000', maxResults: String(maxResults),
     }), { method: 'GET' });
   }
-  if (!r.jobComplete) throw new Error('クエリが一分以内に終わりませんでした');
+  if (!r.jobComplete) throw new Error('クエリが 1 分以内に完了しなかったため、結果を取得できませんでした。条件を絞って、もう一度実行してください。');
   return { r, call };
 }
 

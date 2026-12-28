@@ -4,7 +4,7 @@ import { api } from '../api.js';
 import { hitCard } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { entryHash, idPath } from '../format.js';
+import { entryHash, failed as failedText, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
 import { queueStrip, refreshQueues } from '../queues.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
@@ -14,14 +14,17 @@ import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 // loaded and cursor are the listing walk: the hits already on screen and
 // where the next page resumes, both reset by any change that restarts the
 // listing (design doc 0050 §2.1).
-export const explore = { q: '', types: new Set(), statuses: new Set(), tag: '', prefix: '', ageFeed: false, expiredFeed: false, editedFeed: false, source: '', failedFeed: false, loaded: [], cursor: '', verified: false };
+export const explore = { q: '', types: new Set(), statuses: new Set(), tag: '', prefix: '', ageFeed: false, expiredFeed: false, editedFeed: false, source: '', failedFeed: false, loaded: [], cursor: '', verified: false, filtersOpen: false };
 
-// If the viewport grows past the breakpoint while the filter disclosure is
-// collapsed, its summary disappears — reopen it so filters stay reachable.
-matchMedia('(min-width: 52.5em)').addEventListener('change', e => {
-  const d = document.getElementById('filter-details');
-  if (d && e.matches) d.open = true;
-});
+// What the closed filter disclosure says: the filters in force, so a
+// short list never looks like a short knowledge base.
+function filterSummary() {
+  const on = [
+    ...[...explore.types].map(typeLabel), ...explore.statuses,
+    explore.verified ? '検証済み' : '', explore.tag ? `タグ ${explore.tag}` : '',
+  ].filter(Boolean);
+  return '絞り込み' + (on.length ? `: ${on.join('、')}` : '');
+}
 
 export function viewExplore() {
   const typeChips = KNOWN_TYPES.map(t => `
@@ -31,21 +34,17 @@ export function viewExplore() {
     <label class="chip"><input type="checkbox" data-type="${esc(t)}" aria-label="型 ${esc(t)}" checked>
       <span class="type-name" title="${esc(t)}">${esc(t)}</span></label>`).join('');
   const statusChips = STATUSES.map(s => `
-    <label class="chip"><input type="checkbox" data-status="${s}" aria-label="ステータス ${s}" ${explore.statuses.has(s) ? 'checked' : ''}>${s}</label>`).join('')
-    // The verification ledger, asked independently of the lifecycle value
-    // (design doc 0043 §3.2). There is no rejected chip: a rejection is a
-    // deletion (design doc 0135), so what a curator turned down is not in
-    // any listing to filter for.
-    + `
-    <label class="chip" title="検証済みのナレッジだけに絞ります"><input type="checkbox" id="f-verified"
+    <label class="chip"><input type="checkbox" data-status="${s}" aria-label="ステータス ${s}" ${explore.statuses.has(s) ? 'checked' : ''}>${s}</label>`).join('');
+  // The verification ledger, asked independently of the lifecycle value
+  // (design doc 0043 §3.2). There is no rejected chip: a rejection is a
+  // deletion (design doc 0135), so what a curator turned down is not in
+  // any listing to filter for.
+  const trustChip = `
+    <label class="chip" title="検証済みのナレッジだけを表示します"><input type="checkbox" id="f-verified"
       aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>検証済み</label>
 `;
-  // Filters collapse into a disclosure on narrow screens; keep it open on
-  // wide ones (the summary is hidden there, so it could never be reopened).
-  const wide = matchMedia('(min-width: 52.5em)').matches;
-  // A feed is a queue to work down, not a place to start writing: beside
-  // its banner the create button grew to the banner's height and became
-  // the largest control on a page whose job is re-checking.
+  // A feed is a queue to work down, not a place to start writing, so it
+  // has no create button.
   const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
   // Three of the feeds are review queues: they open under the review
   // page's own heading and tabs, so moving between the four queues is one
@@ -54,57 +53,67 @@ export function viewExplore() {
 
   view.innerHTML = `
   <section>
+    ${queueFeed ? '' : '<h1 class="sr-only">検索</h1>'}
     <div class="searchbox">
       ${explore.ageFeed
-        ? `<div class="feed-banner"><strong>検証の古さ</strong>のフィードです。最後に検証してから時間が経ったナレッジを、古い順に並べています。<a href="#/search">検索に戻る</a></div>`
+        ? `<div class="feed-banner">最後に検証した日が古い順に表示しています。<a href="#/search">検索に戻る</a></div>`
         : explore.source
-        ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を出典に挙げているナレッジです。<a href="#/search">検索に戻る</a></div>`
+        ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を出典とするナレッジです。<a href="#/search">検索に戻る</a></div>`
         : queueFeed
         ? `<div class="feed-head"><h1 class="section-title">レビュー</h1>
-             <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
+             <nav id="queue-strip" class="queue-tabs" aria-label="レビュー待ちの種類">${queueStrip()}</nav>
              <p class="feed-lead">${explore.failedFeed
-               ? '使った人が「結果が違った」と報告したナレッジを、報告の多い順に並べています。確かめて検証し直すと外れます。'
+               ? '失敗の報告があったナレッジを、報告の多い順に表示しています。再検証すると一覧から消えます。'
                : explore.expiredFeed
-               ? '確認期限を過ぎたナレッジを、過ぎた日数の多い順に並べています。<strong>検証しても外れません。</strong>編集して確認期限を書き直す(または外す)と外れます。'
-               : '検証のあとに編集・移動され、未検証に戻ったナレッジです。確かめて検証し直すと外れます。'}</p></div>`
-        : `<input type="text" id="q" placeholder="メトリクス・クエリ・知見・用語・テーブルを検索…"
+               ? '確認期限を過ぎたナレッジを、期限の古い順に表示しています。<strong>再検証しても一覧から消えません。</strong>編集画面で確認期限を更新または削除してください。'
+               : '検証後に編集または移動され、未検証に戻ったナレッジを表示しています。再検証すると一覧から消えます。'}</p></div>`
+        : `<input type="text" id="q" placeholder="指標、クエリ、用語、テーブルを検索" aria-label="検索語"
                   value="${esc(explore.q)}" autocomplete="off">`}
-      ${feedOpen ? '' : '<a class="btn write-only" href="#/new" title="ナレッジを新規作成します">＋ ナレッジを作成</a>'}
+      ${feedOpen ? '' : '<a class="btn write-only" href="#/new">＋ ナレッジを作成</a>'}
     </div>
-    <details id="filter-details" class="filterbar" ${wide ? 'open' : ''}>
-      <summary>絞り込み</summary>
+    <details id="filter-details" class="filterbar" ${explore.filtersOpen ? 'open' : ''}>
+      <summary>${esc(filterSummary())}</summary>
       <div class="fb-row">
         <div class="fb-group" role="group" aria-labelledby="fb-l-type">
           <span class="fb-label" id="fb-l-type">型</span>
           <div class="fb-opts">
             ${typeChips}${extraTypes}
-            <input type="text" id="f-type-extra" placeholder="その他の型…" aria-label="その他の型">
+            <input type="text" id="f-type-extra" placeholder="その他の型" aria-label="その他の型">
           </div>
         </div>
         <div class="fb-group" role="group" aria-labelledby="fb-l-state">
-          <span class="fb-label" id="fb-l-state">状態</span>
+          <span class="fb-label" id="fb-l-state">ステータス</span>
           <div class="fb-opts">${statusChips}</div>
         </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-trust">
+          <span class="fb-label" id="fb-l-trust">検証</span>
+          <div class="fb-opts">${trustChip}</div>
+        </div>
         <div class="fb-group" role="group" aria-labelledby="fb-l-where">
-          <span class="fb-label" id="fb-l-where">場所</span>
+          <span class="fb-label" id="fb-l-where">タグ・パス</span>
           <div class="fb-opts">
             <input type="text" id="f-tag" placeholder="タグ" aria-label="タグ" value="${esc(explore.tag)}">
             <input type="text" id="f-prefix" placeholder="パス" aria-label="パスでの絞り込み"
-                   title="このパスの下にあるナレッジだけに絞ります(例: teams/growth)"
+                   title="このパスにあるナレッジだけを表示します(例: teams/growth)"
                    value="${esc(explore.prefix)}">
           </div>
         </div>
         <div class="fb-group" role="group" aria-labelledby="fb-l-feed" ${queueFeed ? 'hidden' : ''}>
-          <span class="fb-label" id="fb-l-feed">フィード</span>
+          <span class="fb-label" id="fb-l-feed">並べ替え</span>
           <div class="fb-opts">
-            <label class="chip" title="最後の検証が古い順に並べます"><input
-              type="checkbox" id="f-age" aria-label="検証の古さのフィード" ${explore.ageFeed ? 'checked' : ''}>検証の古さ</label>
-            <label class="chip" title="失敗の報告のあと、まだ検証し直していないナレッジを並べます"><input
-              type="checkbox" id="f-failed" aria-label="失敗の報告のフィード" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
-            <label class="chip" title="確認期限を過ぎたナレッジを並べます"><input
-              type="checkbox" id="f-expired" aria-label="期限切れのフィード" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
-            <label class="chip" title="検証のあとに編集・移動されたナレッジを並べます(検証し直すと解消します)"><input
-              type="checkbox" id="f-edited" aria-label="編集後未検証のフィード" ${explore.editedFeed ? 'checked' : ''}>編集後未検証</label>
+            <label class="chip" title="最後に検証した日が古い順に表示します"><input
+              type="checkbox" id="f-age" aria-label="検証日が古い順" ${explore.ageFeed ? 'checked' : ''}>検証日が古い順</label>
+          </div>
+        </div>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-queue" ${queueFeed ? 'hidden' : ''}>
+          <span class="fb-label" id="fb-l-queue">レビュー待ち</span>
+          <div class="fb-opts">
+            <label class="chip" title="失敗の報告があり、その後に再検証されていないナレッジを表示します"><input
+              type="checkbox" id="f-failed" aria-label="失敗の報告" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
+            <label class="chip" title="確認期限を過ぎたナレッジを表示します"><input
+              type="checkbox" id="f-expired" aria-label="期限切れ" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
+            <label class="chip" title="検証後に編集または移動されたナレッジを表示します"><input
+              type="checkbox" id="f-edited" aria-label="検証後に変更あり" ${explore.editedFeed ? 'checked' : ''}>検証後に変更あり</label>
           </div>
         </div>
       </div>
@@ -112,7 +121,12 @@ export function viewExplore() {
     <div id="results">${LOADING}</div>
   </section>`;
 
-  const rerun = () => runSearch();
+  const filters = $('#filter-details');
+  filters.addEventListener('toggle', () => { explore.filtersOpen = filters.open; });
+  const rerun = () => {
+    filters.querySelector('summary').textContent = filterSummary();
+    runSearch();
+  };
   $('#q')?.addEventListener('input', () => { explore.q = $('#q').value; debounce(rerun, 250); });
   // Autofocus is a desktop nicety; on touch screens it pops the keyboard
   // over the page before the user asked for it.
@@ -211,12 +225,11 @@ export async function runSearch(append = false) {
   else { explore.loaded = []; explore.cursor = ''; }
   const my = runSearch._seq = (runSearch._seq || 0) + 1;
   // A scope narrows every result below it, so it is stated above them
-  // rather than only in the filter bar — which collapses on narrow
-  // screens, where an empty result would otherwise look like an empty
+  // rather than only in the filter bar, which is closed until somebody
+  // opens it: an empty result would otherwise look like an empty
   // knowledge base.
   const scopeNote = explore.prefix
-    ? `<div class="truncation-note"><code>/${esc(explore.prefix)}</code> とその下だけに絞っています ·
-         <a href="#" id="scope-clear">全体を検索</a></div>`
+    ? `<div class="truncation-note"><code>/${esc(explore.prefix)}</code> の中を検索しています。<a href="#" id="scope-clear">全体を検索</a></div>`
     : '';
   const wireScope = () => $('#scope-clear')?.addEventListener('click', e => {
     e.preventDefault();
@@ -233,7 +246,7 @@ export async function runSearch(append = false) {
     const hits = explore.loaded = explore.loaded.concat(page.hits || []);
     explore.cursor = page.cursor || '';
     if (!hits.length) {
-      out.innerHTML = scopeNote + `<div class="empty">${q ? '「' + esc(q) + '」に一致する' : ''}ナレッジが見つかりません。</div>`;
+      out.innerHTML = scopeNote + `<div class="empty">${q ? `「${esc(q)}」に一致するナレッジはありません。` : '該当するナレッジはありません。'}</div>`;
       wireScope();
       return;
     }
@@ -244,14 +257,14 @@ export async function runSearch(append = false) {
       strong = hits.filter(h => h.score >= WEAK_SCORE);
       weak = hits.filter(h => h.score < WEAK_SCORE);
     }
-    let html = strong.map(hitCard).join('');
+    let html = strong.map(h => hitCard(h)).join('');
     if (!strong.length) {
-      html = `<div class="empty">「${esc(q)}」に強く一致するナレッジはありません。</div>`;
+      html = `<div class="empty">「${esc(q)}」に一致するナレッジはありません。</div>`;
     }
     // Nothing typed: this is the most-searched listing, not everything
     // there is. The feeds say what they are; this one said nothing.
     if (!isFeed && !q) {
-      html = `<div class="truncation-note">検索語が未入力です。よく検索されるナレッジから順に表示しています。</div>` + html;
+      html = `<div class="truncation-note">よく使われるナレッジから順に表示しています。</div>` + html;
     }
     // The server says the ranking is worse than it normally gives
     // (design doc 0114). The page says it in its own words rather than
@@ -259,19 +272,17 @@ export async function runSearch(append = false) {
     // belongs to whoever is reading it — here, a Japanese-speaking
     // curator wondering why a search they have run before came back thin.
     if (page.degraded) {
-      html = `<div class="truncation-note">意味検索が一時的に使えないため、語の一致だけで並べています。言い方の違うナレッジは出てきません。しばらくしてから、もう一度お試しください。</div>` + html;
+      html = `<div class="truncation-note">意味検索が一時的に利用できないため、キーワード検索の結果だけを表示しています。</div>` + html;
     }
     if (weak.length) {
-      html += `<details class="weak-matches"><summary>弱い一致 ${weak.length} 件
-        (関係が薄いかもしれません)</summary>${weak.map(hitCard).join('')}</details>`;
+      html += `<details class="weak-matches"><summary>関連度の低い結果 ${weak.length} 件</summary>${weak.map(h => hitCard(h)).join('')}</details>`;
     }
     if (explore.cursor) {
-      html += `<div class="truncation-note">ナレッジ ${hits.length} 件を表示 ·
-           <a href="#" id="feed-more">さらに読み込む</a></div>`;
+      html += `<div class="truncation-note">${hits.length} 件を表示しています。<a href="#" id="feed-more">さらに読み込む</a></div>`;
     } else if (!isFeed && hits.length >= limit) {
       // A search does not page: 50 is the whole contract, and the way on
       // is a narrower question rather than a next page (0050 §2.2).
-      html += `<div class="truncation-note">先頭 ${limit} 件を表示しています(サーバー側の上限)。絞り込むか、検索語をもっと具体的にしてください。</div>`;
+      html += `<div class="truncation-note">上位 ${limit} 件を表示しています。見つからない場合は、検索語を追加するか、条件で絞り込んでください。</div>`;
     }
     out.innerHTML = scopeNote + html;
     // The words that were typed, marked in the text they matched. It
@@ -296,12 +307,12 @@ export async function runSearch(append = false) {
           const failed = failedSince(u.reports, h.verified_at);
           card.insertAdjacentHTML('beforeend', failed.length
             ? failedNoteHTML(failed, '')
-            : `<div class="status-note failed-note">検証のあとの失敗の報告に、理由は書かれていません</div>`);
+            : `<div class="status-note failed-note">失敗の理由は記載されていません。</div>`);
         }).catch(() => {});
       }
     }
   } catch (e) {
     if (my !== runSearch._seq || out !== $('#results')) return;
-    out.innerHTML = `<div class="error-banner" role="alert">検索できませんでした: ${esc(e.message)}</div>`;
+    out.innerHTML = `<div class="error-banner" role="alert">${esc(failedText('検索できませんでした', e))}</div>`;
   }
 }

@@ -190,7 +190,7 @@ func TestStaleFeedSaysVerifyingDoesNotClearIt(t *testing.T) {
 	// substring is all a Go test can hold; when the copy is reworded, this
 	// moves with it. The wording rules themselves live in CONTRIBUTING.md
 	// ("The web UI's Japanese") and are checked by jstest/copy.test.js.
-	if !strings.Contains(page, "<strong>検証しても外れません。</strong>") {
+	if !strings.Contains(page, "<strong>再検証しても一覧から消えません。</strong>") {
 		t.Error("the stale feed banner no longer explains that verifying does not empty it")
 	}
 }
@@ -255,7 +255,7 @@ func TestTheAccessTabWaitsForTheServerToAnswer(t *testing.T) {
 	if tag := section(t, asset(t, "index.html"), `id="nav-access"`, ">"); !strings.Contains(tag, "hidden") {
 		t.Errorf("the access tab ships visible: %s", tag)
 	}
-	if !strings.Contains(asset(t, "app.css"), ".topnav a[hidden] { display: none; }") {
+	if !strings.Contains(asset(t, "app.css"), "[hidden] { display: none !important; }") {
 		t.Error("nothing hides a hidden tab; .topnav a sets a display, which the attribute alone does not beat")
 	}
 	body := section(t, asset(t, "js/views/access.js"), "export async function markAccessTab", "\n}")
