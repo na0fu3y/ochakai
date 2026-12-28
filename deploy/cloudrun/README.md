@@ -341,8 +341,9 @@ gcloud run services update ochakai --region=$REGION \
   --update-env-vars=OCHAKAI_EMBEDDINGS=projects/$PROJECT_ID/locations/$REGION/publishers/google/models/gemini-embedding-001
 ```
 
-これは**セマンティック検索を要求する**綴りである — 使えなければ起動を
-拒否する。マルチモーダルなファイル検索と、role 付与前や model 変更前に
+これは**セマンティック検索を要求する**綴りである — 権限やモデルが無ければ
+起動を拒否する(Vertex AI の一時的な障害では拒否せず、字句検索で起動する)。
+マルチモーダルなファイル検索と、role 付与前や model 変更前に
 読み込んだベースを埋め直すコマンド `ochakai reembed` は
 [環境変数](../../docs/configuration.md#environment-variables)にある。
 model を変えることが既存のデータベースに何をするかは、運用ガイドの

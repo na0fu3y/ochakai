@@ -616,7 +616,7 @@ func agentFromName(v string) (*AgentConfig, error) {
 // a location and a model at once — the Vertex AI model resource name, the
 // same string the API is called with. A deployment that writes it has
 // asked for semantic search by name, so Discovered stays false and a
-// Vertex AI that does not answer stops the start (design doc 0147 §1.3).
+// Vertex AI that refuses it stops the start (design doc 0147 §1.3).
 func embeddingFromResourceName(v string) (*EmbeddingConfig, error) {
 	unreadable := fmt.Errorf("OCHAKAI_EMBEDDINGS is %q; it takes %q, %q, or a Vertex AI model resource name (%s)",
 		v, embeddingsOn, embeddingsOff, embeddingResourceForm)

@@ -450,6 +450,9 @@ resource "google_cloud_run_v2_service" "ochakai" {
     google_sql_user.ochakai_run,
     google_project_iam_member.ochakai_cloudsql_client,
     google_project_iam_member.ochakai_cloudsql_instance_user,
+    # A model named for embeddings or the agent is tried at the start, and
+    # a refusal stops it.
+    google_project_iam_member.ochakai_vertex,
   ]
 }
 

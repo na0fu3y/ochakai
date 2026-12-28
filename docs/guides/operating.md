@@ -246,6 +246,7 @@ search は Google Cloud 上での既定だからである(同 §1)。
 | 行 | 意味 |
 |---|---|
 | `semantic search off: Vertex AI did not answer for this deployment; …` | 起動時の probe が答えを得られなかった。理由は二つあり、`location=` が見分ける — ロールが無い(`roles/aiplatform.user` を付与して再起動)か、**その場所にモデルが居ない**(古いベースの `gemini-embedding-001` は大半のリージョンに居るが全部ではない。別リージョンを名指せば直るが、それはテキストがそこへ行くということである) |
+| `Vertex AI is not answering; starting anyway, …` | モデルを名指したデプロイで、起動時の probe が時間切れか 5xx だった。障害が終われば再起動なしで埋め込みに戻る。その間に書かれた concept はベクトルを持たないので、あとで `ochakai reembed` を走らせる |
 | `semantic search off: this base embeds in the region it runs in, and that region could not be read …` | このリリースより前からあるベースで、project は読めたが region が読めなかった。ochakai は誰も選んでいないリージョンでは埋め込まないので、字句検索で動いている。resource name でリージョンを名指せば有効になる |
 | `semantic search is off: this database cannot hold vectors` | pgvector が無く、このロールには作成できないかもしれない。admin ユーザーとして extension を作成せよ(デプロイガイド §3) |
 | `semantic search off by configuration (OCHAKAI_EMBEDDINGS=off); using lexical search only` | 頼んだ通り — ここにある行の中で、調べる価値の無い唯一のものである |
