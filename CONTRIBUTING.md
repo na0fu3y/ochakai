@@ -66,7 +66,7 @@ there, the way the web UI step skips without node.
 
 The linters are configured in [.golangci.yml](.golangci.yml) and chosen so
 a clean tree reports nothing — a finding means new code, not a linter's
-taste ([design doc 0035](docs/design/0035-verifiability.md)). The most
+taste ([design doc 0035](docs/spec/quality.md)). The most
 load-bearing one is `exhaustive`: a `switch` over `domain.Status` or
 `domain.Type` that names every case and no `default` must keep naming
 every case when a value is added.
@@ -477,18 +477,15 @@ One number bounds an entry:
 `TestCeilings` holds every entry to that number. Going over means two
 decisions, or current-state prose that belongs in the spec.
 
-**[docs/design](docs/design/README.md) is history.** Records 0001–0152
-and their index are frozen: nobody rewrites them, amends them or
-tombstones them any more. Every area has its spec document, and the
-index's opening table now only points at them.
-
-The two used to be one thing. A numbered record was both the immutable
-history and the spec somebody read today, so every change had to choose
-between a diff stacked on a record (an amendment chain that the index
-table then carried) and a restatement of the whole area (a replacement
-nobody wanted to write). The ceilings, the tombstone rule, the English
-index and the checks that read them against each other were holding that
-tension together; with the roles split, they are retired.
+**Numbers 0001–0152 are resolved by
+[one table](docs/decisions/records.md).** They were design records, each
+both the immutable history and the spec somebody read today, and nobody
+could learn the current rule without reading a chain of them. What still
+held was folded into the spec and the records were deleted. Code comments
+and the CHANGELOG go on citing the numbers: the table says which document
+holds the rule now and links the original text in git. Where a record and
+the spec disagree, the spec is right. A new comment cites the spec
+document or a decision, not one of those numbers.
 
 Write the spec and the decisions in Japanese, the maintainer's habit and
 G5's reason — or in English if that is what you think in; say so in the
@@ -516,7 +513,7 @@ Two decisions worth knowing before proposing features:
 G5 (`docs/surface.md`) says ochakai should be one of the best choices
 available to a Japanese-speaking team, and the manual it hands that team
 was written in English while the contributor material — `docs/surface.md`
-and the design records — is Japanese. The pages a person reads **to
+and the design records of the time — was Japanese. The pages a person reads **to
 operate and curate** moved to Japanese, one page per PR; `docs/loop.md`
 is the worked example (#434) and `docs/positioning.md` was the last of
 them. So this section is no longer a plan — it is the rule a **new**
@@ -636,8 +633,7 @@ the run is on that list — which is what separates a name from a
 sentence, because English prose always reaches for a word that is not.
 Add a term when a reader would type it; translate it otherwise.
 
-**Punctuation.** Half-width parentheses, as everywhere else here (the
-design records use them 729 times and the full-width form none). But
+**Punctuation.** Half-width parentheses, as everywhere else here. But
 full-width ？ and ！ after Japanese: no other page in this repository has
 ever needed a question mark, so the UI is the one place with the rule to
 pick, and half-width reads broken directly after kana.

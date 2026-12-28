@@ -60,7 +60,7 @@
 
 一人が三つに座ってよい。決めておくのは裁定の椅子に誰が座るかで、台帳に残る名
 前がその人になり、検索の順位を上げるのはその名前が積んだ検証だけだからである
-([0065](../design/0065-identity-and-provenance.md))。自前の検証ログを別の場
+([0065](../spec/identity.md#記録される名前))。自前の検証ログを別の場
 所に持っても順位は一切動かない — 二重管理になるのではなく、効かない。
 
 先に知っておくと設計し直さずに済むことが二つある。**status と trust は別の物
@@ -82,7 +82,7 @@
 スキーマを読み、作られる id を見せてから、下と同じ draft を書く。既に
 ある住所は上書きしない。使えるのは手元の `ochakai ui` か、運用者が
 `OCHAKAI_OAUTH_CLIENT_ID` を設定したチームの Web UI で、エージェントは
-要らない([0148](../design/0148-the-empty-base-fills-from-the-page-too.md))。
+要らない([0148](../spec/seeding.md))。
 シェルからなら、クエリを自分で撃って答えを渡す:
 
 ```sh
@@ -129,11 +129,11 @@ YAML に書いてあった説明を、レビューのときに打ち直さずに
 見る。
 
 投影したものは全件 draft で入る。スキーマは骨格であって、まだナレッジではな
-い([0148](../design/0148-the-empty-base-fills-from-the-page-too.md) §2.1)。ここでで
+い([0148](../spec/seeding.md))。ここでで
 きるのは、まだ誰も説明を書いていないテーブルとカラムの一覧である。
 
 **空の説明は、エージェントと一緒に埋められる**(デプロイが `OCHAKAI_AGENT`
-を入れていれば、設計ドキュメント [0149](../design/0149-the-agent-proposes-and-the-person-applies.md))。
+を入れていれば、設計ドキュメント [0149](../spec/architecture.md))。
 「エージェント」タブで「`tables/<dataset>/<table>` の説明を一緒に埋めて」と
 頼むと、エージェントは何のためのテーブルかを二、三問だけ訊き、行数・鮮度・
 NULL の割合を SQL で確かめ(走らせるのはあなた)、description と注意書きの
@@ -204,7 +204,7 @@ MCP の instructions は、書く前に `Skill` を探し、human-reviewed の�
 まま置くか、検証した骨格への追記を**別の concept**として書かせ、本文からその
 テーブルにリンクさせるか。後者なら、テーブルを取ったエージェントは
 `linked_from` でその追記に出会う
-([0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。拒否のメッセー
+([0145](../spec/faces.md))。拒否のメッセー
 ジも同じことを言う。
 
 **Claude Code 向けの Markdown 用語集が既にあるなら、それを draft にする。**
@@ -265,15 +265,15 @@ done < questions.txt
   ウェアハウスの語(`revenue`)で引き直して concept が返るなら、足りないのは
   ナレッジではなく名前であり、チームの語(`売上`)をその concept の
   `synonyms` に足すのが直し方である
-  ([0105](../design/0105-a-concept-answers-to-its-other-names.md))。同じ
+  ([0105](../spec/search.md))。同じ
   中身の二つ目の concept を書くと、裁定が二倍になり、どちらが正本かを検索の
   順位が決めることになる。検証済みの concept なら足したあとにもう一度
   verify する — 編集は検証を立たなくする
-  ([0141](../design/0141-a-miss-is-read-off-the-words.md) §2.4)。
+  ([0141](../spec/loop.md))。
   引き直しても返らないときだけ、書くものが足りない。どちらの問いも
   `ochakai stats` の gap 行に出る — **どの concept の言葉にも一致しなかった
   検索**が、ベクトルが何かを返したかどうかによらず、訊かれた回数の多い順に
-  並ぶ([0141](../design/0141-a-miss-is-read-off-the-words.md) §4)ので、
+  並ぶ([0141](../spec/loop.md))ので、
   そのまま「次に書くもの、または足す語の一覧」になる。この確認そのものも
   記録される
   (公開デプロイだけは何も残さない。`stats` は `misses -` と表示し、ゼロでは

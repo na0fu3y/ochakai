@@ -9,7 +9,7 @@ sources:
     resource: https://github.com/na0fu3y/ochakai/blob/main/internal/httpauth/httpauth.go
     title: dev モードでも委譲ヘッダを処理する実装
   - id: d65
-    resource: https://github.com/na0fu3y/ochakai/blob/main/docs/design/0065-identity-and-provenance.md
+    resource: https://github.com/na0fu3y/ochakai/blob/main/docs/spec/identity.md
     title: 設計ドキュメント 0065(identity と provenance)
 ---
 

@@ -15,7 +15,7 @@ ochakai が何であり、何を持たないか。そして、デプロイが入
 **キュレートされたナレッジベースであって、カタログではない。** いまは
 コネクタで自動収集しない — これは手段(M4)で、追従した内容も段が落ちて
 配られるので性質は破らない。空のベースを埋めるのは、人が自分の身元で読んだスキーマから作る
-draft である(設計記録 [0148](../design/0148-the-empty-base-fills-from-the-page-too.md))。
+draft である([seeding.md](seeding.md))。
 
 ## 性質と、いまの手段
 
@@ -91,7 +91,8 @@ draft である(設計記録 [0148](../design/0148-the-empty-base-fills-from-the
   書き込みはせず、提案時の内容ハッシュと一緒に答えと turn に残す。
   適用するのは問うた人で、
   `POST /api/v1/agent/turns/{id}/revisions/{concept}` は本文を受け取らず
-  turn が残した文書を書く。前提条件は提案時のハッシュで、動いていれば 412、
+  turn が残した文書を書く(本文を受け取ると、誰の文でもエージェントの名前で
+  書けてしまう)。前提条件は提案時のハッシュで、動いていれば 412、
   裁定されていれば 400。**適用は裁定ではない** — draft は draft のまま
   レビューのキューに残る。
 - **手順に従う。** 「棚卸し」のような手順は `type: Skill` の concept から
@@ -154,9 +155,8 @@ draft である(設計記録 [0148](../design/0148-the-empty-base-fills-from-the
   ミスとして数えられなくなる。
 - ochakai 以外のエージェントも turn を残せ(`POST /api/v1/agent/turns`)、
   REST から読める。比較の問いの再生は `ochakai eval` で、SQL は打った人の
-  手元で走る。詳しくは設計記録
-  [0144](../design/0144-a-turn-is-kept-whoever-answered.md)・
-  [0146](../design/0146-a-kept-question-is-replayed-where-the-person-runs-it.md)。
+  手元で走る。詳しくは
+  [loop.md](loop.md#エージェントの-turn-と比較の問い)。
 - **答えはナレッジにしない。** ナレッジになるのは、そこから人が裁定した
   concept だけである。
 
@@ -181,7 +181,7 @@ turn の操作、Web UI の問いの欄・答え・👍/👎・修正案の差�
 載せない** — CLI を使う人はたいてい自分のエージェントを持ち、能力は REST に
 残る。
 
-## やらないこと
+## 退けた案と戻す条件
 
 - エージェントを別のサービスにすること(デプロイが二つになる)。
 - サーバーがチームのサービスアカウントで SQL を走らせること(本人の権限と
@@ -189,15 +189,12 @@ turn の操作、Web UI の問いの欄・答え・👍/👎・修正案の差�
 - 順位付けに LLM を使うこと、👍 を検証にすること。
 - コネクタによる自動収集、クエリ履歴の刈り取り。
 - ダッシュボード、モデルが設計するグラフ。
+- エージェントが在る draft を直接書き換えること(読んだ人の判断が挟まらない)、
+  修正案をページが人の書き込みとして送ること(書いた者が偽りになる)、修正案を
+  別の id に書くこと(同じ物の draft が二つ残る)。
 - 却下の記憶を消すこと — 却下は削除で、理由は `log.md` が運び、エージェントは
   提案の前にそれを読む。
 
-## 経緯
+## 関連
 
-設計記録 [0142](../design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・
-[0144](../design/0144-a-turn-is-kept-whoever-answered.md)・
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md)・
-[0146](../design/0146-a-kept-question-is-replayed-where-the-person-runs-it.md)・
-[0149](../design/0149-the-agent-proposes-and-the-person-applies.md)、
-それ以前の [0081](../design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md)。
 方向は [ROADMAP](../../ROADMAP.md) の「Where the data agent is going」。

@@ -14,8 +14,8 @@ info:
     that rules on nothing.
 
     Why an operation is shaped the way it is, and what was considered and
-    declined, is in the design records, cited below as "design doc NNNN":
-    https://github.com/na0fu3y/ochakai/tree/main/docs/design
+    declined, is in docs/spec. A "design doc NNNN" cited below resolves at
+    https://github.com/na0fu3y/ochakai/blob/main/docs/decisions/records.md
 
 
     **One address for an object.** A concept and a file are both objects
@@ -1219,8 +1219,8 @@ paths:
       description: >
         Removes the object at the path: a concept is soft-deleted — it
         disappears from reads, its history stays, and writing the same
-        path revives it — and a file is removed (its bytes stay, named by
-        the revisions that came before). index.md and log.md are 409 for
+        path revives it — and a file is removed (it has no history, and bytes
+        nothing references any more are swept). index.md and log.md are 409 for
         the same reason PUT gives.
 
         **With `note` the removal is a ruling.** A rejection is a deletion
@@ -1257,8 +1257,7 @@ paths:
         — purge is already the second, deliberate call in a two-step
         sequence, and asking for a fresh ETag on it would tax the common
         case with a round trip 0030 §3.5 avoids elsewhere — and a file has
-        no version to precondition on, so the header is ignored there the
-        way it is ignored on a bare-file GET.
+        no version to precondition on, so the header is a 400 there.
       parameters:
         - $ref: "#/components/parameters/OnBehalfOf"
         - $ref: "#/components/parameters/Producer"

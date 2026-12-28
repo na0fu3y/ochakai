@@ -9,25 +9,25 @@ The short version, so nobody has to infer it:
 > may all change in a minor release. **Nothing gets a window** — an MCP
 > tool or a CLI command a release renames stops answering under its old
 > spelling in that release, and the CHANGELOG marks it **BREAKING**
-> ([0152](design/0152-a-rename-at-0x-is-announced-not-bridged.md)). Only
+> ([0152](spec/mcp-cli-stability.md)). Only
 > the latest release is supported. Four things can still break the core
 > — a security defect, output that does not conform to OKF
-> ([0100](design/0100-md-is-how-a-concept-is-spelled.md)), folding
+> ([0100](spec/okf.md)), folding
 > away a second spelling of something OKF already defines
-> ([0102](design/0102-one-history-in-one-spelling.md)), and a field left
+> ([0102](spec/addressing.md#一つのアドレス空間)), and a field left
 > behind by a capability that was withdrawn
-> ([0135](design/0135-a-rejection-is-a-deletion.md)) — though a *new
+> ([0135](spec/loop.md#裁定と-trust)) — though a *new
 > field in a response* and a *new optional query parameter* were never
 > breaks, and are allowed
-> ([0082](design/0082-what-the-freeze-holds-still.md),
-> [0101](design/0101-a-level-can-be-walked.md)).
+> ([0082](spec/rest-stability.md#凍結の外にある二つの追加),
+> [0101](spec/addressing.md#ディレクトリを読む)).
 
 That is the actual policy, not a disclaimer. If you are deciding whether
 to build on ochakai, decide against *this*, not against what "SemVer"
 usually implies at 0.x.
 
 **The fourth reason is new, and it is a real break rather than a
-reading.** [0135](design/0135-a-rejection-is-a-deletion.md) withdrew the
+reading.** [0135](spec/loop.md#裁定と-trust) withdrew the
 ability to reject a concept as a live ruling — a rejection is a deletion
 now — and took the frozen shapes that ability had left behind with it:
 `GET /api/v1/search`'s `rejected` parameter, `Summary.rejected`,
@@ -41,9 +41,9 @@ line only when the capability behind it is gone, never to tidy one up.
 
 **The core is narrower than the freeze first announced, and that is a
 retraction, not a reinterpretation.** From 2026-08-02
-([0064](design/0064-rest-stops-at-api-v1.md)) to this release, this page
+([0064](spec/rest-stability.md)) to this release, this page
 said all of `/api/v1` was frozen.
-[0107](design/0107-the-freeze-holds-the-okf-core.md) records why the
+[0107](spec/rest-stability.md#凍るのは-okf-のコアだけ) records why the
 scope moved — the promise the project actually makes is the OKF bundle
 and the way in to it, and the freeze had frozen whatever the
 implementation happened to carry that day — and why it will not move
@@ -57,12 +57,12 @@ Everything a client can touch, except the core below that no longer
 moves:
 
 - **The OKF core of REST is frozen** — the four operations the top of
-  this page names ([0107](design/0107-the-freeze-holds-the-okf-core.md)).
-  [0064](design/0064-rest-stops-at-api-v1.md) closed
+  this page names ([0107](spec/rest-stability.md#凍るのは-okf-のコアだけ)).
+  [0064](spec/rest-stability.md) closed
   the last batch of breaking changes — an unrecognized query parameter is
   now a 400 naming it rather than a silent no-op, which is what makes it
   safe to add one later without breaking a client that predates it. On
-  that same footing, [0082](design/0082-what-the-freeze-holds-still.md)
+  that same footing, [0082](spec/rest-stability.md#凍結の外にある二つの追加)
   says what the freeze was never holding still: a property *added* to a
   schema that only ever travels in a response, which a client that
   predates it ignores. What stays frozen is every core address,
@@ -78,7 +78,7 @@ moves:
   the freeze, REST moved the same way everything else did: `0.13.0` moved
   the knowledge out of `/context`'s `hits`; `0.14.0` moved seven keys out
   of `attrs` into envelope fields; the largest move,
-  [0075](design/0075-the-bundle-is-the-address-space.md) §4's fold, left an object
+  [0075](spec/okf.md#バンドルとオブジェクト)'s fold, left an object
   with one address — `/api/v1/bundle/{path}` — and removed the second
   spellings it replaced (`/api/v1/knowledge/{id}`,
   `/api/v1/attachments/{id}/{name}`, `/api/v1/backlinks/{id}`,
@@ -95,13 +95,13 @@ moves:
   documentation in the contract stays free to improve, and so is an
   **optional query parameter**: 0064 §2 made an unrecognized key a 400
   expressly so one could be added later, and
-  [0101](design/0101-a-level-can-be-walked.md) §5 finished writing that
+  [0101](spec/addressing.md#ディレクトリを読む) finished writing that
   down on the request side — the first one added is `cursor`, which walks
   a directory listing past the 1000-row page instead of ending at
   `truncated: true`. A caller that does not send it reads the same answer
   it read before. **What the
   fingerprint cannot hold is which input gets which answer**, and
-  [0100](design/0100-md-is-how-a-concept-is-spelled.md) is the first change
+  [0100](spec/okf.md) is the first change
   to land in that gap: a `.md` path now holds a concept and nothing else,
   so a markdown document with no `type` is a 400 where it used to be
   stored as a file at that address — a request that used to succeed and
@@ -111,7 +111,7 @@ moves:
   ochakai was writing bundles that fail OKF SPEC §11's conformance
   conditions, and the export is the guarantee this project actually
   makes. The second change in that gap is
-  [0102](design/0102-one-history-in-one-spelling.md): `?history` answers
+  [0102](spec/addressing.md#一つのアドレス空間): `?history` answers
   JSON whatever the `Accept` says, because SPEC §9 defines one markdown
   history (`log.md`) and this address rendered a second one — again with
   no fingerprint line moving, since the media type it drops is shared with
@@ -193,15 +193,17 @@ moves:
   no difference unless somebody wrote such a type.
 - **The rest of `/api/v1` is unstable** — the ruling
   (`POST /api/v1/review/{id}`), the usage totals and outcome reports
-  (`/api/v1/usage/{id}`), `stats`, `move` and `reembed`
-  ([0107](design/0107-the-freeze-holds-the-okf-core.md)). They move the
+  (`/api/v1/usage/{id}`), `stats`, `access`, `frontmatter`, `move`,
+  `reembed` and `agent`
+  ([0107](spec/rest-stability.md#凍るのは-okf-のコアだけ)). They move the
   way MCP and the CLI move: a breaking change is marked **BREAKING** in
-  the changelog, carries a design record, and ships in a minor release.
+  the changelog, stated in the area's [spec](spec/README.md), and ships
+  in a minor release.
   Each of them freezes when it stops moving, as its own recorded
   decision — the regime the 1.0 section below already applied to every
   other unstable surface.
 - **An error's sentence is unstable; its `code` is not.** Every error
-  response carries both ([0083](design/0083-an-error-carries-a-code.md)):
+  response carries both ([0083](spec/rest-stability.md#契約の書き方の規則)):
   `error` is a sentence for a person and may be reworded in any release,
   and `code` is a closed vocabulary a client may branch on. Branch on the
   code, never on the prose — the prose was the only thing separating
@@ -213,22 +215,22 @@ moves:
   there** (it was twelve until `no_rejection` left with the capability
   behind it, the fourth reason above) — the enum is written
   into `components/responses/Error`, which the core operations reach, so
-  it is a line of the fingerprint, and a thirteenth code *moves* that
+  it is a line of the fingerprint, and a twelfth code *moves* that
   line rather than adding one, which is not what
-  [0082](design/0082-what-the-freeze-holds-still.md) and
-  [0101](design/0101-a-level-can-be-walked.md) left outside the freeze.
+  [0082](spec/rest-stability.md#凍結の外にある二つの追加) and
+  [0101](spec/addressing.md#ディレクトリを読む) left outside the freeze.
   Nor is there a way in through a side door: `surface_test.go` requires
   that enum and the server's own list to be the same list, and every
   error response anywhere in the contract to draw from it. A twelfth
   code needs one of the reasons above, the way any other change to
   the core does. Treat an unrecognized code as the status alone would be
-  treated anyway — that costs nothing until the day one of those three
-  lands.
+  treated anyway — that costs nothing until the day one of those
+  reasons lands.
 - **MCP** — tool names, arguments, and which tools exist at all.
   `compile_sql` existed until `0.13.0` and does not now, and the five
   tools that said `knowledge` say `concept`. A tool a release renames
   answers only under its new name, and the CHANGELOG entry is marked
-  **BREAKING** ([0152](design/0152-a-rename-at-0x-is-announced-not-bridged.md)).
+  **BREAKING** ([0152](spec/mcp-cli-stability.md)).
   An agent configured with the old name gets the protocol's unknown-tool
   error; `tools/list` names what to call instead.
 - **The CLI** — commands, flags, and the shape of what they print. None
@@ -286,7 +288,7 @@ Not a promise that nothing breaks. A promise that you are told what did:
   release renames is gone in that release: the call gets the protocol's
   unknown-tool error or the CLI's unknown-command answer, and the list of
   what exists (`tools/list`, `ochakai help`) names what to call instead
-  ([0152](design/0152-a-rename-at-0x-is-announced-not-bridged.md) — the
+  ([0152](spec/mcp-cli-stability.md) — the
   one-release window 0088 kept was never used and is gone).
 - **Every breaking change to MCP, the CLI or the stored shape is marked
   `BREAKING` in [the changelog](../CHANGELOG.md)**, with what an operator has
@@ -295,12 +297,11 @@ Not a promise that nothing breaks. A promise that you are told what did:
 - **Changes arrive in batches.** A minor release usually carries several
   at once rather than trickling them out, so upgrading is one reading of
   one changelog entry rather than a standing tax. `0.15.0` landed five
-  design records together, including the type-vocabulary realignment and
+  design changes together, including the type-vocabulary realignment and
   two new deployment postures.
-- **Every removal from MCP, the CLI or the stored shape has a design record**
-  that says why, and what to use instead. `compile_sql` went with
-  [0070](design/0070-what-was-retired-and-why.md) §3, the OAuth connector with
-  the same record's §2. Features are removed when
+- **Every removal from MCP, the CLI or the stored shape is recorded**
+  with why, and what to use instead. `compile_sql` and
+  the OAuth connector went with [0070](spec/declined.md). Features are removed when
   they stop earning their place, and that is treated as maintenance rather than
   as a failure.
 - **Your knowledge outlives any of it.** `ochakai export` writes an OKF
@@ -340,8 +341,8 @@ practices that make an unstable dependency survivable:
 
 Still not scheduled, but no longer "no criteria have been set" — the OKF
 core reaching a frozen state is the first criterion actually met,
-recorded in [0064](design/0064-rest-stops-at-api-v1.md) and scoped by
-[0107](design/0107-the-freeze-holds-the-okf-core.md). The rest of
+recorded in [0064](spec/rest-stability.md) and scoped by
+[0107](spec/rest-stability.md#凍るのは-okf-のコアだけ). The rest of
 `/api/v1`, MCP, the CLI and the stored shape are not there yet, so the
 paragraph at the top of this page still applies to them. When each of
 the rest stops moving, that will be its own decision, recorded the same

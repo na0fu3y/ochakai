@@ -35,7 +35,7 @@
 - 面を足す PR は [surface.md](../surface.md) の三つの問いに答え、どの性質か目的
   (P1–P5・G1–G5)に当たるかを言う。既定の答えは no である。
 - 0.x の改名と削除は別名で橋渡しせず、CHANGELOG が **BREAKING** と印す
-  (設計記録 [0152](../design/0152-a-rename-at-0x-is-announced-not-bridged.md))。
+  ([mcp-cli-stability.md](mcp-cli-stability.md))。
 
 ## 同じ機能は、どの面でも同じ意味を持つ
 
@@ -59,9 +59,9 @@
   | MCP | `search_concepts` | `list_concepts` |
 
   ワイヤは一本、人とエージェントが打つ口は二本である。カーソルは不透明で
-  署名しない。フィルタはカーソルに入らないので次のページにも同じフィルタを
-  添える。総件数は返さない(`cursor` の不在が終わり)。カーソルは
-  スナップショットではない。
+  署名しない。別の一覧のカーソルは 400。フィルタはカーソルに入らないので次の
+  ページにも同じフィルタを添える。総件数は返さない(`cursor` の
+  不在が終わり)。カーソルはスナップショットではない。
 - **裁定は一つの面から、一つの語で下す。** `POST /api/v1/review/{id}` が
   `{"ruling": "verified"}` を記録する(CLI `ochakai verify`、Web UI の確認)。
   **却下は削除である** — `DELETE` に `note` を添えると、理由がリビジョンと
@@ -69,9 +69,10 @@
   裁定は文書にも ETag にも触れない。draft への検証はそれを公開する —
   `status` の一行だけを `stable` に書き換えてから検証を記録するので、
   ETag が変わる([loop.md](loop.md)、決定 [0157](../decisions/0157-verify-publishes-a-draft.md))。
-- **書き込みは何をしたかを本文で言う。** `plan: created | updated |
-  unchanged`(ヘッダ `Ochakai-Plan` と同じ三語)。MCP にはヘッダが無いので
-  本文が要る。
+- **書き込みは何をしたかを本文で言う。** concept の書き込みは
+  `plan: created | updated | unchanged` を本文に持つ。MCP にはヘッダが
+  無いので本文が要る。ヘッダ `Ochakai-Plan` は dry run だけが同じ三語で
+  返し、ファイルの書き込みの本文に `plan` は無い。
 
 ## MCP
 
@@ -82,8 +83,9 @@
   (`get_concept`・`put_concept`・`report_outcome`)。ファイルは `path`。
   綴りがツールごとに違えば、エージェントは一度間違えてから読み直す。
 
-- **答えは text のコンテントブロック一つで返る。** `outputSchema` を宣言せず、
-  同じ JSON を `structuredContent` に二重に載せない。常駐の予算
+- **答えは text のコンテントブロック一つで返る。** `outputSchema` は常駐の
+  スキーマを増やし、答えを `structuredContent` にも二重に載せさせるので、
+  宣言しない。常駐の予算
   (`MCP-BYTES`)は wire が運ぶスキーマを入力・出力の両側とも数える。
 - **書き戻しの hint は `get_concept` の応答に乗る**(常駐ではなく、知識が
   配達される場所に)。
@@ -183,7 +185,7 @@ LLM の順位付け、知識の代わりに配る要約 — 委任された確�
 別に配る)、バルクの OKF import(踏み切るのは、バイナリを持ち込めない環境
 からのリストア要求が実際に来たとき)。
 
-## やらないこと
+## 退けた案と戻す条件
 
 - 縮小版の pack(hit に本文の冒頭、get に関連 concept を同梱) — 見直す条件は、
   一回の HTTP 呼び出しで読むもの一式を要するホストが実際に詰まったとき。
@@ -193,15 +195,15 @@ LLM の順位付け、知識の代わりに配る要約 — 委任された確�
   MCP のツール)。
 - 新しいサーバー面(CLI 専用エンドポイント、トークン)、公開エンドポイント、
   橋でのリトライやキャッシュ。
-
-## 経緯
-
-設計記録 [0068](../design/0068-how-a-face-is-added-and-removed.md)・
-[0096](../design/0096-a-listing-is-not-a-search-here-either.md)・
-[0097](../design/0097-a-write-says-what-it-did-in-the-body.md)・
-[0103](../design/0103-the-tool-result-travels-once.md)・
-[0110](../design/0110-the-first-column-is-the-key-you-asked-for.md)・
-[0111](../design/0111-weight-for-the-eye-and-only-for-an-eye.md)・
-[0135](../design/0135-a-rejection-is-a-deletion.md)・
-[0140](../design/0140-one-address-reads-as-well-as-writes.md)・
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md)。
+- 順位のページング — 順位は融合の窓の中でだけ決まるので、続きは無い。問いを
+  絞るか、一覧を使う。
+- CLI が一覧を最後まで自動で辿ること — 戻すのは、`--all` を実際に求められた
+  とき。
+- MCP の `fm.` フィルタ — 戻すのは、MCP の利用者がそれ無しで実際に詰まった
+  とき。
+- CLI で `status` に色を付けること(緑の stable が信頼に見える)と `--color`
+  フラグ — フラグを戻すのは、端末以外への出力でも飾りが要る用が実際に
+  あるとき。
+- グラフの種類や軸をモデルに選ばせること(同じ結果が人ごとに違う絵になる)、
+  CDN のライブラリやサーバーで描くこと — 前者を見直すのは、規則が何も描かない
+  結果を、表では読めなかった人が出たとき。

@@ -16,8 +16,7 @@ ochakai は**足さない**ことを既定にしている([surface.md](../surfac
   いない」が理由なら、実際に詰まった一件が出たときが戻す条件になる。
   条件の無い「やらない」は、後から誰も問い直せない。
 - **ROADMAP の段階として予定していることを、別の場所で「やらない」と
-  書かない。** 決めたことの置き場所は一つにする — 0142 の「グラフを
-  持たない」が二日で覆ったのは、その二つがずれていたからである。
+  書かない。** 決めたことの置き場所は一つにする。
 
 ## 撤去の基準
 
@@ -32,20 +31,14 @@ ochakai は**足さない**ことを既定にしている([surface.md](../surfac
 
 撤去しても、**利用者のナレッジは消さない** — 型は自由な文字列として書ける
 まま残り、履歴の行も残る。撤去は 0.x の BREAKING として告げ、猶予は置かない
-([mcp-cli-stability.md](mcp-cli-stability.md))。
+([mcp-cli-stability.md](mcp-cli-stability.md))。撤去した面の互換の層は
+残さない。
 
 ## 撤去したものと、戻す条件
 
 | 撤去したもの | 戻す条件 |
 |---|---|
 | ochakai 自身が OAuth の認可サーバになるコネクタ | 戻さない。代わりに、自分で検証するデプロイが `/mcp` の 401 で発行者を教える形で Claude のコネクタが繋がる([identity.md](identity.md)) |
-| 決定的な SQL コンパイル(`compile_sql`)と、セマンティックモデルの専用機構 | 聞かれたことの無い組み合わせを SQL にする要求が、検証済みのクエリの検索で足りないと確かめられ、外部仕様への追従を引き受ける用意があるとき |
+| 決定的な SQL コンパイル(`compile_sql`)と、セマンティックモデルの専用機構 | 聞かれたことの無い組み合わせを SQL にする要求が、検証済みのクエリの検索で足りないと確かめられ、外部仕様への追従を引き受ける用意があるとき。戻すときも、モデルは通常の concept のまま置く — 専用の表・取り込みの口・書き込み時に別の concept を導出する仕掛けは持たない |
 | 検索 + 全文 + リンク + 予算を一回で返す pack(`/context`) | 一回の HTTP 呼び出しで読むもの一式を要するホストが実際に詰まったとき([faces.md](faces.md)) |
 | 改名の猶予 | 1.0 のとき、または改名で設定が壊れた実際の報告([mcp-cli-stability.md](mcp-cli-stability.md)) |
-
-## 経緯
-
-設計記録 [0070](../design/0070-what-was-retired-and-why.md)・
-[0151](../design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)・
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §7・
-[0152](../design/0152-a-rename-at-0x-is-announced-not-bridged.md)。

@@ -13,6 +13,8 @@ scripts/check --db     # 使い捨ての PostgreSQL で store のテストも
 
 gofmt・`go vet`・`go fix -diff`・`go test -race`・静的ビルド・Web UI の
 `node --test`・golangci-lint・zizmor(GitHub Actions)・govulncheck。
+ブラウザで画面を歩く検査(`internal/webui/jstest/smoke.mjs`)だけは、
+データベースとサーバーと Chrome が要るので CI の `webui` ジョブが走らせる。
 
 ## 静的解析
 
@@ -53,9 +55,10 @@ gofmt・`go vet`・`go fix -diff`・`go test -race`・静的ビルド・Web UI �
 
 - 検証済みの型を全面に使う設計(Go ではメソッドとゼロ値の問題を買う)。
 - NilAway、形式手法(この規模では割に合わない)。
+- 第三者のクライアント生成器を CI で走らせること。何も変えていない日に、
+  外の版の都合で落ちる。生成できるかは、契約を決めるときに測る。
 - 数の天井を散文の量に置くこと(名前の数には置く)。
 
-## 経緯
+## 関連
 
-設計記録 [0035](../design/0035-verifiability.md)、
 手順は [CONTRIBUTING.md](../../CONTRIBUTING.md)。

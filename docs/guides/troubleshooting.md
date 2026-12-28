@@ -65,7 +65,7 @@ teams/growth`)。
   `degraded: true` を持つ — どれも同じ一つのことで、**そのときクエリを
   埋め込めなかった**という意味である。ランキングは lexical だけに落ちて
   いて、語ではなく意味で一致する concept は入っていない
-  ([0114](../design/0114-a-degraded-ranking-says-so.md))。問いの言い方の
+  ([0114](../spec/search.md#退化は名乗る))。問いの言い方の
   問題ではないので、言い換えても直らない — 見るのは[起動](#startup)の
   ログのほうで、そのデプロイが Vertex AI を呼べているかである。埋め込み
   を設定していないデプロイはこれを立てない(そこでは lexical が答えその
@@ -89,7 +89,7 @@ teams/growth`)。
 - *検証したはずの concept が unverified に戻っている。* tier に数え
   られるのは**いまの内容**を確認した検証だけで、検証のあとの編集・
   移動(rename は本文リンクの書き換えを伴う)で検証は立たなくなる
-  ([0141](../design/0141-a-miss-is-read-off-the-words.md) §2.4)。
+  ([0141](../spec/loop.md))。
   台帳は消えていない — `ochakai get` の `verified` に履歴はそのまま
   ある。`ochakai list verified_at --trust unverified` がそういう
   concept を先頭に並べるので、内容を確かめて verify し直す。
@@ -103,8 +103,7 @@ teams/growth`)。
 
 **スコアが無意味に見える。** それは尺度ではなく順序であり、lexical と
 hybrid のモード間で比較できない。返る件数を絞るには、スコアの下限では
-なく `--limit` を使う([0068](../design/0068-how-a-face-is-added-and-removed.md)
-§3 がスコアの床を持たないと決めている)。
+なく `--limit` を使う([0068](../spec/faces.md) がスコアの床を持たないと決めている)。
 
 ## concept の書き込み
 
@@ -117,7 +116,7 @@ MCP 経由では、削除前に verified・deprecated だったものを蘇ら�
 キュレーションする面である。**却下された id はこれに当たらない**:
 却下は削除であり、その墓標は普通の墓標なので、MCP からも書き直せる
 (設計ドキュメント
-[0135](../design/0135-a-rejection-is-a-deletion.md) §3)。
+[0135](../spec/loop.md#裁定と-trust))。
 
 **`put --if-match` で 404。** `--if-match` は既存の concept を置き
 換えるものであり、新規作成はしない。
@@ -244,7 +243,7 @@ import すると、書き込み先は隣のインスタンスである。
 モデルなら vector テーブルはその幅で再構築され、空で戻ってくる。どちらも
 ログに残り、curate されたものは何も失われない: vector は元の concept から
 導出されるものだからである(design doc
-[0147](../design/0147-search-and-the-default-a-base-was-made-with.md) §3)。
+[0147](../spec/search.md#どこでどのモデルで埋め込むか))。
 `ochakai reembed` を実行して埋め直す、これがお金を使う工程である。
 それが終わるまでランキングは lexical のみになる。
 
