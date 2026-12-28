@@ -1,37 +1,41 @@
 # REST API を自分のサービスに組み込む
 
-ochakai の REST API は、CLI や MCP クライアントからだけでなく、あなた
-自身の Web サービス — データ分析のチャットアプリや、ブラウザの
-フロントエンドを持つ内部エージェント — から直接呼ばれることを想定した
-小さな面である。[OpenAPI ファイル](../../api/openapi.yaml)一つがその
-契約のすべてであり、このページはそのスキーマだけでは語られないそれ
-以外のすべて — どう認証するか、あなたの製品の利用者全員を一つの
-identity に潰さない方法、そして他の書き手と競合せずに書く方法 — を
-扱う。
+ochakai の REST API は、CLI や MCP クライアントのほか、自分の Web サービスから
+直接呼ぶこともできる。例えば、データ分析のチャットアプリや、ブラウザの画面が
+ある社内エージェントである。API の契約は
+[OpenAPI ファイル](../../api/openapi.yaml)にある。このページでは、スキーマ
+だけでは分からない次のことを説明する。
 
-ochakai 自体をデプロイしようとしていて、すでに動いているものに対して
-組み込もうとしているのでなければ、代わりに
-[デプロイガイド](../../deploy/cloudrun/README.md)から始めるとよい。
+- 認証のしかた
+- 製品の利用者を、一人ずつ記録に残す方法
+- ほかの書き手の変更を上書きせずに書く方法
+
+まだ ochakai をデプロイしていなければ、
+[デプロイガイド](../../deploy/cloudrun/README.md)から始める。
 
 **REST は `/api/v1` で凍結されている**(設計ドキュメント
-[0064](../spec/rest-stability.md)): このページが説明する
-契約は、セキュリティ修正を除いて動かない — マイナーリリースでも変わり
-うる MCP・CLI・保存形式とは違う。完全な方針は
+[0064](../spec/rest-stability.md))。このページで説明する契約は、
+セキュリティ修正を除いて変わらない。MCP、CLI、保存形式は、マイナーリリース
+でも変わることがある。くわしくは
 [docs/compatibility.md](../compatibility.md)にある。
 
 ## 認証する
 
-Cloud Run IAM が ochakai に届く者を決め(設計ドキュメント
-[0065](../spec/identity.md#記録される名前)、
-[0003](../spec/identity.md#google-cloud-の外)) — ochakai 自身が発行したり検証したり
-する API キーやベアラートークンは無い。すべてのリクエストは、あなたの
-ochakai サービスの URL に audience が紐づいた Google 署名の **ID
-トークン**を `Authorization: Bearer <token>` として運ぶ。Cloud Run は
-リクエストがコンテナに届く前にそれを検証し、ochakai は転送されてきた
-identity を provenance の記録にのみ使う。
+Cloud Run にデプロイした ochakai では、接続できる人を Cloud Run IAM で決める
+(設計ドキュメント [0065](../spec/identity.md#記録される名前)、
+[0003](../spec/identity.md#google-cloud-の外))。ochakai が発行する API キーやベアラー
+トークンは無い。
 
-あなたのサービスアカウントには、ochakai サービスへの
-`roles/run.invoker` が要る:
+すべてのリクエストに、Google が署名した **ID トークン**を
+`Authorization: Bearer <token>` として付ける。トークンの audience は、
+ochakai サービスの URL にする。Cloud Run がトークンを検証してからリクエストを
+コンテナに渡し、ochakai は渡された identity を provenance の記録にだけ使う。
+
+ochakai が自分でトークンを検証するデプロイ(OIDC)では、設定した発行者の
+トークンを同じヘッダーで送る([要件と設定](../configuration.md))。以下は
+Cloud Run IAM の場合の手順である。
+
+自分のサービスアカウントに、ochakai サービスへの `roles/run.invoker` を付ける。
 
 ```sh
 gcloud run services add-iam-policy-binding ochakai \
@@ -40,16 +44,15 @@ gcloud run services add-iam-policy-binding ochakai \
   --role=roles/run.invoker
 ```
 
-シェルからは、すでに持っている CLI でトークンを発行する:
+シェルから試すときは、gcloud でトークンを発行する。
 
 ```sh
 TOKEN=$(gcloud auth print-identity-token --audiences="$OCHAKAI_URL")
 curl -H "Authorization: Bearer $TOKEN" "$OCHAKAI_URL/api/v1/search?q=revenue"
 ```
 
-あなた自身のサービスからは、シェルアウトせずクライアントライブラリで
-発行する — 主要な Google Cloud クライアントライブラリはどれも ID
-トークンのヘルパーを持つ。Python の例:
+サービスのコードからは、クライアントライブラリで発行する。主要な Google Cloud
+クライアントライブラリには、どれも ID トークンのヘルパーがある。Python の例:
 
 ```python
 import google.auth.transport.requests
@@ -59,26 +62,24 @@ request = google.auth.transport.requests.Request()
 token = google.oauth2.id_token.fetch_id_token(request, audience=OCHAKAI_URL)
 ```
 
+そのまま動く例が
 [`examples/bigquery-catalog`](../../examples/bigquery-catalog/bundle/jobs/sync-bigquery-catalog/sync-bigquery-catalog.py)
-はこれの完全に動く例である — Application Default Credentials で
-BigQuery を読み、発行した ID トークンで ochakai に書き込む。自前の
-秘密は一つも持たない。
+にある。Application Default Credentials で BigQuery を読み、発行した ID
+トークンで ochakai に書き込む。自前の秘密情報は使わない。
 
 <a id="delegated-provenance-forwarding-who-used-your-product"></a>
 
-## 委譲された provenance: あなたの製品を使った人を転送する
+## 利用者の名前を記録に残す: Ochakai-On-Behalf-Of
 
-これが無いと、あなたの利用者が書くすべての concept は、あなたの
-アプリケーションの一つのサービスアカウント identity の下に記録され、
-provenance — ochakai が売るものの大半 — が一つの名前に潰れる。
+何もしなければ、製品の利用者が書いた concept は、すべてアプリケーションの
+サービスアカウントの名前で記録される。誰が書いたかを残すには、利用者の
+identity をリクエストごとに転送する(設計ドキュメント
+[0065](../spec/identity.md#記録される名前))。
 
-あなたのアプリケーションが利用者に代わって identity を転送すること
-を ochakai に伝える(設計ドキュメント
-[0065](../spec/identity.md#記録される名前))。記録されるのは常に
-両方の identity であり — `human:tanaka@… via process:app-sa@…` —
-転送された側だけになることは無い。だから、あなたのアプリケーション
-を通した書き込みは、その人が直接行った書き込みと区別できるままに
-なる。
+記録には `human:tanaka@… via process:app-sa@…` のように、利用者と
+アプリケーションの両方が残る。本人が直接行った書き込みとは区別できる。
+
+まず、アプリケーションの identity に転送を許可する。
 
 ```sh
 # roles/run.invoker(認証する、前述)に加えて: あなたのアプリケーション
@@ -87,64 +88,59 @@ gcloud run services update ochakai --region="$REGION" \
   --update-env-vars="OCHAKAI_DELEGATING_CALLERS=$YOUR_SERVICE_ACCOUNT"
 ```
 
-各リクエストにこのヘッダーを付ける:
+次に、各リクエストにこのヘッダーを付ける。
 
 ```
 Ochakai-On-Behalf-Of: human:tanaka@example.co.jp
 ```
 
-種別(`human:` / `process:`)は必須で、推測されることは無い —
-転送しているのが人なのか別のソフトウェアなのかは、あなたの
-アプリケーションが知っている。
+種別(`human:` / `process:`)は必ず書く。人なのか別のソフトウェアなのかを、
+ochakai が推測することは無い。
 
-注記:
+注意点:
 
-- **委譲は既定で off である。** `OCHAKAI_DELEGATING_CALLERS` が未設定
-  だと、このヘッダーは静かにダウングレードされるのではなく **403**
-  になる — 利用者として書き込んでいるつもりのアプリケーションが、
-  何か月も経ってからすべての concept がそう言っていないと気づく、
-  ということがあってはならない。
-- **このヘッダーに言及する 403 は、呼び出し元が一覧に無いことを
-  意味する。** `run.invoker` を付与したサービスアカウント(認証する、
-  前述)とここの値を見比べるとよい — 同じメールアドレスであるはずで、
-  食い違いがたいていの原因である。**400** はヘッダー自体が不正な形で
-  ある(種別が無い、identity に空白が入っている)ことを意味する。
-- `OCHAKAI_DELEGATING_CALLERS` はカンマ区切りの一覧を取る。`*` は
-  認証済みの呼び出し元すべてを信頼する — IAM がすでに自分の
-  アプリケーション以外を通していない場合にのみ理にかなう。
-- **これは認可ではない。** 決めるのは誰の identity が記録されるかで
-  あって、誰が何をしてよいかではない — ochakai に届く呼び出し元は
-  誰でもすでにすべてを読み書きできる(設計ドキュメント
-  [0065](../spec/identity.md#記録される名前))。到達性は引き続き IAM の
-  仕事である。
+- **委譲は既定で off である。** `OCHAKAI_DELEGATING_CALLERS` が未設定なら、
+  このヘッダーを付けたリクエストは **403** になる。ヘッダーを無視して受け
+  付けると、利用者の名前が残っていないことに何か月も気づかないおそれがある。
+- **このヘッダーに言及する 403 は、呼び出し元が一覧に無いという意味である。**
+  `run.invoker` を付与したサービスアカウントと、ここに書いた値を見比べる。
+  たいていはメールアドレスが食い違っている。
+- **400 は、ヘッダーの形が正しくないという意味である。** 種別が無い、identity
+  に空白が入っている、など。
+- `OCHAKAI_DELEGATING_CALLERS` はカンマ区切りの一覧である。`*` は認証済みの
+  呼び出し元すべてを許可する。使うのは、IAM が自分のアプリケーションしか
+  通さない場合に限る。OIDC で自前の検証をするデプロイでは `*` を使えず、
+  起動エラーになる。
+- **これは認可ではない。** 決まるのは誰の identity を記録するかだけで、誰が
+  何をしてよいかは変わらない(設計ドキュメント 0065 §1)。接続できる人は
+  IAM で制限する。ディレクトリごとの
+  [アクセスポリシー](operating.md#access-boundaries)を置いていなければ、接続
+  できる呼び出し元は誰でもすべてを読み書きできる。置いてあれば、委譲された
+  リクエストは、転送された利用者の権限で判定される。
 
-## 何が書いたかを宣言する: Ochakai-Producer
+## 書いたソフトウェアを記録する: Ochakai-Producer
 
-それを保証する identity の隣に、あなたのソフトウェアの名前を置く
-(設計ドキュメント
-[0065](../spec/identity.md#記録される名前)):
+どのソフトウェアが書いたかも記録できる(設計ドキュメント
+[0065](../spec/identity.md#記録される名前))。次のヘッダーを付ける。
 
 ```
 Ochakai-Producer: insightflow/1.4.0
 ```
 
-スラッシュ一つ、両側とも空でない `<producer>/<version>` の形。
-`Actor.producer` として、認証された行為者の隣に記録され、決してその
-代わりにはならない(`human:tanaka@… using insightflow/1.4.0`)。だから、
-あなたの製品を通して書かれた concept は、それでも誰が書いたかを言い
-続ける。許可リストで絞られることは無い — 名乗るのはあなた自身の
-ビルドであって他人の identity ではないからである。不正な値は 400 に
-なる。
+形は `<producer>/<version>` で、スラッシュは一つ、両側とも空にはできない。
+正しくない値は 400 になる。
+
+値は `Actor.producer` として、認証された行為者の隣に記録される
+(`human:tanaka@… using insightflow/1.4.0`)。行為者の名前は置き換わらないので、
+誰が書いたかも残る。書くのは自分のソフトウェアの名前で、他人の identity では
+ないので、許可リストは無い。
 
 ## 同時書き込み: ETag と If-Match
 
-より良い方法を求めない限り、最後に書いた者が勝つ。
-`/api/v1/bundle/{path}` への読み書きはすべて `ETag` を返す — concept
-の正規の OKF ドキュメントのハッシュを引用符付きで、本文にも
-`summary.content_hash` として返す — そして、古い値を持った
-`If-Match` を添えた `PUT` は `412` になり、何も書き込まない
-(設計ドキュメント [0030](../spec/concurrency.md#前提条件楽観ロック)、
-0075 §3.2):
+何も指定しなければ、あとから書いたほうが残る。ほかの人の変更を上書きしない
+ためには、読んだときの `ETag` を `If-Match` に付けて `PUT` する。そのあいだに
+誰かが編集していれば `412` が返り、何も書き込まれない(設計ドキュメント
+[0030](../spec/concurrency.md#前提条件楽観ロック)、0075 §3.2)。
 
 ```sh
 etag=$(curl -si "$OCHAKAI_URL/api/v1/bundle/metrics/revenue.md" \
@@ -154,54 +150,53 @@ curl -X PUT "$OCHAKAI_URL/api/v1/bundle/metrics/revenue.md" \
   -H "Content-Type: text/markdown" --data-binary @revenue.md
 ```
 
-これは内容だけのハッシュなので、concept を検証する・ファイルを添付する
-だけでは、保持している precondition は有効なままである — 無効にするのは
-編集だけである。
+`ETag` は `/api/v1/bundle/{path}` への読み書きのたびに返る。値は concept の
+正規の OKF ドキュメントのハッシュを引用符で囲んだもので、本文の
+`summary.content_hash` にも入っている。変わるのは編集したときだけで、concept の
+検証やファイルの添付では変わらない。
 
 ## ローカルでの開発
 
-`deploy/compose.yaml` と `OCHAKAI_MODE=dev` はどちらも認証を off に
-する: 呼び出し元は全員 `human:anonymous` になるので、不正な形の
-`Ochakai-On-Behalf-Of` や `Ochakai-Producer` ヘッダーは、Cloud Run
-への最初のデプロイではなく、あなたの手元で失敗する。
-`OCHAKAI_MODE` の他の姿勢については
-[要件と設定](../configuration.md#environment-variables)を見よ。
+`deploy/compose.yaml` で動かすか、`OCHAKAI_MODE=dev` を設定すると、認証が off に
+なり、呼び出し元は全員 `human:anonymous` になる。`Ochakai-On-Behalf-Of` や
+`Ochakai-Producer` の形が正しくなければ、ここでもエラーになるので、Cloud Run に
+デプロイする前に間違いに気づける。`OCHAKAI_MODE` のほかの値は
+[要件と設定](../configuration.md#environment-variables)にある。
 
-## 人を Web UI に送る: リンクの形
+## Web UI へのリンク
 
-あなたのエージェントの答えが concept を引いたとき、読んだ人がその
-concept を確かめに行ける先は `ochakai serve-ui` のページである。
-リンクは Web UI のオリジンに、次のハッシュを付けて作る。id はパスなので
-`/` はそのまま、各セグメントの中は `encodeURIComponent` で符号化する。
+エージェントの答えに concept を引用したとき、`ochakai serve-ui` のページに
+リンクすれば、読んだ人がその concept を確かめられる。リンクは、Web UI の
+オリジンに次のハッシュを付けて作る。id はパスなので `/` はそのまま残し、
+各セグメントを `encodeURIComponent` で符号化する。
 
 | リンク | 開くもの |
 |---|---|
 | `#/k/<id>` | concept 一件(`#/k/metrics/revenue`) |
-| `#/k/<id>?h=<見出し>` | その concept の、見出し一つの位置 |
+| `#/k/<id>?h=<見出し>` | その concept の、指定した見出しの位置 |
 | `#/dir/<パス>` | ディレクトリの一覧(`#/dir/` が根) |
 | `#/search/in/<パス>` | そのディレクトリに絞った検索 |
-| `#/search/cites/<URI>` | その資料を `sources` に持つ concept(URI は一つのセグメントとして符号化) |
-| `#/search/reported-wrong`・`#/search/stale`・`#/search/verification-age`・`#/search/edited` | 裁定のフィード(失敗報告・期限切れ・検証の古い順・検証後に編集されたもの) |
+| `#/search/cites/<URI>` | その資料を `sources` に書いている concept(URI は一つのセグメントとして符号化) |
+| `#/search/reported-wrong`・`#/search/stale`・`#/search/verification-age`・`#/search/edited` | レビュー用のフィード(失敗報告・期限切れ・検証の古い順・検証後に編集されたもの) |
 | `#/review` | レビューのキュー |
-| `#/ask` | デプロイ自身のエージェント(`OCHAKAI_AGENT` を入れたデプロイだけ) |
+| `#/ask` | デプロイ自身のエージェント(`OCHAKAI_AGENT` を設定したデプロイだけ) |
 
-**安定性は REST の凍結の外である。** この形は Web UI の実装であって
-契約ではなく、[compatibility.md](../compatibility.md) の "unstable" と
-同じ扱いを受ける — 変えるときは CHANGELOG が言う。
+**リンクの形は、REST の凍結の対象に入らない。** Web UI の実装の一部で、
+[compatibility.md](../compatibility.md) の "unstable" と同じ扱いになる。変える
+ときは CHANGELOG に書く。
 
-**iframe には埋め込めない。** ページは `frame-ancestors 'none'` で配られ、
-`?embed=1` のような枠用の表示も持たない。裁定の面が他人のページの枠の中に
-あると、そこでのクリックが誰の意図だったかをページが言えなくなるからである
-(clickjacking)。あなたの製品に要るのが concept の中身なら、それは
-`GET /api/v1/bundle/{path}` が返す — 描くのはあなたの画面で、裁定を
-下しに行く先がこのリンクである。
+**iframe には埋め込めない。** ページは `frame-ancestors 'none'` を付けて配信
+され、`?embed=1` のような埋め込み用の表示も無い。検証や却下のボタンを他人の
+ページの枠に入れると、意図しないクリックを誘われるおそれがある
+(clickjacking)。concept の中身を自分の製品に表示したいときは、
+`GET /api/v1/bundle/{path}` で取得して自分の画面に描き、検証や却下をする人は
+上のリンクで Web UI に送る。
 
 ## 関連ページ
 
-- [api/openapi.yaml](../../api/openapi.yaml) — 検査される契約: すべて
-  のリクエストとレスポンスは CI でこれと照合される。
-- [要件と設定](../configuration.md) — 上で名前を挙げたすべての環境
-  変数。
-- [examples/bigquery-catalog](../../examples/bigquery-catalog) —
-  完全なアプリケーション形の統合例: ウェアハウスを読み、ochakai に
-  書き込み、秘密は一つも持たない。
+- [api/openapi.yaml](../../api/openapi.yaml): API の契約。すべてのリクエストと
+  レスポンスを CI でこれと照合している。
+- [要件と設定](../configuration.md): 上に出てきたすべての環境変数。
+- [examples/bigquery-catalog](../../examples/bigquery-catalog): アプリケーション
+  として組み込んだ例。ウェアハウスを読み、ochakai に書き込む。秘密情報は
+  使わない。
