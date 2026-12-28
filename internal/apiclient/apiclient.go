@@ -160,9 +160,9 @@ type APIError struct {
 	Message    string
 	// Code is the machine-readable condition the server named beside its
 	// sentence (design doc 0083), e.g. "already_exists" or "not_deleted"
-	// — the two of the three conditions sharing 409 that a status code
-	// cannot tell apart. Empty when the response carried no envelope,
-	// which is what a rejection ahead of the container looks like.
+	// — two conditions sharing 409 that a status code cannot tell
+	// apart. Empty when the response carried no envelope, which is what a
+	// rejection ahead of the container looks like.
 	Code string
 }
 

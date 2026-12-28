@@ -42,9 +42,12 @@ type Config struct {
 	// error rather than a silent downgrade — a caller that believes it is
 	// writing as tanaka must not find out later that it was not.
 	//
-	// This is not authorization: it decides whose identity claim is
-	// recorded, not what anyone may do. Every caller that reaches ochakai
-	// can already read and write everything (design doc 0002).
+	// On a deployment with no directory grants this decides only whose
+	// name is recorded: every caller that reaches ochakai can already
+	// read and write everything (design doc 0065 §1). Once there are
+	// grants, or administrators, they are matched against the forwarded
+	// name (design doc 0109), so a caller listed here can act with the
+	// access of anyone it names.
 	Delegators []string
 
 	// Admins names the principals that may do anything: read and write

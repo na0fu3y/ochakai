@@ -1,6 +1,8 @@
-// Package httpauth resolves the acting client for provenance. ochakai
-// does no authorization — reachability is Cloud Run IAM's job (design
-// docs 0002/0003); the actor is only recorded on writes.
+// Package httpauth resolves who is calling. It decides nothing about what
+// they may do: reachability is Cloud Run IAM's job (design docs
+// 0002/0003), and the actor resolved here is recorded on writes and, on a
+// deployment that has written directory grants, matched against them by
+// internal/service (design doc 0109).
 package httpauth
 
 import (
