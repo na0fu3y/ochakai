@@ -26,8 +26,8 @@ ochakai を使う人が払うのは実装の行数ではなく**表面**であ�
 | id | 性質 |
 |---|---|
 | P1 | 信頼の段を上げるのは裁定だけで、配るものは必ずいまの段と来歴を連れる。内容はどこから変わってもよく、変われば立っていた検証は失効する。裁定は人の verify と却下、または人が委任した確認ジョブ(中身が LLM でもよい)が `process:` として残す確認であり、後者は `machine-confirmed` と読まれて `human-reviewed` には決してならない。誰が裁定したかは台帳に残る([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md)・[architecture](spec/architecture.md)・[loop](spec/loop.md)) |
-| P2 | 資産は利用者のもの — 丸ごと出て、丸ごと戻り、求められれば消える([0009](design/0009-provenance-portability.md)・[0031](design/0031-purge.md)・[0075](design/0075-the-bundle-is-the-address-space.md)) |
-| P3 | 形式は Open Knowledge Format — 保存もワイヤも往復も OKF で、その横に第二の形式を発明しない([0075](design/0075-the-bundle-is-the-address-space.md))。合わせているのは **v0.3** で、留めるのは版ではなく**コミット**である(`open-knowledge-format@527e81a`、[compatibility.md](compatibility.md) が正典): v0.2 は公開後に normative な規則を版番号を動かさずに変えており、そのとき二つになった綴りをどちらに合わせるかは [0139](design/0139-ochakai-does-not-choose-a-spelling.md)。他の形式の定義を読んで draft に写すことは第二の形式ではない — 保存とワイヤと往復が OKF のままだからである |
+| P2 | 資産は利用者のもの — 丸ごと出て、丸ごと戻り、求められれば消える([0009](spec/okf.md#provenance-はインスタンスのものである)・[0031](spec/concurrency.md#削除は二段階である)・[0075](spec/okf.md#バンドルとオブジェクト)) |
+| P3 | 形式は Open Knowledge Format — 保存もワイヤも往復も OKF で、その横に第二の形式を発明しない([0075](spec/okf.md#バンドルとオブジェクト))。合わせているのは **v0.3** で、留めるのは版ではなく**コミット**である(`open-knowledge-format@527e81a`、[compatibility.md](compatibility.md) が正典): v0.2 は公開後に normative な規則を版番号を動かさずに変えており、そのとき二つになった綴りをどちらに合わせるかは [0139](spec/okf.md#瞬間の綴り)。他の形式の定義を読んで draft に写すことは第二の形式ではない — 保存とワイヤと往復が OKF のままだからである |
 | P4 | 問いは、問うた本人の権限を超えない。ochakai はウェアハウスの資格情報を常設しない([architecture](spec/architecture.md)) |
 | P5 | 運用者が保管し更新する長期の secret を、ochakai は持たない([identity](spec/identity.md)) |
 
@@ -37,17 +37,17 @@ ochakai を使う人が払うのは実装の行数ではなく**表面**であ�
 
 | id | 目的 |
 |---|---|
-| G1 | **No FDE** — チームが ochakai の外の人の手を借りずに、最初の**人が確かめた答え**に届く。導入はその途中の一段にすぎない。届くまでの手作業の数と時間で確かめる。いまの値は下の「最初の確かめられた答えまで」にある。**デプロイ自身のデータエージェントを off のままでも届き、入れたデプロイでは、より少ない手数で届く** — エージェントは人の裁定を安くするためにだけ使い、裁定はしない([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・[ROADMAP](../ROADMAP.md)) |
-| G2 | Claude Code から使える — MCP over HTTP と、それを話せないクライアントのための stdio 橋([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §3) |
-| G3 | 利用者が自分の Web サービスに埋められる小さな REST API — OpenAPI 一枚で、クライアントライブラリを要らなくする([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)・[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §1) |
-| G4 | 人間の改善ループが測れる — 検証・結果報告・キューの長さ・答えの無かった問いを、推測ではなく数で持つ([0141](design/0141-a-miss-is-read-off-the-words.md)) |
-| G5 | 日本語話者にとって、類似サービスと比較したときの最適な選択肢の一つであること — 二文字の日本語語が索引で引け(移行 `0036`)、書き手が与えた別名も索引に入り([0105](design/0105-a-concept-answers-to-its-other-names.md))、埋め込みとエージェントのモデルをデプロイのリージョンに留めることが変数一つで書ける — **既定では留まらない**: 新しいベースの埋め込みは `global`、前からあるベースはリージョンで([0147](design/0147-search-and-the-default-a-base-was-made-with.md) §1.2)、エージェントの推奨モデルは `global` にしか無い([configuration.md](configuration.md)) |
+| G1 | **No FDE** — チームが ochakai の外の人の手を借りずに、最初の**人が確かめた答え**に届く。導入はその途中の一段にすぎない。届くまでの手作業の数と時間で確かめる。いまの値は下の「最初の確かめられた答えまで」にある。**デプロイ自身のデータエージェントを off のままでも届き、入れたデプロイでは、より少ない手数で届く** — エージェントは人の裁定を安くするためにだけ使い、裁定はしない([0142](spec/architecture.md#データエージェント)・[ROADMAP](../ROADMAP.md)) |
+| G2 | Claude Code から使える — MCP over HTTP と、それを話せないクライアントのための stdio 橋([0145](spec/faces.md)) |
+| G3 | 利用者が自分の Web サービスに埋められる小さな REST API — OpenAPI 一枚で、クライアントライブラリを要らなくする([0142](spec/architecture.md#データエージェント)・[0145](spec/faces.md)) |
+| G4 | 人間の改善ループが測れる — 検証・結果報告・キューの長さ・答えの無かった問いを、推測ではなく数で持つ([0141](spec/loop.md)) |
+| G5 | 日本語話者にとって、類似サービスと比較したときの最適な選択肢の一つであること — 二文字の日本語語が索引で引け(移行 `0036`)、書き手が与えた別名も索引に入り([0105](spec/search.md))、埋め込みとエージェントのモデルをデプロイのリージョンに留めることが変数一つで書ける — **既定では留まらない**: 新しいベースの埋め込みは `global`、前からあるベースはリージョンで([0147](spec/search.md#どこでどのモデルで埋め込むか))、エージェントの推奨モデルは `global` にしか無い([configuration.md](configuration.md)) |
 
 ### 手段 — 目的と比べて入れ替えてよい
 
 | id | 手段 | 何を実現しているか |
 |---|---|---|
-| M1 | Google Cloud を前提にする(Cloud Run IAM・Cloud SQL IAM)。撤回の条件は [0115](design/0115-the-second-footing-waits-for-search.md) | P5 を設定無しで満たす。OIDC 発行者を名指したデプロイは Google Cloud の外でも P5 を満たし([0086](design/0086-a-second-way-to-say-who-is-calling.md))、そこではデータベースの資格情報が運用者の仕事に戻る |
+| M1 | Google Cloud を前提にする(Cloud Run IAM・Cloud SQL IAM)。撤回の条件は [0115](spec/identity.md#google-cloud-の外) | P5 を設定無しで満たす。OIDC 発行者を名指したデプロイは Google Cloud の外でも P5 を満たし([0086](spec/identity.md#自分で検証するoidc))、そこではデータベースの資格情報が運用者の仕事に戻る |
 | M2 | サーバーは SQL を実行しない | P4 |
 | M3 | デプロイ自身のデータエージェントは既定 off | 課金とデータの送り先(G5 のリージョン)について、運用者が自分で決めてから入れる |
 | M4 | コネクタと取り込みパイプラインを持たない | 性質の根拠は無い — 追従した内容は段が落ちて配られるので、P1 は破らない([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md))。表面を増やさないこと(M6)だけで保ち、G1 と衝突したら入れ替える側にある |
@@ -92,12 +92,12 @@ ochakai を使う人が払うのは実装の行数ではなく**表面**であ�
 2. **既存の面で回避できるか。** 回避できるなら足さない。サーバ側の一括
    import を断った理由がこれで、既存のエンドポイントのループで足りる
    ものに二つ目の経路を作ると、買えるのは capability ではなく
-   convenience だけだった([0067 §5.2](design/0067-four-faces-and-what-they-decline.md))。
+   convenience だけだった([0067](spec/faces.md))。
 3. **何が畳めるか。** 一つ足すとき、既存のどれが要らなくなるかを探す。
    何も畳めないなら、表面が単調に増えてよい理由を書く — 書けるなら
    足してよい。書けないと気づくことが、この問いの目的である。
 
-面ごとの既定は [0067 §1](design/0067-four-faces-and-what-they-decline.md) が決めて
+面ごとの既定は [0067](spec/faces.md) が決めて
 いる。**REST** は唯一の契約で、すべては `/api/v1` に載るか、どこにも
 載らない。**CLI** は完全性の面なので既定は yes。**MCP の既定は no** —
 ツールスキーマはエージェントのコンテキストから支払われるので、ツール数
@@ -501,14 +501,11 @@ markdown のページである。ページを一枚足せばこの数が動く�
 
 数えないページとその理由:
 
-- **[docs/spec](spec/README.md)・[docs/decisions](decisions/README.md)・
-  [docs/design](design/README.md)。** 利用者ではなく、変えようとする人が
+- **[docs/spec](spec/README.md)・[docs/decisions](decisions/README.md)。** 利用者ではなく、変えようとする人が
   読む。現行仕様は領域ごとに一本で書き換えるので、冊数は領域の数で止まる。
-  決定ログは一本の長さに `DECISION-LINES` の天井があり、0001–0152 の記録は
-  凍結した履歴である。記録にかけていた一冊の天井・墓標・英語要約・
-  表の一行の天井は、履歴と現行を一冊に兼ねさせていたための仕組みで、
-  二つを分けたときに退役した(CONTRIBUTING.md「Design: spec and
-  decisions」)。
+  決定ログは一本の長さに `DECISION-LINES` の天井があり、0001–0152 の番号は
+  [対応表](decisions/records.md)一枚で引く(CONTRIBUTING.md「Design: spec
+  and decisions」)。
 - **OKF ドキュメント。** `examples/demo` の 37 件も
   `examples/bigquery-catalog/bundle` も、プロジェクト自身のナレッジで
   ある `kb/bundle` も、ochakai が**保存するもの**であって ochakai に
@@ -553,13 +550,13 @@ markdown のページである。ページを一枚足せばこの数が動く�
 ## 数えていないもの
 
 - **Web UI。** 自分のアドレス空間を持たず、`/api/v1` の client として
-  動く([0130](design/0130-the-web-ui-and-the-fields-of-a-document.md) §2)ので、増えるとすれば REST
+  動く([0130](spec/webui.md))ので、増えるとすれば REST
   の節に出る。ページ自身の予算は「ビルドステップなし・フレームワーク
   なし・CDN なし」の一枚という形の制約で、数ではない。
 - **`serve` / `serve-ui` / `version` / `help`。** バイナリの動かし方で
   あって、ochakai が知っていることではない。
 - **`/.well-known/oauth-protected-resource/mcp` と `/mcp` の 401 の
-  `WWW-Authenticate`**([0151](design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md))。
+  `WWW-Authenticate`**([0151](spec/identity.md#mcp-クライアントに行き先を教える))。
   自分で検証するデプロイが、トークンを持たないクライアントに認証の行き先を
   教える握手で、覚える語は無く、変数も増えない。`/api/v1` の外の住所で、
   REST と HEADER の節は `api/openapi.yaml` から数えるので、そこには出ない。
@@ -571,7 +568,7 @@ markdown のページである。ページを一枚足せばこの数が動く�
   [deploy/terraform/README.md](../deploy/terraform/README.md) 自身が
   「gcloud ガイドは引き続きリファレンスであり正とする情報源」であり
   二つが食い違えばこちらにバグがあると宣言している —
-  [0067 §1](design/0067-four-faces-and-what-they-decline.md)
+  [0067](spec/faces.md)
   が既定を決めている REST・CLI・MCP・Web UI の四つの面のどれでもない。
   ochakai 自身に届く変数(`enable_gcs_files` → `OCHAKAI_GCS_BUCKET`、
   `read_only` / `public_read_only` → `OCHAKAI_MODE`)は、ENV が既に
@@ -604,8 +601,8 @@ DOC が塞いだのはさらに一つで、これは他とは向きが違う —
 増えた行が同じ表に並ぶのは、この節が足されて初めてである。
 
 FLAG が塞いだのはもう一つで、「REST を畳んで CLI に逃がせば得」という
-逃げ道である。[0075](design/0075-the-bundle-is-the-address-space.md) と
-[0068](design/0068-how-a-face-is-added-and-removed.md) の畳み込みで REST と CLI
+逃げ道である。[0075](spec/okf.md#バンドルとオブジェクト) と
+[0068](spec/faces.md) の畳み込みで REST と CLI
 のコマンドは減ったが、**その間 CLI のフラグは一度も数えられていな
 かった** — 数え始めた時点で 29 で、うち 14 が `ochakai search` 一本に
 付いている。
@@ -615,7 +612,7 @@ FLAG が塞いだのはもう一つで、「REST を畳んで CLI に逃がせ�
 まだどこにも数えられていない。`GET /api/v1/bundle/{path}` は Accept と
 パスの接尾辞で 6 通りの別物を返して 1 と数えられる。`ochakai://` という
 URI 形式も、`human:` / `process:` という actor の綴りも数えていない。
-エラーはここに並んでいたが、[0083](design/0083-an-error-carries-a-code.md)
+エラーはここに並んでいたが、[0083](spec/rest-stability.md#契約の書き方の規則)
 が文言の隣に符号を置いたぶんだけ VOCAB に移った — 残る文言のほうは、
 書き直してよいものとして今も数えていない。**数え方を一つ足すたびに、次の逃げ道が一つ見える
 ようになるだけである。** それでよい。これは判断を置き換える装置では

@@ -143,12 +143,10 @@ func TestRetiredSpellingsAreNotTaught(t *testing.T) {
 // reader learns the project from, minus the three places a retired
 // spelling belongs.
 //
-//   - docs/design's numbered records and docs/decisions' entries are not
-//     rewritten — a record that named an endpoint goes on naming it. The
-//     design index is not a record: it says what holds today until
-//     docs/spec does, so it stays in the walk, and so does docs/spec
-//     (issue #420 found an index summary teaching "via agent:" after the
-//     kind was renamed to process:).
+//   - docs/decisions' entries are not rewritten — one that named an
+//     endpoint goes on naming it — and records.md there lists the titles
+//     of records that did the same. The README beside them says what
+//     holds today, so it stays in the walk, and so does docs/spec.
 //   - CHANGELOG.md is the list of removals; it cannot announce one
 //     without spelling it.
 //   - _test.go files pin what became of each retired spelling, so the
@@ -158,9 +156,6 @@ func repoTextFiles(t *testing.T) []string {
 	const root = "../.."
 	skipDirs := map[string]bool{
 		".git": true, "node_modules": true,
-	}
-	designIndexes := map[string]bool{
-		"docs/design/README.md": true, "docs/decisions/README.md": true,
 	}
 	text := map[string]bool{
 		".go": true, ".md": true, ".yaml": true, ".yml": true, ".json": true,
@@ -188,7 +183,7 @@ func repoTextFiles(t *testing.T) []string {
 		if rel == "CHANGELOG.md" || strings.HasSuffix(rel, "_test.go") {
 			return nil
 		}
-		if (strings.HasPrefix(rel, "docs/design/") || strings.HasPrefix(rel, "docs/decisions/")) && !designIndexes[rel] {
+		if strings.HasPrefix(rel, "docs/decisions/") && rel != "docs/decisions/README.md" {
 			return nil
 		}
 		if text[filepath.Ext(rel)] {

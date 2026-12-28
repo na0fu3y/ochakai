@@ -446,8 +446,12 @@ func TestTurnsAreReadUnderTheScopeIntegration(t *testing.T) {
 // split 0109 §3 said could be made later, made three times.
 func TestPolicyBelongsToAdministratorsIntegration(t *testing.T) {
 	f := newAccessFixture(t)
-	if _, _, err := f.svc.Policy(f.readCt); !errors.Is(err, ErrForbidden) {
-		t.Errorf("a scoped caller reading the policy returned %v, want ErrForbidden", err)
+	// Reading is everybody's, but a scoped caller reads nothing they
+	// could replace: only the rows that name them (decision 0170).
+	if v, err := f.svc.Policy(f.readCt); err != nil {
+		t.Errorf("a scoped caller reading the policy: %v", err)
+	} else if len(v.Rules) != 0 {
+		t.Errorf("a scoped caller was handed %d editable rule(s)", len(v.Rules))
 	}
 	if _, _, err := f.svc.SetPolicy(f.readCt, nil, f.reader, nil); !errors.Is(err, ErrForbidden) {
 		t.Errorf("a scoped caller writing the policy returned %v, want ErrForbidden", err)
@@ -618,10 +622,10 @@ func TestFirstRuleBelongsToAnAdministratorIntegration(t *testing.T) {
 	}
 	// The refusal has to be a refusal: read as the administrator, who is
 	// allowed to see the policy either way, and find it still empty.
-	if got, _, err := svc.Policy(adminCtx); err != nil {
+	if got, err := svc.Policy(adminCtx); err != nil {
 		t.Fatalf("reading the policy as the administrator: %v", err)
-	} else if len(got) != 0 {
-		t.Errorf("the refused write left %d rule(s) behind; a 403 says nothing was written", len(got))
+	} else if len(got.Rules) != 0 {
+		t.Errorf("the refused write left %d rule(s) behind; a 403 says nothing was written", len(got.Rules))
 	}
 	// The administrator writes the same document, and gets it back —
 	// with the version, which is what a conditional replacement needs
@@ -651,10 +655,11 @@ func TestFirstRuleBelongsToAnAdministratorIntegration(t *testing.T) {
 // rule would otherwise leave only the second one's rule standing.
 func TestPolicyPreconditionRefusesTheLostUpdate(t *testing.T) {
 	f := newAccessFixture(t)
-	rules, version, err := f.svc.Policy(f.adminCtx)
+	v, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, version := v.Rules, v.Version
 	if version == "" {
 		t.Fatal("a policy read carried no version; there is nothing for If-Match to name")
 	}
@@ -677,12 +682,12 @@ func TestPolicyPreconditionRefusesTheLostUpdate(t *testing.T) {
 	if _, _, err := f.svc.SetPolicy(f.adminCtx, second, f.admin, &version); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("a stale precondition should be a conflict, got %v", err)
 	}
-	after, _, err := f.svc.Policy(f.adminCtx)
+	after, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(after) != len(first) {
-		t.Fatalf("the refused write changed the policy: %d rules, want %d", len(after), len(first))
+	if len(after.Rules) != len(first) {
+		t.Fatalf("the refused write changed the policy: %d rules, want %d", len(after.Rules), len(first))
 	}
 
 	// Reread, redo, retry: the ordinary way out.
@@ -697,10 +702,11 @@ func TestPolicyPreconditionRefusesTheLostUpdate(t *testing.T) {
 // not move the hash. granted_at moves on every write and must not count.
 func TestPolicyVersionTracksGrantsAndNotTheirTimestamps(t *testing.T) {
 	f := newAccessFixture(t)
-	rules, version, err := f.svc.Policy(f.adminCtx)
+	v, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, version := v.Rules, v.Version
 	if _, again, err := f.svc.SetPolicy(f.adminCtx, rules, f.admin, &version); err != nil {
 		t.Fatalf("rewriting the same grants: %v", err)
 	} else if again != version {
@@ -720,10 +726,11 @@ func TestEmptyPolicyHasAVersionThatGuardsTheFirstGrant(t *testing.T) {
 	if _, _, err := f.svc.SetPolicy(f.adminCtx, nil, f.admin, nil); err != nil {
 		t.Fatal(err)
 	}
-	_, empty, err := f.svc.Policy(f.adminCtx)
+	ev, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	empty := ev.Version
 	if empty == "" {
 		t.Fatal("an empty policy carried no version; the first grant has nothing to condition on")
 	}
@@ -826,10 +833,11 @@ func TestPrefixAdminEditsOnlyItsOwnSubtreeIntegration(t *testing.T) {
 	growth := f.prefix + "/growth"
 
 	// A full administrator hands one subtree to its lead.
-	rules, version, err := f.svc.Policy(f.adminCtx)
+	v, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, version := v.Rules, v.Version
 	rules = append(rules, domain.AccessRule{
 		Prefix: growth, Principal: domain.PrincipalOf(lead), MayAdmin: true,
 	})
@@ -838,10 +846,11 @@ func TestPrefixAdminEditsOnlyItsOwnSubtreeIntegration(t *testing.T) {
 	}
 
 	// The lead reads the rules they may edit, and no others.
-	mine, myVersion, err := f.svc.Policy(leadCtx)
+	lv, err := f.svc.Policy(leadCtx)
 	if err != nil {
 		t.Fatalf("a prefix administrator reading the policy: %v", err)
 	}
+	mine, myVersion := lv.Rules, lv.Version
 	for _, r := range mine {
 		if !domain.Under(r.Prefix, growth) {
 			t.Errorf("a prefix administrator was shown %q, outside %q", r.Prefix, growth)
@@ -861,12 +870,12 @@ func TestPrefixAdminEditsOnlyItsOwnSubtreeIntegration(t *testing.T) {
 
 	// And the rules they never saw survived it — the danger the whole
 	// document replacement would otherwise carry.
-	whole, _, err := f.svc.Policy(f.adminCtx)
+	whole, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var glossary bool
-	for _, r := range whole {
+	for _, r := range whole.Rules {
 		if r.Prefix == f.prefix+"/glossary" {
 			glossary = true
 		}
@@ -886,20 +895,22 @@ func TestPrefixAdminCannotReachOutsideItsSubtreeIntegration(t *testing.T) {
 	leadCtx := httpauth.WithActor(context.Background(), lead)
 	growth := f.prefix + "/growth"
 
-	rules, version, err := f.svc.Policy(f.adminCtx)
+	v, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, version := v.Rules, v.Version
 	rules = append(rules, domain.AccessRule{
 		Prefix: growth, Principal: domain.PrincipalOf(lead), MayAdmin: true,
 	})
 	if _, _, err := f.svc.SetPolicy(f.adminCtx, rules, f.admin, &version); err != nil {
 		t.Fatal(err)
 	}
-	mine, myVersion, err := f.svc.Policy(leadCtx)
+	lv, err := f.svc.Policy(leadCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	mine, myVersion := lv.Rules, lv.Version
 
 	for _, tc := range []struct {
 		name string
@@ -925,10 +936,11 @@ func TestPrefixAdminCannotReachOutsideItsSubtreeIntegration(t *testing.T) {
 // the root is refused where it is written rather than where it is used.
 func TestRootPrefixAdminIsRefusedIntegration(t *testing.T) {
 	f := newAccessFixture(t)
-	rules, version, err := f.svc.Policy(f.adminCtx)
+	v, err := f.svc.Policy(f.adminCtx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rules, version := v.Rules, v.Version
 	rules = append(rules, domain.AccessRule{Principal: "human:x@example.co.jp", MayAdmin: true})
 	_, _, err = f.svc.SetPolicy(f.adminCtx, rules, f.admin, &version)
 	if _, ok := errors.AsType[*InvalidInputError](err); !ok {
@@ -1128,8 +1140,10 @@ func TestRootGrantStatsAreTheWholeBundlesIntegration(t *testing.T) {
 func TestRootGrantIsNotAdministrationIntegration(t *testing.T) {
 	f := newRootGrantFixture(t)
 
-	if _, _, err := f.svc.Policy(f.viewCtx); !errors.Is(err, ErrForbidden) {
-		t.Errorf("reading the policy returned %v, want ErrForbidden", err)
+	if v, err := f.svc.Policy(f.viewCtx); err != nil {
+		t.Errorf("reading the policy: %v", err)
+	} else if len(v.Rules) != 0 || v.Mine == nil || len(v.Mine) != 1 {
+		t.Errorf("a root reader read %d editable rule(s) and own rules %v; want none and the one row naming it", len(v.Rules), v.Mine)
 	}
 	if _, _, err := f.svc.SetPolicy(f.viewCtx, nil, f.viewer, nil); !errors.Is(err, ErrForbidden) {
 		t.Errorf("writing the policy returned %v, want ErrForbidden", err)

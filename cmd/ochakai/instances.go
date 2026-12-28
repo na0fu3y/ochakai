@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/na0fu3y/ochakai/internal/domain"
 )
 
 // cliConfig is ~/.config/ochakai/config.json ($XDG_CONFIG_HOME honored):
@@ -193,6 +195,7 @@ func cmdWhoami(ctx context.Context, args []string) error {
 		Version  string `json:"version,omitempty"`
 		Mode     string `json:"mode,omitempty"`
 		Posture  string `json:"posture,omitempty"`
+		Scope    string `json:"scope,omitempty"`
 	}{URL: *target, Source: urlSource(fs), Producer: os.Getenv("OCHAKAI_PRODUCER")}
 
 	c, err := newClient(ctx, *target)
@@ -246,6 +249,14 @@ func cmdWhoami(ctx context.Context, args []string) error {
 					report.Posture = "insecure dev — authentication is off, and every caller is human:anonymous"
 				}
 			}
+			// Where this caller stands when a policy bounds it: the
+			// directories the rules that name it grant, by the widest
+			// power each one carries. Printed only on a deployment that
+			// bounds this caller — the policy read answers everybody, and
+			// says nothing to a caller nothing bounds (decision 0170).
+			if body, err := c.Policy(ctx); err == nil && body.Mine != nil {
+				report.Scope = scopeLine(*body.Mine)
+			}
 		}
 	}
 
@@ -267,6 +278,9 @@ func cmdWhoami(ctx context.Context, args []string) error {
 			fmt.Printf("producer:  %s\n", report.Producer)
 		}
 		fmt.Printf("health:    %s\n", report.Health)
+		if report.Scope != "" {
+			fmt.Printf("scope:     %s\n", report.Scope)
+		}
 		if report.Version != "" {
 			// Printed only when there is something to print, like the
 			// two below it: a blank here would read as a deployment
@@ -306,4 +320,39 @@ func urlSource(fs *flag.FlagSet) string {
 		return fmt.Sprintf("ochakai use %q", cfg.Current)
 	}
 	return "unknown"
+}
+
+// scopeLine spells the directories a bounded caller may reach, grouped
+// by the widest power a rule grants there, so `whoami` answers the
+// question a 404 raises: is it absent, or is it outside my scope.
+func scopeLine(mine []domain.AccessRule) string {
+	if len(mine) == 0 {
+		return "nothing — no rule names this caller"
+	}
+	var read, write, admin []string
+	for _, r := range mine {
+		p := r.Prefix
+		if p == "" {
+			p = "/"
+		}
+		switch {
+		case r.MayAdmin:
+			admin = append(admin, p)
+		case r.MayWrite:
+			write = append(write, p)
+		default:
+			read = append(read, p)
+		}
+	}
+	var parts []string
+	if len(read) > 0 {
+		parts = append(parts, "read "+strings.Join(read, ", "))
+	}
+	if len(write) > 0 {
+		parts = append(parts, "read,write "+strings.Join(write, ", "))
+	}
+	if len(admin) > 0 {
+		parts = append(parts, "read,write,admin "+strings.Join(admin, ", "))
+	}
+	return strings.Join(parts, "; ")
 }

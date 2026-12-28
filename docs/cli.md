@@ -6,7 +6,7 @@
 `ochakai` is a thin client of the REST API — every client command
 below is one HTTP call against the server named by `--url`, `$OCHAKAI_URL`,
 or the `ochakai use` selection, in that order (design docs
-[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §2). `serve`
+[0145](spec/faces.md)). `serve`
 and `serve-ui` are the exception: they are the deployed services, and they
 take their configuration from the environment rather than from flags —
 [Requirements and configuration](configuration.md) (Japanese) lists it.
@@ -14,7 +14,7 @@ take their configuration from the environment rather than from flags —
 Every section is what `ochakai <command> -h` prints, so nothing here
 can disagree with the binary you are running — except `search` and
 `list`, which narrow the same way (design doc
-[0068](design/0068-how-a-face-is-added-and-removed.md) §2) and point at
+[0068](spec/faces.md)) and point at
 [Shared filters](#shared-filters) instead of repeating it; `-h` on
 either command still prints its own copy in full.
 
@@ -79,7 +79,11 @@ Run "ochakai <command> -h" for flags and examples.
 Usage: ochakai access [flags]
 
 Show the access policy, or replace it with the document from -f or
-stdin. Only an administrator (OCHAKAI_ADMINS) may do either.
+stdin. Replacing it is an administrator's (OCHAKAI_ADMINS), or a
+prefix administrator's for their own directories. Anybody may show it:
+a caller the policy bounds is shown the rules that name them — their
+own principal or * — under `granted to you`, and then the rules they
+may edit, if any. With no policy there is nothing to show either way.
 
 Each rule grants one principal — human:<name>, process:<name>, or *
 for every authenticated caller — the right to read under one directory,
@@ -409,7 +413,7 @@ Examples:
 ## Shared filters
 
 What `ochakai search -h` and `ochakai list -h` share (design doc
-[0068](design/0068-how-a-face-is-added-and-removed.md) §2), once.
+[0068](spec/faces.md)), once.
 
 ```
 Flags:

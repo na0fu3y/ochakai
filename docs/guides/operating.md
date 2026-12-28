@@ -59,7 +59,7 @@ ochakai export --prefix teams/growth -   # 一つのディレクトリだけ(バ
 
 **`--prefix` はバックアップではない。** 一つのディレクトリを持ち出すため
 のもので、そのディレクトリを読める人なら誰でも取れる(設計ドキュメント
-[0134](../design/0134-an-archive-says-which-part-it-is.md) §3)。取れたものは
+[0134](../spec/okf.md#取り込みと往復))。取れたものは
 自分が部分であることを二箇所で名乗る — 根の `index.md` の見出しと本文の
 一文、そして `ochakai-okf-teams-growth.tar.gz` というファイル名である。**ベース全体のバックアップは `--prefix` を付けない形のほうで、
 そちらは管理者だけが取れる。**
@@ -162,11 +162,11 @@ provenance はそれが起きるのを見ていたインスタンスに属する
   出るのは「何が呼ばれたか」であって「何に対して呼ばれたか」ではない。
 - **`actor` は kind だけである**(`human` / `process`)。誰が書いたかは
   provenance であり concept の上に住む(設計ドキュメント
-  [0065](../design/0065-identity-and-provenance.md))。ログはその第二の
+  [0065](../spec/identity.md#記録される名前))。ログはその第二の
   コピーではない。運用者が率として読むのは人か処理かの別である。
 - **`code`** は失敗のときだけ付く。ステータスが言えない半分がこれで、
   409 は三つの条件が共有している(設計ドキュメント
-  [0083](../design/0083-an-error-carries-a-code.md))。
+  [0083](../spec/rest-stability.md#契約の書き方の規則))。
 
 **これはテレメトリではない。** 送信先はこのデプロイの stderr で、
 Cloud Run ではこのプロジェクトの Cloud Logging である(stdout ではない
@@ -175,7 +175,7 @@ Cloud Run ではこのプロジェクトの Cloud Logging である(stdout で�
 ログベースの指標にできる — ochakai が `/metrics` を生やさず、二つ目の
 アドレス空間もスクレイプ対象も持たずに済むのはそのためである
 (すべては `/api/v1` に載るか、どこにも載らない、設計ドキュメント
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §1)。組む
+[0145](../spec/faces.md))。組む
 価値があるのは次の三つである。
 
 | 指標 | クエリの骨子 |
@@ -221,13 +221,13 @@ warning だが、レベルで絞り込むとこの表を素通りする行が三
 ものではないことを意味する — **project はメタデータサーバーから来ており**、
 model と location は**ベースが生まれたとき**の製品既定である(`OCHAKAI_EMBEDDINGS` にモデルの
 resource name を書けば `discovered=false` になる、設計ドキュメント
-[0147](../design/0147-search-and-the-default-a-base-was-made-with.md))。semantic
+[0147](../spec/search.md#どこでどのモデルで埋め込むか))。semantic
 search は Google Cloud 上での既定だからである(同 §1)。
 
 **`location=` は監査で訊かれる行である。** この値は「concept の本文と
 検索クエリがどこの Vertex AI に送られたか」そのものであり、何も名指さない
 デプロイでは**ベースがいつ作られたか**で決まる(設計ドキュメント
-[0147](../design/0147-search-and-the-default-a-base-was-made-with.md) §1.2):
+[0147](../spec/search.md#どこでどのモデルで埋め込むか)):
 
 | ベース | model | location |
 |---|---|---|
@@ -277,7 +277,7 @@ search は Google Cloud 上での既定だからである(同 §1)。
 入っていないレビューキューとまったく同じに見える。
 
 `ochakai stats` がその答えのすべてである(設計ドキュメント
-[0141](../design/0141-a-miss-is-read-off-the-words.md) §5)。その中の行のうち、キュレー
+[0141](../spec/loop.md))。その中の行のうち、キュレー
 ターが空にする四つのキューは、それぞれ一覧表示するコマンドを添えて
 出てくる:
 
@@ -293,11 +293,11 @@ edited	2	ochakai list verified_at --trust unverified
 
 それぞれのキューは、それを一覧表示する `sort` にちなんで名付けられて
 いるので、数とそれを見る方法は同じ一語である(設計ドキュメント
-[0141](../design/0141-a-miss-is-read-off-the-words.md) §5.2)。`drafts`
+[0141](../spec/loop.md))。`drafts`
 と `edited` は例外で、単一の sort がそれを一覧表示することは無いから
 である。`edited` は検証の**あとに**編集・移動された concept — 検証は
 いまの内容に立つので、これらは unverified に戻っている(設計ドキュメント
-[0141](../design/0141-a-miss-is-read-off-the-words.md) §2.4)
+[0141](../spec/loop.md))
 — を数え、内容を確かめて検証し直すと空になる。添えられた一覧では、
 一度も検証されていない concept が第一列(検証時刻)の空の行として
 後ろに続く。
@@ -342,7 +342,7 @@ ochakai 自身は何も配送しない — メールも chat も webhook も無�
 
 キューの深さの履歴も持たない — 数えているのはいまの状態で、先月そこに
 何件あったかを記録するテーブルは無い(設計ドキュメント
-[0141](../design/0141-a-miss-is-read-off-the-words.md) §5.3)。「キューがコント
+[0141](../spec/loop.md))。「キューがコント
 ロールできている」を完了条件にしたいなら、上のジョブに `ochakai stats`
 の出力を日付付きで保存させて diff する。一行に一つの数なので、それで
 足りる。
@@ -351,7 +351,7 @@ ochakai 自身は何も配送しない — メールも chat も webhook も無�
 なく「これはうまくいっているか」: ベースのどれだけが確認済みか、今月
 どれだけがレビューを通ったか、そして人々が何を検索して見つけられなかった
 か(設計ドキュメント
-[0141](../design/0141-a-miss-is-read-off-the-words.md) §5)。1 行に
+[0141](../spec/loop.md))。1 行に
 1 数字なので、キューを見張るのと同じ cron が `>>` と日付でその履歴も
 残せる:
 
@@ -646,7 +646,7 @@ Console で Cloud SQL の Data Access 監査ログを有効にせよ — admin �
 全社の用語集をコピーすると取り込みは provenance を読み戻さないので、
 コピーは `unverified` で着地する。そのときだけ、同じバンドルの中に
 ディレクトリ単位の付与を置く(設計ドキュメント
-[0109](../design/0109-a-directory-has-readers-and-writers.md))。
+[0109](../spec/identity.md#認可-ディレクトリの閲覧者と編集者))。
 
 **順序を間違えないこと。** 管理者を先に置く。
 
@@ -657,7 +657,7 @@ gcloud run services update ochakai --region "$REGION" \
 
 **順序を間違えると、断られる。** 最初の一行を置こうとする呼び出し元が
 `OCHAKAI_ADMINS` に居なければ 403 で、**何も書かれない**(設計ドキュメント
-[0122](../design/0122-the-first-rule-is-an-administrators-to-write.md))。
+[0122](../spec/identity.md#管理者))。
 最初の一行が入った瞬間からポリシーは管理者のものになるので、その一行を
 置けるのも管理者だけである。
 
@@ -686,6 +686,12 @@ ochakai access -f policy.json         # 置き換え、置いた結果が印字�
 (`human:` / `process:`、`*` は全認証済み呼び出し元)で、生のメール
 アドレスは受け付けない。
 
+**縛られた側も、自分の行は読める。** `ochakai access` は、ポリシーに
+縛られた呼び出し元には `granted to you` として自分を名指す行(自分の
+principal と `*`)だけを出し、`ochakai whoami` は同じものを `scope` の
+一行にまとめる。404 を受けた人が「無いのか、見えないのか」を自分で
+確かめる経路で、他人の行は出ない。
+
 **「編集は数人、閲覧は全員」は、根への付与で書ける。** 空 prefix は
 バンドル全体で、行数は社員数ではなく編集者の数で決まる。根を読めること
 は、管理者であることではない。
@@ -711,7 +717,7 @@ echo '{"rules": []}' | ochakai access -f -
 「読めない」と言ってくることだけである。`--if-match` を付けると、
 読んだときの版をポリシーがまだ持っている場合にだけ置き換わり、
 そうでなければ**何も書かずに失敗する**(設計ドキュメント
-[0120](../design/0120-the-policy-is-replaced-only-as-it-was-read.md))。
+[0120](../spec/identity.md))。
 
 ```sh
 ochakai access --json > policy.json
@@ -725,7 +731,7 @@ ochakai access -f policy.json --if-match "$(jq -r .version policy.json)"
 一行こそ二つの登録処理が競う書き込みである。
 
 **ディレクトリごと預けるなら、`may_admin` を使う**(設計ドキュメント
-[0124](../design/0124-a-directory-can-have-its-own-administrator.md))。
+[0124](../spec/identity.md#管理者))。
 チームや、組織ごとに一行足す自動化に渡すのはこれで、渡した相手は
 **その prefix 以下の規則しか読めず、書けない**。他のディレクトリの規則は
 その相手の保存を跨いで残るので、上の手順をそのまま渡してよい。
@@ -739,8 +745,9 @@ ochakai access -f policy.json --if-match "$(jq -r .version policy.json)"
 **バンドル全体への `may_admin` は置けない** — それは `OCHAKAI_ADMINS` の
 仕事である。そして**渡した相手より浅い規則は、その相手には見えないし
 消せない**: `prefix: ""` に `*` の読み取りを与えてあれば `teams/growth`
-にも効き、`teams/growth` の管理者はそれを知らない。預ける前に、上から
-効いている行がないか読み返すこと。
+にも効き、`teams/growth` の管理者はそれを知らない。預ける前に、web UI の
+「有効権限」の表で確かめる — 上の行から継承した権限は薄い字で出る。
+CLI なら全文を読み返す。
 
 **知っておくべきことが三つある。**
 
@@ -748,17 +755,17 @@ ochakai access -f policy.json --if-match "$(jq -r .version policy.json)"
    (`--prefix` の付かない形)と `ochakai reembed`。以下は別である。
    **`--prefix` を付けた export** は、そのディレクトリを読める人なら
    取れる — アーカイブが自分の範囲を名乗る(設計ドキュメント
-   [0134](../design/0134-an-archive-says-which-part-it-is.md))。
+   [0134](../spec/okf.md#取り込みと往復))。
    **`ochakai move`** は、動かす concept・移動先・**その concept を指して
    いるものすべて**が自分の書けるところにあれば通り、一つでも外にあると
    **丸ごと断られる**(設計ドキュメント
-   [0129](../design/0129-a-move-runs-when-its-rewrite-fits.md))。断られた
+   [0129](../spec/addressing.md#範囲を持つ呼び出し元))。断られた
    ときは管理者に頼む。「あなたの書けないところから参照されている」という
    文言は、**どこからかは言わない**。`--directory` を付けた形も同じ判定を
    **配下の全体について**行う(設計ドキュメント
-   [0132](../design/0132-a-directory-moves-whole-or-not-at-all.md))。
+   [0132](../spec/addressing.md#ディレクトリを丸ごと動かすfrom_prefix--to_prefix))。
    **`ochakai stats`** は範囲を持つ利用者も自分の数を読める(設計ドキュメント
-   [0123](../design/0123-the-numbers-say-what-they-counted.md)) — `scope`
+   [0123](../spec/loop.md#get-apiv1stats)) — `scope`
    行が何を数えたかを言い、全体を数えたときだけ出ない。ただし
    **該当なしの検索(miss)は差し止められる**: 何も返さなかった検索には
    id が無いので絞れず、絞らずに見せれば他のチームが何を探したかを教えて
@@ -777,13 +784,18 @@ ochakai access -f policy.json --if-match "$(jq -r .version policy.json)"
 管理者を空にしたまま行が残っているデプロイは**起動しない**。抜けるには
 `OCHAKAI_ADMINS` を設定して再デプロイする(起動時のエラーがそう言う)。
 
-**web UI にも同じものがある。** 管理者として届いた呼び出し元にだけ
-「アクセス」タブが出て、上の表を表示する。編集は**行の表**で、
+**web UI にも同じものがある。** 「アクセス」タブは、ポリシーの読みに
+サーバが答えた全員に出る。管理者と prefix 管理者には一つの文書を三つに
+読む画面で、**有効権限**(ディレクトリ × 対象の表。各セルはその場所で
+できることの合計で、上の行から継承したものは薄く、乗せるとどの行から
+来たかが出る。セルを押すとその行の編集に飛ぶ)、**規則**(行の表。
 ディレクトリ・対象・できること(読取のみ / 読取・書込 / 読取・書込・付与)
-を選び、行を足したり消したりする — 送られるのはこの CLI と同じ文書
-一枚で、保存は表の全部で置き換える。その文書は「JSON として扱う」の
-中にあり、git に入れるものはそこからコピーし、そこに貼ったものは
-「行に取り込む」で表に入る。ただし `serve-ui`(下の「チーム向け web
+を選び、行を足したり消したりする)、**確かめる**(一人の対象を書くと、
+各ディレクトリで何ができるかと理由の行が出る)。保存は表の全部で
+置き換え、**押す前に、誰の何がどこで変わるかを並べて尋ねる**。送られる
+のはこの CLI と同じ文書一枚で、git に入れるものは
+`ochakai access --json` から取る。縛られた呼び出し元には「あなたの範囲」
+として自分を名指す行だけが出る。ただし `serve-ui`(下の「チーム向け web
 UI」)は呼び出し元をサービスの SA 一つに畳むので、**IAP を前置して
 いなければ、その URL に届く全員がその SA としてポリシーを編集できる**。
 UI は読み返しと、急ぎの一行のためにある。
@@ -910,7 +922,7 @@ issuer をすべてのリクエストで検証し、audience を設定した後�
 ## 使い捨てのサンドボックス
 
 `OCHAKAI_MODE=sandbox`(設計ドキュメント
-[0087](../design/0087-a-sandbox-says-it-is-one.md))は、**匿名で・書けて・
+[0087](../spec/deployment.md))は、**匿名で・書けて・
 消える**デプロイである。公開デモ(下)は read-only なので、この製品の
 中心であるループ — draft を書き、人が裁定し、結果が戻る — だけが試せない
 という状態だった。サンドボックスはそこを埋める。
@@ -1201,7 +1213,7 @@ apply で意図的にずらすためだけに存在する。見出しの右に�
 
 - **web UI は API より前か、API と一緒にアップグレードせよ。決して
   後にしてはいけない。** 設計ドキュメント
-  [0064](../design/0064-rest-stops-at-api-v1.md)は、dual-accept の
+  [0064](../spec/rest-stability.md)は、dual-accept の
   窓を設けずに委譲用のヘッダーの名前を変えた。web UI の proxy は自分の
   ビルドが知っているスペルしか剥がさない。0064 をすでに取り込んだ API
   の前に、古い web UI がいると、今のスペルのヘッダーをそのまま素通り
@@ -1214,7 +1226,7 @@ apply で意図的にずらすためだけに存在する。見出しの右に�
   `OCHAKAI_VERTEX_PROJECT` / `OCHAKAI_EMBEDDING_DIM` を設定している
   なら、アップグレードの*前*に `OCHAKAI_EMBEDDINGS` を書き換える。**
   四つは 0.18.0 で黙って無視されるようになった(設計ドキュメント
-  [0147](../design/0147-search-and-the-default-a-base-was-made-with.md))。無視された
+  [0147](../spec/search.md#どこでどのモデルで埋め込むか))。無視された
   デプロイは既定のモデル・リージョン・幅に落ちる。**そこで起きることは
   ログにしか出ない**: 幅が違えばベクトルテーブルは新しい幅で再構築されて
   空になり、幅が同じでモデルだけ違えば古い行は残るが新しいモデルの
@@ -1223,10 +1235,10 @@ apply で意図的にずらすためだけに存在する。見出しの右に�
   だけである。直すのは `ochakai reembed` で、それは Vertex AI の呼び出し
   をベースの規模ぶん支払う。手で `DROP TABLE` する必要は無い: ベクトルは
   それが記述する concept から導出されるものだからである(設計ドキュメント
-  [0147](../design/0147-search-and-the-default-a-base-was-made-with.md) §3)。
+  [0147](../spec/search.md#どこでどのモデルで埋め込むか))。
   **この「黙って無視される」は終わった**: 四つを設定したまま上げると、
   そのリビジョンは名前を挙げて起動を拒む(設計ドキュメント
-  [0112](../design/0112-a-start-refuses-a-variable-it-does-not-read.md))。
+  [0112](../spec/deployment.md#環境変数))。
   起動しないリビジョンにトラフィックは移らないので、直前のリビジョンが
   答えたまま、消すべき名前がログに出る。
 - **semantic search が到達可能になったり、モデルが変わったりしても、
@@ -1235,8 +1247,7 @@ apply で意図的にずらすためだけに存在する。見出しの右に�
   規模に比例して消費する。
 - **データベースを作り直すと、既定の埋め込みが変わる。** 何も名指さない
   デプロイの既定は、ベースが作られたときに決まる(設計ドキュメント
-  [0147](../design/0147-search-and-the-default-a-base-was-made-with.md)
-  §1.2)。export して新しいデータベースに import し直したベースは新しい
+  [0147](../spec/search.md#どこでどのモデルで埋め込むか))。export して新しいデータベースに import し直したベースは新しい
   ベースなので、`gemini-embedding-001`(サービスのリージョン)から
   `gemini-embedding-2`(`global`)へ移り、本文と検索クエリの行き先が
   変わる。所在地を保ちたいなら、移し替えの前に `OCHAKAI_EMBEDDINGS` で

@@ -18,7 +18,7 @@ BigQuery のテーブルメタデータを `BigQuery Table` concept として、
 **これは例であって機能ではない。** ochakai はいまコネクタを持たない:
 サーバーの中に住む収集器は、ochakai が意図して持たないウェアハウスの
 資格情報を要るからである(README の「断るもの」の表、設計ドキュメント
-[0142](../../docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §2)。
+[0142](../../docs/spec/architecture.md#データエージェント))。
 それは手段であって性質ではない — 追従した内容は段が落ちて配られるので、
 裁定を飛ばしてはいない(0160)。それは*あなたが*カタログを埋めることを
 何ら妨げない — このジョブは外で、CLI が使うのと同じ REST API の普通の
@@ -29,7 +29,7 @@ BigQuery のテーブルメタデータを `BigQuery Table` concept として、
 ここにあるのは**毎日走る同期**である(receipt、attester、差分)。
 最初の一回だけ、空のベースにテーブルを入れて眺めたいなら、Python も
 receipt も要らない — 自分で実行したクエリの答えを `ochakai seed` に渡すと、
-draft の OKF バンドルになって出てくる([0085](../../docs/design/0085-the-empty-base-and-what-fills-it.md)):
+draft の OKF バンドルになって出てくる([0085](../../docs/spec/seeding.md)):
 
 ```sh
 bq query --max_rows=100000 --format=json --nouse_legacy_sql \
@@ -82,7 +82,7 @@ concept と一緒に 2 つのファイルが旅をする。
 一緒にコードを持ち帰る。置かれているのは文書の隣、concept の名前の
 ディレクトリの中で、そこは `ochakai export` がファイルを置く場所であり、
 Web UI のファイルタブが参照せよと言う場所でもある(設計ドキュメント
-[0075](../../docs/design/0075-the-bundle-is-the-address-space.md) §5)。
+[0075](../../docs/spec/okf.md#バンドルとオブジェクト))。
 
 もう一つの [`catalog-sync.py`](bundle/attesters/catalog-sync.py) は
 `attester.resource` が名指すもの: その実行が有効だったかを判定する

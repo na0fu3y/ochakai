@@ -31,6 +31,51 @@ last entry.
   not come back with it. The page of a deleted concept, which used to say
   nobody had written it, now says it was deleted or rejected and why, and
   shows the history to restore it from.
+- **The access page reads one policy three ways.** *有効権限* is a grid
+  of directories by principals, each cell what the rules add up to
+  there, inherited cells quieter than direct ones and naming the row
+  they come from, with a mark on a row a shallower one already covers;
+  *規則* is the editor it was; *確かめる* says what one principal may do
+  at every directory and why. Saving first lists who gains or loses what
+  where. All three are computed from the document in the page; the
+  server holds no explanation (decision 0170).
+- **A caller the policy bounds reads where it stands.** `GET
+  /api/v1/access` answers everybody: `rules` are what the caller may
+  replace (nothing, for most), and `mine` — present exactly when a
+  policy bounds the caller — the rules that name them, their own
+  principal or `*`, and nobody else's. The web UI shows it as
+  あなたの範囲 and says so on a page that is not there; `ochakai access`
+  prints it as `granted to you`; `ochakai whoami` folds it into a
+  `scope` line. A browse page links to the access page narrowed to its
+  directory (`#/access/in/<directory>`).
+
+### Changed
+
+- **The design records are gone; `docs/spec` says how and why.** The 148
+  records behind the numbers 0001–0152 were checked against the code,
+  what still held was folded into the area documents, and the directory
+  was deleted. [One table](docs/decisions/records.md) says where each
+  number lives now and links its original text, so a citation in a
+  comment or an older entry here still resolves.
+- **Reading the access policy is no longer a 403 for a bounded
+  caller.** It is a 200 with no editable rules and `mine`. Replacing it
+  is refused exactly as before.
+- **The web UI has one design, and it is checked.** Spacing, type, lines
+  and breakpoints come from one scale; text keeps a contrast of 7:1 in
+  light and dark, and follows the OS's setting for more contrast; every
+  control is at least 32px tall, 44px on a touch screen or a narrow one;
+  a document's body holds to forty characters a line; no page is
+  wider than a 390px phone, even with the text doubled; and a screen has
+  one filled button. The page you work on is a white sheet on a
+  tea-green frame that carries the top bar and the tree; corners follow
+  the size of the thing, and only menus, dialogs and notices cast a
+  shadow. The home page opens with the search and says how many drafts
+  and reported failures are waiting. What each page offers has not
+  changed. docs/spec/webui.md (見た目) has the values.
+- **The web UI's Japanese is plainer.** Around twenty messages on the
+  access, agent, search, seeding and concept pages were reworded; what
+  each one says has not changed. The checkbox under a 👍 now reads
+  「この質問を比較に使う」.
 
 ### Fixed
 
@@ -42,6 +87,9 @@ last entry.
   `Cache-Control: no-store`, and the page asks past any copy kept before.
   A client that sends `If-None-Match` itself still gets the 304, which
   speaks for the document alone.
+- **The contract says what `DELETE` does to a file.** `If-Match` there is
+  a 400, not ignored, and bytes nothing references any more are swept,
+  not kept. The server already did both.
 - **A document out of a concept's own history is no longer filed as
   somebody else's claim.** Writing back a past revision, or an export
   taken before the last edit or verification, kept the `generated` and
@@ -1224,7 +1272,7 @@ five million events; usage events keep buffering in memory meanwhile.
 ### Added
 
 - **Claude reaches the knowledge through the person's Google sign-in**
-  ([0151](docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md),
+  ([0151](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md),
   which supersedes 0116, and ROADMAP stage 4).
   - A deployment that verifies its own tokens (`OCHAKAI_OIDC_ISSUER`) now
     tells a client with no token where to sign in: `/mcp`'s 401 names RFC
@@ -1260,7 +1308,7 @@ five million events; usage events keep buffering in memory meanwhile.
 
 - **The agent proposes what an empty draft should say, and the person
   who asked applies it**
-  ([0149](docs/design/0149-the-agent-proposes-and-the-person-applies.md),
+  ([0149](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0149-the-agent-proposes-and-the-person-applies.md),
   ROADMAP stage 3).
   - A seeded table is a draft with an empty description. Asked to fill it,
     the agent asks what the table is for, checks rows, freshness and NULLs
@@ -1280,7 +1328,7 @@ five million events; usage events keep buffering in memory meanwhile.
   - REST 17 → 18. Migration 0054 adds `agent_turn.revisions`.
 
 - **The web UI can seed the empty base from a BigQuery dataset**
-  ([0148](docs/design/0148-the-empty-base-fills-from-the-page-too.md),
+  ([0148](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0148-the-empty-base-fills-from-the-page-too.md),
   which supersedes 0085). 「BigQuery から取り込む」 on the home page takes
   `project.dataset` (or one table; a trailing `*` narrows by name prefix)
   and reads its schema as the person, the way the page already runs an
@@ -1307,7 +1355,7 @@ five million events; usage events keep buffering in memory meanwhile.
 
 - **A new base embeds with `gemini-embedding-2` in `global` by default;
   a base that already exists keeps what it had**
-  ([0147](docs/design/0147-search-and-the-default-a-base-was-made-with.md),
+  ([0147](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0147-search-and-the-default-a-base-was-made-with.md),
   which supersedes 0080 and keeps its section numbers). A deployment that
   names no model used to embed with `gemini-embedding-001` in the region
   it runs in. A database created by a release after 0.29.0 now gets
@@ -1346,7 +1394,7 @@ five million events; usage events keep buffering in memory meanwhile.
   they happened in, whichever clock is ahead.
 - **An edit made just after a verification no longer inherits it.** A
   verification stands for the content when it is no older than the
-  entry's last content change ([0138](docs/design/0138-a-verification-stands-until-the-content-moves.md)),
+  entry's last content change ([0138](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0138-a-verification-stands-until-the-content-moves.md)),
   but the two were stamped from different clocks. When the database ran
   ahead of the application, an edit within that gap was recorded as
   older than the verification it followed, and the entry read
@@ -1412,7 +1460,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **`ochakai eval` replays the questions kept for comparison and says
   which answers still stand**
-  ([0146](docs/design/0146-a-kept-question-is-replayed-where-the-person-runs-it.md),
+  ([0146](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0146-a-kept-question-is-replayed-where-the-person-runs-it.md),
   ROADMAP stage 2). The command asks the deployment's agent each kept
   question again and runs every query the agent proposes on your machine,
   as you, through `ochakai ui`'s guard. Each question is compared with the
@@ -1441,7 +1489,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   wrong answer and the person's words. It writes nothing when the fault
   was its own SQL. Drafts only; a person rules.
 - **An agent's answer draws its result as a chart when the result's
-  shape allows one reading** ([0145](docs/design/0145-four-faces-and-an-answer-that-shows-its-result.md),
+  shape allows one reading** ([0145](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0145-four-faces-and-an-answer-that-shows-its-result.md),
   which supersedes 0143 and keeps its section numbers). The shape is a
   label column followed by one to four numeric columns. A date label draws
   columns placed on a time axis, and a text label draws horizontal bars
@@ -1560,7 +1608,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **An agent that is not this deployment's can keep a turn, and turns
   are read over REST** (design doc
-  [0144](docs/design/0144-a-turn-is-kept-whoever-answered.md)). An
+  [0144](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0144-a-turn-is-kept-whoever-answered.md)). An
   application whose own chat agent reads the base sends
   `POST /api/v1/agent/turns` with the question, the concepts it read
   and any query it proposed — never the answer or a result — and the
@@ -1625,7 +1673,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   tiers, on search, a listing or `stats`) rendered its OR without
   parentheses around the whole, so it split the query at the AND chain:
   the first tier matched with no `prefix` and no access-policy scope
-  (design doc [0109](docs/design/0109-a-directory-has-readers-and-writers.md)),
+  (design doc [0109](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0109-a-directory-has-readers-and-writers.md)),
   and a caller granted one directory could list human-reviewed concepts
   from directories they were never granted; the last tier matched
   without the deleted filter, so a deleted concept could come back. One
@@ -1652,7 +1700,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   including the console-only OAuth client. ENV 17 → 18.
 
 - **The person who asked judges the agent's answer, and the loop hears
-  it** ([design doc 0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3, §6).
+  it** ([design doc 0142](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3, §6).
   Every answered turn is kept in its shape — the conversation's first
   question, the message answered, the concepts read, a proposed query's
   text; never the answer or a query's result — for 180 days, pruned with
@@ -1670,7 +1718,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   it. REST 14 → 15.
 
 - **The agent can propose a query, and the person runs it as
-  themselves** ([design doc 0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §4).
+  themselves** ([design doc 0142](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §4).
   The agent may end a turn with `sql: {query, purpose}` — preferring a
   sanctioned Attested Computation's SQL verbatim. `OCHAKAI_OAUTH_CLIENT_ID`
   names a Google OAuth web client (a public identifier, not a secret; it
@@ -1701,7 +1749,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   ROADMAP and docs/loop.md no longer say the UI has no chat.
 
 - **A deployment can turn on its own data agent, and it rules on
-  nothing** ([design doc 0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)).
+  nothing** ([design doc 0142](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)).
   `OCHAKAI_AGENT` names a Gemini model on Vertex AI — a bare model id
   runs in the deployment's own project and region, a model resource name
   says where (in asia-northeast1 that is `gemini-2.5-flash` today; the
@@ -1776,11 +1824,11 @@ goal. The wire keeps every existing shape; what is new is additive.
   the server answers in one piece, often after half a minute of reading.
 
 - **The architecture and surface records say what ochakai refuses now.**
-  [Design doc 0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)
+  [Design doc 0142](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)
   replaces 0081: what "no LLM inside" protected was that only a person's
   ruling changes what is served, and that stays; the server still
   executes no SQL, and a query the agent runs will run as the person
-  asking. [0143](docs/design/0143-four-faces-and-an-agent-that-answers-behind-one.md)
+  asking. [0143](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0143-four-faces-and-an-agent-that-answers-behind-one.md)
   folds 0067 and the four records stacked on it (0076, 0106, 0108, 0118)
   into one surface record, with one decision moving — the agent sits
   behind one REST operation, and "no feature that uses an LLM" becomes
@@ -1804,7 +1852,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   which is what the gap list is for — a concept to write, or a word for an
   existing concept's `synonyms`. Expect `misses` to start filling after
   the upgrade on an embedding deployment; nothing is backfilled. The
-  change is [design doc 0141](docs/design/0141-a-miss-is-read-off-the-words.md),
+  change is [design doc 0141](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0141-a-miss-is-read-off-the-words.md),
   which also folds 0069, 0090, 0095, 0137 and 0138 into one record for
   the loop and what measures it (their decisions carried over unchanged),
   and the first month's §3 now tells a reader to expect near matches rather
@@ -1849,7 +1897,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   yields every string in the document's frontmatter and keeps the ones
   that name a file that is actually there, so the page holds no per-type
   schema (design doc
-  [0130](docs/design/0130-the-web-ui-and-the-fields-of-a-document.md)
+  [0130](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0130-the-web-ui-and-the-fields-of-a-document.md)
   §3.5 is why it must not; a per-type contract section stays declined).
   A frontmatter value is matched strictly, unlike a markdown link:
   `title: notes.txt` is a title, and treating it as a reference would be
@@ -1864,13 +1912,13 @@ goal. The wire keeps every existing shape; what is new is additive.
   and the startup log already answer. The half nothing in a browser could
   reach is the build that served the page, and that is a different
   process every time: `ochakai serve` serves no page (design doc
-  [0130](docs/design/0130-the-web-ui-and-the-fields-of-a-document.md)
+  [0130](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0130-the-web-ui-and-the-fields-of-a-document.md)
   §0.1), so the page always comes from `ochakai ui` or `ochakai serve-ui`,
   and `webui_image_tag` exists so an operator can deliberately run the two
   on different versions for one apply. That is the upgrade the operating
   guide warns about first, and its damage — a web UI older than the API
   passing the delegation header through instead of stripping it (design
-  doc [0064](docs/design/0064-rest-stops-at-api-v1.md), issue
+  doc [0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md), issue
   [#418](https://github.com/na0fu3y/ochakai/issues/418)) — is silent
   everywhere else. The topbar now shows one number while the two agree,
   because that number is both, and shows `UI … / API …` the moment they
@@ -1892,7 +1940,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   nested JSON could exhaust the stack, and CBC-HMAC decryption could panic
   on untrusted input. ochakai reaches go-jose only through the OIDC
   verifier (design doc
-  [0086](docs/design/0086-a-second-way-to-say-who-is-calling.md)), which
+  [0086](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0086-a-second-way-to-say-who-is-calling.md)), which
   parses a bearer token with `jwt.ParseSigned` before checking its
   signature. The CBC-HMAC half never applies there, because ochakai accepts
   signed tokens only and decrypts nothing. The nesting half was tried
@@ -1918,20 +1966,20 @@ goal. The wire keeps every existing shape; what is new is additive.
   `/`, to whoever opened the bare URL — the page that serves no pages —
   and nothing else could read it there. A response property rather than
   a header, for design doc
-  [0087](docs/design/0087-a-sandbox-says-it-is-one.md) §4's reason: the
+  [0087](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0087-a-sandbox-says-it-is-one.md) §4's reason: the
   frozen wire is closed to a new header name and open to a property on a
   response-only schema
-  ([0082](docs/design/0082-what-the-freeze-holds-still.md)). One version
+  ([0082](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0082-what-the-freeze-holds-still.md)). One version
   and not two — the web UI ships in the server's own image
-  ([0130](docs/design/0130-the-web-ui-and-the-fields-of-a-document.md)
+  ([0130](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0130-the-web-ui-and-the-fields-of-a-document.md)
   §1) — and a server too old to carry the field says nothing rather than
   being guessed at, in both faces. MCP gets nothing new and needs
   nothing: `initialize` has carried this server's version in `serverInfo`
   all along, which is the protocol's own place for it. No new endpoint,
   no new header, no new command, no new flag.
 - **`ochakai get` reads a file, not only a concept** (design doc
-  [0140](docs/design/0140-one-address-reads-as-well-as-writes.md), which
-  supersedes [0077](docs/design/0077-one-address-for-a-file.md) and
+  [0140](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0140-one-address-reads-as-well-as-writes.md), which
+  supersedes [0077](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0077-one-address-for-a-file.md) and
   restates that area). The bundle holds both kinds of object at one
   address space, and `ochakai put` and `ochakai delete` have read their
   argument against both since 0077; the read was the asymmetry left over.
@@ -1952,9 +2000,9 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **The web UI's file picker no longer refuses what the server accepts**
   (0140 §4). Its `accept` list was the five media types design doc
-  [0013](docs/design/0013-attachment-files-gcs-only.md) allowed, and it
+  [0013](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0013-attachment-files-gcs-only.md) allowed, and it
   outlived that rule: since
-  [0046](docs/design/0046-bundle-address-space.md) §3.2 the write side
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2 the write side
   refuses no media type, because a bundle whose files come back missing
   is not the bundle that was handed over. What was left was a picker that
   greyed out a `.py`, a `.parquet` or an archive that `ochakai put` would
@@ -1970,7 +2018,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   capabilities a client reads at `initialize` were the SDK's defaults, and
   two of them were untrue: `logging`, a feature ochakai has never used
   and the protocol deprecated at 2026-07-28 (design doc
-  [0118](docs/design/0118-a-call-carries-everything-it-needs.md) §2), and
+  [0118](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0118-a-call-carries-everything-it-needs.md) §2), and
   `listChanged: true` on the tool and resource lists, promising a
   notification for lists that are fixed when the process is built (0118
   §7) and that a stateless transport has no session to send anyway. The
@@ -1990,13 +2038,13 @@ goal. The wire keeps every existing shape; what is new is additive.
   `past stale_after`, and the injected prose says in one clause what the
   mark means. **It is a mark, not a filter and not a demotion**: an
   expired concept is due for re-checking, not wrong, which is the answer
-  [0069](docs/design/0069-the-loop-and-what-measures-it.md) §7 already
+  [0069](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0069-the-loop-and-what-measures-it.md) §7 already
   gave — and the answer a memory layer gives differently, mem0 hiding an
   expired memory from search by default. Compared at date granularity, so
   both spellings of an OKF instant work
-  ([0139](docs/design/0139-ochakai-does-not-choose-a-spelling.md)) and the
+  ([0139](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0139-ochakai-does-not-choose-a-spelling.md)) and the
   declared day itself counts as passed
-  ([0133](docs/design/0133-an-okf-moment-is-an-instant.md)). No surface
+  ([0133](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0133-an-okf-moment-is-an-instant.md)). No surface
   moves: the field was already in the response, and the hook is an
   example.
 
@@ -2013,15 +2061,15 @@ goal. The wire keeps every existing shape; what is new is additive.
   optional gate before a proposal applies, and Zep sells ABAC, retention
   and an audit trail. **What is left is one axis** — that the ruling is a
   human the instance authenticated and observed into a ledger
-  ([0075](docs/design/0075-the-bundle-is-the-address-space.md) §3.1) —
+  ([0075](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0075-the-bundle-is-the-address-space.md) §3.1) —
   and the page says that instead. Not having an LLM stays the *reason*
   human verification can be trusted
-  ([0081](docs/design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md));
+  ([0081](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md));
   it has stopped being the difference.
 
   The same section also claimed a rejection is something an agent reads
   before re-proposing. **It is not, and deliberately so**:
-  [0135](docs/design/0135-a-rejection-is-a-deletion.md) §3 decided a
+  [0135](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0135-a-rejection-is-a-deletion.md) §3 decided a
   ruling blocks nothing, and that sentence had outlived it.
 
 - **Three pages said an agent cannot verify. The wire has always let one,
@@ -2112,8 +2160,8 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **`stale_after` reads back as an RFC 3339 datetime, always** — a UTC
   midnight no longer collapses to the bare date it used to (design doc
-  [0139](docs/design/0139-ochakai-does-not-choose-a-spelling.md),
-  superseding [0133](docs/design/0133-an-okf-moment-is-an-instant.md)).
+  [0139](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0139-ochakai-does-not-choose-a-spelling.md),
+  superseding [0133](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0133-an-okf-moment-is-an-instant.md)).
   **OKF v0.2 changed a normative rule after publication without moving
   its version**: `stale_after`, `sources[].last_modified` and
   `usage_window` were `YYYY-MM-DD` dates in the v0.2 published 2026-07-24
@@ -2145,7 +2193,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   documents are **not** normalized: a base imported with dates exports
   with dates, and the writer's own fix is `POST /api/v1/frontmatter`.
 
-  On the frozen contract this is [0102](docs/design/0102-one-history-in-one-spelling.md)
+  On the frozen contract this is [0102](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0102-one-history-in-one-spelling.md)
   §3's door — folding a second spelling of something the format fixes a
   spelling for. **Unlike 0133 this narrows**: a client parsing only dates
   will not read the new value. No counted surface moves, and the MCP
@@ -2466,7 +2514,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   - The English design index's row for 0081 still described a rejection
     as a ledger that "stops an agent re-proposing", opt-in to retrieve
     and excluded from search — three mechanisms
-    [0135](docs/design/0135-a-rejection-is-a-deletion.md) retired. The
+    [0135](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0135-a-rejection-is-a-deletion.md) retired. The
     row now says where §4's ledger went; the Japanese row gains the same
     clause.
   - The `bigquery-catalog` sync job printed *a human ruled on it* for
@@ -2496,7 +2544,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 - **A fourth review queue, `edited`: concepts confirmed once but edited
   or moved since**, so no verification stands for what they say now
   (design doc
-  [0138](docs/design/0138-a-verification-stands-until-the-content-moves.md)).
+  [0138](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0138-a-verification-stands-until-the-content-moves.md)).
   Until now this state sat in no queue — failures need a report,
   `stale_after` needs a declaration, drafts need a status — and
   invisible work does not get done. The queue counts in `stats` (and in
@@ -2546,7 +2594,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   derived from the verifications that stand** — the ledger rows at or
   after the concept's last meaningful change (`generated.at`) — instead
   of from the whole ledger (design doc
-  [0138](docs/design/0138-a-verification-stands-until-the-content-moves.md)).
+  [0138](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0138-a-verification-stands-until-the-content-moves.md)).
   A concept edited or moved after its last verification reads
   `unverified` again everywhere trust appears: the `trust` field, the
   `--trust` filter, the stats tally, and the one-rank search boost,
@@ -2588,7 +2636,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
   [docs/loop.md](docs/loop.md) still carried the answer 0.28.2 gave
   before design doc
-  [0138](docs/design/0138-a-verification-stands-until-the-content-moves.md)
+  [0138](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0138-a-verification-stands-until-the-content-moves.md)
   replaced it — 「検証は編集で失効しない」 and 「四つ目のキューにも
   入らない」 — which is now the opposite of what a reader gets: a
   verification stands only for the content it confirmed, and the fourth
@@ -2605,7 +2653,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   `--rejected` before proposing, and this repository's own hook to pass
   `rejected=true` to `search_concepts`; 0.28.0 removed both spellings
   with the ledger they read (design doc
-  [0135](docs/design/0135-a-rejection-is-a-deletion.md)), so the
+  [0135](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0135-a-rejection-is-a-deletion.md)), so the
   instruction named a flag that now fails the command. The same three
   claims survived in [kb/](kb) and in the BigQuery catalog example,
   whose sync job still read a `rejected` field the wire no longer
@@ -2663,7 +2711,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
   There is a **出典 tab** now, drawing those rows. It reads them through
   `POST /api/v1/frontmatter` — the face [design doc
-  0130](docs/design/0130-the-web-ui-and-the-fields-of-a-document.md) §3.3
+  0130](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0130-the-web-ui-and-the-fields-of-a-document.md) §3.3
   added so the editor could have fields — so the browser still parses no
   YAML, no read's default shape is widened, and a read-only deployment
   answers it. A key the row has no word for is drawn under its own name
@@ -2703,7 +2751,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   filing a report is not the reviewer who reads them and handing it up
   to ten other callers' paragraphs would spend the context window that
   tool is paid from ([design doc
-  0137](docs/design/0137-a-report-says-what-it-saw.md) §5).
+  0137](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0137-a-report-says-what-it-saw.md) §5).
 
   Two things the record states rather than leaves to be discovered.
   **The 180-day pruning of raw events becomes visible here** — until now
@@ -2714,7 +2762,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   including the 90-day feed window and `stats`' `days` cap, derives
   *from* it. Retention does not move. The reporter shows as **kind and
   name only** — `via` and `producer` are not on these rows, which
-  [0065](docs/design/0065-identity-and-provenance.md) §4 chose
+  [0065](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0065-identity-and-provenance.md) §4 chose
   deliberately and 0137 §4 keeps while retiring its reason ("a column
   nobody reads records nothing" stops being true once the column is
   read). Authorization is unchanged: reporting an outcome already took
@@ -2736,7 +2784,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   guide](docs/guides/troubleshooting.md) told a reader that search hides
   rejected concepts and that a live one can be holding an id. A rejection
   is a deletion ([design doc
-  0135](docs/design/0135-a-rejection-is-a-deletion.md)), so those now
+  0135](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0135-a-rejection-is-a-deletion.md)), so those now
   name verified and deprecated only, and say what
   [docs/faq.md](docs/faq.md) already said about the tombstone a rejection
   leaves: it is an ordinary one, writable again from MCP.
@@ -2755,12 +2803,12 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **Every surface said `--note` closes the address; 0.28.0 decided it
   does not.** Design doc
-  [0135](docs/design/0135-a-rejection-is-a-deletion.md) §3 made the
+  [0135](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0135-a-rejection-is-a-deletion.md) §3 made the
   reason an event's rather than a wall — "a recorded reason is
   information, not authority over the next writer" — and the code
   shipped that way: a tombstone is curated only when a human verified or
   deprecated the concept *before* it was removed
-  ([0015](docs/design/0015-surface-consistency.md) §3.1), which has
+  ([0015](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0015-surface-consistency.md) §3.1), which has
   nothing to do with rejecting. **The prose shipped the design that was
   argued away**, saying the opposite in seven places at once, and 0135
   §3.1 had itself named the sweep ("README と positioning の memory of
@@ -2796,7 +2844,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **BREAKING: a top-level `id` in frontmatter is a producer's key, not
   ochakai's** ([design doc
-  0136](docs/design/0136-a-concept-is-addressed-not-labelled.md),
+  0136](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0136-a-concept-is-addressed-not-labelled.md),
   replacing 0074). A concept's id is its path (OKF SPEC §2), and the
   envelope no longer reads an `id` key out of a document. It never wrote
   one: no renderer has ever emitted `id:`, so the key ochakai called its
@@ -2808,12 +2856,12 @@ goal. The wire keeps every existing shape; what is new is additive.
   with no path argument**, which now fails with `no id: pass the
   concept's path as the argument`. That door was also the CLI reading a
   document to choose a destination URL, which REST does nowhere ([0067
-  §2](docs/design/0067-four-faces-and-what-they-decline.md): the CLI is a
+  §2](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0067-four-faces-and-what-they-decline.md): the CLI is a
   thin client of REST). **What an operator has to do**: nothing, unless a
   script pipes an OKF document into `ochakai put` without naming the
   path — add the path. **No migration runs, no re-embedding is needed and
   `updated_at` does not move**: the stored bytes are the document itself
-  ([0079](docs/design/0079-taking-the-document.md)), so a document
+  ([0079](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0079-taking-the-document.md)), so a document
   carrying `id:` round-trips byte-identically as before. What changes is
   where the value lands when the document is read as structure — `attrs`
   rather than the envelope — so a concept rewritten after this release
@@ -2827,7 +2875,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **BREAKING: a rejection is a deletion, and the reason travels as an
   OKF §9 log entry** ([design doc
-  0135](docs/design/0135-a-rejection-is-a-deletion.md)). A rejection was
+  0135](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0135-a-rejection-is-a-deletion.md)). A rejection was
   the one ruling that never decayed: verification has `stale_after` and
   a feed, while a rejection had no expiry, appeared in no queue, was
   carried over by every update — so rewriting the document did not lift
@@ -2898,7 +2946,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   Appendix A did not survive a read**: a midnight collapsed to a date and
   anything else was dropped with a note, for `stale_after`,
   `sources[].last_modified` and both bounds of `usage_window` (design doc
-  [0133](docs/design/0133-an-okf-moment-is-an-instant.md)).
+  [0133](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0133-an-okf-moment-is-an-instant.md)).
 
   The stored document was never touched, so an export always returned
   what its writer wrote and the round trip C1 rests on was safe. **What
@@ -2912,7 +2960,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   one comparison of the two, and a datetime without an offset is not
   absolute and is still refused. `format: date` leaves `Summary.stale_after`
   in the frozen contract through the **OKF-conformance defect** door
-  [0064](docs/design/0064-rest-stops-at-api-v1.md) §11 left open, and it
+  [0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md) §11 left open, and it
   only widens: every value that was valid still is. The expiry feed reads
   the time of day now rather than the day, so two concepts expiring an
   hour either side of now are no longer both listed as work.
@@ -2925,8 +2973,8 @@ goal. The wire keeps every existing shape; what is new is additive.
   places its reader meets it — the heading and sentence of that same
   `index.md`, and the filename `ochakai-okf-<subtree>.tar.gz` — so
   nothing about 0127's decision moved except the spelling of one of them
-  (design doc [0134](docs/design/0134-an-archive-says-which-part-it-is.md),
-  superseding [0127](docs/design/0127-an-archive-says-which-part-it-is.md)).
+  (design doc [0134](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0134-an-archive-says-which-part-it-is.md),
+  superseding [0127](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0127-an-archive-says-which-part-it-is.md)).
   Whole-base archives and every deeper `index.md` are byte-for-byte what
   they were.
 
@@ -2935,7 +2983,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   as "local server → URL, otherwise the bridge", which used the
   deployment's address as a stand-in for whether it demands a Google ID
   token. That stand-in stopped being true when design doc
-  [0066](docs/design/0066-four-postures-one-word.md) put the posture in
+  [0066](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0066-four-postures-one-word.md) put the posture in
   one word: `public` and sandbox deployments read no identity and take
   the URL wherever they live, so the old table sent everyone who
   published one to install gcloud and a binary they did not need. The
@@ -2955,7 +3003,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   resolve an identity *at startup* needs a reconnect. The same section
   now says that a service-account key would be the only more durable
   form, and that holding one is what design doc
-  [0065](docs/design/0065-identity-and-provenance.md) declines.
+  [0065](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0065-identity-and-provenance.md) declines.
 - **The header this repository's own `.mcp.json` carries is documented.**
   Against a `dev` server every caller is recorded as `human:anonymous`,
   so an agent writing back through a plain URL connection is
@@ -2963,7 +3011,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   `Ochakai-On-Behalf-Of: process:claude-code` is what keeps both halves
   in the ledger, and the guide had shown the file without it.
 - README said MCP clients see "seven tools"; there have been six since
-  design doc [0076](docs/design/0076-two-tools-leave-mcp.md) took two
+  design doc [0076](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0076-two-tools-leave-mcp.md) took two
   off. The `MCP: 6` ceiling in [docs/surface.md](docs/surface.md) is
   checked against the build, but a count spelled out in prose is not —
   which is the blind spot, not the typo.
@@ -2973,7 +3021,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Added
 
 - **A directory moves whole or not at all** (design doc
-  [0132](docs/design/0132-a-directory-moves-whole-or-not-at-all.md)).
+  [0132](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0132-a-directory-moves-whole-or-not-at-all.md)).
   `ochakai move --directory <old> <new>` renames a directory, and
   `POST /api/v1/move` takes `from_prefix` / `to_prefix` beside the
   `from` / `to` it already had. Everything addressed under the directory
@@ -3896,7 +3944,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   person as a process.** `OCHAKAI_OIDC_ISSUER` deployments record a
   caller by `sub`, as a process, when the token carries no verified
   email
-  ([0086](docs/design/0086-a-second-way-to-say-who-is-calling.md) §4) —
+  ([0086](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0086-a-second-way-to-say-who-is-calling.md) §4) —
   written for machine tokens, which legitimately look like that. A
   person's token can arrive the same way: issuers commonly put `email`
   in the ID token rather than the access token, so somebody who
@@ -3905,7 +3953,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   the issuer and the subject, the first time it happens in a process —
   once, because a machine-only deployment is correct and an alarm on
   every request is one nobody reads
-  ([0117](docs/design/0117-a-person-recorded-as-a-process-says-so.md)).
+  ([0117](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0117-a-person-recorded-as-a-process-says-so.md)).
   Nothing else moves: the recorded name, the trust tier and every
   response are unchanged, and the Cloud Run path already refused such a
   token outright. If the warning appears and your callers are people,
@@ -3998,7 +4046,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **A claim keeps the timestamps the document wrote.** A received
   document's trust family is kept as its own claim under `received:`
-  ([0075](docs/design/0075-the-bundle-is-the-address-space.md) §3.1) —
+  ([0075](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0075-the-bundle-is-the-address-space.md) §3.1) —
   but YAML types an unquoted date-time, and rendering that back had to
   pick a spelling again: `at: 2026-07-01T00:00:00Z` was stored as the
   bare date `2026-07-01`, and `at: 2026-07-01 09:30:00` as
@@ -4406,7 +4454,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Added
 
 - **A read carries what points at it** ([design doc
-  0106](docs/design/0106-a-read-carries-what-points-at-it.md)). A
+  0106](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0106-a-read-carries-what-points-at-it.md)). A
   single-concept read — the REST JSON, MCP `get_concept`, `ochakai get`
   — now carries `linked_from`: rows (id, type, title, description,
   status, trust) for the concepts whose bodies link at the one being
@@ -4423,7 +4471,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Changed
 
 - **BREAKING: the REST freeze narrows to the OKF core** ([design doc
-  0107](docs/design/0107-the-freeze-holds-the-okf-core.md)). What stays
+  0107](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0107-the-freeze-holds-the-okf-core.md)). What stays
   frozen is the bundle round trip — `GET`/`PUT`/`DELETE
   /api/v1/bundle/{path}` — and `GET /api/v1/search`; the ruling, usage,
   stats, move and reembed operations return to the 0.x-unstable regime
@@ -4441,7 +4489,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Removed
 
 - **BREAKING: the context pack is retired from every surface** ([design
-  doc 0108](docs/design/0108-the-context-pack-retires.md)). `GET
+  doc 0108](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0108-the-context-pack-retires.md)). `GET
   /api/v1/context`, the MCP tool `get_context` and `ochakai context`
   are gone, and with them the `budget` parameter and flag. The pack was
   built for a world where round trips were expensive for agents: it
@@ -4467,7 +4515,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Added
 
 - **A concept is found by the other names its writer gave it** ([design
-  doc 0105](docs/design/0105-a-concept-answers-to-its-other-names.md)).
+  doc 0105](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0105-a-concept-answers-to-its-other-names.md)).
   The lexical haystack reads `synonyms` from a concept's frontmatter, so
   a metric written as
 
@@ -4499,8 +4547,8 @@ goal. The wire keeps every existing shape; what is new is additive.
   `?cursor=` to read the next page — `ochakai browse --cursor` on the CLI,
   which prints the next one to stderr the way `ochakai list` does. A level
   wider than 1000 rows used to end at `truncated: true` with no way past
-  it ([design doc 0101](docs/design/0101-a-level-can-be-walked.md);
-  [0068](docs/design/0068-how-a-face-is-added-and-removed.md) §2.1 had
+  it ([design doc 0101](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0101-a-level-can-be-walked.md);
+  [0068](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0068-how-a-face-is-added-and-removed.md) §2.1 had
   already decided a listing must not do that). **Nothing changes for a
   caller that fits under the cap**: the page is still 1000 rows of each
   kind, and `truncated` still says what it always said. The markdown
@@ -4517,7 +4565,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Changed
 
 - **BREAKING: `?history` answers JSON, whatever the `Accept` says**
-  ([design doc 0102](docs/design/0102-one-history-in-one-spelling.md)).
+  ([design doc 0102](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0102-one-history-in-one-spelling.md)).
   The markdown rendering of one object's history is gone. OKF SPEC §9
   defines one markdown history — the reserved `log.md` beside the
   objects — and this address rendered a second one from the same ledger
@@ -4544,7 +4592,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **MCP hands back one copy of a tool's answer, and declares no output
   schema** ([design doc
-  0103](docs/design/0103-the-tool-result-travels-once.md)). Every tool
+  0103](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0103-the-tool-result-travels-once.md)). Every tool
   result used to arrive twice — the same JSON in `content[0].text` and in
   `structuredContent`, 10,384 and 10,439 bytes for one `get_context`, in
   a 22,009-byte response — and the seven output schemas the tool list
@@ -4555,7 +4603,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   JSON is identical, and the budget counts both schemas from here on,
   which does not move its number because the output side is empty.
 - **A rejection's reason travels with the ruling** ([design doc
-  0104](docs/design/0104-a-ruling-travels-with-its-reason.md)).
+  0104](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0104-a-ruling-travels-with-its-reason.md)).
   `ochakai get` prints who rejected a concept, when, and the `--note`
   they left — on stderr, beside the provenance line, so stdout stays the
   document. `ochakai search --rejected` (and `list`) says on stderr that
@@ -4591,13 +4639,13 @@ goal. The wire keeps every existing shape; what is new is additive.
   inline Japanese fixture that stood in for it.
 
 - **BREAKING: a `.md` path holds a concept and nothing else**
-  ([design doc 0100](docs/design/0100-md-is-how-a-concept-is-spelled.md)).
+  ([design doc 0100](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0100-md-is-how-a-concept-is-spelled.md)).
   A markdown document with no `type` used to be stored as a *file* at its
   own `.md` path; every export carrying one handed out a bundle that
   fails OKF SPEC §11.1 and §11.2, which make parseable frontmatter with a
   non-empty `type` the condition of conformance for every non-reserved
   `.md` in the tree. **This breaks the REST freeze**, under the second
-  reason [0064](docs/design/0064-rest-stops-at-api-v1.md) §11 now carries:
+  reason [0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md) §11 now carries:
   output that does not conform to OKF. `api/openapi.frozen.txt` does not
   move — OpenAPI cannot spell a `requestBody` that differs per address —
   so this entry is the only place the change is written down.
@@ -4752,7 +4800,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   timestamped the moment the import ran, and the reviewer nobody
   performed was indistinguishable from the one somebody did.
   **Three places already said it should not**: design doc
-  [0009](docs/design/0009-provenance-portability.md) §3.2 — *merge は
+  [0009](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0009-provenance-portability.md) §3.2 — *merge は
   verify ではない*, and a verification comes down from
   `POST /api/v1/review/{id}`; [the Git-review
   guide](docs/guides/git-review.md), under that same heading; and the
@@ -4898,7 +4946,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   It PUT the document with no precondition, so two curators on the same
   concept — or one who left a tab open over lunch — produced one winner
   and silently lost the other's work. The REST API has had `If-Match`
-  since [0030](docs/design/0030-optimistic-locking.md) and the CLI sends
+  since [0030](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0030-optimistic-locking.md) and the CLI sends
   it; this page was the one client that did not — on the surface this
   product says only a person can operate, losing the one thing an agent
   cannot redraft. The editor saves against the version it opened at now,
@@ -4939,7 +4987,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   keyed by a concept's id and left the bytes behind its files in the
   bucket forever — the store said so in a comment and told the operator
   to write the sweep themselves. It contradicted what a purge promises
-  ([0031](docs/design/0031-purge.md)) and the first of the eight
+  ([0031](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0031-purge.md)) and the first of the eight
   conditions ([docs/surface.md](docs/surface.md): the asset leaves whole,
   returns whole, and is deleted on request), which mattered most for
   exactly the files an erasure request is about. Blobs are
@@ -4955,7 +5003,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   the opposite, weighing a blob's storage cost against the risk of
   deleting a live attachment; what belonged on that scale was the
   promise, and the risk is closed rather than accepted, so the record
-  saying so is [0099](docs/design/0099-a-purge-reaches-the-bytes.md).
+  saying so is [0099](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0099-a-purge-reaches-the-bytes.md).
   **v0.13.0's notes for `purge` say it does not reclaim attachment
   bytes** — true then, false from this release.
 
@@ -5109,7 +5157,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   ([#527](https://github.com/na0fu3y/ochakai/issues/527)).
 
 - **A renamed MCP tool or CLI command keeps answering for one release**
-  ([0088](docs/design/0088-a-retired-name-answers-for-one-release.md)).
+  ([0088](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0088-a-retired-name-answers-for-one-release.md)).
   The policy used to be that there was no deprecation window for
   anything but REST. That was honest, and it sent the notice to the
   wrong reader: an agent's configuration names tools literally, a CI
@@ -5134,7 +5182,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   deletion in the release PR (`TestARetiredNameLastsOneRelease`). No
   surface count moves — `MCP` reads `tools/list` and `CLI` reads the
   command table, which is what a user actually pays for. This is the
-  counterweight to what [0082](docs/design/0082-what-the-freeze-holds-still.md)
+  counterweight to what [0082](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0082-what-the-freeze-holds-still.md)
   loosened on the REST side; `docs/compatibility.md` states both.
 
 - **`stats` says how much of the base vector search can actually see.**
@@ -5150,7 +5198,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   as it does for dropped observations. Read the two together — three in
   four is the shape of the corpus and wants a wider model, three in four
   hundred is one long runbook and wants splitting. **Chunking is
-  declined for now**, and [0089](docs/design/0089-a-half-embedded-concept-says-so.md)
+  declined for now**, and [0089](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0089-a-half-embedded-concept-says-so.md)
   §4 states the condition for reopening it. The vector rows gain a
   column, filled by the next write or by `ochakai reembed`; existing
   rows read `false`, which is "not known to be truncated" rather than a
@@ -5158,7 +5206,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   ([#532](https://github.com/na0fu3y/ochakai/issues/532)).
 
 - **`OCHAKAI_MODE=sandbox`: a public deployment anyone can write to, and
-  that says so** ([0087](docs/design/0087-a-sandbox-says-it-is-one.md)).
+  that says so** ([0087](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0087-a-sandbox-says-it-is-one.md)).
   The loop is what this product is about — an agent drafts, a human
   rules, an outcome comes back — and it was the one thing nobody could
   try: the public demo is `public`, which implies read-only, so seeing a
@@ -5175,7 +5223,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   curated into it**, so the product says it rather than a README hoping
   to be read: `GET /api/v1/stats` answers `sandbox: true` — a
   response-only addition, outside the freeze
-  ([0082](docs/design/0082-what-the-freeze-holds-still.md)) — and the
+  ([0082](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0082-what-the-freeze-holds-still.md)) — and the
   bundled web UI carries one banner on every page. Misses are not
   recorded, for the reason a public deployment does not record them. No
   new environment variable: one more word for the one that already says
@@ -5183,7 +5231,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   [the operating guide](docs/guides/operating.md) has it.
 
 - **A deployment can authenticate with its own OIDC issuer**
-  ([0086](docs/design/0086-a-second-way-to-say-who-is-calling.md)).
+  ([0086](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0086-a-second-way-to-say-who-is-calling.md)).
   Outside Google Cloud there were two postures and neither is a
   deployment: `dev` authenticates nobody, `read-only` authenticates
   nobody and refuses every write, and everything in between rested on
@@ -5195,7 +5243,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   **No secret is introduced.** Verification reads public keys over
   HTTPS and the algorithm allowlist is asymmetric only, so there is still
   nothing to issue and nothing to rotate — which is the property
-  [0003](docs/design/0003-gcp-only.md) was protecting rather than Google
+  [0003](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0003-gcp-only.md) was protecting rather than Google
   Cloud itself. Also unchanged: there is still no authorization, and
   embeddings are still Vertex AI or nothing, so search off Google Cloud
   is lexical — which since migration 0036 looks Japanese terms up in an
@@ -5237,7 +5285,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   warehouse.** A new deployment starts empty, and catalog products solve
   that with connectors that crawl the warehouse — which ochakai does not
   have and will not
-  ([0081 §1](docs/design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md)).
+  ([0081 §1](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md)).
   `seed` is the third way: you run the `INFORMATION_SCHEMA` query
   yourself, with your own client and your own identity, and pipe the rows
   in; it prints an OKF bundle of `BigQuery Table` **drafts**, and the
@@ -5256,7 +5304,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   would trust. A connector produces thousands of rows nobody vouches for;
   this produces thousands of questions, which land in the review queue.
   CLI 24 → 25 and FLAG 28 → 29, said out loud
-  ([0085](docs/design/0085-the-empty-base-and-what-fills-it.md)).
+  ([0085](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0085-the-empty-base-and-what-fills-it.md)).
 
 - **Every request now logs one structured line.** `/health` was the whole
   observability surface, so "search got slow" had no answer short of
@@ -5267,13 +5315,13 @@ goal. The wire keeps every existing shape; what is new is additive.
   and — on a failure — the error `code`. A log-based metric can be built
   from it, which is why this is not a `/metrics` endpoint: the platform
   the product already requires is the one that aggregates, and REST stays
-  the only address space ([0067 §1](docs/design/0067-four-faces-and-what-they-decline.md)).
+  the only address space ([0067 §1](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0067-four-faces-and-what-they-decline.md)).
   Two things are deliberately absent, and both are the same rule: the
   route rather than the path, because a bundle path is a concept's
   address and the log is not a second copy of the knowledge base's shape;
   and the actor's kind rather than their name, because who wrote what is
   provenance and lives on the concept
-  ([0065](docs/design/0065-identity-and-provenance.md)). Still no
+  ([0065](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0065-identity-and-provenance.md)). Still no
   telemetry — nothing is reported anywhere, the line goes to this
   deployment's own stdout. No new endpoint, environment variable or wire
   field; [the operating guide](docs/guides/operating.md) says how to read
@@ -5292,7 +5340,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   so no snippet. REST, the CLI (` · ` after the description; the
   tab-separated fields are unchanged) and the web UI show it; MCP
   responses carry it and its tool descriptions do not grow
-  ([0084](docs/design/0084-a-hit-says-why-it-matched.md)). No new
+  ([0084](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0084-a-hit-says-why-it-matched.md)). No new
   parameter, flag, command or environment variable, and no migration —
   the bodies are already fetched for the hits being returned.
 
@@ -5309,20 +5357,20 @@ goal. The wire keeps every existing shape; what is new is additive.
   occupied path under `If-None-Match: *`). The sentence stays exactly as
   free to change as it was; branch on the code. This is an addition to a
   response-only schema, which
-  [0082](docs/design/0082-what-the-freeze-holds-still.md) places outside
+  [0082](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0082-what-the-freeze-holds-still.md) places outside
   the freeze — its rule now reads both places a response schema can live,
   which is how the envelope qualified. `VOCAB` rises 34 → 46: prose that
   becomes something a client branches on is prose that stopped being free
   to reword, and `docs/surface.md` had named error wording as the next
-  place surface would hide ([0083](docs/design/0083-an-error-carries-a-code.md)).
+  place surface would hide ([0083](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0083-an-error-carries-a-code.md)).
 
 - **The positioning page now answers the graph-database claim.**
   "Operationalizing ontology takes a graph engine" is the pitch
   NebulaGraph and Neo4j publish under; the neighbours table had no row
   for that category, though it already answered Palantir's FDE model. A
   row and a short section map the claim onto decisions already made —
-  untyped links ([0074 §2](docs/design/0074-the-document-and-the-vocabulary-that-asks-it.md)),
-  the open type vocabulary ([0038](docs/design/0038-type-vocabulary-realignment.md)),
+  untyped links ([0074 §2](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0074-the-document-and-the-vocabulary-that-asks-it.md)),
+  the open type vocabulary ([0038](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0038-type-vocabulary-realignment.md)),
   and the human review loop their maturity model sells as its final
   stage. `DOC-LINES` crosses a boundary, 5,700 → 5,800
   ([#542](https://github.com/na0fu3y/ochakai/issues/542)).
@@ -5441,7 +5489,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   their own `days` so an order nobody can see is not mistaken for a
   broken sort. The window is a constant, not a setting, and has to fit
   inside the raw events' retention
-  ([0090](docs/design/0090-a-queue-ranks-on-what-happened-lately.md)).
+  ([0090](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0090-a-queue-ranks-on-what-happened-lately.md)).
   `ochakai usage` prints three more lines, the review cards read
   `fetched 20 (3 in 90d)`, and MCP does not carry it — ordering a queue
   is the curator's job. Cursors from before this release are refused with
@@ -5585,7 +5633,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   id for a human to promote — but nothing joined it to the sentence about
   links, so the relationship that makes a replacement reviewable was left
   to chance. A body link is how any relationship is written here
-  ([0074 §2](docs/design/0074-the-document-and-the-vocabulary-that-asks-it.md)),
+  ([0074 §2](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0074-the-document-and-the-vocabulary-that-asks-it.md)),
   and it is two-way, so the reviewer reaching either concept sees the
   other. No tool, no argument, no ceiling moved: the MCP schema budget
   goes 11,733 → 11,812 bytes, under the 12,000 `MCP-BYTES` stood at when
@@ -5742,7 +5790,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   query to Vertex AI in the United States to be embedded. That is a
   data-residency decision, and ochakai was making it silently on an
   operator's behalf. The region is now discovered alongside the project
-  ([0080](docs/design/0080-search-and-how-a-deployment-embeds.md) §1.2).
+  ([0080](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0080-search-and-how-a-deployment-embeds.md) §1.2).
   **What an operator does: nothing, and no `reembed`** — the model is
   unchanged, and the same string embedded in `asia-northeast1`,
   `us-central1` and `europe-west4` came back bit-identical (3072 values,
@@ -5762,12 +5810,12 @@ goal. The wire keeps every existing shape; what is new is additive.
   vocabulary that became three plus two ledgers, and a repository layout
   with directories nobody has: the quarter of it that was still a live
   decision moves to
-  [0081](docs/design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md),
+  [0081](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0081-what-ochakai-is-and-what-it-refuses-to-hold.md),
   whose §5 says which record owns each of the rest. `0073` and `0078`
   were one subject split across a record and its amendment, and reading
   only the first told you to set four variables that were folded away a
   release ago; both become
-  [0080](docs/design/0080-search-and-how-a-deployment-embeds.md). Four
+  [0080](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0080-search-and-how-a-deployment-embeds.md). Four
   records become two, the corpus drops 278 lines, and no decision
   changes — except that 0073 §6's claim of a write-side media-type
   allowlist is retired, because there has been none since the bundle
@@ -5828,7 +5876,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   https://demo.example` saved fine and the next command died with "no
   Google credentials", on the one posture that reads no identity and
   never answers 401
-  ([0066](docs/design/0066-four-postures-one-word.md) §3). The client no
+  ([0066](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0066-four-postures-one-word.md) §3). The client no
   longer predicts the server's answer: holding no credentials it sends
   none, and a deployment that wanted an identity says so with a 401 —
   which is where the `gcloud auth login` advice now appears, carrying the
@@ -5855,7 +5903,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **BREAKING (deploy/terraform)** — the module's attachment-era names are
   retired to match the wire's "file"
-  ([0064](docs/design/0064-rest-stops-at-api-v1.md) §6, which reached
+  ([0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md) §6, which reached
   REST/MCP but never this corner): `enable_gcs_attachments` →
   `enable_gcs_files`, the `attachments_bucket` output → `files_bucket`,
   and the `google_storage_bucket.attachments` resource → `.files`. An
@@ -5867,7 +5915,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   escaped pipes.
 - `get_context`'s hint taught `search statuses=["rejected"]`, a spelling
   the status vocabulary retired for `rejected=true` back in
-  [0043](docs/design/0043-document-first.md) §§3.2-3.3; an agent that
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §§3.2-3.3; an agent that
   followed it got a 400 instead of the rejection ledger. The hint is
   fixed, and the two guards that missed the drift now catch it.
 
@@ -5880,10 +5928,10 @@ goal. The wire keeps every existing shape; what is new is additive.
   (`http` / `bearer` / JWT) and a top-level `security:` listing that
   scheme and the empty requirement `{}`. Nothing about the server
   changed: authentication is Cloud Run IAM and has been since
-  [0003](docs/design/0003-gcp-only.md), the container never verifies a
+  [0003](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0003-gcp-only.md), the container never verifies a
   signature itself, and the empty requirement is `OCHAKAI_MODE=public`
   and `dev`, where nothing is checked and every caller is
-  `human:anonymous` ([0066](docs/design/0066-four-postures-one-word.md)
+  `human:anonymous` ([0066](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0066-four-postures-one-word.md)
   §1). What changed is that the contract said none of it, so a generated
   client had no way to know a token was needed. **This ships inside the
   freeze** — the three lines are in `api/openapi.frozen.txt` — which is
@@ -5905,7 +5953,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   `report_outcome` existed only as prose in
   `examples/claude-code/CLAUDE.md` — recall and write-back had hooks
   that fire every time, so `sort=failed` (the evidence-based
-  re-verification feed, [0069](docs/design/0069-the-loop-and-what-measures-it.md))
+  re-verification feed, [0069](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0069-the-loop-and-what-measures-it.md))
   stayed at zero however stale the knowledge actually was. The Stop hook
   now nudges the agent to report what worked and what did not, and the
   recall hook records the concept ids it surfaced in
@@ -5928,7 +5976,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   the fact that the bundle you imported from still holds it. Keeping its
   bytes instead would have meant a new rule on
   `PUT /api/v1/bundle/{path}`, which freezes permanently — design doc
-  [0079](docs/design/0079-taking-the-document.md) §1 says why that trade
+  [0079](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0079-taking-the-document.md) §1 says why that trade
   was declined.
 - **BREAKING (stored shape)** — `ochakai put` and `ochakai import` sent a
   canonical rendering built from the parsed fields instead of the
@@ -5941,7 +5989,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   where they previously got ochakai's rendering, which moves the ETag of
   every concept whose document was not already canonical; nothing else
   has to be done about it. Design doc
-  [0079](docs/design/0079-taking-the-document.md) §5.
+  [0079](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0079-taking-the-document.md) §5.
 - **BREAKING (stored shape)** — a document is no longer refused for a
   non-string scalar under a key OKF gives no YAML type: `title: 2026`,
   `description: 3.14`, `status: 3` and `tags: [1, 2]` are read as the
@@ -5953,7 +6001,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   before, and a `--strict` sync that used to pass now reports the notes.
   Only SPEC §11's own conditions still refuse a document — unparseable
   frontmatter and a missing or empty `type`. Design doc
-  [0079](docs/design/0079-taking-the-document.md) §3.
+  [0079](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0079-taking-the-document.md) §3.
 - `executor` no longer requires a `receipt`. SPEC §10.2 marks only
   `runtime` REQUIRED and describes `receipt` with no requirement word;
   §11 forbids rejecting a concept for a missing optional field. ochakai
@@ -5962,7 +6010,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   `resource` is still required — an executor naming nothing to run says
   nothing — and a document that wrote no `receipt` no longer gets one
   written back. Design doc
-  [0079](docs/design/0079-taking-the-document.md) §2.
+  [0079](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0079-taking-the-document.md) §2.
 - A hand-written `index.md` or `log.md` was discarded on import without a
   word. ochakai still regenerates both from the bundle (SPEC §8 and §9
   make them derived), but now says so in a note — which means
@@ -5970,7 +6018,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   fails, one note per directory. That is deliberate: the alternative is a
   rule that only stays quiet about files ochakai wrote, which is no
   guarantee for anybody else's bundle. Design doc
-  [0079](docs/design/0079-taking-the-document.md) §4.
+  [0079](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0079-taking-the-document.md) §4.
 - The MCP `write`/`propose` document schema described `sources` without
   SPEC §5.1's per-entry `usage_window` override, which the parser and the
   renderer both support, and described `executor` as always carrying a
@@ -5982,10 +6030,10 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **Security** — the web UI's delegation-header filter (`stripDelegation`)
   deleted only the current `Ochakai-On-Behalf-Of` spelling design doc
-  [0064](docs/design/0064-rest-stops-at-api-v1.md) introduced, not the
+  [0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md) introduced, not the
   retired `X-Ochakai-On-Behalf-Of` it replaced. The web UI is a separate
   Cloud Run service from the API (design doc
-  [0032](docs/design/0032-webui-iap-identity.md)) and the two can be
+  [0032](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0032-webui-iap-identity.md)) and the two can be
   upgraded one at a time: during that window a *new* web UI in front of
   an API that has not yet adopted 0064 would forward the retired
   spelling straight through, and the old API would still honor it —
@@ -6021,7 +6069,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   or `ochakai ui` instead (docs/guides/mcp-clients.md), not this file.
 - The operating guide's web UI section still showed delegated writes as
   `agent:ochakai-webui@…`, the actor-kind spelling design doc
-  [0043](docs/design/0043-document-first.md) §3.8 retired for `process:`
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §3.8 retired for `process:`
   back in 0.15 — a caller that sent it now gets a 400. The retired-spelling
   guard (issue [#275](https://github.com/na0fu3y/ochakai/issues/275))
   checked addresses and OKF lifecycle values but not actor kinds, so three
@@ -6029,7 +6077,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   guarded.
 - **BREAKING** — `POST /api/v1/reembed`'s `cursor` is now opaque, versioned
   and base64url-encoded, the same shape a listing's `cursor` has had since
-  design doc [0050](docs/design/0050-listings-page-rankings-do-not.md). It
+  design doc [0050](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0050-listings-page-rankings-do-not.md). It
   used to be the last concept id and attachment name joined with a raw NUL
   byte and handed back unencoded — a hazard through proxies and WAFs, not
   URL-safe on its own, and published as an example in `api/openapi.yaml`
@@ -6070,7 +6118,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - Issue [#470](https://github.com/na0fu3y/ochakai/issues/470) audited
   the not-yet-tagged freeze (design doc
-  [0064](docs/design/0064-rest-stops-at-api-v1.md)) against
+  [0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md)) against
   `api/openapi.yaml` and found three places the spec and the code
   disagreed, closed here as 0064 §14 (none of the three are breaking):
   - `?history`'s `limit` was one number in the spec (1000, default and
@@ -6090,7 +6138,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **BREAKING** — a file has one address, and the CLI stops having a second
   one for it (design doc
-  [0077](docs/design/0077-one-address-for-a-file.md), issue
+  [0077](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0077-one-address-for-a-file.md), issue
   [#470](https://github.com/na0fu3y/ochakai/issues/470)):
 
   ```
@@ -6102,7 +6150,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
   Both commands named a file by `<concept id> <name>` rather than by the
   bundle path it lives at, in a word design doc
-  [0075](docs/design/0075-the-bundle-is-the-address-space.md) §1 had
+  [0075](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0075-the-bundle-is-the-address-space.md) §1 had
   already retired — and `PUT`/`DELETE` on a bundle path, which is what
   they sent, is what `ochakai put` and `ochakai delete` already send.
   **No capability is lost.** `ochakai put` writes either kind of object
@@ -6131,14 +6179,14 @@ goal. The wire keeps every existing shape; what is new is additive.
 - The web UI says `concept` everywhere a reader meets a word for one —
   feed banners, truncation notes, empty states, tooltips and hint text
   still said `entry`, the word design doc
-  [0057](docs/design/0057-concept-is-the-word-a-reader-meets.md) retired
+  [0057](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0057-concept-is-the-word-a-reader-meets.md) retired
   and the rest of the product stopped using releases ago. Identifiers,
   CSS classes and code comments keep their spellings, which is where
   0057 §3.2 drew the line.
 
 - **BREAKING** — MCP goes from eight tools to six: `delete_concept` and
   `get_concept_usage` are gone (design doc
-  [0076](docs/design/0076-two-tools-leave-mcp.md)). A tool schema is paid
+  [0076](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0076-two-tools-leave-mcp.md)). A tool schema is paid
   for out of the agent's context window on every session, so the tool
   count is a budget, and these two were doors nobody arrived through —
   neither the shipped hooks nor the shipped `CLAUDE.md` nor the
@@ -6172,7 +6220,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   carries the `destructive` annotation any more.
 
 - **BREAKING** — one variable says how a deployment embeds (design doc
-  [0078](docs/design/0078-one-variable-says-how-it-embeds.md)):
+  [0078](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0078-one-variable-says-how-it-embeds.md)):
 
   ```
   (unset)                                   →  (unset — embed, project discovered)
@@ -6209,13 +6257,13 @@ goal. The wire keeps every existing shape; what is new is additive.
   a model ochakai carries no vector width for is refused rather than
   embedded at a guessed width. The dimension is no longer settable at all:
   a vector is the product's derived value (design doc
-  [0073](docs/design/0073-search-and-when-embeddings-apply.md) §2), 768 for
+  [0073](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0073-search-and-when-embeddings-apply.md) §2), 768 for
   both models, and unchanged for every deployment that never set it.
   Terraform's `vertex_model`, `vertex_location` and `embedding_dim` become
   one `embedding_model` taking the resource name.
 
 - **BREAKING** — REST is frozen at `/api/v1` (design doc
-  [0064](docs/design/0064-rest-stops-at-api-v1.md), issue
+  [0064](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0064-rest-stops-at-api-v1.md), issue
   [#379](https://github.com/na0fu3y/ochakai/issues/379)):
   [docs/compatibility.md](docs/compatibility.md) no longer lists REST
   among the unstable interfaces. This entry is the last batch of breaking
@@ -6338,7 +6386,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   - The JSON key `entries` is renamed to `concepts` on `GET /api/v1/stats`,
     the bundle listing, and `GET /api/v1/context` (the MCP tool
     `get_context` carries the same field). Design doc
-    [0057](docs/design/0057-concept-is-the-word-a-reader-meets.md) §3.2
+    [0057](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0057-concept-is-the-word-a-reader-meets.md) §3.2
     had exempted `entries` as naming an array rather than the unit, but
     that reasoning never reached `stats.entries` (a struct of counts, not
     an array) and left the bundle listing's `entries` unrenamed beside
@@ -6372,7 +6420,7 @@ goal. The wire keeps every existing shape; what is new is additive.
     onto an occupied id.
   - `DELETE` on a concept now honors `If-Match`, the same optimistic-
     concurrency precondition `PUT` already took (design doc
-    [0030](docs/design/0030-optimistic-locking.md)) — a stale delete now
+    [0030](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0030-optimistic-locking.md)) — a stale delete now
     fails with a 412 instead of silently removing a version the caller
     never read. Not extended to `?purge=true`, which stays unconditional.
   - A file `PUT` answers 201 when it creates the object and 200 when it
@@ -6399,7 +6447,7 @@ goal. The wire keeps every existing shape; what is new is additive.
     name from the id's last segment — `id.split("/").pop()` — the way
     the web UI and the CLI already did. `status` stays resolved, because
     SPEC §5.4 does give *it* a normative default (design doc 0064 §15,
-    [0074](docs/design/0074-the-document-and-the-vocabulary-that-asks-it.md)
+    [0074](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0074-the-document-and-the-vocabulary-that-asks-it.md)
     §1).
   - **BREAKING** — `observed.generated.at` reports the instant the
     *content* last changed, not the instant the row was last written.
@@ -6450,7 +6498,7 @@ goal. The wire keeps every existing shape; what is new is additive.
     header the server set and the contract omitted was surface nobody
     counted (design doc 0064 §19).
   - `api/openapi.yaml`'s `Trust` schema now says what design doc
-    [0009](docs/design/0009-provenance-portability.md) decided: the tier
+    [0009](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0009-provenance-portability.md) decided: the tier
     is derived from *this instance's* verification ledger, and a
     document's own `verified` key is kept under `received:` and never
     scored. A reader coming from OKF SPEC §5.3 would have expected the
@@ -6553,7 +6601,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Added
 
 - **BREAKING** — a listing is not a search, so it is not the same command
-  (design doc [0062](docs/design/0062-a-listing-is-not-a-search.md)):
+  (design doc [0062](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0062-a-listing-is-not-a-search.md)):
 
   ```
   ochakai search --sort usage --status draft  →  ochakai list usage --status draft
@@ -6580,7 +6628,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   same four words, moved from a flag's values to a command's argument.
 
 - **BREAKING** — one variable says what a deployment is (design doc
-  [0060](docs/design/0060-one-word-for-the-posture.md)):
+  [0060](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0060-one-word-for-the-posture.md)):
 
   ```
   OCHAKAI_READ_ONLY=true         →  OCHAKAI_MODE=read-only
@@ -6617,7 +6665,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **BREAKING** — a review queue is now named after the listing that shows
   it (design doc
-  [0059](docs/design/0059-a-queue-is-named-by-its-listing.md)):
+  [0059](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0059-a-queue-is-named-by-its-listing.md)):
 
   ```
   GET /api/v1/stats  queues.reported_wrong  →  queues.failed
@@ -6648,7 +6696,7 @@ goal. The wire keeps every existing shape; what is new is additive.
   being a sort name shows up as a word again.
 
 - **BREAKING** — two filters nobody arrived through come off (design doc
-  [0058](docs/design/0058-filters-nobody-arrived-through.md)):
+  [0058](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0058-filters-nobody-arrived-through.md)):
 
   ```
   GET /api/v1/context?min_score=   →  gone; use budget=
@@ -6683,7 +6731,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 - **BREAKING** — two CLI commands fold into the ones that already
   answered the same question, and taking back a rejection gets one
   spelling everywhere (design doc
-  [0056](docs/design/0056-one-question-one-command.md)):
+  [0056](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0056-one-question-one-command.md)):
 
   ```
   ochakai backlinks <id>     →  ochakai search --links-to <id>
@@ -6720,8 +6768,8 @@ goal. The wire keeps every existing shape; what is new is additive.
 - **BREAKING** — the word for the unit of knowledge, `concept`, now runs
   through **everything a reader meets** rather than the MCP tool names
   alone (design doc
-  [0057](docs/design/0057-concept-is-the-word-a-reader-meets.md), which
-  completes [0054](docs/design/0054-concept-is-the-okf-word.md)): the
+  [0057](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0057-concept-is-the-word-a-reader-meets.md), which
+  completes [0054](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0054-concept-is-the-okf-word.md)): the
   README and docs, the examples and deploy guides, the CLI's help and
   output, the web UI's labels, the tool and schema descriptions an agent
   is handed, the OpenAPI descriptions, and the server's error text.
@@ -6741,7 +6789,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 - **`ochakai import --dry-run` now asks the server what the import would
   do** instead of listing what it parsed (design doc
-  [0061](docs/design/0061-a-dry-run-is-the-write-withheld.md)). Every
+  [0061](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0061-a-dry-run-is-the-write-withheld.md)). Every
   object is sent to `PUT /api/v1/bundle/{path}?dry_run=true`, a new
   parameter that runs the whole write path and stores nothing, and
   answers with the new `Ochakai-Plan: created | updated | unchanged`
@@ -6775,7 +6823,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 ### Changed
 
 - **BREAKING** — the recommended type vocabulary drops from eleven types
-  to nine (design doc [0063](docs/design/0063-two-unused-recommended-types-leave.md)),
+  to nine (design doc [0063](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0063-two-unused-recommended-types-leave.md)),
   four days after 0038 grew it to eleven. `Playbook` and `API Endpoint`
   are retired: neither spelling was ever written by ochakai's own
   `examples/` or by [OKF's own reference
@@ -6869,7 +6917,7 @@ goal. The wire keeps every existing shape; what is new is additive.
 
 ## [0.16.0] - 2026-07-30
 
-This release carries [0046](docs/design/0046-bundle-address-space.md)'s
+This release carries [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md)'s
 fold from end to end, and the fold moved some things more than once
 before it settled. **Entries below are in landing order, newest first,
 so where an early one names a spelling a later one changed, the later
@@ -6906,7 +6954,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING** — the three faces a human rules from become one,
   `POST /api/v1/review/{id}`, taking `ruling` in the body (design doc
-  [0055](docs/design/0055-one-ruling-one-face.md)):
+  [0055](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0055-one-ruling-one-face.md)):
 
   ```
   POST   /api/v1/verify/{id}          →  POST /api/v1/review/{id}  {"ruling":"verified"}
@@ -6932,7 +6980,7 @@ that could be asked before cannot be asked now.
   three calls, each a one-liner.
 
 - **Something to tell you the review queue is not empty** (design doc
-  [0049](docs/design/0049-queue-counts.md)). **`ochakai queues`** counts
+  [0049](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0049-queue-counts.md)). **`ochakai queues`** counts
   the three feeds a curator empties — drafts waiting to be published or
   turned down, entries whose failure reports are unanswered, entries past
   the expiry their author declared — instead of listing them. The three
@@ -6959,7 +7007,7 @@ that could be asked before cannot be asked now.
   but not its own knowledge. `misses` is never scoped and cannot be: a
   search that found nothing found it nowhere, so there is no id to scope
   by (design doc
-  [0051 §3.7](docs/design/0051-instance-metrics-and-search-misses.md)).
+  [0051 §3.7](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0051-instance-metrics-and-search-misses.md)).
   `ochakai stats` takes `--prefix`.
 
   ochakai delivers nothing itself: no mail, no chat, no webhooks, no
@@ -6972,7 +7020,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING** — the five MCP tools carrying `knowledge` are renamed to
   OKF's word for the unit of knowledge, `concept` (design doc
-  [0054](docs/design/0054-concept-is-the-okf-word.md)):
+  [0054](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0054-concept-is-the-okf-word.md)):
 
   ```
   search_knowledge      →  search_concepts
@@ -7004,7 +7052,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING** — `ochakai create` and `ochakai update` are one command,
   `ochakai put` (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.14):
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.14):
 
   ```
   ochakai create <id> -f entry.md          →  ochakai put <id> -f entry.md --only-if-new
@@ -7033,7 +7081,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING** — `GET /api/v1/export` is retired. An archive is the
   bundle at a path, so it is a representation of that path (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.5):
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.5):
 
   ```
   GET /api/v1/export                     →  GET /api/v1/bundle/          + Accept: application/gzip
@@ -7062,7 +7110,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING** — `GET /api/v1/backlinks/{id}` is retired. What points at
   an entry is a filter on the search face now (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.5):
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.5):
 
   ```
   GET /api/v1/backlinks/metrics/revenue  →  GET /api/v1/search?links_to=metrics/revenue
@@ -7092,7 +7140,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING** — `GET|PUT|DELETE /api/v1/knowledge/{id}` is retired, and
   `GET /api/v1/knowledge` is now `GET /api/v1/search` (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.5). A concept is
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.5). A concept is
   read, written and deleted at the path it lives at, its id plus `.md`:
 
   ```
@@ -7122,7 +7170,7 @@ that could be asked before cannot be asked now.
   for you. A direct REST caller edits the URL.
 
 - **Which agent, at which build, wrote this** (design doc
-  [0052](docs/design/0052-producer-beside-the-actor.md)). An actor now
+  [0052](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0052-producer-beside-the-actor.md)). An actor now
   carries a fourth field, `producer` — OKF SPEC §7's
   `<producer>/<version>` form, e.g. `insightflow/1.4.0`. It arrives on
   `X-Ochakai-Producer`, or, on MCP, from the `clientInfo` the protocol
@@ -7158,7 +7206,7 @@ that could be asked before cannot be asked now.
 - **BREAKING** — `GET|PUT|DELETE /api/v1/attachments/{id}/{name}` is
   retired. A file is read, written and deleted at the path it lives at:
   `/api/v1/bundle/{path}` (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §§3.3, 3.5). MCP's
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§3.3, 3.5). MCP's
   `get_attachment` takes a `path` for the same reason.
 
   The old address was named after a concept that no longer exists. A
@@ -7174,7 +7222,7 @@ that could be asked before cannot be asked now.
 - **BREAKING** — a file reports the path it lives at. `okf_path` is gone
   from the wire and from the attach call; `Attachment` carries `path`
   instead (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.3).
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.3).
 
   `okf_path` meant "this file is not where ochakai would have put it" —
   a second identity for one object, and one that could disagree with the
@@ -7194,7 +7242,7 @@ that could be asked before cannot be asked now.
   `update_knowledge` are one `put_concept` (spelled `put_knowledge` until
   0054 renamed the five, above): it creates when the id is free and
   replaces when it is taken (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.14).
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.14).
 
   The two tools asked the agent a question the document does not answer.
   A write states what the entry should say, and whether the id was
@@ -7211,7 +7259,7 @@ that could be asked before cannot be asked now.
   and `get_attachment` would have bought — so those three stay
   (issue #272), and the surface is eight tools.
 - **A listing walks past the limit** (design doc
-  [0050](docs/design/0050-listings-page-rankings-do-not.md)). Every
+  [0050](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0050-listings-page-rankings-do-not.md)). Every
   listing mode of `GET /api/v1/search` — the four `sort` feeds and the
   `source` lookup — answers with a `cursor` when more entries follow, and
   takes it back as `?cursor=` to continue. The feeds are ledgers a
@@ -7248,7 +7296,7 @@ that could be asked before cannot be asked now.
 
 - **A document's own `generated` and `verified` are kept as a claim**
   instead of being destroyed (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §2.2). A bundle from
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §2.2). A bundle from
   another instance — or from any OKF producer — says who generated the
   content and who confirmed it. Those keys reached no ledger, which is
   right, and were also cut out of the stored bytes, which was not: the
@@ -7267,7 +7315,7 @@ that could be asked before cannot be asked now.
   **Nothing derives trust from a claim.** The trust tier, `?trust=` and
   `observed` answer from this instance's ledger exactly as before, and
   an imported entry is still unverified until somebody here verifies it
-  — design doc [0009](docs/design/0009-provenance-portability.md)'s
+  — design doc [0009](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0009-provenance-portability.md)'s
   reason for refusing to *believe* a payload stands untouched; only the
   part that discarded it is gone. A claim is an ordinary key of the
   stored document — it reads back out of `content`, and no listing,
@@ -7281,7 +7329,7 @@ that could be asked before cannot be asked now.
 
 - **A search that finds nothing is recorded, and the loop is measured at
   the instance** (design doc
-  [0051](docs/design/0051-instance-metrics-and-search-misses.md)).
+  [0051](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0051-instance-metrics-and-search-misses.md)).
 
   Everything ochakai measured was per entry — how often this one was
   searched, fetched, reported worked — and a search that returned no
@@ -7319,7 +7367,7 @@ that could be asked before cannot be asked now.
   table and touches nothing else.
 
 - **What enters the bundle leaves it** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.2). `ochakai
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2). `ochakai
   import` now keeps every file the bundle carried, at the path it
   arrived at — a file no entry references, a markdown document with no
   `type`, an archive, an SVG. They are written through the bundle
@@ -7337,7 +7385,7 @@ that could be asked before cannot be asked now.
   is not a reinterpretation of anything.
 
 - **The bundle address reads and writes every object in it** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.5).
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.5).
   `GET|PUT|DELETE /api/v1/bundle/{path}` now serves a concept at
   `<id>.md`, a file at its own path, and the two generated files as
   before.
@@ -7366,14 +7414,14 @@ that could be asked before cannot be asked now.
 
 - **`ochakai log [path]`** prints the update history as OKF's `log.md`
   (SPEC §9): date-grouped, newest first, for a path or the whole bundle
-  (design doc [0046](docs/design/0046-bundle-address-space.md) §3.8).
+  (design doc [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.8).
   It says what `ochakai revisions` says, in the format a bundle carries
   — which is what makes a history portable.
 
 - **An OKF frontmatter key is a filter**: `?fm.resource=bq://p.d.t` on
   REST, `fm: {resource: "bq://p.d.t"}` on MCP, `--fm resource=bq://p.d.t`
   on the CLI (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.11). It matches a
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.11). It matches a
   scalar exactly or a member of a list, and repeating it with different
   keys ANDs them.
 
@@ -7396,7 +7444,7 @@ that could be asked before cannot be asked now.
   and what ochakai returns is knowledge rather than rows.
 
   **The filter vocabulary is OKF's** (design doc
-  [0047](docs/design/0047-fm-carries-okf-keys.md)). `fm.` asks the OKF
+  [0047](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0047-fm-carries-okf-keys.md)). `fm.` asks the OKF
   keys nothing else asks about — `attester`, `computation`,
   `description`, `executor`, `id`, `parameters`, `resource`, `runtime`,
   `status_note`, `title`, `usage_window` — and every surface lists them,
@@ -7448,14 +7496,14 @@ that could be asked before cannot be asked now.
 ### Security
 
 - **A bundle carries what it carries** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.2). The write path
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2). The write path
   refuses no media type: the allowlist of png, jpeg, webp, pdf and plain
   text is gone, and so is the cap of 20 files per entry. A file is still
   sniffed rather than trusted, and still bounded at 5 MiB.
 
   The allowlist was reasoned from a knowledge store that should hold only
   what an agent can read (design doc
-  [0013](docs/design/0013-attachment-files-gcs-only.md)). What it missed
+  [0013](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0013-attachment-files-gcs-only.md)). What it missed
   is that what ochakai holds is a *bundle*: refusing a producer's zip of
   seed data, a `.parquet`, or an SVG diagram does not keep them out of
   the knowledge base — it keeps them out of the copy ochakai hands back.
@@ -7475,14 +7523,14 @@ that could be asked before cannot be asked now.
   nothing.
 
 - **A file is served the way its media type deserves** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.2). An image, a PDF
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2). An image, a PDF
   or plain text is served `inline` as before; anything else now goes out
   as a download, under `Content-Security-Policy: sandbox`, and
   `X-Content-Type-Options: nosniff` is set on both.
 
   Nothing stored today takes the second branch — the write path still
   refuses every media type but those (design doc
-  [0013](docs/design/0013-attachment-files-gcs-only.md)), and it refuses
+  [0013](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0013-attachment-files-gcs-only.md)), and it refuses
   `text/html` and `image/svg+xml` by name. That is exactly why the rule
   belongs on the way out as well: an SVG is an image by every convention
   and a document that carries script by specification, and the only thing
@@ -7499,7 +7547,7 @@ that could be asked before cannot be asked now.
 
 - **`?history` answers one history, whichever representation asks.** A
   markdown document that carries no `type` is a *file* (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.2) and lives at a
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2) and lives at a
   `.md` path like a concept does, but `?history` routed on that suffix
   alone: with `Accept: application/json` it went looking for a concept
   ledger under an id nothing held and answered 404, at an address whose
@@ -7527,11 +7575,11 @@ that could be asked before cannot be asked now.
   `ReservedBundleName` answers now, and it is the only one that answers.
   `Index.md` is a file OKF says nothing about, and a bundle that carried
   one gets it back (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.2).
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2).
 
 - **BREAKING** — **an object's history is at the object's address**, and
   a `log.md`'s two representations say the same thing (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §§3.5, 3.8):
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§3.5, 3.8):
 
   ```
   GET /api/v1/bundle/{id}/log.md   (Accept: application/json)
@@ -7564,11 +7612,11 @@ that could be asked before cannot be asked now.
   out loud, which is what the ceiling is for.
 
 - **The archive carries the history.** Design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.8 ends "the history
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.8 ends "the history
   becomes portable", and the archive carried the `index.md` of every
   directory and no `log.md`: the ledger was readable only by calling the
   instance that holds it, and a purge
-  ([0031](docs/design/0031-purge.md)) is the only thing that ever
+  ([0031](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0031-purge.md)) is the only thing that ever
   removes a row from it. A `log.md` is written beside every `index.md`
   now — the root's included — from the same renderer and the same
   1000-line bound as the address, so a reader extracting the bundle and
@@ -7578,10 +7626,10 @@ that could be asked before cannot be asked now.
 
   An import still never reads one back (§2.3): what happened here is
   this instance's observation, published the way `generated` and
-  `verified` are ([0009](docs/design/0009-provenance-portability.md)).
+  `verified` are ([0009](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0009-provenance-portability.md)).
 
 - **A directory's `index.md` lists the files in it** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.7). §3.7 names
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.7). §3.7 names
   three sections — subdirectories, concepts, files — and only the first
   two were rendered, so a file at a path no concept shows was stored,
   served at its own address, carried in the archive, and invisible in
@@ -7647,10 +7695,10 @@ that could be asked before cannot be asked now.
     files came back on `sales_2024`'s reads.
 
   Browsing has avoided `LIKE` for this reason since design doc
-  [0014](docs/design/0014-folder-browse.md) and the search filters since
-  [0041](docs/design/0041-path-scoped-search.md); the object-path
+  [0014](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0014-folder-browse.md) and the search filters since
+  [0041](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0041-path-scoped-search.md); the object-path
   statements introduced with
-  [0046](docs/design/0046-bundle-address-space.md) §3.3 did not inherit
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.3 did not inherit
   it. They match by string now, in Go and in the one SQL function that
   had it too (migration 0033, which recomputes the affected lexical
   haystacks). Only ids containing `_` (or `%`) were affected, and only
@@ -7673,7 +7721,7 @@ that could be asked before cannot be asked now.
   deleted — was stored, served at its own address, and left out of the
   archive. Silently, in the one endpoint that exists to be the copy you
   keep. What enters the bundle leaves it (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §3.2): the archive is
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.2): the archive is
   every file under the path now, at the path it lives at, plus the files
   an in-scope entry's body points at from outside the subtree.
 
@@ -7695,7 +7743,7 @@ that could be asked before cannot be asked now.
 - The invalid-status error names the statuses there are. It offered
   `draft, verified, deprecated, rejected` — two of which stopped being
   statuses when design doc
-  [0043](docs/design/0043-document-first.md) §§3.2-3.3 moved confirmation
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §§3.2-3.3 moved confirmation
   into the verification ledger and rejection into a ruling — and omitted
   `stable`, the value the writer usually wants. A caller who wrote
   `status: published` was told to retry with `verified`, which fails the
@@ -7711,7 +7759,7 @@ that could be asked before cannot be asked now.
 
 - Producer-defined keys **inside** a `sources` entry, a `parameter`, an
   `executor` or an `attester` are kept rather than dropped (SPEC §4.1,
-  design doc [0043](docs/design/0043-document-first.md) §3.6). They ride
+  design doc [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §3.6). They ride
   inline in a document, exactly where their writer put them, and are
   nested under `extra` in ochakai's JSON — where nesting keeps a producer
   key from ever colliding with one a later spec adds.
@@ -7754,7 +7802,7 @@ that could be asked before cannot be asked now.
   ochakai bigger.
 
 - **BREAKING: semantic search is on by default on Google Cloud** (design
-  doc [0053](docs/design/0053-embeddings-by-default.md)). ochakai asks the
+  doc [0053](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0053-embeddings-by-default.md)). ochakai asks the
   metadata server which project it is running in and turns hybrid search
   on with it — `OCHAKAI_VERTEX_PROJECT` is no longer how you switch it on,
   only how you name a different project or run outside Google Cloud.
@@ -7783,7 +7831,7 @@ that could be asked before cannot be asked now.
 
 - **A changed embedding dimension rebuilds the vector tables instead of
   refusing to start** (design doc
-  [0053](docs/design/0053-embeddings-by-default.md) §3). Changing
+  [0053](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0053-embeddings-by-default.md) §3). Changing
   `OCHAKAI_EMBEDDING_DIM` on a base that already holds vectors used to
   stop the server and hand the operator a `DROP TABLE knowledge_embedding,
   attachment_embedding` to run in `psql`. ochakai performs it now, and
@@ -7803,7 +7851,7 @@ that could be asked before cannot be asked now.
   reader to a `POST` that never existed: it is one PUT per bundle
   member, at the path it arrived at.
 
-  While [0046](docs/design/0046-bundle-address-space.md) §3.5's fold ran,
+  While [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.5's fold ran,
   the spec marked the second spellings `deprecated` so a reader knew
   which address survives. The fold finished inside this release, so the
   marks went with the addresses: what `api/openapi.yaml` declares is what
@@ -7812,7 +7860,7 @@ that could be asked before cannot be asked now.
   [the compatibility policy](docs/compatibility.md) says.
 
 - **A file is an object in the bundle** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §§3.3, 3.13). Migration
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§3.3, 3.13). Migration
   0029 moves every `attachment` row into `object`, at the path the file
   lives at, and attribution stops being stored: a file belongs to the
   entry whose `<id>/` namespace it sits directly under, or to the entry
@@ -7838,7 +7886,7 @@ that could be asked before cannot be asked now.
   move; only the row that names them does.
 
 - **The store is keyed by the bundle path** (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §§2.1, 3.1). Migration
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§2.1, 3.1). Migration
   0028 renames `knowledge` to `object` and moves its primary key to
   `path`, the address each object lives at; the revision ledger is
   re-keyed the same way, so a file's history will land beside the
@@ -7858,7 +7906,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING**: the two files OKF reserves are served at the paths OKF
   reserves them at (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §§3.7-3.8).
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§3.7-3.8).
   `GET /api/v1/bundle/{path}` answers `index.md` (SPEC §8's directory
   listing) and `log.md` (SPEC §9's update history); both are generated
   from the bundle, so `PUT` and `DELETE` against either are `409`.
@@ -7889,7 +7937,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING**: a read of one entry is a *view* — `{id, document,
   summary, observed}` — and a listing row is the `summary` alone (design
-  doc [0043](docs/design/0043-document-first.md) §3.5). The flat JSON
+  doc [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §3.5). The flat JSON
   entry is gone from every read.
 
   - `GET`, `PUT`, `POST /api/v1/move`, `/verify/{id}` and `/reject/{id}`
@@ -7929,7 +7977,7 @@ that could be asked before cannot be asked now.
     "Document" tab.
 
 - **BREAKING**: the web UI edits documents, and the form sugar is gone
-  (design doc [0044](docs/design/0044-web-ui-edits-documents.md)). The
+  (design doc [0044](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0044-web-ui-edits-documents.md)). The
   editor is the canonical document in a textarea, checked for parse
   errors before it is sent; new entries start from a per-type template.
   The row editors for `sources` and `parameters`, and the contract
@@ -7944,7 +7992,7 @@ that could be asked before cannot be asked now.
   second wire shape for reads.
 
 - **BREAKING**: a document is stored as it was written (design doc
-  [0046](docs/design/0046-bundle-address-space.md) §§2.2, 3.4, 3.9). The
+  [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§2.2, 3.4, 3.9). The
   bytes a writer sends are the bytes the entry holds: frontmatter
   comments, key order and quoting style survive a round trip, because
   nothing re-serializes them. Only the line endings are normalized, and
@@ -7962,7 +8010,7 @@ that could be asked before cannot be asked now.
   - A **recommended type keeps the writer's casing**. `type: metric` is
     stored as written rather than corrected to `Metric`; filters still
     match case-insensitively. The type is the writer's vocabulary
-    (design doc [0038](docs/design/0038-type-vocabulary-realignment.md)),
+    (design doc [0038](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0038-type-vocabulary-realignment.md)),
     and rewriting it would also leave the index disagreeing with the
     document it is derived from.
   - **A read hands those bytes back.** The `document` field of a read —
@@ -7979,7 +8027,7 @@ that could be asked before cannot be asked now.
     when a caller changes an entry's fields rather than its document.
 
 - **BREAKING**: body links keep only the two forms OKF defines (design
-  doc [0046](docs/design/0046-bundle-address-space.md) §3.6).
+  doc [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §3.6).
   `[revenue](/metrics/revenue.md)` and `[gross](./gross.md)` are edges;
   `ochakai://metrics/revenue` is not one any more, in a link, an
   autolink, or bare prose.
@@ -8000,7 +8048,7 @@ that could be asked before cannot be asked now.
   CLI still tolerate the prefix on an id argument.
 
 - **BREAKING**: status and trust are said the way OKF says them (design
-  doc [0046](docs/design/0046-bundle-address-space.md) §§3.9-3.10).
+  doc [0046](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0046-bundle-address-space.md) §§3.9-3.10).
 
   - **A document that names no status is stable**, which is SPEC §5.4's
     default. ochakai no longer writes a `status` its writer left out —
@@ -8021,7 +8069,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING**: knowledge is written as an OKF document, and `PUT` is the
   whole write surface (design doc
-  [0043](docs/design/0043-document-first.md) §§3.5, 3.11).
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §§3.5, 3.11).
 
   - `PUT /api/v1/knowledge/{id}` takes `text/markdown` — frontmatter and
     body, the same text `ochakai get` prints and an export writes, so
@@ -8054,7 +8102,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING**: the canonical OKF document is the stored form, and its
   hash is the entry's version (design doc
-  [0043](docs/design/0043-document-first.md) §§3.1, 3.4, 3.7, 3.9).
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §§3.1, 3.4, 3.7, 3.9).
 
   - **The ETag is now `content_hash`**, the SHA-256 of the entry's
     canonical document, also returned in the body. It is a hash of the
@@ -8081,7 +8129,7 @@ that could be asked before cannot be asked now.
 - **BREAKING**: `status` is OKF's lifecycle vocabulary and nothing else —
   `draft`, `stable`, `deprecated` (SPEC §5.4). The two values ochakai
   added were never lifecycle values, and both become ledgers (design doc
-  [0043](docs/design/0043-document-first.md) §§3.2-3.3):
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §§3.2-3.3):
 
   - **Verification** is an append-only list on the entry, which is what
     SPEC §5.3 means by `verified`. `verified_by` / `verified_at` are
@@ -8120,7 +8168,7 @@ that could be asked before cannot be asked now.
 
 - **BREAKING**: the actor kind for anything that is not a person is
   `process`, not `agent` — the spelling OKF SPEC §7 defines (design doc
-  [0043](docs/design/0043-document-first.md) §3.8). `agent` was never a
+  [0043](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0043-document-first.md) §3.8). `agent` was never a
   spelling the spec offered, and the distinction it drew is one nothing
   in ochakai ever read: SPEC §5.3 derives trust from the `human:` prefix
   alone. A client reading `actor.kind` must accept `process`, and

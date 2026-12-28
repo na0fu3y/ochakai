@@ -13,6 +13,9 @@ context, including the store integration test and the fuzz targets).
       — the `changelog` workflow checks for one when a non-test file under
       `internal/` or `cmd/` moves; if this change is not behavior, label the
       PR `no-changelog` and say why above
+- [ ] Changes what a page looks like? The `screens` workflow comments the
+      before and after; a screen or state it does not reach yet has its steps
+      in `internal/webui/jstest/screens.json`
 
 ## Scope
 

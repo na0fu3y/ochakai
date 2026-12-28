@@ -49,6 +49,13 @@ type Scope struct {
 	// prefixes also appear in Read: writing implies reading.
 	Read  []string
 	Write []string
+	// Mine are the rules that named this caller — its own principal or
+	// `*` — as the policy holds them. They are what Read, Write and
+	// AdminPrefixes were built from, kept so a caller can be told where
+	// its own boundary comes from without being shown anybody else's.
+	// nil when there is no policy or the caller is an administrator,
+	// for whom no rule says anything.
+	Mine []domain.AccessRule
 }
 
 // Everything reports whether this scope has no boundary in it.
@@ -114,11 +121,12 @@ func (s *Service) scope(ctx context.Context) (*Scope, error) {
 	if !p.Active {
 		return &Scope{Unscoped: true}, nil
 	}
-	sc := &Scope{}
+	sc := &Scope{Mine: []domain.AccessRule{}}
 	for _, r := range p.Rules {
 		if r.Principal != domain.AnyPrincipal && r.Principal != principal {
 			continue
 		}
+		sc.Mine = append(sc.Mine, r)
 		sc.Read = append(sc.Read, r.Prefix)
 		if r.MayWrite {
 			sc.Write = append(sc.Write, r.Prefix)
@@ -186,8 +194,9 @@ func mayWriteIn(sc *Scope, id string) error {
 }
 
 // RequireAdmin gates what is left of the operations that take the
-// bundle as a whole: the archive of the root, re-embedding, and the
-// policy itself (§3).
+// bundle as a whole: the archive of the root and re-embedding (§3).
+// Replacing the policy reads the narrower fact itself (0122), and
+// reading it is everybody's (decision 0170).
 //
 // These are refused rather than narrowed, because narrowing them costs
 // more than it buys: an export that quietly omitted what the caller
@@ -330,34 +339,58 @@ func scopeRows[T any](sc *Scope, rows []T, id func(T) string) []T {
 	return out
 }
 
-// Policy returns the whole access policy and its version. An
-// administrator's read: the rules name people and the directories they
-// may see, which is a map of the boundaries a scoped caller is on one
-// side of. The version is what a caller echoes in If-Match to replace
-// the policy it just read (design doc 0030).
-func (s *Service) Policy(ctx context.Context) ([]domain.AccessRule, string, error) {
+// PolicyView is what one caller reads of the access policy.
+type PolicyView struct {
+	// Rules are the rules this caller may replace: the whole policy for
+	// an administrator, the rules under their own directories for a
+	// prefix administrator (design doc 0124), none for anybody else.
+	Rules []domain.AccessRule
+	// Version covers Rules and is the precondition for replacing them.
+	Version string
+	// Mine are the rules that name this caller, as the policy holds
+	// them — the rows its own scope was built from. nil when nothing
+	// bounds this caller: no policy, or an administrator. A caller that
+	// reads a nil here reaches the whole bundle.
+	Mine []domain.AccessRule
+}
+
+// Policy returns what the caller may read of the access policy.
+//
+// Two halves, for two readers. The rules a caller may edit are an
+// administrator's — the whole document — or a prefix administrator's,
+// who reads only the subtree they may replace, because the rest names
+// people and directories they cannot see (0124). The rules that name
+// the caller are everybody's: a caller inside a boundary may know
+// where it stands without being told who else stands where. Those
+// rows carry only `*` and the caller's own principal, so nothing a
+// scoped read would have refused is in them. Whoever reads a policy
+// that holds no row for them learns that they see nothing, which a
+// 404 on every path was already telling them, one address at a time.
+//
+// The version is what a caller echoes in If-Match to replace what it
+// read (design doc 0030); for a caller that may replace nothing it
+// covers an empty document.
+func (s *Service) Policy(ctx context.Context) (*PolicyView, error) {
 	sc, err := s.scope(ctx)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	if !sc.Everything() && len(sc.AdminPrefixes) == 0 {
-		if err := s.RequireAdmin(ctx, "reading the access policy"); err != nil {
-			return nil, "", err
-		}
+	if sc.Everything() && s.Store == nil {
+		return &PolicyView{Version: domain.AccessPolicyVersion(nil)}, nil
 	}
 	p, err := s.Store.AccessPolicy(ctx)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	if sc.Everything() {
-		return p.Rules, p.Version, nil
+		return &PolicyView{Rules: p.Rules, Version: p.Version}, nil
 	}
 	// A prefix administrator reads the rules they may edit and no
 	// others: the rest name people and directories they cannot see, which
 	// is the same answer 0109 §4 gives a scoped read. The version covers
 	// what was read, so it is the precondition for replacing it (0124).
 	mine, _ := partitionRules(p.Rules, sc.AdminPrefixes)
-	return mine, domain.AccessPolicyVersion(mine), nil
+	return &PolicyView{Rules: mine, Version: domain.AccessPolicyVersion(mine), Mine: sc.Mine}, nil
 }
 
 // partitionRules is the service's copy of the split the store makes

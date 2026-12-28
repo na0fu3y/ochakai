@@ -33,22 +33,24 @@ Cloud Run の IAM を通ったリクエストには Google が検証した ID �
 呼び出し元が `Authorization` に他人のトークンを入れてその人として
 記録される。email の無いトークンはエラーにする。
 
-**サービスが非公開であることが絶対条件である。** 公開したサービスでは
-ヘッダは自称にすぎず、そのための姿勢が `public` と `sandbox` である
-(後述)。
+**この経路では、サービスが非公開であることが絶対条件である。** 公開した
+サービスではヘッダは自称にすぎず、そのための姿勢が `public` と `sandbox`
+である(後述)。
 
 ### 自分で検証する(OIDC)
 
 `OCHAKAI_OIDC_ISSUER`(`https://` のみ)と `OCHAKAI_OIDC_AUDIENCE` を**両方**
 名指したデプロイは、Bearer トークンの署名・発行者・audience・有効期限を
 自分で検証する。片方だけは起動エラーである — audience の無い検証は、
-同じ発行者が別のサービスに出したトークンを通す(confused deputy)。
+同じ発行者が別のサービスに出したトークンを通す(confused deputy)。どの
+呼び出しも自分で検証するので、**この経路のデプロイは公開 invoke
+(`allUsers`)にしてよい**。
 
 - **`Authorization` だけを読む。** 前段の Cloud Run IAM が検証した
   `X-Serverless-Authorization` は、この発行者の鍵では検証できない。それしか
   無いリクエストは、そう書いた 401 で断る。OIDC と Cloud Run IAM を重ねた
   構成(到達は IAM、誰であるかは組織の IdP)はこれで動く。
-- **非対称の署名だけを受ける**(RS256/384/512・ES256/384/512)。共有鍵の
+- **非対称の署名だけを受ける**(RS・PS・ES の 256/384/512)。共有鍵の
   HMAC は secret なので受けない。`none` は論外である。
 - **発行者の公開鍵は 1 時間覚える。** 知らない `kid` のトークンが来れば
   ローテーションとみなして取り直すが、取り直しは期限切れによるものも含め、
@@ -67,20 +69,31 @@ Cloud Run の IAM を通ったリクエストには Google が検証した ID �
   ID トークン(JWT)は通常の OIDC として検証する。
 - `dev`・`public`・`sandbox` は誰の identity も読まない姿勢なので、OIDC と
   組み合わせると起動エラーになる。`read-only` とは組み合わせられる。
+- **`OCHAKAI_DELEGATING_CALLERS=*` とも組み合わせられない**(起動エラー)。
+  発行者がサインインさせる全員が、誰の名前でも名乗れてしまうからである。
+  委譲する呼び出し元は一人ずつ並べる。
 
 ### MCP クライアントに行き先を教える
 
 自分で検証するデプロイは、`/mcp` の 401 に
-`WWW-Authenticate: Bearer resource_metadata="…"` を付け、
-`GET /.well-known/oauth-protected-resource/mcp` で RFC 9728 のメタデータを
-返す(`authorization_servers` は発行者、`scopes_supported` は
-`openid email`)。Claude のカスタムコネクタは、これで本人の Google
-Workspace のサインインを経て `/mcp` に届く。OAuth クライアントの secret は
-Claude の組織設定に管理者が入れ、ochakai は持たない。**ochakai は認可
-サーバにならない。** `/api/v1` の 401 には付けない — 凍結された契約の
-応答だからである。URL である audience の path が、英数字と `-` `_` `.` `~`
-だけのセグメントでできていなければ、メタデータは出さない(経路にできない
-からである)。
+`WWW-Authenticate: Bearer resource_metadata="…"` を付け、その先で RFC 9728 の
+メタデータ(`authorization_servers` は発行者)を返す。Claude のカスタム
+コネクタは、これで本人のサインインを経て `/mcp` に届く。OAuth クライアントの
+secret は Claude の組織設定に管理者が入れ、ochakai は持たない。**ochakai は
+認可サーバにならない。** `/api/v1` の 401 には付けない — 凍結された契約の
+応答だからである。
+
+| audience | `resource` | メタデータの住所 |
+|---|---|---|
+| `https://` の URL | audience そのもの | `/.well-known/oauth-protected-resource` + audience の path |
+| URL でない、発行者が Google | `https://<届いたホスト>/mcp` | `/.well-known/oauth-protected-resource/mcp` |
+| URL でない、それ以外の発行者 | 出さない | 無い |
+
+- 二行目だけが `openid email` を scope として求める — Google が email を
+  答えるのに要るからである。
+- URL に query か fragment があれば URL でないものとして扱う。path が
+  英数字と `-` `_` `.` `~` だけのセグメントでできていなければ、経路に
+  できないので出さない。
 
 ## 記録される名前
 
@@ -88,18 +101,19 @@ actor の綴りは `human:<id>` と `process:<id>` の二つである。
 
 | 届いたもの | 記録 |
 |---|---|
-| Cloud Run 経路の `*.gserviceaccount.com` | `process:` |
-| Cloud Run 経路のそれ以外の email | `human:` |
-| OIDC 経路の、発行者が verified と言う email(`email_verified` が無いときも verified とみなす) | `human:<email>` |
-| OIDC 経路の、verified でない email | 使わない |
+| `*.gserviceaccount.com` の email(どちらの経路も) | `process:<email>` |
+| それ以外の email | `human:<email>` |
 | OIDC 経路の、email が無い / `email_verified: false` | `process:<sub>` |
+
+OIDC 経路で `email_verified` が無い email は、verified とみなす。
 
 人の資格情報で動くエージェントは人として記録される — **あなたの鍵で動く
 ものはあなたである。** OIDC 経路で email の無いトークンを最初に受けたとき、
 プロセスは警告を**一度だけ**ログに出す(`sub` を添え、トークンは出さない)。
 人のトークンでも、発行者が access token に email を載せていなければ
 この形で届くからである。拒否しないのは、正当な機械のトークンと見分けが
-付かないからである。
+付かないからである。断った呼び出し元は `refused a caller` として、理由を
+添え、トークンは出さずにログに残る。
 
 ### 委譲
 
@@ -148,8 +162,8 @@ actor の綴りは `human:<id>` と `process:<id>` の二つである。
 `public` と `sandbox` はヘッダを一つも読まず、全員を `human:anonymous` として
 扱う(委譲も producer も読まない)。前に立つ者が誰も検証していないので、
 信じればどの名前でも名乗れるからである。`dev` も `human:anonymous` だが、
-ローカル開発のために委譲は読む。姿勢そのものは設計記録
-[0066](../design/0066-four-postures-one-word.md)・[0087](../design/0087-a-sandbox-says-it-is-one.md) が持つ。
+ローカル開発のために委譲は読む。姿勢そのものは
+[deployment.md](deployment.md) が持つ。
 
 ### プロキシは自称を運ばない
 
@@ -182,8 +196,17 @@ actor の綴りは `human:<id>` と `process:<id>` の二つである。
   グループ・継承の打ち消しは持たない — 「なぜ読めないか」の答えが、常に
   表の中の一行の有無であるように。
 - **行が一つも無ければ、何も変わらない。** 最初の一行が全員に同時に境界を
-  入れる。段階的な有効化は無い。ポリシーに依らない例外がエージェントの
+  入れ、空の文書への置き換えが境界を丸ごと外す。段階的な有効化は無い。ポリシーに依らない例外がエージェントの
   turn で、下の「管理者」にある。
+- **読むのは誰でもよく、見えるのは自分に当たる行である。** `GET` は
+  `rules` に置き換えてよい規則を返す — 管理者には全文、prefix 管理者には
+  その subtree の規則、それ以外には無し — そして、ポリシーに縛られる
+  呼び出し元には `mine` に自分を名指す行(自分の principal と `*`)を
+  返す。`mine` は縛られているときだけ在り、無ければ何にも縛られていない
+  (`stats` の `scope` と同じ不在の意味)。他人の名前も他人のディレクトリも
+  載らない。404 を受けた者が「無いのか、見えないのか」を自分で確かめる
+  経路で、見せているのは本人が既に知れることだけである
+  ([0170](../decisions/0170-a-bounded-caller-reads-the-rules-that-name-it.md))。
 
 ### 管理者
 
@@ -198,9 +221,16 @@ ochakai を通しては誰も触れない設定に置く。
   読み書きできる。根(空の prefix)には置けず、置こうとすると
   `OCHAKAI_ADMINS` を名指して断る。prefix 管理者を作り、外せるのは完全な
   管理者だけである。
+  - 範囲の外の規則は見えず、置き換えても残る。**文書に範囲の外の規則が
+    一つでもあれば、丸ごと 403** — 黙って落とせば、置いたつもりの境界に
+    なる。
+  - 版は自分が読んだ規則だけのもので、外の規則が動いても 412 にならない。
+  - 上の浅い prefix の規則は見えないので、自分の subtree に実際に届く者は、
+    見えている規則より多いことがある。
 - ポリシーは文書一枚の置き換えである。`If-Match` を送れば、読んだ版が
   まだ立っている間だけ置き換わり、そうでなければ 412 で何も書かない。
   送らなければ後勝ち。`If-None-Match` と `If-Match: *` は 400。
+  `read-only` のデプロイはポリシーの編集も断る。
 - ポリシーは知識ではないので `/api/v1/bundle` の下に置かず、export にも
   載らない。履歴は持たない。
 - **他人のエージェントの turn を読めるのは管理者だけで、ポリシーの有無に
@@ -233,15 +263,29 @@ log から**出てこない**ことまでである。狭い付与の呼び出し
 | `stats` | 自分の読める範囲(`prefix` との交差)を数え、答えの `scope` に数えた prefix を載せる。空の一覧は「何も見えない」 |
 | `move` | 動かす concept・移動先・それを指す全 concept が書ける範囲にあるとき動く。はみ出すなら**丸ごと**断る(移動先が書けなければ 403) |
 | export | 読める subtree のアーカイブは取れ、アーカイブが自分の範囲を名乗る。**バンドル全体(根)は管理者だけ** |
-| `reembed`、ポリシーの読み書き | 管理者だけ |
+| `reembed`、ポリシーの置き換え | 管理者だけ(prefix 管理者は自分の subtree の規則だけ) |
+| ポリシーの読み | 誰でも。自分を名指す行だけが `mine` に返る |
 | 他人の turn の読み取り | 管理者だけ(範囲を持たない呼び出し元も同じ) |
 
 ### 面ごとの現れ方
 
-REST は `/api/v1/access` の二操作、CLI は `ochakai access`(`-f` で置き換え)、
-Web UI は `#/access`(ポリシーを読めた呼び出し元にだけタブが出る)。
-**MCP には載せない** — 境界の編集は運用者の操作で、ツールスキーマは
-エージェントの文脈から払われる。範囲は MCP にも同じ層で効く。
+REST は `/api/v1/access` の二操作、CLI は `ochakai access`(`-f` で置き換え。
+縛られた呼び出し元には `granted to you` が先に出る)と `ochakai whoami` の
+`scope` 行、Web UI は `#/access`。**MCP には載せない** — 境界の編集は
+運用者の操作で、ツールスキーマはエージェントの文脈から払われる。範囲は
+MCP にも同じ層で効く。エージェントは `stats` の `scope` で読める範囲を
+知る。
+
+**Web UI は一つの文書を三つに読む。** 有効権限(ディレクトリ × principal の
+表。各セルはその場所でできることの合計で、上の行から継承したものは薄く、
+出所の行を添える。浅い行が既に同じ以上を与えている行には印を付ける)、
+規則(行の表。編集はここ)、確かめる(一人の principal が各ディレクトリで
+何をできるか、理由の行付き)。**保存の前に、誰の何がどこで変わるかを
+並べて尋ねる** — 文書は丸ごと置き換わるので、落とした行に気づく契機が
+「読めない」という苦情だけだった。どれも画面が文書から計算し、**サーバは
+説明を持たない**。縛られた呼び出し元には `mine` を「あなたの範囲」として
+出し、置き換えられる規則が無ければそこで終わる。ディレクトリの索引からは
+`#/access/in/<ディレクトリ>` で、その下に絞った同じ画面に入れる。
 
 `serve-ui` が IAP 無しで配られ、そのサービスアカウントが
 `OCHAKAI_ADMINS` にいれば、その URL に届く全員がポリシーを編集できる。
@@ -258,18 +302,6 @@ Web UI は `#/access`(ポリシーを読めた呼び出し元にだけタブが�
 | `OCHAKAI_IAP_AUDIENCE` | `serve-ui` が IAP のアサーションを検証する audience |
 | `OCHAKAI_ADMINS` | 完全な管理者。付与を置くなら必須 |
 
-## やらないこと
-
-- role・グループのレジストリ・deny・型やタグや concept 単位の付与・
-  ポリシーの履歴。グループが要るなら発行者の claim から読む。
-- `prefix=` フィルタを認可として使うこと(誰でも任意の値を渡せる)。
-- API キー、mTLS、HMAC — どれも secret を増やす。
-- User-Agent からの producer の推測、producer ごとの allowlist、版の検査。
-- actor の位置に `<producer>/<version>` を置くこと。
-- 監査ログ・レート制限。
-- テナント列。複数の組織を一人が運用する単位はデプロイかディレクトリで
-  ある([0119](../design/0119-an-operated-fleet-is-deployments-or-directories.md))。
-
 ## Google Cloud の外
 
 認証だけは OIDC で外でも成り立つ。データベースの資格情報は外では運用者の
@@ -277,15 +309,33 @@ Web UI は `#/access`(ポリシーを読めた呼び出し元にだけタブが�
 埋め込みは Vertex AI が無ければ無い。**外を正式に支えるのは、埋め込みが
 設定無し・secret 無し・所在地を選べる形で外でも既定になったとき**で、
 それまで足場は Google Cloud 一つである(G5 が乗っているのが検索だから)。
+外部の API キーで呼ぶ埋め込みは secret を増やすので、この条件を満たさない。
 
-## 経緯
+## 退けた案と戻す条件
 
-設計記録 [0003](../design/0003-gcp-only.md)・[0065](../design/0065-identity-and-provenance.md)・
-[0086](../design/0086-a-second-way-to-say-who-is-calling.md)・[0109](../design/0109-a-directory-has-readers-and-writers.md)・
-[0115](../design/0115-the-second-footing-waits-for-search.md)・[0117](../design/0117-a-person-recorded-as-a-process-says-so.md)・
-[0119](../design/0119-an-operated-fleet-is-deployments-or-directories.md)・[0120](../design/0120-the-policy-is-replaced-only-as-it-was-read.md)・
-[0121](../design/0121-each-path-reads-its-own-header.md)・[0122](../design/0122-the-first-rule-is-an-administrators-to-write.md)・
-[0123](../design/0123-the-numbers-say-what-they-counted.md)・[0124](../design/0124-a-directory-can-have-its-own-administrator.md)・
-[0129](../design/0129-a-move-runs-when-its-rewrite-fits.md)・[0134](../design/0134-an-archive-says-which-part-it-is.md)・
-[0151](../design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)。
-退けた案の全文はそちらにある。
+- **secret を増やす認証**(API キー、mTLS、HMAC、コネクタに入れる共有
+  トークン、ochakai 自身が認可サーバになること): 保管と回転が運用者に戻り、
+  共有トークンは全員を一つの名前に潰す。
+- **二つのヘッダを順に試す・互いに落ちること**: どちらが検証されたのかが
+  言えなくなる。経路は設定が決める。
+- **Cloud Run 経路で署名を検証し直すこと**: IAM が済ませた検証を繰り返す
+  だけで、守るものが増えない。
+- **role・グループ・deny・concept や型やタグ単位の付与・ポリシーの履歴**:
+  「なぜ読めないか」が表の一行で答えられなくなる。グループが要るなら
+  発行者の claim から読む。`prefix=` フィルタは誰でも任意の値を渡せるので、
+  認可には使わない。
+- **ポリシーの行ごとの操作、衝突時の自動マージ、`If-Match` の必須化**:
+  境界は全体で読むもので、マージは消した行を戻して境界を黙って広げうる。
+  前提条件は要るときに送るもので、必須にすれば手作業の置き換えが壊れる。
+- **最初の一行を書いた者を管理者にすること**: 誰が編集できるかがポリシーの
+  中に入り、回転扉になる。
+- **テナント列、複数デプロイの管制・計測**: 複数の組織を一人が運用する
+  単位はデプロイかディレクトリである。分離が要る組織は、ディレクトリを
+  export して自分のデプロイに移る。
+- **producer の推測(User-Agent)・allowlist・版の検査、actor の位置に
+  `<producer>/<version>` を置くこと**: 誰が書いたかは actor が既に答える。
+- **監査ログ・レート制限**: 前段(Cloud Run IAM、Cloud Armor)の仕事である。
+
+## 関連
+
+決定 [0170](../decisions/0170-a-bounded-caller-reads-the-rules-that-name-it.md)。

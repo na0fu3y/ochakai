@@ -66,7 +66,7 @@ there, the way the web UI step skips without node.
 
 The linters are configured in [.golangci.yml](.golangci.yml) and chosen so
 a clean tree reports nothing — a finding means new code, not a linter's
-taste ([design doc 0035](docs/design/0035-verifiability.md)). The most
+taste ([design doc 0035](docs/spec/quality.md)). The most
 load-bearing one is `exhaustive`: a `switch` over `domain.Status` or
 `domain.Type` that names every case and no `default` must keep naming
 every case when a value is added.
@@ -375,10 +375,10 @@ a UI change moves them.
 
 | Route | File | Height |
 |---|---|---|
-| `#/review` | `webui-review.png` | 790 |
-| `#/k/metrics/revenue` | `webui-entry.png` | 360 |
-| `#/search/reported-wrong` | `webui-wrong.png` | 395 |
-| `#/` | `webui-tree.png` | 700 |
+| `#/review` | `webui-review.png` | 890 |
+| `#/k/metrics/revenue` | `webui-entry.png` | 540 |
+| `#/search/reported-wrong` | `webui-wrong.png` | 700 |
+| `#/` | `webui-tree.png` | 744 |
 
 Three things have to be forced, or the pictures come out wrong in ways
 that are easy to miss:
@@ -477,18 +477,15 @@ One number bounds an entry:
 `TestCeilings` holds every entry to that number. Going over means two
 decisions, or current-state prose that belongs in the spec.
 
-**[docs/design](docs/design/README.md) is history.** Records 0001–0152
-and their index are frozen: nobody rewrites them, amends them or
-tombstones them any more. Every area has its spec document, and the
-index's opening table now only points at them.
-
-The two used to be one thing. A numbered record was both the immutable
-history and the spec somebody read today, so every change had to choose
-between a diff stacked on a record (an amendment chain that the index
-table then carried) and a restatement of the whole area (a replacement
-nobody wanted to write). The ceilings, the tombstone rule, the English
-index and the checks that read them against each other were holding that
-tension together; with the roles split, they are retired.
+**Numbers 0001–0152 are resolved by
+[one table](docs/decisions/records.md).** They were design records, each
+both the immutable history and the spec somebody read today, and nobody
+could learn the current rule without reading a chain of them. What still
+held was folded into the spec and the records were deleted. Code comments
+and the CHANGELOG go on citing the numbers: the table says which document
+holds the rule now and links the original text in git. Where a record and
+the spec disagree, the spec is right. A new comment cites the spec
+document or a decision, not one of those numbers.
 
 Write the spec and the decisions in Japanese, the maintainer's habit and
 G5's reason — or in English if that is what you think in; say so in the
@@ -516,7 +513,7 @@ Two decisions worth knowing before proposing features:
 G5 (`docs/surface.md`) says ochakai should be one of the best choices
 available to a Japanese-speaking team, and the manual it hands that team
 was written in English while the contributor material — `docs/surface.md`
-and the design records — is Japanese. The pages a person reads **to
+and the design records of the time — was Japanese. The pages a person reads **to
 operate and curate** moved to Japanese, one page per PR; `docs/loop.md`
 is the worked example (#434) and `docs/positioning.md` was the last of
 them. So this section is no longer a plan — it is the rule a **new**
@@ -636,8 +633,7 @@ the run is on that list — which is what separates a name from a
 sentence, because English prose always reaches for a word that is not.
 Add a term when a reader would type it; translate it otherwise.
 
-**Punctuation.** Half-width parentheses, as everywhere else here (the
-design records use them 729 times and the full-width form none). But
+**Punctuation.** Half-width parentheses, as everywhere else here. But
 full-width ？ and ！ after Japanese: no other page in this repository has
 ever needed a question mark, so the UI is the one place with the rule to
 pick, and half-width reads broken directly after kana.
@@ -659,6 +655,31 @@ which makes it a reliable place to start grepping. And a failure message
 names its operation: 「検証できませんでした」, not 「失敗しました」. One
 sentence shared by six actions tells a curator nothing about which of
 them it was.
+
+## Screens in a pull request
+
+A pull request that touches the server or the page gets its own before
+and after: the `screens` workflow builds the base branch and the merge,
+walks `internal/webui/jstest/screens.json` over each with the same rows
+behind it, and keeps one comment on the pull request showing the shots
+that differ, wide and narrow. Nothing differs, no comment. It is there
+to be looked at, not passed: a changed screen is not a failure.
+
+What it can show is what the walk reaches. When a change adds a screen,
+a tab or a state, add the steps that reach it to `screens.json` in the
+same pull request — a click or a field is named by the words on the
+screen, and the build before the change, which has no such control, is
+expected to miss it. The steps run on a wide and a narrow page over one
+database, so they may open and type but not save. What they walk over is
+[examples/demo](examples/demo) plus the few writes in the workflow; a
+state that needs other rows needs them there, and those are made by the
+build before the change.
+
+The images are commits under `refs/screens/<number>`, a ref a clone does
+not fetch. A pull request from a fork has a token that cannot write, so
+its shots stay in the run's `screens` artifact. The comparison is of
+bytes, so a shot that differs when nothing changed means the walk was
+not still, and `walk.mjs` is where to fix it.
 
 ## Improving the web UI's UX
 
@@ -684,8 +705,9 @@ node internal/webui/jstest/walk.mjs http://127.0.0.1:8098            # tour ever
 node internal/webui/jstest/walk.mjs http://127.0.0.1:8098 task.json /tmp/ux
 ```
 
-It needs the same stack as the smoke. It is not a test — nothing in CI
-runs it and it exits 0 whatever it finds — and its steps name controls
+It needs the same stack as the smoke. It is not a test — it exits 0
+whatever it finds, and CI runs it only to take the pictures above — and
+its steps name controls
 the way a reader does, by the words on the screen, so a step that cannot
 be written is itself a finding.
 
@@ -710,6 +732,9 @@ time it takes to read.
   heading (a branch cut before a release, merged after it); the
   `no-changelog` label is the way out when the change is not behavior,
   and the description says why.
+- A PR that changes what a page looks like shows it: the `screens`
+  workflow comments the before and after, and a state it does not reach
+  gets a step ("Screens in a pull request" above).
 - A PR that widens a surface — a REST operation, an MCP tool, a CLI
   command, an environment variable — names which of
   [docs/surface.md](docs/surface.md)'s properties or goals it serves, updates

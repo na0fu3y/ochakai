@@ -20,7 +20,7 @@
 検索が順位を返し、エージェントは読む価値のある concept を fetch して
 あなたの定義から始める — 自分で定義を作らない。取った concept には
 `linked_from` が付いてくるので、metric を読めばそれを説明する insight の
-存在も見える([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。
+存在も見える([0145](spec/faces.md))。
 
 **書き戻す。** 残す価値のあることを伝える:
 
@@ -113,9 +113,9 @@ verify / deprecate / reject(理由付き)する。ビルドステップの無い
 人がナレッジについて訊ける。エージェントはナレッジを読んで、引いた concept
 が人に確かめられたものかを添えて答え、学んだことは新しい draft として
 書いてレビューの前に置き、何も裁定しない
-([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §3)。
+([0142](spec/architecture.md#データエージェント))。
 提案された SQL は問うた人の身元で走り、答えの隣に結果が表と、形が許せば
-グラフで出る([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.4)。
+グラフで出る([0145](spec/faces.md))。
 
 ![レビュー待ちの draft キュー: エージェントが書き戻し、人の verify か
 reject を待っている concept](images/webui-review.png)
@@ -155,7 +155,7 @@ reject を待っている concept](images/webui-review.png)
 で、**初日はここが全部 0 である**。順番が意味を持つのは二周目からで、
 エージェントを一度走らせたあとにもう一度見ると、**あなたのチームが実際に
 触れている十件が上に来る**。直近の窓で並ぶことは
-[0141](design/0141-a-miss-is-read-off-the-words.md) §2.5 の決定で、
+[0141](spec/loop.md) の決定で、
 「昔たくさん読まれた」ではなく「いま読まれている」を上に置くためである。
 
 骨格のまま残った concept は誰の邪魔もしない — 検索では verified が上に
@@ -191,7 +191,7 @@ concept を再検証すること、つまり「もう一度確かめた、まだ
 unverified`)は、検証のあとに編集・移動された concept を並べる。tier に
 数えられるのは**いまの内容**を確認した検証だけなので、本文が動けば検証は
 立たなくなり、その concept は unverified に戻る(設計ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §2.4)。
+[0141](spec/loop.md))。
 整形だけの書き込みでは失効しない。台帳が消えるわけでもない — 詳細
 ページでは「編集後未検証」が ✓ の隣に付き、`ochakai get` の provenance 行が
 `verified by … on …, then edited on …` と読む。読み直して問題なければ
@@ -201,7 +201,7 @@ unverified`)は、検証のあとに編集・移動された concept を並べ�
 `ochakai stats`、そして「レビュー」タブのバッジである。おかげで**静かな
 キューが、空のキューに見えなくなる**。`--exit-code` を付ければ、チームに
 知らせる cron ジョブまであと一歩である(設計ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §5)。そして引用元の文書が変わったときは、
+[0141](spec/loop.md))。そして引用元の文書が変わったときは、
 `?source=<uri>` が逆向きに答える — そこから導かれた concept を、concept
 ページの出典行からそのまま辿れる。
 
@@ -211,26 +211,26 @@ concept ごとの利用回数は、そのナレッジが使われているかを
 `ochakai stats` はインスタンス全体の集計を返し、**どの concept の言葉にも
 一致しなかった検索**もそこに含まれる — 埋め込むデプロイでもベクトルが
 近いものを返したかどうかによらず数える(設計ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §4)。結果報告
+[0141](spec/loop.md))。結果報告
 (`report_outcome`: worked / failed)は、古びの**証拠にもとづく半分**で
 あり、時間にもとづく `verified_at` / `stale_after` の隣に立つ — golden
 query を実行して違う数字を得たエージェントがそう言い、その concept が
 失敗の報告のフィードに浮かんで、人かエージェントが確かめ直す。確かめ直したこと
 自体も記録され(`ochakai verify`、または Web UI の「検証」)、それが
 フィードを空にする(設計ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §1)。
+[0141](spec/loop.md))。
 
 `ochakai stats` の `vectors` と `truncated` は、**ベクトル検索がこのナレッジ
 ベースのどれだけを見ているか**である。埋め込みモデルの入力窓に収まらない
 concept は前半だけが載り、後半に書かれたことでは引けない — それでもベクトル
 は在り、順位に乗り、結果として返るので、数を見るまで区別がつかない(設計
-ドキュメント [0089](design/0089-a-half-embedded-concept-says-so.md))。
+ドキュメント [0089](spec/search.md#ベクトル))。
 二つは対で読む: `vectors` の大半が `truncated` なら窓の広いモデルへ移る話
 であり、数件だけなら長すぎる concept を分ける話である。
 
-デプロイ自身のエージェント([0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))
+デプロイ自身のエージェント([0142](spec/architecture.md#データエージェント))
 を入れていれば、その答えへの判定も数に入る。Web UI は答えの下に 👍 と
-👎 を置き、どちらも一言を添えられる。👍 は「この問いを比較に使う」
+👎 を置き、どちらも一言を添えられる。👍 は「この質問を比較に使う」
 (`keep`)を既定で選んだ状態で開き、問いとそのとき読まれた concept の組が
 比較のセットに入る。👎 はどの concept も責めずに判定と一言を残し、その
 あと「原因の調査と修正」を出す — 押すとエージェントが同じ会話の中で、
@@ -243,7 +243,7 @@ draft だけで、裁定するのは人である。`blame` は REST
 判定は検証ではない。
 
 **答えたのが自前のエージェントでも、同じ数に入れられる**(設計ドキュメント
-[0144](design/0144-a-turn-is-kept-whoever-answered.md))。ochakai を読んで
+[0144](spec/loop.md#エージェントの-turn-と比較の問い))。ochakai を読んで
 答えるアプリは、答えるたびに `POST /api/v1/agent/turns` へ問いと読んだ
 concept の id(と提案した SQL)を送り、返った turn の id に、問うた人の
 判定を上と同じ `POST /api/v1/agent/turns/{id}` で付ける。人に代わって送る
@@ -256,7 +256,7 @@ concept の id(と提案した SQL)を送り、返った turn の id に、問�
 `OCHAKAI_AGENT` を入れていなくてよい。
 
 **比較に使う問いは、再生して答えがまだ立っているかを確かめられる**(設計
-ドキュメント [0146](design/0146-a-kept-question-is-replayed-where-the-person-runs-it.md))。
+ドキュメント [0146](spec/loop.md#エージェントの-turn-と比較の問い))。
 `ochakai eval` が keep された問いをデプロイのエージェントにもう一度問い、
 提案された SQL を打った人として手元で走らせ、keep した会話の SQL と結果の
 行が同じか、同じ concept を読んだかを一問一行で出す。最後の行が答えた

@@ -87,8 +87,9 @@
 - 読むのは `INFORMATION_SCHEMA.COLUMNS` に列の説明を結んだ一本だけで、
   **一覧が 50,000 行を超えたら、一部を作らずに断る**(途中で切れた一覧は
   小さなデータセットと見分けがつかない)。
+- **書く前に、作られる住所・列の数・まとめたシャードの数を見せる。**
 - 書くのは既存の `PUT` で、**既にある住所は上書きしない**
-  (`If-None-Match: *`)。
+  (`If-None-Match: *`)。触れなかった件数は、終わったあとに言う。
 - ホームの入口は、書けるデプロイで、BigQuery を読む手段(OAuth クライアント
   か `ochakai ui`)があるときだけ出る。`OCHAKAI_OAUTH_CLIENT_ID` と
   `OCHAKAI_BIGQUERY_PROJECT` はエージェント無しでも効く。
@@ -111,14 +112,18 @@
 ## やらないこと
 
 - コネクタによる自動収集、定期の取り込み、刈り取り。
-- サーバーがウェアハウスに接続すること、サーバー側の投影エンドポイント。
+- サーバーがウェアハウスに接続すること。
+- サーバー側の投影エンドポイント(REST が増え、他の形式を読む入口になる)、
+  Go の投影を WASM にしてページで走らせること(ページが重くなり、CSP を
+  緩めることになる)。投影が二か所にあるずれはゴールデンファイルが止める。
 - description を推測で埋めること。
-- 既にある concept を上書きすること。
+- 既にある concept を Web UI から上書きすること(人が書き足した説明を
+  スキーマで消す)。
+- Web UI で BigQuery 以外を読むこと。ほかのウェアハウスは CLI が受ける。
+- エージェントにスキーマからの一括の下書きをさせること。決まった変換で
+  足りる。
 
-## 経緯
+## 関連
 
-設計記録 [0148](../design/0148-the-empty-base-fills-from-the-page-too.md)
-(それ以前は [0085](../design/0085-the-empty-base-and-what-fills-it.md))・
-[0149](../design/0149-the-agent-proposes-and-the-person-applies.md)。
 dbt の manifest は決定 [0168](../decisions/0168-dbt-descriptions-go-in-as-written.md)。
 手順は [最初のひと月](../guides/onboarding.md)。

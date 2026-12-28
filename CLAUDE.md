@@ -28,10 +28,12 @@ short entries (`DECISION-LINES`, checked), never rewritten, numbered from
 0153, written only when somebody is likely to reopen the choice. A rule
 added inside an area is the spec and the CHANGELOG, not an entry.
 
-[docs/design](docs/design/README.md) — records 0001–0152 and their
-index — is frozen history: every area has its spec document, and nothing
-there is edited any more. The `design-doc` skill has the procedure;
-CONTRIBUTING.md's "Design: spec and decisions" has the reasons.
+Numbers 0001–0152, which code comments and the CHANGELOG cite, were
+design records. They are folded into the spec and deleted;
+[docs/decisions/records.md](docs/decisions/records.md) says where each
+one lives now and links its original text. Do not bring the directory
+back. The `design-doc` skill has the procedure; CONTRIBUTING.md's
+"Design: spec and decisions" has the reasons.
 
 ## Surface, and the default answer
 
@@ -72,7 +74,7 @@ widens a surface, answer that document's three questions in the PR
 description: who actually got stuck, whether an existing surface already
 covers it (if it does, don't add), and what can be folded away in
 exchange. Per-surface defaults are
-[0067](docs/design/0067-four-faces-and-what-they-decline.md) — REST is the only
+[0067](docs/spec/faces.md) — REST is the only
 contract, CLI is the completeness surface, MCP's default is *no* because
 tool schemas are paid for out of the agent's context window, and the web
 UI is a curation surface rather than a BI tool. Proposing the smaller
@@ -89,7 +91,7 @@ scripts/check --db     # plus a throwaway PostgreSQL for the store tests
 
 CI calls the same script, so the two cannot drift. Linters are
 configured in [.golangci.yml](.golangci.yml) and chosen so a clean tree
-reports nothing ([docs/design/0035](docs/design/0035-verifiability.md));
+reports nothing ([docs/spec/quality.md](docs/spec/quality.md));
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the store test setup and
 fuzzing.
 
@@ -97,9 +99,14 @@ fuzzing.
   it, `internal/restapi`, `internal/mcpserver`, and `internal/apiclient`
   in sync.
 - New features must land consistently across surfaces per
-  [docs/design/0067](docs/design/0067-four-faces-and-what-they-decline.md)
+  [docs/spec/faces.md](docs/spec/faces.md)
   (REST / MCP / CLI / Web UI — including deliberate omissions), and
   [docs/surface.md](docs/surface.md) has to stay true to what shipped.
+- A change to what a page looks like is shown in its PR: the `screens`
+  workflow comments the before and after by itself, and a new screen or
+  state adds the steps that reach it to
+  `internal/webui/jstest/screens.json` (CONTRIBUTING.md, "Screens in a
+  pull request").
 - Write commit messages and code comments in English.
 - **A new manual page under `docs/` is written in Japanese** — G5 is why,
   and the pages a person reads to operate and curate have all moved.

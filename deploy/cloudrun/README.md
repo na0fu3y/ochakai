@@ -386,7 +386,7 @@ migration 0009 が実行を拒む — サービスは指示付きで起動に失
 
 Web UI の「エージェント」タブで、Claude Code を持たない人がナレッジに
 ついて訊けるようにする(設計ドキュメント
-[0142](../../docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))。
+[0142](../../docs/spec/architecture.md#データエージェント))。
 **既定は off で、設定するのは運用者だけである** — 利用者の画面に設定の
 欄は出ない。要るのは①だけで、②③は使い方に合わせて足す。
 
@@ -441,7 +441,7 @@ gcloud run services update ochakai --region=$REGION \
 このクライアントは、ホームの「BigQuery から取り込む」(データセットの
 スキーマからテーブルの draft を作る)にも使われる。そちらはモデルを
 要らないので、**エージェントを入れないデプロイでも、この手順だけで
-使える**([0148](../../docs/design/0148-the-empty-base-fills-from-the-page-too.md))。
+使える**([0148](../../docs/spec/seeding.md))。
 
 **③ 課金するプロジェクトを運用者が決める。** 決めなければ、ページは
 実行のたびに「課金するプロジェクト」の欄を出し、利用者に自分の
@@ -541,7 +541,7 @@ provenance が崩れる。
 
 claude.ai・Claude Desktop・Cowork から、ochakai のナレッジを**本人の
 Google のサインインで**読めるようにする(設計ドキュメント
-[0151](../../docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md))。
+[0151](../../docs/spec/identity.md#mcp-クライアントに行き先を教える))。
 答えるのは Claude で、BigQuery も Claude が自分のコネクタで本人として
 走らせる。**ochakai は secret を持たない** — OAuth クライアントの secret は
 Claude の組織設定に入れる。
@@ -607,7 +607,7 @@ Claude の側で失敗した接続の状態が残っている。**コネクタ�
 すものがあるからこそ許される。一つはこのデモで、`OCHAKAI_MODE=public`
 は identity を一切読まず、書き込みも伴わない(設計ドキュメント
 0066 §3)。もう一つは `OCHAKAI_MODE=sandbox`(設計ドキュメント
-[0087](../../docs/design/0087-a-sandbox-says-it-is-one.md))で、こちらは
+[0087](../../docs/spec/deployment.md))で、こちらは
 匿名の書き込みを受ける代わりに、**中身が消えることを自分で宣言する** —
 手順は運用ガイドの
 [使い捨てのサンドボックス](../../docs/guides/operating.md#sandbox)

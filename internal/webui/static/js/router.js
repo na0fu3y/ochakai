@@ -116,7 +116,10 @@ export function route() {
     // a route is: the view says who may read the policy, and the server
     // says it again on every call.
     mark('access');
-    viewAccess();
+    // #/access/in/<directory> opens the same page narrowed to one
+    // directory — where the browse page's link lands, so an
+    // administrator of one subtree reaches their own rules from it.
+    viewAccess(rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '');
   } else if (head === 'search') {
     // A feed is a review queue drawn by the search view: the レビュー
     // badge counts it and the review page's strip links to it, so the
@@ -162,7 +165,7 @@ export function route() {
   // content a screenful below the tap that asked for it — so a tap on a
   // tree entry looked like it did nothing. Navigating is the moment the
   // tree has served its purpose; close it, like a drawer.
-  if (matchMedia('(max-width: 800px)').matches) $('#side-details').open = false;
+  if (matchMedia('(max-width: 52.49em)').matches) $('#side-details').open = false;
   // A navigation replaced the main region in place. Focus follows it, so
   // the next Tab continues inside the new view and a screen reader reads
   // it out — but not on the first render, where the browser has just

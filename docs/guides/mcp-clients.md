@@ -8,12 +8,12 @@ ochakai は `/mcp` で streamable HTTP による MCP を提供する。クライ
 運ばなければならないので、接続は `ochakai mcp-stdio` を通す —
 stdin/stdout で MCP を話し、他のクライアントコマンドと同じ方法で
 identity を解決し、JSON-RPC メッセージをそのまま転送する(設計
-ドキュメント [0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §3)。
+ドキュメント [0145](../spec/faces.md))。
 クライアント側の設定に資格情報は要らない、そもそも設定するものが無い
 からである。**読まないデプロイではこの要件が消え、URL がそのまま
 使える** — ローカルの `dev` だけでなく、公開された `public` や
 サンドボックスも同じで、これは所在ではなく posture の問題である
-(設計ドキュメント [0066](../design/0066-four-postures-one-word.md))。
+(設計ドキュメント [0066](../spec/deployment.md#姿勢-ochakai_mode))。
 どちらかは `ochakai whoami` の `posture:` 行が答える。
 
 **クライアントが何を開けるか。** コマンドを起動して stdio で話すこと
@@ -56,23 +56,23 @@ JSON のキー名が違うだけなので、[その他のクライアント](#�
 | ツール | 説明 |
 |---|---|
 | `search_concepts` | 型をまたいだ検索。verified な concept が上位に来る。順位なので `limit` で終わり、二ページ目は無い。データの質問はここから始める |
-| `list_concepts` | レビューのフィードを端まで歩く(`verified_at` / `usage` / `failed` / `stale_after`)。`sort` を省き `prefixes` を渡すと、そのディレクトリの下を住所順に列挙する。`cursor` で続きを引く。検索ではないので `query` は取らない(設計ドキュメント [0096](../design/0096-a-listing-is-not-a-search-here-either.md)) |
+| `list_concepts` | レビューのフィードを端まで歩く(`verified_at` / `usage` / `failed` / `stale_after`)。`sort` を省き `prefixes` を渡すと、そのディレクトリの下を住所順に列挙する。`cursor` で続きを引く。検索ではないので `query` は取らない(設計ドキュメント [0096](../spec/faces.md#同じ機能はどの面でも同じ意味を持つ)) |
 | `get_concept` | concept を一件、OKF ドキュメントとして取得する。ファイルのメタデータと、この concept を本文から指す concept の行(`linked_from` — metric の読み方を言う insight はここに出る)が付く |
 | `get_file` | concept に添付されたファイルを取得する(ダッシュボードのスクリーンショット、ER 図、seeds ファイルなど) |
 | `put_concept` | 学びを書き戻す — id が空いていれば作成し、埋まっていれば置き換える。変更はすべてリビジョンとして残る |
-| `report_outcome` | ナレッジをもとに行動した後、worked/failed を報告する — failed の報告は verified な concept を失敗の報告のフィードに乗せる。`note` に何が起きたかを書けば、フィードを読む人がそれを読む(設計ドキュメント [0141](../design/0141-a-miss-is-read-off-the-words.md) §3.1)。**返ってくるのは合計だけで、note の一覧は返らない** — 読むのは REST・CLI・Web UI の側である |
+| `report_outcome` | ナレッジをもとに行動した後、worked/failed を報告する — failed の報告は verified な concept を失敗の報告のフィードに乗せる。`note` に何が起きたかを書けば、フィードを読む人がそれを読む(設計ドキュメント [0141](../spec/loop.md))。**返ってくるのは合計だけで、note の一覧は返らない** — 読むのは REST・CLI・Web UI の側である |
 
 これらはすべて知識に関する操作である。ochakai は SQL を実行せず、LLM も
 呼ばない。`compile_sql` — セマンティックモデルからの決定的な SQL 生成 —
 は 0.13.0 まで存在し、その後退役した(設計ドキュメント
-[0070](../design/0070-what-was-retired-and-why.md) §3): エージェントが実際に
+[0070](../spec/declined.md)): エージェントが実際に
 必要としているのは検証済みのクエリとそれに添う注意書きであり、検索が
 前者を見つけ、取った concept の `linked_from` が後者を名指す(設計
-ドキュメント [0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。
+ドキュメント [0145](../spec/faces.md))。
 
 **削除と利用回数の合計はこの表に無い。** `delete_concept` と
 `get_concept_usage` は設計ドキュメント
-[0145](../design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.1 で降ろした — 削除は裁定で
+[0145](../spec/faces.md) で降ろした — 削除は裁定で
 あり、利用回数はループの人間側だからである。どちらも REST(`DELETE
 /api/v1/bundle/{path}`・`GET /api/v1/usage/{id}`)、CLI(`ochakai delete`・
 `ochakai usage`)、Web UI には残っている。
@@ -93,7 +93,7 @@ JSON のキー名が違うだけなので、[その他のクライアント](#�
 コンテキストウィンドウから支払われるので、REST API はその上位互換に
 なる — 一括エクスポート、人が読むための取得、削除、利用回数の合計、
 そしてファイルの書き込みは無い(設計ドキュメント
-[0145 §5](../design/0145-four-faces-and-an-answer-that-shows-its-result.md))。シェルを
+[0145](../spec/faces.md))。シェルを
 持つエージェントには、[CLI](../cli.md) が全機能をカバーしつつスキーマ
 の代金を一切要求しない。
 
@@ -149,7 +149,7 @@ revoke`。復旧は端末で `gcloud auth login` を打ち直すことだけで�
 
 これより永続的な形はサービスアカウントの ADC だが、それは鍵をディスク
 に置くことを意味する。ochakai が secret を一つも持たない姿勢
-([0065](../design/0065-identity-and-provenance.md))で到達できる永続性の
+([0065](../spec/identity.md#記録される名前))で到達できる永続性の
 上限が、この gcloud セッションである。
 
 以上は identity を読むデプロイに対する話で、トークンを一切要求しない
@@ -297,7 +297,7 @@ Cloud Run に対しては、この設定だけではマシンに gcloud とロ�
 のドキュメントであり、食い違っていたら issue にする価値がある。設定の
 全文を置かないのはそのためである: 動かしていない設定が古びたことには、
 誰も気づかない(設計ドキュメント
-[0068](../design/0068-how-a-face-is-added-and-removed.md) §3)。
+[0068](../spec/faces.md))。
 
 ## identity を読むサーバーに対して機能する URL
 
@@ -324,10 +324,10 @@ ChatGPT のコネクタ、OpenAI の Responses API、Claude のカスタムコ�
 いずれも接続を**あなたのマシンからではなくベンダーのインフラから**開く。
 `localhost` も IAM で制限された Cloud Run サービスも、そこからは届かず、
 どんな設定の書き方もそれを変えない — 到達できることがそのまま認可である
-(設計ドキュメント [0065](../design/0065-identity-and-provenance.md) §1)。
+(設計ドキュメント [0065](../spec/identity.md#記録される名前))。
 
 **Claude には、そのための経路がある**(設計ドキュメント
-[0151](../design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md))。
+[0151](../spec/identity.md#mcp-クライアントに行き先を教える))。
 トークンを自分で検証するデプロイ(`OCHAKAI_OIDC_ISSUER`)は、トークンを
 持たないクライアントに「どこでサインインするか」を教え、Claude の人は
 **Google Workspace でサインイン**して届く。デプロイは公開到達になるが、
@@ -358,8 +358,8 @@ secret は Claude の組織設定に入る)。手順は
 **それ以外のホスト型アシスタント**(ChatGPT のコネクタなど)は、同じ
 握手を話し、Google のアクセストークンを持ってくるなら届くかもしれないが、
 ここでは誰も確かめていない。公開することが決定のデプロイ — `public` と
-サンドボックス([0066](../design/0066-four-postures-one-word.md) §3・
-[0087](../design/0087-a-sandbox-says-it-is-one.md))— には、どこから届いても
+サンドボックス([0066](../spec/deployment.md#姿勢-ochakai_mode)・
+[0087](../spec/deployment.md))— には、どこから届いても
 失うものが無い。
 
 ## 繋がらないとき

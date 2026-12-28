@@ -40,7 +40,7 @@ bq query --max_rows=100000 --format=json --nouse_legacy_sql \
 You run the query, with your own client and your own identity, and pipe
 the answer in. That is the same shape `ochakai seed` takes and it is the
 same reason: ochakai holds no warehouse credential, and neither does this
-([0142](../../../../docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §2).
+([0142](../../../../docs/spec/architecture.md#データエージェント)).
 
 It also makes the permission yours to have or not. Seeing anybody else's
 jobs needs `bigquery.jobs.listAll`; without it the history is your own
@@ -85,7 +85,7 @@ to be about.
 
 Nothing declares its own `generated:`. A document that does imports as a
 *claim*, kept under `x-ochakai-received` and answering to no trust tier
-([0075](../../../../docs/design/0075-the-bundle-is-the-address-space.md) §3.1),
+([0075](../../../../docs/spec/okf.md#バンドルとオブジェクト)),
 and it would say that on every concept. The instance's own record — it
 observed this import, as you — is truer and quieter; what made them is in
 the tag and the section above.

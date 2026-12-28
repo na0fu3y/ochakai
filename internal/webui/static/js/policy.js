@@ -104,3 +104,126 @@ export function splitPrincipal(s) {
 export function joinPrincipal(kind, name) {
   return kind === ANY_PRINCIPAL ? ANY_PRINCIPAL : `${kind}:${(name || '').trim()}`;
 }
+
+// ---- What the rules add up to (decision 0170) ----
+//
+// The functions below read a policy the way the server does and say
+// what it means at a directory, for a principal, and across a save.
+// They take the document and nothing else: the server holds no
+// explanation of its own, so a page that can show "why" has to compute
+// it from what it was handed, and a function that does can be held by
+// a test the way validateRules is.
+
+// The three powers in containment order: writing includes reading,
+// administering includes writing. The index is the rank.
+export const LEVELS = ['read', 'write', 'admin'];
+export const LEVEL_LABELS = { read: '読取', write: '書込', admin: '付与' };
+
+export function levelOf(rule) {
+  return rule.may_admin === true ? 'admin' : (rule.may_write === true ? 'write' : 'read');
+}
+
+function rank(level) { return LEVELS.indexOf(level); }
+
+// covers reports whether a rule at prefix reaches path, on segment
+// boundaries the way the server matches (0109 §2): "sales" covers
+// "sales/orders" and not "sales-legacy".
+export function covers(prefix, path) {
+  const p = trimPrefix(prefix);
+  const q = trimPrefix(path);
+  return p === '' || q === p || q.startsWith(p + '/');
+}
+
+// names reports whether a rule's principal names this one.
+function names(rule, principal) {
+  return rule.principal === ANY_PRINCIPAL || rule.principal === principal;
+}
+
+// principalsOf lists the principals the rules name, `*` first and the
+// rest in the order a reader would scan them.
+export function principalsOf(rules) {
+  const set = new Set((rules || []).map(r => r.principal));
+  const rest = [...set].filter(p => p !== ANY_PRINCIPAL).sort();
+  return set.has(ANY_PRINCIPAL) ? [ANY_PRINCIPAL, ...rest] : rest;
+}
+
+// dirsOf lists the directories worth a row: every prefix a rule names,
+// each of their ancestors, and whatever the tree already knows, the
+// root first and the rest in path order. A rule's prefix is there
+// whether or not anything is stored under it — a scope outlives its
+// contents (0109 §2).
+export function dirsOf(rules, known = []) {
+  const set = new Set(['']);
+  const add = p => {
+    const t = trimPrefix(p);
+    const segs = t ? t.split('/') : [];
+    for (let i = 1; i <= segs.length; i++) set.add(segs.slice(0, i).join('/'));
+  };
+  (rules || []).forEach(r => add(r.prefix || ''));
+  (known || []).forEach(add);
+  return [...set].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b)));
+}
+
+// effectiveAt is what one principal may do at one directory: the widest
+// power among the rules that name it and reach the directory, and the
+// rules that give it. `direct` says a rule sits on this very directory
+// for this very principal — the cell an operator edits — as opposed to
+// one inherited from above. null level means no rule reaches: for this
+// principal the directory is not there.
+export function effectiveAt(rules, principal, dir) {
+  let level = null;
+  let via = [];
+  let direct = false;
+  (rules || []).forEach((r, i) => {
+    if (!names(r, principal) || !covers(r.prefix || '', dir)) return;
+    const l = levelOf(r);
+    if (level === null || rank(l) > rank(level)) { level = l; via = [i]; } else if (l === level) via.push(i);
+    if (trimPrefix(r.prefix || '') === trimPrefix(dir) && r.principal === principal) direct = true;
+  });
+  return { level, via, direct };
+}
+
+// redundant finds the rules that add nothing: a rule whose principal is
+// already given at least as much by a shallower rule that reaches it —
+// the `*` row above a team's row being the usual case, and the foot-gun
+// every product with an everyone-group warns about. Each entry names
+// the rule and the rule that covers it.
+export function redundant(rules) {
+  const out = [];
+  (rules || []).forEach((r, i) => {
+    (rules || []).forEach((q, j) => {
+      if (i === j || out.some(o => o.rule === i)) return;
+      const shallower = trimPrefix(q.prefix || '') !== trimPrefix(r.prefix || '')
+        && covers(q.prefix || '', r.prefix || '');
+      const sameOrAll = q.principal === r.principal || q.principal === ANY_PRINCIPAL;
+      if (shallower && sameOrAll && rank(levelOf(q)) >= rank(levelOf(r))) out.push({ rule: i, by: j });
+    });
+  });
+  return out;
+}
+
+// diffEffective says what a save changes, as the people it changes it
+// for would put it: at which directories a principal gains or loses
+// what. Computed on effective powers, not on rows, so deleting a row
+// that a shallower one made redundant reports nothing — nothing
+// changes for anybody.
+export function diffEffective(before, after, known = []) {
+  const dirs = dirsOf([...(before || []), ...(after || [])], known);
+  const principals = principalsOf([...(before || []), ...(after || [])]);
+  const out = [];
+  for (const p of principals) {
+    for (const d of dirs) {
+      const was = effectiveAt(before, p, d).level;
+      const now = effectiveAt(after, p, d).level;
+      if (was === now) continue;
+      // Only the directory where the change starts: a rule's effect
+      // reaches everything beneath it, and one line per descendant
+      // would bury the line that matters.
+      const parent = d.includes('/') ? d.slice(0, d.lastIndexOf('/')) : (d === '' ? null : '');
+      if (parent !== null && effectiveAt(before, p, parent).level === was
+        && effectiveAt(after, p, parent).level === now) continue;
+      out.push({ principal: p, dir: d, from: was, to: now });
+    }
+  }
+  return out;
+}

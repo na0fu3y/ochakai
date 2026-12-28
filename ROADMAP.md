@@ -43,13 +43,13 @@ if the proposal is concrete.
 
 Decided 2026-09-25. **A team that turns on ochakai's own agent should not
 have to build a data agent of its own.** The agent
-([0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md))
+([0142](docs/spec/architecture.md#データエージェント))
 is meant to be a finished product that a person with only a browser asks
 directly. It is in the same class as Databricks Genie, Snowflake Cortex
 Agents and BigQuery Conversational Analytics, and it is not only a reference
 implementation behind other people's agents. Those still read the same
 knowledge over the same contract
-([0144](docs/design/0144-a-turn-is-kept-whoever-answered.md)).
+([0144](docs/spec/loop.md#エージェントの-turn-と比較の問い)).
 
 **Why this is worth building.** Every published account of an in-house data
 agent finds that accuracy depends on context, not on the model or the agent
@@ -106,9 +106,9 @@ section says what the stages are for; it does not approve them in advance.
    model and the version.
 3. **Useful on the first day.** The page reads a dataset's schema as the
    person and writes one draft per table, each with an empty description
-   ([0148](docs/design/0148-the-empty-base-fills-from-the-page-too.md)).
+   ([0148](docs/spec/seeding.md)).
    The agent then fills that gap with the person
-   ([0149](docs/design/0149-the-agent-proposes-and-the-person-applies.md)):
+   ([0149](docs/spec/architecture.md)):
    it asks what a table is for, counts rows, freshness and NULLs as that
    person, and proposes the description, which the person applies. Asked
    what is used a lot, it reads the query history as that person and
@@ -116,7 +116,7 @@ section says what the stages are for; it does not approve them in advance.
    where No FDE (G1) is won or lost.
 4. **Where people already ask.** Assistant connectors: Claude, signed in
    with the person's Google Workspace account
-   ([0151](docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)).
+   ([0151](docs/spec/identity.md#mcp-クライアントに行き先を教える)).
    A chat surface that needs a secret, or that cannot run a query as the
    person, stays out.
 
@@ -165,7 +165,7 @@ section says what the stages are for; it does not approve them in advance.
   and each one still answers docs/surface.md's three questions in its own
   PR.
 - **Keep the invariant checks growing with the code**
-  ([0035](docs/design/0035-verifiability.md)): exhaustiveness linting, the
+  ([0035](docs/spec/quality.md)): exhaustiveness linting, the
   OpenAPI contract test that runs every REST integration request and response
   past `api/openapi.yaml`, and fuzzing on the OKF parser. This is maintenance,
   not a feature — but it is where new endpoints acquire an obligation, since an
@@ -187,8 +187,7 @@ section says what the stages are for; it does not approve them in advance.
   every MCP client the README names has setup instructions
   ([docs/guides/mcp-clients.md](docs/guides/mcp-clients.md)) (Japanese), the
   CLI's help — still the best documentation here — is rendered into
-  [docs/cli.md](docs/cli.md) before you have a binary, every design record
-  carries an English abstract, and the half of the product that is not Cloud
+  [docs/cli.md](docs/cli.md) before you have a binary, and the half of the product that is not Cloud
   Run has a [FAQ](docs/faq.md) (Japanese),
   [troubleshooting](docs/guides/troubleshooting.md) (Japanese) and an
   [operating guide](docs/guides/operating.md) (Japanese). What is left is
@@ -266,10 +265,10 @@ considered.
   which is which from the shape of the line rather than from the word. It
   waits for the freeze to lift, and that is the whole of the decision —
   `sort=usage` is a line in [api/openapi.frozen.txt](api/openapi.frozen.txt),
-  and [0064](docs/design/0064-rest-stops-at-api-v1.md) §11 leaves a security
+  and [0064](docs/spec/rest-stability.md) leaves a security
   defect as the only reason to move one. Renaming it in the CLI alone would
   set the client against the contract it is a thin client of
-  ([0067](docs/design/0067-four-faces-and-what-they-decline.md) §2) and pay for
+  ([0067](docs/spec/faces.md)) and pay for
   the same rename twice.
 
 ## Considered and deliberately not doing
@@ -282,7 +281,7 @@ it.
   verbatim, and the definitions and caveats around them, and only a
   ruling changes what it serves — a person's, or a confirmation job's
   such as a CI canary, which readers see as `machine-confirmed` rather
-  than human-reviewed. That is what the trust in verification rests on. Since [0142](docs/design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md)
+  than human-reviewed. That is what the trust in verification rests on. Since [0142](docs/spec/architecture.md#データエージェント)
   a deployment may turn on its own data agent (off by default), and it
   answers and proposes but never verifies, rejects or rewrites a ruled
   concept; search and reads carry no LLM either way. Automatic
@@ -293,10 +292,10 @@ it.
   query is run at all, runs it as the person asking, never as the server
   (0142 §4). `compile_sql` — deterministic SQL generation from a semantic model,
   which was as close as this ever came — existed until 0.13.0 and was retired
-  ([0070 §3](docs/design/0070-what-was-retired-and-why.md)): what an agent needs is the
+  ([0070](docs/spec/declined.md)): what an agent needs is the
   verified query and the caveat around it — search finds the one, and the
   concept's own `linked_from` names the other
-  ([0106](docs/design/0106-a-read-carries-what-points-at-it.md)).
+  ([0106](docs/spec/faces.md)).
 - **Connector ingestion.** Knowledge is curated by humans and agents, not
   harvested by pipelines. Trust density over volume. The agent may read a
   warehouse as the person asking, to answer a question or to write drafts
@@ -318,7 +317,7 @@ it.
   the server runs no query. Where a deployment turns on its own agent, the UI
   asks it. The agent answers from the knowledge, says whether a person
   confirmed each concept, and rules on nothing
-  ([0145](docs/design/0145-four-faces-and-an-answer-that-shows-its-result.md) §1).
+  ([0145](docs/spec/faces.md)).
   An answer may show its own result (stage 1 above). Charts that are saved,
   pinned, scheduled or shared as a board stay out: that is a BI tool, and
   the knowledge is what ochakai competes on.
@@ -326,18 +325,18 @@ it.
   authenticates the service account, so there is nothing to issue or rotate by
   default. Features must not introduce a token or a password. This declined
   "a second authentication path" until 2026-08, when
-  [0086](docs/design/0086-a-second-way-to-say-who-is-calling.md) found one
+  [0086](docs/spec/identity.md#自分で検証するoidc) found one
   that costs secret-zero nothing: a deployment can name its own OpenID
   Connect (OIDC) issuer and verify bearer tokens itself, against the issuer's
   published public keys, with nothing to issue or rotate there either. The
   goal was always secret-zero
-  ([0065](docs/design/0065-identity-and-provenance.md),
-  [0003](docs/design/0003-gcp-only.md)) — not Google Cloud, and not one
+  ([0065](docs/spec/identity.md#記録される名前),
+  [0003](docs/spec/identity.md#google-cloud-の外)) — not Google Cloud, and not one
   authentication path, for their own sake.
 - **A user database, roles, and per-concept permissions.** Identity is recorded
   as provenance, and trust is judged from provenance by whoever reads the
   concept (0065 §1). This declined authorization outright until 2026-08, when
-  [0109](docs/design/0109-a-directory-has-readers-and-writers.md) took the
+  [0109](docs/spec/identity.md#認可-ディレクトリの閲覧者と編集者) took the
   narrowest form of it that 0065 §1's own revision condition asked for: grants
   of read and write under a **directory prefix**, held in the database, off by
   default, and enforced in one place. What stays declined is everything around
@@ -349,7 +348,7 @@ it.
   outcome buys convenience rather than capability. Re-examined in July 2026 at
   an embedding host's request and kept; the condition for revisiting is a
   client without the CLI that actually needs it
-  ([0067 §5.2](docs/design/0067-four-faces-and-what-they-decline.md)). The same reasoning
+  ([0067](docs/spec/faces.md)). The same reasoning
   closed the `ochakai sync` / diff-only-import-from-CI request (issue #43).
 - **Ruling in bulk.** A ruling is made on one concept at a time, and there
   is no operation, body key or screen that confirms several at once
@@ -366,19 +365,19 @@ it.
 - **A one-to-one MCP mirror of REST.** Tool schemas cost the agent's context,
   so the tool count is a budget: browse, revisions, the reverse-lookup
   filter, file writes, bulk export/import, purge, and reembed stay off MCP
-  ([0067 §5.1](docs/design/0067-four-faces-and-what-they-decline.md)), as does
+  ([0067](docs/spec/faces.md)), as does
   overwriting or deleting a concept a human has curated — an agent that finds a
   verified concept wrong reports the outcome or drafts a replacement
-  ([0067 §6](docs/design/0067-four-faces-and-what-they-decline.md),
-  [0069](docs/design/0069-the-loop-and-what-measures-it.md)). A tool is what
+  ([0067](docs/spec/faces.md),
+  [0069](docs/spec/loop.md)). A tool is what
   stays off, not the answer: a fetched concept names what links at it in
   `linked_from`, so an agent reaching a metric sees the insight explaining it
   without a lookup of its own
-  ([0106](docs/design/0106-a-read-carries-what-points-at-it.md)).
+  ([0106](docs/spec/faces.md)).
 - **ochakai as an OAuth authorization server.** The connector service it once
-  ran was retired in 0.9.0 ([0070 §2](docs/design/0070-what-was-retired-and-why.md)).
+  ran was retired in 0.9.0 ([0070](docs/spec/declined.md)).
   The connector came back without it
-  ([0151](docs/design/0151-claude-reaches-the-knowledge-through-the-persons-google-sign-in.md)):
+  ([0151](docs/spec/identity.md#mcp-クライアントに行き先を教える)):
   the deployment tells a client which issuer to sign in with, and verifies
   what comes back. It holds no client secret, including Google's.
 - **A tenant column, or a hosted edition.** There is no hosted ochakai,
@@ -386,11 +385,11 @@ it.
   refused: the boundary between organizations is an address that already
   exists — a deployment (one Cloud Run service and one database) for an
   organization that needs isolation, a directory under
-  [0109](docs/design/0109-a-directory-has-readers-and-writers.md)'s grants
+  [0109](docs/spec/identity.md#認可-ディレクトリの閲覧者と編集者)'s grants
   for one that accepts a shared failure domain — and that is also the shape
   in which one operator could run ochakai for dozens of organizations
   without it becoming a different product
-  ([0119](docs/design/0119-an-operated-fleet-is-deployments-or-directories.md)).
+  ([0119](docs/spec/identity.md)).
   The record names the four existing decisions that keep that shape open,
   the price an operator pays today, and the order in which the product may
   move — the public-invoke self-verifying posture first, then the splits
@@ -414,19 +413,19 @@ it.
   Chat-configured app.
 - **A per-caller rate limit.** Who may reach a deployment is Cloud Run
   IAM's decision and lives nowhere in this binary
-  ([0003](docs/design/0003-gcp-only.md),
-  [0065](docs/design/0065-identity-and-provenance.md)); how often they
+  ([0003](docs/spec/identity.md#google-cloud-の外),
+  [0065](docs/spec/identity.md#記録される名前)); how often they
   reach it is the same layer's job for the same reason. A limiter inside
   would add a 429 to the operations the freeze holds still
-  ([0082 §2](docs/design/0082-what-the-freeze-holds-still.md)), key on a
+  ([0082](docs/spec/rest-stability.md#凍結の外にある二つの追加)), key on a
   client IP the API cannot see through its own web UI's proxy, and make
   the number a release to change. The `public` and `sandbox` postures
-  ([0066](docs/design/0066-four-postures-one-word.md),
-  [0087](docs/design/0087-a-sandbox-says-it-is-one.md)) are capped by
+  ([0066](docs/spec/deployment.md#姿勢-ochakai_mode),
+  [0087](docs/spec/deployment.md)) are capped by
   `--max-instances` and Cloud Run's own 429 at saturation; fairness
   between visitors is bought, when it is needed, with an external load
   balancer and Cloud Armor
   ([operating guide](docs/guides/operating.md#公開デモ)). Revisited if a
-  self-verifying public posture ([0119 §5](docs/design/0119-an-operated-fleet-is-deployments-or-directories.md))
+  self-verifying public posture ([0119](docs/spec/identity.md))
   ships and an operator who cannot put a load balancer in front of it
   actually appears.

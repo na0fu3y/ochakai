@@ -12,8 +12,9 @@ ochakai が**いまどう動くか、なぜそうなのか**を、領域ごと�
 
 ## 領域
 
-全 17 領域が書かれている。[設計記録の index](../design/README.md) は
-履歴の目録になり、以後は書き換えない。
+全 17 領域が書かれている。どう動くかとなぜそうかは、ここだけを読めば
+分かる。コードの注釈にある 0152 までの番号は[対応表](../decisions/records.md)で
+ここへ引ける。
 
 | 文書 | 領域 | 状態 |
 |---|---|---|
@@ -36,5 +37,4 @@ ochakai が**いまどう動くか、なぜそうなのか**を、領域ごと�
 | [quality.md](quality.md) | 実装の品質ゲート | 現行 |
 
 決定の書き方そのものは、この一覧ではなく CONTRIBUTING.md が持つ。
-[docs/architecture.md](../architecture.md) は利用者向けの要約として残り、
-`architecture.md` が書かれたらそちらを引く形に畳む。
+[docs/architecture.md](../architecture.md) は利用者向けの要約である。

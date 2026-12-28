@@ -43,5 +43,5 @@ export function historyHTML(id, revs, { live }) {
           </td>
         </tr>`;
   }).join('');
-  return `<table class="kv">${rows}</table>`;
+  return `<table class="kv revs">${rows}</table>`;
 }

@@ -46,22 +46,22 @@ flowchart LR
 `serve` は MCP サーバーと REST API を一つのポートで、データベースの
 隣で動かす。CLI と web UI は REST クライアントであり、自分自身の
 データベース接続を持たない(設計ドキュメント
-[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §2)。web UI はビルドステップの無い
+[0145](spec/faces.md))。web UI はビルドステップの無い
 一枚の自己完結したページで、`ochakai ui` によってループバックから、
 あるいは `ochakai serve-ui` によってチームのサービスとして配られる —
 同じコンテナイメージに、違う引数を渡すだけである(設計ドキュメント
-[0130](design/0130-the-web-ui-and-the-fields-of-a-document.md) §1)。
+[0130](spec/webui.md))。
 
 ## Identity と provenance、そして既定では認可は無い
 
 **デプロイに届く者は誰でも読み書きできる。** ディレクトリごとに閲覧者と
 編集者を持たせる任意のアクセスポリシー(設計ドキュメント
-[0109](design/0109-a-directory-has-readers-and-writers.md))を書かない
+[0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))を書かない
 かぎり、これが全部である — そして**書かないのが既定であり、既定のままの
 デプロイにとってこの節は一字も変わっていない。** それが運用上
 何を意味するか、そしてそれを狭める姿勢は
 [要件と設定](configuration.md#authentication-has-no-configuration)
-(設計ドキュメント [0065](design/0065-identity-and-provenance.md) §1)にある。この
+(設計ドキュメント [0065](spec/identity.md#記録される名前))にある。この
 節はその*理由*である。
 
 ochakai が identity に対してすることは*記録*だけであり、目的は一つ
@@ -86,9 +86,9 @@ ochakai が identity に対してすることは*記録*だけであり、目的
   利用者全員を同じサービスアカウントとして記録する。
   [Delegated provenance](guides/rest-integration.md#delegated-provenance-forwarding-who-used-your-product)
   は、運用者が明示的に一覧した呼び出し元についてこれを解消する
-  (設計ドキュメント [0065](design/0065-identity-and-provenance.md) §3)。
+  (設計ドキュメント [0065](spec/identity.md#記録される名前))。
   team web UI は IAP が署名した JWT から同じことを行う(設計
-  ドキュメント [0065](design/0065-identity-and-provenance.md) §5)。
+  ドキュメント [0065](spec/identity.md#記録される名前))。
 - **identity が言うのは誰かであって、何かではない。** 本人の
   資格情報の下で書き込むエージェント — MCP クライアント、スクリプト
   内の CLI — はその人物を記録し、record はまるで本人が文章を書いた
@@ -97,13 +97,13 @@ ochakai が identity に対してすることは*記録*だけであり、目的
   伝える。これは actor の**隣に**記録され、決してその代わりには
   ならない — ここで唯一、呼び出し元が認証によって観測されたのでは
   なく自分自身について宣言するものだからである(設計ドキュメント
-  [0065](design/0065-identity-and-provenance.md) §4)。
+  [0065](spec/identity.md#記録される名前))。
 - **provenance がペイロードから読まれることは無い。** import は
   バンドルの frontmatter から ledger へ何も持ち込まず、そこにある
   何も trust の段階を動かさない。provenance はこのインスタンスが
   観測したものであって、文書が自分自身について主張していることでは
-  ない(設計ドキュメント [0009](design/0009-provenance-portability.md)、
-  [0035](design/0035-verifiability.md))。文書が主張していることは、
+  ない(設計ドキュメント [0009](spec/okf.md#provenance-はインスタンスのものである)、
+  [0035](spec/quality.md))。文書が主張していることは、
   捨てられるのではなく主張だと明示された形で保持される — 下の
   データモデルを見よ。
 
@@ -115,23 +115,23 @@ ochakai が identity に対してすることは*記録*だけであり、目的
 それについて何をするか、そして identity を読むこと自体をやめる
 姉妹の**public**姿勢については
 [要件と設定](configuration.md#environment-variables)
-(設計ドキュメント [0066](design/0066-four-postures-one-word.md) §2・§3)にある。
+(設計ドキュメント [0066](spec/deployment.md#姿勢-ochakai_mode))にある。
 
 「認可は無い」には、アクセスポリシー(0109)のほかにもう一つ狭い例外が
 あり、そちらは意図して認可ではないと位置づけられている: MCP は、人間が裁定した concept —
 verified・deprecated — を上書き・変更することを
 拒み、そうした concept のソフトデリートされた tombstone を create
 で蘇らせることも拒む(削除はそもそもツールが無い — 設計ドキュメント
-[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.1)。**却下された id はこれに
+[0145](spec/faces.md))。**却下された id はこれに
 当たらない**: 却下は削除であり、その墓標は普通の墓標なので、MCP からも
 書き直せる(設計ドキュメント
-[0135](design/0135-a-rejection-is-a-deletion.md) §3)。その理由は権限ではなく
+[0135](spec/loop.md#裁定と-trust))。その理由は権限ではなく
 可視性である: 静かに
 置き換えられた verified の golden query は、誰かがそれを実行して
 違う数字を得たときにしか発覚せず、しかも MCP には条件付き書き込みの
 経路(ETag)が無いので、エージェントは自分が何を置き換えるつもり
 だったかを示すすべを持たない。人間向けのサーフェスは制限されない
-(設計ドキュメント [0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §6)。
+(設計ドキュメント [0145](spec/faces.md))。
 
 <a id="the-data-model"></a>
 
@@ -140,7 +140,7 @@ verified・deprecated — を上書き・変更することを
 **concept とは [OKF](https://github.com/open-knowledge-format/open-knowledge-format)
 v0.3 文書である** — YAML の frontmatter の後に markdown 本文が続く —
 そしてそれが保存形式であり、ワイヤ形式であり、export 形式でもある
-(設計ドキュメント [0075](design/0075-the-bundle-is-the-address-space.md) §3。
+(設計ドキュメント [0075](spec/okf.md#バンドルとオブジェクト)。
 *文書だけが真実*をバイトレベルまで落とし込んでいる:
 書き込みが保存するのは受け取ったバイト列そのものであり、正準形式は
 そこから導かれる)。concept を読み、
@@ -190,7 +190,7 @@ round trip を生き残る。推奨の九つに入る資格を得るのは、SPE
 producer に課すただ一つの要求 — 綴りが descriptive で
 self-explanatory であること — を、OKF 自身が spec の例やその
 reference bundle で示している綴りに照らして判断した結果である
-(設計ドキュメント [0071](design/0071-the-recommended-type-vocabulary.md) §3)。マッチングは
+(設計ドキュメント [0071](spec/vocabulary.md#型は自由な文字列で推奨は-9-つ))。マッチングは
 大文字小文字を区別しない — 保存されるのは書いた綴りそのものである。
 
 **identity とはパスである。** concept の id はその住所であり bundle
@@ -198,20 +198,20 @@ reference bundle で示している綴りに照らして判断した結果であ
 であり、ディレクトリはナレッジベースをどう組織するかを表す — type
 は concept の属性であって住所の一部ではないので、export した
 bundle のレイアウトは id だけから決まる(設計ドキュメント
-[0075](design/0075-the-bundle-is-the-address-space.md) §2)。MCP は concept を、
+[0075](spec/okf.md#バンドルとオブジェクト))。MCP は concept を、
 `ochakai://` スキームの下でそのパスによる resource として住所づける
 — これは MCP のための URI であって、bundle の中を旅することは無い。
 `title` は省略でき、それを持たない concept は id の最後のセグメント
 で表示される — ファイルがファイル名で呼ばれるのと同じである — そして
 id は NFC 正規化されており、それ自体が検索対象でもある(設計
-ドキュメント [0136](design/0136-a-concept-is-addressed-not-labelled.md) §1)。
+ドキュメント [0136](spec/okf.md))。
 
 住所がパスであるということは、パスもまた検索の対象になるという
 ことである。`--prefix`(REST では `?prefix=`、MCP では `prefixes`)
 は検索や `context` の呼び出しを一つの subtree に絞り込む — 繰り返し
 指定でき、OR で結ばれるので、一回の呼び出しで木の二箇所をカバーし、
 id で答えを見分けられる(設計ドキュメント
-[0075](design/0075-the-bundle-is-the-address-space.md) §6)。マッチングはセグメント
+[0075](spec/okf.md#バンドルとオブジェクト))。マッチングはセグメント
 境界で行われる: `metrics` は `metrics-legacy` には届かない。これが
 どれだけ役に立つかはディレクトリが何を意味するかによる —
 [examples/demo](../examples/demo) は種類でグループ化しており
@@ -228,9 +228,9 @@ vocabulary の隣にあるチーム独自の vocabulary のように、ディレ
 (`./gross.md`)— この二つが OKF SPEC §6 が定義する形式であり、それが
 すべてである — が edge になる。リンク先は backlink を得て、concept の
 読みはその逆向きの edge を `linked_from` の行として連れて返る
-([0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §4)。どんな種類の関係かは
+([0145](spec/faces.md))。どんな種類の関係かは
 その周りの文が語るので、ochakai は自分自身の関係 vocabulary を一切
-保存しない(設計ドキュメント [0136](design/0136-a-concept-is-addressed-not-labelled.md) §2)。
+保存しない(設計ドキュメント [0136](spec/okf.md))。
 フェンスされたコードブロック(``` や ~~~)の中のリンクとインラインの
 `` `code span` `` は例として扱われスキップされる — インデントされた
 コードは検出されないので、4 スペース分インデントされたリンクは本文
@@ -249,14 +249,14 @@ address に畳み込んでいる操作の一つで、その畳み込みはまだ
 だからである。バイト列は Cloud Storage に置かれ、必要になったときに
 取得される。1 オブジェクトあたり 5 MiB まで、住所を保持するのは
 データベースの側である(設計
-ドキュメント [0075](design/0075-the-bundle-is-the-address-space.md) §1)。`OCHAKAI_GCS_BUCKET` が
+ドキュメント [0075](spec/okf.md#バンドルとオブジェクト))。`OCHAKAI_GCS_BUCKET` が
 未設定なら、バイト列は PostgreSQL に置かれる(決定
 [0156](decisions/0156-files-live-in-postgres-without-a-bucket.md))。Files は検索対象でもある:
 ファイル名はすべての検索でマッチし、内容は embeddings が有効な
 ところではハイブリッド検索に加わる — テキストはどの embedding
 model でも、画像と PDF は `gemini-embedding-2` で。ヒットは常に
 それを持つ concept であって、ファイル自身がヒットすることは無い
-(設計ドキュメント [0147](design/0147-search-and-the-default-a-base-was-made-with.md) §4)。
+(設計ドキュメント [0147](spec/search.md#どこでどのモデルで埋め込むか))。
 
 **trust はナレッジと一緒に旅をする。** OKF v0.3 のスキーマは
 ochakai のスキーマでもある: spec が定義するキーはすべて第一級の
@@ -291,7 +291,7 @@ stale_after: "2026-12-31T00:00:00Z"   # 参考情報: この瞬間以降に見�
 `generated.at` 以降、つまりいまの内容を確認したエントリ — だけで、
 検証のあとに編集・移動された concept は unverified に戻る(設計
 ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §2.4。
+[0141](spec/loop.md)。
 台帳そのものは append-only のまま残る)。
 ochakai はこれらを spec が定義するとおりに保持する:
 `status` は lifecycle の値だけを持ち(SPEC §5.4 が定める `draft`、
@@ -305,12 +305,12 @@ stable とは読まない — 決定 0163・0166)、`verified` は確認のた�
 rejection — レビューされて*受け入れられなかった*こと — はこのモデルの
 中に**居場所を持たない**。それは concept が置かれる状態ではなく起きた
 出来事であり、却下は理由を添えた削除である(設計ドキュメント
-[0135](design/0135-a-rejection-is-a-deletion.md))。理由は削除を記録した
+[0135](spec/loop.md#裁定と-trust))。理由は削除を記録した
 リビジョンに載り、OKF SPEC §9 の `log.md` が `**Reject**` の一行として
 刷る — frontmatter のキーは一つも増えない。**否定を運べる段が OKF に
 無い**からである: trust の三段は単調で、拡張キーに乗せればこのインスタンス
 の観測が他所へ旅する主張になってしまう(0135 §2、
-[0075](design/0075-the-bundle-is-the-address-space.md) §3.1)。エージェント
+[0075](spec/okf.md#バンドルとオブジェクト))。エージェント
 は同じことを再提案する前に log を読めるが、読ませて止めるものは無い —
 却下された id はどの面からも書き直せる(0135 §3)。
 
@@ -323,13 +323,13 @@ concept を消費する側の仕事である(SPEC §5.1、§10.5)。
 すべての変更はリビジョンとして保持され、`delete` はソフトデリート
 である。履歴を捨てるのは第二の、明示的なステップ — REST と CLI に
 だけある `purge` で、監査行を一つ残して id を解放する(設計
-ドキュメント [0031](design/0031-purge.md))。
+ドキュメント [0031](spec/concurrency.md#削除は二段階である))。
 
 ## 四つのサーフェス
 
 REST、MCP、CLI、web UI は一つのルールに従う: 機能はこのすべてに
 一貫して現れる — 意図してどれにも現れない場合も含めて(設計
-ドキュメント [0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md))。それぞれ
+ドキュメント [0145](spec/faces.md))。それぞれ
 に宣言された役目がある。
 
 | Surface | 役目 |
@@ -348,7 +348,7 @@ base64 は token の無駄であり、エージェントの書き戻しは検索
 テキストであるべきである)、一括の export も import も無く、
 `verify` も `delete` も無い — 裁定をこの面に置かないからである
 (取り消せる裁定を持たない面が、取り消せないほうを差し出す筋は無い。
-設計ドキュメント [0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.1)。
+設計ドキュメント [0145](spec/faces.md))。
 利用回数の合計も無い — それを読んで動くのは人である。web UI には
 outcome の報告が無い。SQL を実行できないサーフェスが worked/failed
 の報告を作っても、その裏に行動が無いからである。REST には SQL の
@@ -364,7 +364,7 @@ outcome の報告が無い。SQL を実行できないサーフェスが worked/
 を書き尽くしていて、別の実装がそれを再現できることである。この決定
 を覆す条件も record は名指している: バイナリを動かせない環境から
 restore を求められたときである(設計ドキュメント
-[0145](design/0145-four-faces-and-an-answer-that-shows-its-result.md) §5.2)。
+[0145](spec/faces.md))。
 
 ## ストレージ
 
@@ -372,7 +372,7 @@ restore を求められたときである(設計ドキュメント
 合計、そして埋め込みベクトルはすべて PostgreSQL に住む — ベクトルに
 は pgvector を使い、これは Cloud SQL でもプレーンな Postgres でも
 使えるので、ハイブリッド検索は追加のインフラを一つも要らない(設計
-ドキュメント [0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) §8)。Redis も、
+ドキュメント [0142](spec/architecture.md#データエージェント))。Redis も、
 別のベクトルデータベースも、検索クラスタも無い。マイグレーションは
 バイナリの中に入って出荷される。markdown 以外のバイト列だけは例外
 で、上の Files の節で述べたとおり Cloud Storage に住む。
@@ -381,9 +381,9 @@ restore を求められたときである(設計ドキュメント
 メモリ上にバッファされ、定期的にフラッシュされる。統計は
 best-effort だと文書化されており、あふれた分はリクエストを詰まらせ
 るのではなく捨てられ、shutdown は最後のフラッシュの前に drain する
-(設計ドキュメント [0141](design/0141-a-miss-is-read-off-the-words.md) §3)。
+(設計ドキュメント [0141](spec/loop.md))。
 同時編集は同じ文書のハッシュに対する楽観的ロックで扱われる(設計
-ドキュメント [0030](design/0030-optimistic-locking.md))。
+ドキュメント [0030](spec/concurrency.md#前提条件楽観ロック))。
 
 <a id="search"></a>
 
@@ -408,7 +408,7 @@ files のファイル名、そして書き手が与えた別名(`synonyms`)— �
 — 索引が読むだけで、検証もせず、専用のフィルタも持たない。ウェアハウスの
 列が `revenue` で会議に出る語が `売上` のとき、その二つを結ぶ場所がこれで
 ある(設計ドキュメント
-[0105](design/0105-a-concept-answers-to-its-other-names.md))。他の
+[0105](spec/search.md))。他の
 producer キーは索引しない: concept の別名ではなく concept についての
 値なので、入れると「参照しているだけの concept」が一致として返り始める。
 
@@ -419,7 +419,7 @@ producer キーは索引しない: concept の別名ではなく concept につ�
 である。そこで ochakai はクエリの**用語** — ひらがなの間に挟まれた、
 漢字かカタカナを含む連なり — を取り出し、その名前を持つ concept を
 上に出す。名前は二つとも効く: `title` と、id の最後のセグメント
-(設計ドキュメント [0136 §1](design/0136-a-concept-is-addressed-not-labelled.md))。
+(設計ドキュメント [0136](spec/okf.md))。
 空白で語を区切る言語ではこれをしない — 英語の質問に出てくる
 "revenue" は、revenue という名前の concept を引きに来たわけではない
 からである。
@@ -454,7 +454,7 @@ producer キーは索引しない: concept の別名ではなく concept につ�
 キーは無い。字句面の ranking とは reciprocal rank fusion で融合
 される — は、**ochakai が Google Cloud 上で動いているところでは
 既定で on になる**(設計ドキュメント
-[0147](design/0147-search-and-the-default-a-base-was-made-with.md) §1。何がそれを決めるか、
+[0147](spec/search.md#どこでどのモデルで埋め込むか)。何がそれを決めるか、
 どう断るかは[要件と設定](configuration.md#environment-variables)に
 ある)。ベクトルは concept が書かれたときに書かれるので、embeddings
 が届く前に読み込んだベースや、model を変えた後のベースは、
@@ -463,7 +463,7 @@ producer キーは索引しない: concept の別名ではなく concept につ�
 
 **クエリを埋め込めなかったときは字句面だけで答え、応答がそう言う** —
 検索の答えの `degraded: true`(設計ドキュメント
-[0114](design/0114-a-degraded-ranking-says-so.md))。検索ごと失敗させる
+[0114](spec/search.md#退化は名乗る))。検索ごと失敗させる
 より字句の一致を返すほうがよいが、**そのとき薄い結果を受け取った側に、
 問いが悪かったのか埋め込みが落ちていたのかが分からない**のは別の話で
 ある。埋め込みを設定していないデプロイはこれを立てない — そこでは字句
@@ -472,14 +472,14 @@ producer キーは索引しない: concept の別名ではなく concept につ�
 score は較正されておらず、二つのモード間で比較できるものでもない。
 順序として扱うこと。返ってくるものを絞るには、score の閾値ではなく
 `limit` を使う(設計ドキュメント
-[0068](design/0068-how-a-face-is-added-and-removed.md) §3)。検索の hit も
+[0068](spec/faces.md))。検索の hit も
 同じ種類のものである: 一行が concept を名指し、何がそれを ranking
 したかを言い、文書自体は id で一回取得すれば手に入る(設計
-ドキュメント [0075](design/0075-the-bundle-is-the-address-space.md) §4)。
+ドキュメント [0075](spec/okf.md#バンドルとオブジェクト))。
 
 ## 書き戻しと検証のループ
 
-設計ドキュメント [0142](design/0142-ochakai-carries-a-data-agent-that-does-not-rule.md) が賭けている
+設計ドキュメント [0142](spec/architecture.md#データエージェント) が賭けている
 のは、エージェントが広さを、人間が判断を供給するということである:
 エージェントは学んだことを `draft` として書き、人間はそれを
 確認するか、deprecate するか、理由を付けて reject する。provenance
@@ -492,7 +492,7 @@ score は較正されておらず、二つのモード間で比較できるも�
 付けた `POST /api/v1/review/{id}` が concept の ledger に追記する。
 なぜなら、何も変えない更新は何も書き込まないので、「もう一度確かめた、
 まだ正しい」がどこにも着地しないからである(設計ドキュメント
-[0141](design/0141-a-miss-is-read-off-the-words.md) §2。宣言した期限と
+[0141](spec/loop.md)。宣言した期限と
 引用元からの逆引きは同 §2.2・§2.3 が拡張している)。
 そして**`stale_after` は再検証によってではなく編集によって片づく**
 — これはサーバーが観測したものではなく、その著者が立てた主張だから
@@ -503,7 +503,7 @@ score は較正されておらず、二つのモード間で比較できるも�
 ochakai の不変条件のほとんどは Go の型システムでは表現できない —
 `Status` は文字列のエイリアスであり、validate 済みの id もただの
 文字列と同じ型を持つ。型システムを模倣する抽象を作る代わりに、
-設計ドキュメント [0035](design/0035-verifiability.md) はコードの
+設計ドキュメント [0035](spec/quality.md) はコードの
 外に三つの機械を置き、三つの具体的なことを確認させている。
 
 - **Exhaustiveness。** golangci-lint の `exhaustive` を中心に
@@ -536,8 +536,8 @@ ochakai の不変条件のほとんどは Go の型システムでは表現で�
 
 ## 次に読むもの
 
-- [docs/design/README.md](design/README.md) — decision record を
-  分野別にまとめた索引。上のすべてについて権威ある情報源である。
+- [docs/spec](spec/README.md) — 領域ごとの現行仕様。上のすべてに
+  ついて権威ある情報源である。
 - [api/openapi.yaml](../api/openapi.yaml) — ワイヤサーフェス。
 - [examples/demo](../examples/demo) — このページが説明するレイアウト・
   type・リンクを備えた、37 concept のナレッジベース。

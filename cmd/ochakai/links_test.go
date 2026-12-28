@@ -18,11 +18,10 @@ import (
 // of the right page, which is the kind of wrong that survives review.
 //
 // So: every relative link between the pages a user reads has to resolve,
-// and so does its fragment. Design records are excluded — they are
+// and so does its fragment. Decision entries are excluded — they are
 // immutable, so a link inside one is a record of what was true when it
-// was written (0058 §1.1 points at knowledge.md, which 0447 folded away,
-// and its Status: header says so rather than the body being edited).
-// Their two indexes are not immutable and are checked.
+// was written. Their README and the ledger of older numbers are not, and
+// are checked.
 var (
 	mdLinkRe  = regexp.MustCompile(`\[[^\]]*\]\(([^)\s]+)\)`)
 	headingRe = regexp.MustCompile(`(?m)^#{1,6}\s+(.*)$`)
@@ -68,11 +67,8 @@ func TestManualLinksResolve(t *testing.T) {
 	for _, name := range named {
 		pages = append(pages, root+name)
 	}
-	// The design index is still edited until every area has its spec
-	// document, and docs/spec is rewritten in place, so both are living
-	// pages. Decision entries are not: like the records, each says what
-	// was true when it was written.
-	pages = append(pages, designDir+"/README.md", root+"docs/decisions/README.md")
+	// docs/spec is rewritten in place, so its documents are living pages.
+	pages = append(pages, recordLedger, root+"docs/decisions/README.md")
 	specs, err := filepath.Glob(root + "docs/spec/*.md")
 	if err != nil {
 		t.Fatal(err)

@@ -64,8 +64,8 @@ var (
 
 // vocabularyFiles lists the files that carry text a user reads: the
 // program's own sources, the wire contract, and the single-page web UI.
-// Design docs are excluded — a decision record says what was decided when
-// it was decided, and stays as written (docs/design/README.md).
+// Decision entries are excluded — each says what was decided when it was
+// decided, and stays as written (docs/decisions/README.md).
 func vocabularyFiles(t *testing.T, root string) []string {
 	t.Helper()
 	var files []string
@@ -83,7 +83,7 @@ func vocabularyFiles(t *testing.T, root string) []string {
 				return nil
 			case strings.HasPrefix(d.Name(), "."), d.Name() == "testdata":
 				return fs.SkipDir
-			case rel == filepath.Join("docs", "design"):
+			case rel == filepath.Join("docs", "decisions"):
 				return fs.SkipDir
 			}
 			return nil

@@ -7,7 +7,7 @@ Date: 2026-12-15
 
 スキーマの投影は description を空のまま出す。誰も書いていない一文を
 frontmatter に置けば、その後の全員がそれを信じるからである
-([0148](../design/0148-the-empty-base-fills-from-the-page-too.md) §2.1)。
+([0148](https://github.com/na0fu3y/ochakai/blob/ddc7b6cec2414494f2956906681106249014862f/docs/design/0148-the-empty-base-fills-from-the-page-too.md) §2.1)。
 ROADMAP の *Next* は、Apache Ossie・dbt・semantic view の定義を draft の
 材料として読むことを二番目に置いた。dbt の `manifest.json` には、model と
 列の説明、data test、lineage、MetricFlow の metric が入っている。

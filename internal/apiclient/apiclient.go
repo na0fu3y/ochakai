@@ -929,17 +929,24 @@ type AccessBody struct {
 	// the whole of what it needs to write the policy conditionally;
 	// the server ignores it on the way in (design doc 0120).
 	Version string `json:"version,omitempty"`
+	// Mine are the rules that name this caller, present when a policy
+	// bounds it and absent when nothing does. Read-only: the server
+	// fills it from the caller's own principal and ignores it on the
+	// way in.
+	Mine *[]domain.AccessRule `json:"mine,omitempty"`
 }
 
-// Policy reads the whole access policy and its version. An
-// administrator's read: 403 for anyone else, because the rules name who
-// may see what.
-func (c *Client) Policy(ctx context.Context) ([]domain.AccessRule, string, error) {
+// Policy reads the access policy as this caller sees it: the rules it
+// may replace and their version — the whole document for an
+// administrator, a subtree's for a prefix administrator, none for
+// anybody else — and, when a policy bounds the caller, the rules that
+// name it.
+func (c *Client) Policy(ctx context.Context) (*AccessBody, error) {
 	var b AccessBody
 	if err := c.doJSON(ctx, http.MethodGet, "/api/v1/access", nil, nil, &b); err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	return b.Rules, b.Version, nil
+	return &b, nil
 }
 
 // SetPolicy replaces the whole access policy and returns it as stored,

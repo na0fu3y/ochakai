@@ -1,0 +1,19 @@
+{
+  "steps": [
+    { "go": "#/" }, { "shot": "home" },
+    { "go": "#/search" }, { "type": "revenue", "into": "検索" }, { "shot": "search" },
+    { "go": "#/search/reported-wrong" }, { "shot": "feed-reported-wrong" },
+    { "go": "#/k/metrics/revenue" }, { "shot": "concept" },
+    { "click": "リンク" }, { "shot": "concept-links" },
+    { "click": "履歴" }, { "shot": "concept-history" },
+    { "go": "#/k/metrics/no-such-concept" }, { "shot": "concept-missing" },
+    { "go": "#/dir/metrics" }, { "shot": "directory" },
+    { "go": "#/review" }, { "shot": "review" },
+    { "go": "#/edit/metrics/revenue" }, { "shot": "editor" },
+    { "go": "#/new" }, { "shot": "editor-new" },
+    { "go": "#/seed" }, { "shot": "seed" },
+    { "go": "#/access" }, { "shot": "access" },
+    { "click": "規則" }, { "shot": "access-rules" },
+    { "click": "確かめる" }, { "type": "human:sato@example.co.jp", "into": "この人は何が見えるか" }, { "shot": "access-check" }
+  ]
+}

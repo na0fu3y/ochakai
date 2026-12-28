@@ -1,7 +1,7 @@
 // A headless Chromium driven over the DevTools Protocol with Node's own
 // WebSocket — the part of a browser harness that has nothing to do with
 // what it checks. smoke.mjs (CI's walk over every route) and walk.mjs
-// (the UX loop's captures) both start here, so there is one place that
+// (the UX loop's captures, and a pull request's before and after) both start here, so there is one place that
 // knows how to find a browser and why a launch failed.
 //
 // No package.json, no lockfile, no node_modules in a Go repository: what
