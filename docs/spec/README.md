@@ -1,20 +1,20 @@
 # ochakai の現行仕様
 
-ochakai が**いまどう動くか、なぜそうなのか**を、領域ごとに一本ずつ書く
-場所である。ここの文書は**書き換える**。振る舞いを変える PR は、同じ PR で
-その領域の文書を直す。改訂の履歴は git が持つので、「改訂」「Superseded」
-「Status の注記」はここには無い。いつも現在形で書く。
+ochakai のいまの動作とその理由を、領域ごとに一つの文書にまとめる。
+振る舞いを変える PR は、同じ PR でその領域の文書を書き換える。文書は
+いつも現在形で書き、改訂の経緯は git の履歴に任せる。「改訂」
+「Superseded」「Status の注記」は書かない。どう動くかとなぜそうかは、ここだけを
+読めば分かる。コードのコメントにある 0152 までの番号は、
+[対応表](../decisions/records.md)でここの文書に引ける。
 
-問い直されそうな選択 — 退けた案と戻す条件を残す価値のあるもの — は、
-[決定ログ](../decisions/README.md)に短く一本足し、ここの文書から引く。
-書き方の規則は [CONTRIBUTING.md](../../CONTRIBUTING.md) の
+退けた案と、それを選び直す条件を残しておきたい決定は、
+[決定ログ](../decisions/README.md)に短く一本書き、ここの文書から
+リンクする。書き方の規則は [CONTRIBUTING.md](../../CONTRIBUTING.md) の
 「Design: spec and decisions」にある。
 
 ## 領域
 
-全 17 領域が書かれている。どう動くかとなぜそうかは、ここだけを読めば
-分かる。コードの注釈にある 0152 までの番号は[対応表](../decisions/records.md)で
-ここへ引ける。
+全部で 17 領域ある。
 
 | 文書 | 領域 | 状態 |
 |---|---|---|
@@ -26,7 +26,7 @@ ochakai が**いまどう動くか、なぜそうなのか**を、領域ごと�
 | [vocabulary.md](vocabulary.md) | 型の語彙と呼び名 | 現行 |
 | [files.md](files.md) | ファイル | 現行 |
 | [search.md](search.md) | 検索と埋め込み | 現行 |
-| [faces.md](faces.md) | 面の配分(REST / MCP / CLI / Web UI) | 現行 |
+| [faces.md](faces.md) | REST / MCP / CLI / Web UI への機能の割り当て | 現行 |
 | [webui.md](webui.md) | Web UI | 現行 |
 | [loop.md](loop.md) | 検証ループと利用測定 | 現行 |
 | [concurrency.md](concurrency.md) | 同時実行と削除 | 現行 |
@@ -36,5 +36,5 @@ ochakai が**いまどう動くか、なぜそうなのか**を、領域ごと�
 | [declined.md](declined.md) | やらないと決めたこと(断り方と撤去の基準。一覧の正は ROADMAP) | 現行 |
 | [quality.md](quality.md) | 実装の品質ゲート | 現行 |
 
-決定の書き方そのものは、この一覧ではなく CONTRIBUTING.md が持つ。
-[docs/architecture.md](../architecture.md) は利用者向けの要約である。
+決定の書き方は CONTRIBUTING.md にある。[docs/architecture.md](../architecture.md)
+は利用者向けの要約である。

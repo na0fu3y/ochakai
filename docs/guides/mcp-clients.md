@@ -1,190 +1,181 @@
 # MCP クライアントを繋ぐ
 
-ochakai は `/mcp` で streamable HTTP による MCP を提供する。クライアント
-の設定に何を書くかは二つの事実だけが決め、どちらも好みの問題ではない:
+ochakai は `/mcp` で、streamable HTTP の MCP サーバーを提供する。繋ぎ方は
+二つある。
 
-**サーバーが identity を読むか。** 読むデプロイに対しては、すべての
-リクエストが MCP クライアントの誰も発行できない Google ID トークンを
-運ばなければならないので、接続は `ochakai mcp-stdio` を通す —
-stdin/stdout で MCP を話し、他のクライアントコマンドと同じ方法で
-identity を解決し、JSON-RPC メッセージをそのまま転送する(設計
-ドキュメント [0145](../spec/faces.md))。
-クライアント側の設定に資格情報は要らない、そもそも設定するものが無い
-からである。**読まないデプロイではこの要件が消え、URL がそのまま
-使える** — ローカルの `dev` だけでなく、公開された `public` や
-サンドボックスも同じで、これは所在ではなく posture の問題である
-(設計ドキュメント [0066](../spec/deployment.md#姿勢-ochakai_mode))。
-どちらかは `ochakai whoami` の `posture:` 行が答える。
+- **URL**: クライアントの設定に `/mcp` の URL を書く。呼び出し元の
+  identity を読まないサーバーで使える。
+- **ブリッジ**: クライアントに `ochakai mcp-stdio` を起動させる。どの
+  サーバーでも使える。
 
-**クライアントが何を開けるか。** コマンドを起動して stdio で話すこと
-しかできないクライアントもある。そうしたクライアントには、サーバーが
-どちらであってもブリッジが答えになる。
+どちらを使うかは、次の二つで決まる。
 
-つまり: **identity を読まないサーバー、かつ対応できるクライアントなら
-URL。それ以外はブリッジ** — ブリッジには独自の前提条件があり、どの設定
-より前に[下](#what-the-bridge-needs)で挙げる。
+**サーバーが identity を読むか。** 読むサーバーには、すべてのリクエストに
+Google の ID トークンが要る。MCP クライアントはこのトークンを発行できない
+ので、ブリッジを使う。ブリッジは stdin/stdout で MCP を話し、ほかの
+クライアントコマンドと同じ方法で identity を決め、JSON-RPC メッセージを
+そのまま転送する(設計ドキュメント
+[0145](../spec/faces.md))。
+クライアントの設定に資格情報は書かない。
+
+読まないサーバーには、ローカルの `dev` のほか、公開された `public` と
+サンドボックスがある(設計ドキュメント
+[0066](../spec/deployment.md#姿勢-ochakai_mode))。`ochakai whoami` を実行
+すると、`dev` とサンドボックスでは `posture:` の行が出る。`public` では出ず、
+`mode: read-only` とだけ表示される。
+
+**クライアントが URL を開けるか。** コマンドを起動して stdio で話すこと
+しかできないクライアントでは、どのサーバーに対してもブリッジを使う。
+
+ブリッジを使うときは、先に[必要なもの](#what-the-bridge-needs)を揃える。
 
 | クライアント | identity を読まないサーバー | identity を読むサーバー | 設定の置き場所 |
 |---|---|---|---|
 | [Claude Code](#claude-code)* | URL | ブリッジ | `.mcp.json`、または `claude mcp add` |
 | [Claude Desktop](#claude-desktop) | ブリッジ(または [`.mcpb`](#claude-desktop)) | ブリッジ | `claude_desktop_config.json` |
 | [その他のクライアント](#その他のクライアント) | URL | ブリッジ | クライアントごと(下の表) |
-| [Claude のコネクタ](#clients-that-cannot-reach-your-deployment)(claude.ai・Cowork・モバイル・Desktop) | 公開デプロイなら届く | **トークンを自分で検証するデプロイなら届く**(Google Workspace でサインイン) | Claude の組織設定 |
-| [その他のホスト型アシスタント](#clients-that-cannot-reach-your-deployment) | 公開デプロイなら届く | 届かない | 製品ごと |
+| [Claude のコネクタ](#clients-that-cannot-reach-your-deployment)(claude.ai・Cowork・モバイル・Desktop) | 公開デプロイなら接続できる | **トークンを自分で検証するデプロイなら接続できる**(Google Workspace でサインイン) | Claude の組織設定 |
+| [その他のホスト型アシスタント](#clients-that-cannot-reach-your-deployment) | 公開デプロイなら接続できる | 接続できない | 製品ごと |
 
-**何もインストールせずに一番速く繋ぐ**なら、公開デモが URL をそのまま
-取る — Claude Code なら一コマンドで、Go も gcloud も要らない:
+\* Claude Code はシェルを使えるので、MCP より [CLI を推奨する](#claude-code)。
+
+何もインストールせずに試すなら、公開デモの URL を使う。Claude Code なら
+次の一コマンドで繋がり、Go も gcloud も要らない。
 
 ```sh
 claude mcp add --transport http ochakai https://demo.ochak.ai/mcp
 ```
 
-自分のサーバーに対する URL は、ローカルの `docker compose` なら
-`http://localhost:8080/mcp` で、`deploy/compose.yaml` が渡すものその
-ものである。
+`deploy/compose.yaml` を使ってローカルの `docker compose` で動かしている
+サーバーの URL は、`http://localhost:8080/mcp` である。
 
-\* Claude Code はこの表の唯一の例外である: シェルを持っているので、
-[推奨される経路は CLI](#claude-code) であって MCP ではない。
-
-**設定を全文で書き下すのは二つだけである** — Claude Code とブリッジ、
-つまりこのプロジェクトが実際に動かしているものである。残りは形が同じで
-JSON のキー名が違うだけなので、[その他のクライアント](#その他のクライアント)
-がその一行ずつを持つ。
-
-## エージェントが手にするもの
+## 使えるツール
 
 | ツール | 説明 |
 |---|---|
-| `search_concepts` | 型をまたいだ検索。verified な concept が上位に来る。順位なので `limit` で終わり、二ページ目は無い。データの質問はここから始める |
-| `list_concepts` | レビューのフィードを端まで歩く(`verified_at` / `usage` / `failed` / `stale_after`)。`sort` を省き `prefixes` を渡すと、そのディレクトリの下を住所順に列挙する。`cursor` で続きを引く。検索ではないので `query` は取らない(設計ドキュメント [0096](../spec/faces.md#同じ機能はどの面でも同じ意味を持つ)) |
-| `get_concept` | concept を一件、OKF ドキュメントとして取得する。ファイルのメタデータと、この concept を本文から指す concept の行(`linked_from` — metric の読み方を言う insight はここに出る)が付く |
+| `search_concepts` | 型をまたいで検索する。順位は検索語との一致で決まり、verified な concept には小さな加点がある。データの質問はここから始める。返るのは `limit` 件までで、二ページ目は無い |
+| `list_concepts` | レビュー用のフィードを最後まで順に読む(`verified_at` / `usage` / `failed` / `stale_after`)。`sort` を省いて `prefixes` を渡すと、そのディレクトリの下をパスの順に列挙する。続きは `cursor` で取る。検索ではないので `query` は受け付けない(設計ドキュメント [0096](../spec/faces.md#同じ機能はどの面でも同じ意味を持つ)) |
+| `get_concept` | concept を一件、OKF ドキュメントとして取得する。ファイルのメタデータと、本文からこの concept にリンクしている concept の一覧(`linked_from`)も返る。metric の読み方を書いた insight は `linked_from` に出る |
 | `get_file` | concept に添付されたファイルを取得する(ダッシュボードのスクリーンショット、ER 図、seeds ファイルなど) |
-| `put_concept` | 学びを書き戻す — id が空いていれば作成し、埋まっていれば置き換える。変更はすべてリビジョンとして残る |
-| `report_outcome` | ナレッジをもとに行動した後、worked/failed を報告する — failed の報告は verified な concept を失敗の報告のフィードに乗せる。`note` に何が起きたかを書けば、フィードを読む人がそれを読む(設計ドキュメント [0141](../spec/loop.md))。**返ってくるのは合計だけで、note の一覧は返らない** — 読むのは REST・CLI・Web UI の側である |
+| `put_concept` | 学びを書き戻す。id が空いていれば作成し、埋まっていれば置き換える。変更はすべてリビジョンとして残る |
+| `report_outcome` | ナレッジをもとに行動したあと、worked か failed を報告する。failed を報告すると、verified な concept が失敗の報告のフィードに出る。`note` には何が起きたかを書く。フィードを見る人がそれを読む(設計ドキュメント [0141](../spec/loop.md))。**返ってくるのは合計だけで、note の一覧は返らない**。note は REST・CLI・Web UI で読む |
 
-これらはすべて知識に関する操作である。ochakai は SQL を実行せず、LLM も
-呼ばない。`compile_sql` — セマンティックモデルからの決定的な SQL 生成 —
-は 0.13.0 まで存在し、その後退役した(設計ドキュメント
-[0070](../spec/declined.md)): エージェントが実際に
-必要としているのは検証済みのクエリとそれに添う注意書きであり、検索が
-前者を見つけ、取った concept の `linked_from` が後者を名指す(設計
-ドキュメント [0145](../spec/faces.md))。
+どれもナレッジを読み書きするツールで、SQL の実行や LLM の呼び出しはしない。
+セマンティックモデルから SQL を生成する `compile_sql` は、0.13.0 を最後に
+廃止した(設計ドキュメント
+[0070](../spec/declined.md))。代わりに、検証済みの
+クエリを検索で見つけ、取得した concept の `linked_from` から注意書きをたどる
+(設計ドキュメント 0145 §4)。
 
-**削除と利用回数の合計はこの表に無い。** `delete_concept` と
-`get_concept_usage` は設計ドキュメント
-[0145](../spec/faces.md) で降ろした — 削除は裁定で
-あり、利用回数はループの人間側だからである。どちらも REST(`DELETE
-/api/v1/bundle/{path}`・`GET /api/v1/usage/{id}`)、CLI(`ochakai delete`・
-`ochakai usage`)、Web UI には残っている。
+`delete_concept` と `get_concept_usage` も廃止した(同 §5.1)。削除と利用回数の
+合計は、次の方法で使える。
 
-すべての concept は正規の URI で参照できる **MCP リソース**でもある —
-`ochakai://` の後ろに id(concept のパス)を続ける、例えば
-`ochakai://metrics/revenue` や `ochakai://queries/sales/top-customers`。
-リソース参照(`@` メンション)に対応するクライアントは、ツール呼び出し
-無しで concept を OKF ドキュメント — frontmatter と本文 — として引き
-込める。発見のための手段は引き続き `search_concepts` である。
+| すること | REST | CLI |
+|---|---|---|
+| 削除 | `DELETE /api/v1/bundle/{path}` | `ochakai delete` |
+| 利用回数の合計 | `GET /api/v1/usage/{id}` | `ochakai usage` |
 
-読み取り系のツールには `readOnly` の、書き込み系には
-`destructive: false` のアノテーションが付いているので、クライアントの
-自動承認ポリシーは説明文を解析しなくても機能する。破壊的なツールは
-一本も無い。
+どちらも Web UI からもできる。
 
-ツール数は REST の写しではなく予算である: スキーマはエージェントの
-コンテキストウィンドウから支払われるので、REST API はその上位互換に
-なる — 一括エクスポート、人が読むための取得、削除、利用回数の合計、
-そしてファイルの書き込みは無い(設計ドキュメント
-[0145](../spec/faces.md))。シェルを
-持つエージェントには、[CLI](../cli.md) が全機能をカバーしつつスキーマ
-の代金を一切要求しない。
+すべての concept は **MCP リソース**としても読める。URI は `ochakai://` の
+後ろに id(concept のパス)を続けたもので、例えば
+`ochakai://metrics/revenue` や `ochakai://queries/sales/top-customers` に
+なる。リソース参照(`@` メンション)に対応するクライアントなら、ツールを
+呼ばずに、frontmatter と本文の入った OKF ドキュメントを読み込める。concept を
+探すには `search_concepts` を使う。
+
+読み取り系のツールには `readOnly`、書き込み系には `destructive: false` の
+アノテーションが付いている。クライアントの自動承認は、これを見て判断できる。
+破壊的なツールは無い。
+
+ツールのスキーマはエージェントのコンテキストを消費するので、MCP のツールは
+REST API の一部に絞ってある。一括エクスポート、人が読むための取得、削除、
+利用回数の合計、ファイルの書き込みは MCP には無い(設計ドキュメント
+[0145](../spec/faces.md))。
+シェルを使えるエージェントなら、[CLI](../cli.md) で全機能を使え、スキーマの
+分のコンテキストもかからない。
 
 <a id="what-the-bridge-needs"></a>
 
 ## ブリッジが必要とするもの
 
-下の設定のうちコマンドを起動するものはどれも、クライアントの `PATH`
-上に `ochakai` を必要とする。identity を読むデプロイに対してはさらに
-二つ必要で、どちらもマシンに既定では入っていない:
+クライアントの `PATH` 上に `ochakai` が要る。identity を読むサーバーに
+繋ぐときは、さらに次の二つが要る。
 
-- **`gcloud` CLI。** ID トークンの出どころである。ブリッジはまず
-  サービスアカウントの ADC を試し、それが無ければ
-  `gcloud auth print-identity-token` にフォールバックする —
-  ユーザー自身の application-default credentials では Cloud Run が
-  求める audience 束縛のトークンを発行できないので、個人のマシンでは
-  `gcloud` の経路が実際に動く。
+- **`gcloud` CLI。** ID トークンの発行に使う。ブリッジはまずサービス
+  アカウントの ADC を試し、無ければ `gcloud auth print-identity-token` を
+  使う。ユーザー自身の application-default credentials では、Cloud Run が
+  求める audience 付きのトークンを発行できない。そのため、個人のマシンでは
+  `gcloud` のほうが使われる。
 - **`gcloud auth login` を済ませていること。** サービスに対する
-  `roles/run.invoker` を持つ principal としてである。
+  `roles/run.invoker` のある principal でログインする。
 
-CLI は Cloud Run の URL を直接指したとき(`ochakai use
-https://your-service.run.app`)にも同じ方法で同じトークンを解決する —
-この一覧は実質、ブリッジであるかどうかによらず Cloud Run に届くために
-必要なものである。
+CLI で Cloud Run の URL を直接使うとき(`ochakai use
+https://your-service.run.app`)も、同じ方法でトークンを取るので、同じものが
+要る。
 
-「クライアントは資格情報無しで設定される」というのは設定ファイルに
-ついての主張であって、マシンについての主張ではない。資格情報自体は
-存在する。ただそれが JSON の中ではなく gcloud のセッションに住んで
-いるだけであり、それがクライアントの設定からも、ochakai がローテー
-ションしなければならないどんな形のディスク上からも、資格情報を締め
-出している。
+資格情報は gcloud のセッションにあり、クライアントの設定ファイルには入らない。
+ochakai のためにローテーションする鍵も、ディスクには残らない。
 
-`ochakai whoami` が確認の手段である。CLI がどのサーバーに、誰として
-話しかけていて、それが応答するかを表示するので、下の設定を編集する
-前に端末で走らせておく — identity を持たずにブリッジを起動した
-クライアントは、たいてい「サーバーにツールが無い」という形でそれを
-報告するからである。
+クライアントの設定を編集する前に、端末で `ochakai whoami` を実行しておく。
+どのサーバーに、誰として接続しているか、応答があるかが表示される。identity が
+無いままブリッジを起動すると、多くのクライアントでは「サーバーにツールが
+無い」という表示になり、原因が分かりにくい。
 
-### 切れるのはトークンではなくセッションである
+### ログインが切れたとき
 
-ID トークンは一時間で失効するが、**それは誰も触らずに回る**: ブリッジ
-はトークンの `exp` を読んで期限を知り、切れていれば次のリクエストの
-ために発行し直す。設定を書いたあと繰り返し打つコマンドは無い。
+ID トークンは一時間で失効するが、操作は要らない。ブリッジがトークンの `exp`
+を見て、切れていれば次のリクエストのときに発行し直す。
 
-切れるのはその下の **gcloud のセッション**のほうで、いつ切れるかを
-決めるのは ochakai ではなくあなたの組織である — Google Workspace の
-セッション長ポリシー、パスワードの変更、長い無活動、`gcloud auth
-revoke`。復旧は端末で `gcloud auth login` を打ち直すことだけで、
-**動いているクライアントを再起動する必要は無い**: 次の呼び出しが新しい
-セッションからトークンを取る。例外は起動時で、ブリッジは identity を
-解決できないと即座に終了するため(それを「ツールが無い」として黙らせ
-ないためである)、その場合だけクライアント側の再接続が要る。
+操作が要るのは **gcloud のセッション**が切れたときである。いつ切れるかは
+組織の設定などで決まる。Google Workspace のセッション長ポリシー、パスワードの
+変更、長い無活動、`gcloud auth revoke` が原因になる。端末で `gcloud auth
+login` を実行すれば復旧する。動いているクライアントの再起動は要らず、次の
+呼び出しから新しいセッションが使われる。
 
-これより永続的な形はサービスアカウントの ADC だが、それは鍵をディスク
-に置くことを意味する。ochakai が secret を一つも持たない姿勢
-([0065](../spec/identity.md#記録される名前))で到達できる永続性の
-上限が、この gcloud セッションである。
+ただし、ブリッジの起動時に identity を決められなかった場合は、ブリッジが
+すぐに終了する。このときは、ログインし直したあとクライアント側で再接続する。
 
-以上は identity を読むデプロイに対する話で、トークンを一切要求しない
-`dev` や `public` のサーバーには当てはまらない。
+サービスアカウントの ADC を使えばセッション切れは無くなるが、鍵をディスクに
+置くことになる。ochakai は secret を持たない方針なので
+([0065](../spec/identity.md#記録される名前))、gcloud のセッションを
+使う。
+
+`dev` や `public` のサーバーにはトークンが要らないので、この節の話は当て
+はまらない。
 
 ## Claude Code
 
-**推奨は CLI、MCP ではない。** Claude Code はシェルを持つので、CLI の
-ツールスキーマはエージェントのコンテキストを消費しない —
-`--help` はその場で読める — し、Cloud Run に対してもプロキシやブリッジ
-プロセスを要らない。ID トークンを自分で解決するからである。README の
-[エージェントを繋ぐ](../../README.md#connect-an-agent)を見よ。
+**MCP より CLI を推奨する。** Claude Code はシェルを使えるので、CLI なら
+ツールスキーマの分のコンテキストを消費せず、使い方は必要なときに `--help` で
+読める。ID トークンも CLI が自分で取るので、Cloud Run に対してもプロキシや
+ブリッジのプロセスは要らない。手順は README の
+[エージェントを繋ぐ](../../README.md#connect-an-agent)にある。
 
 ### それでも MCP のツールが欲しい場合
 
-identity を読まないサーバー(ローカルの `docker compose`、公開デモ)に
-対して:
+identity を読まないサーバー(ローカルの `docker compose`、公開デモ)には、
+URL で繋ぐ。
 
 ```sh
 claude mcp add --transport http ochakai http://localhost:8080/mcp
 ```
 
-identity を読むサーバーに対して、ブリッジ経由:
+identity を読むサーバーには、ブリッジで繋ぐ。
 
 ```sh
 claude mcp add ochakai -- ochakai mcp-stdio
 ```
 
-`-s user` はプロジェクトではなくユーザーの設定に置く。既定のスコープは
-プロジェクトディレクトリに閉じたローカルである。`-s project` は
-`.mcp.json` に書き込む — これはコミットされる形で、このリポジトリ自身
-の `.mcp.json` はローカルの `docker compose` サーバーを指し、それが
-動いていれば自動的に繋がる。
+設定の置き場所はスコープで変わる。
 
-その `.mcp.json` は `Ochakai-On-Behalf-Of` ヘッダも載せている:
+- 既定: ローカル。そのプロジェクトディレクトリの中だけで使われる
+- `-s user`: ユーザーの設定。すべてのプロジェクトで使われる
+- `-s project`: `.mcp.json`。リポジトリにコミットして共有する
+
+このリポジトリの `.mcp.json` はローカルの `docker compose` サーバーを指して
+いて、サーバーが動いていれば自動で繋がる。`Ochakai-On-Behalf-Of` ヘッダも
+付けてある。
 
 ```json
 {
@@ -198,33 +189,30 @@ claude mcp add ochakai -- ochakai mcp-stdio
 }
 ```
 
-**`dev` のサーバーに書き戻すつもりなら、これを省いてはならない。**
-`dev` は呼び出し元を全員 `human:anonymous` として記録するので、ヘッダの
-無い接続から書かれた concept は人が書いたものと区別が付かなくなる —
-エージェントの下書きを人の裁定と取り違えないための区別が、台帳から
-消える。ヘッダを付ければ `process:claude-code via human:anonymous` と
-両方が残る。`dev` では誰でも委譲できるので
-`OCHAKAI_DELEGATING_CALLERS` を設定する必要は無く、本番ではそれが
-呼び出し元を許していることが要る([設定](../configuration.md#environment-variables))。
-identity を読むデプロイでは呼び出し元が本物の Google の身元を運ぶので、
-自分を名乗らせるためにこのヘッダを足す理由は無い。
+**`dev` のサーバーに書き戻すなら、このヘッダを必ず付ける。** `dev` は
+呼び出し元を全員 `human:anonymous` として記録する。ヘッダが無いと、
+エージェントの下書きと人が書いたものを記録から区別できない。付ければ
+`process:claude-code via human:anonymous` と、両方が残る。
+
+`dev` では誰でもこのヘッダを使えるので、`OCHAKAI_DELEGATING_CALLERS` の設定は
+要らない。本番で使うには、`OCHAKAI_DELEGATING_CALLERS` に呼び出し元を書く
+([設定](../configuration.md#environment-variables))。ただし、identity を読む
+デプロイでは呼び出し元の Google の identity が記録されるので、自分を示すために
+このヘッダを付ける必要は無い。
 
 ## Claude Desktop
 
-**バンドルが一番早い。** リリースページの `ochakai_<version>.mcpb` を
-開くと、アプリがそれをインストールし、訊いてくるのは**サーバーの URL
-一つだけ**である(公開デモが既定で入っている)。中身は下の JSON と
-同じブリッジで、書くのがあなたではなくなるだけである。macOS と Windows
-向けで、バンドルを入れられるのがその二つだからである。
+**バンドルを使うのが一番早い。** リリースページの `ochakai_<version>.mcpb` を
+開くと、アプリがインストールする。入力するのはサーバーの URL だけで、既定値は
+公開デモである。中身は下の JSON と同じブリッジである。バンドルは macOS と
+Windows で使える。
 
-バンドルは gcloud を不要にはしない。Cloud Run に対しては下の
-[ブリッジが必要とするもの](#what-the-bridge-needs)がそのまま要る —
-バンドルが持っているのは ochakai のバイナリであって、あなたの
-Google の身元ではない。公開デモと、IAM の後ろに居ないデプロイは、
-それだけで動く。
+バンドルに入っているのは ochakai のバイナリだけである。Cloud Run に繋ぐには、
+gcloud とログインも要る([ブリッジが必要とするもの](#what-the-bridge-needs))。
+公開デモや、IAM で制限していないデプロイには、バンドルだけで繋がる。
 
-自分で書く場合。デスクトップアプリの設定ファイルは URL ではなく
-コマンドを取るので、どちらの場合もブリッジが経路になる:
+設定を自分で書くこともできる。デスクトップアプリの設定ファイルに書けるのは
+コマンドだけで、URL は書けない。どのサーバーに対してもブリッジを使う。
 
 ```json
 {
@@ -234,23 +222,21 @@ Google の身元ではない。公開デモと、IAM の後ろに居ないデプ
 }
 ```
 
-ファイルは macOS では
-`~/Library/Application Support/Claude/claude_desktop_config.json`、
-Windows では `%APPDATA%\Claude\claude_desktop_config.json` にある —
-設定 → Developer → Edit Config が開いてくれる。編集後はアプリを
-再起動する。
+設定ファイルは、アプリの 設定 → Developer → Edit Config から開ける。場所は
+次のとおり。編集したらアプリを再起動する。
 
-`command` には絶対パスを使う(`which ochakai`)。デスクトップアプリは
-シェルの `PATH` を継承しないので、正しく見える設定がツールを一つも
-出さないのはたいていこれが理由である。
+- macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+- Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
-Cloud Run に対しては、この設定だけではマシンに gcloud とログインが
-揃うまで何も起きない —
-[ブリッジが必要とするもの](#what-the-bridge-needs)。アプリの中から
-それを与える方法は無く、それを不要にするバンドルやインストーラも無い。
+`command` には絶対パスを書く(`which ochakai` で調べる)。デスクトップアプリは
+シェルの `PATH` を継承しない。設定が正しく見えるのにツールが出ないときは、
+たいていこれが原因である。
 
-`ochakai use` が選んだのと違うサーバーを使うときは、下のように
-`--url` を足す:
+Cloud Run に繋ぐには、この設定のほかに、マシンに gcloud を入れてログインして
+おく。アプリの中からログインする方法は無い。
+
+`ochakai use` で選んだサーバーとは別のサーバーに繋ぐときは、次のように
+`--url` を足す。
 
 ```json
 {
@@ -263,84 +249,89 @@ Cloud Run に対しては、この設定だけではマシンに gcloud とロ�
 }
 ```
 
-アプリの**カスタムコネクタ** UI はコマンドではなく URL を取り、
-その接続はあなたのマシンではなく Anthropic のインフラから開かれる —
-組織が [Claude のコネクタ](#clients-that-cannot-reach-your-deployment)を
-入れているなら、Desktop にもそれが出るので、バンドルは要らない。
+アプリの**カスタムコネクタ**の画面には URL を入れる。この接続は、自分の
+マシンではなく Anthropic のインフラから開かれる。組織が
+[Claude のコネクタ](#clients-that-cannot-reach-your-deployment)を設定していれば
+Desktop でも使えるので、バンドルは要らない。
 
 ## その他のクライアント
 
-**二つの形はどのクライアントでも同じで、違うのは JSON のキー名だけ
-である。** URL 形式は上の `http://localhost:8080/mcp` を、ブリッジ形式は
-[Claude Desktop](#claude-desktop) の `command` / `args` を、下の器に
-そのまま入れる。
+設定の形はどのクライアントでもほぼ同じで、違うのは JSON のキー名である。
+URL で繋ぐなら上の `http://localhost:8080/mcp` を、ブリッジで繋ぐなら
+[Claude Desktop](#claude-desktop) の `command` / `args` を、次の表のキーの下に
+書く。
 
-| クライアント | 設定の置き場所 | URL 形式の器 |
+| クライアント | 設定の置き場所 | URL 形式の書き方 |
 |---|---|---|
 | Cursor | `~/.cursor/mcp.json`(全プロジェクト)、`.cursor/mcp.json`(一つ) | `mcpServers` → `url` |
 | VS Code | `.vscode/mcp.json`、または **MCP: Open User Configuration** | `servers` → `type: "http"` と `url` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` | `mcpServers` → **`serverUrl`** |
-| Cline | **MCP Servers → Configure MCP Servers**(ドキュメントとソースがパスで食い違うので、パネルから開く) | `mcpServers` → `type: "streamableHttp"` と `url` |
+| Cline | **MCP Servers → Configure MCP Servers**(ドキュメントとソースでパスが食い違うので、パネルから開く) | `mcpServers` → `type: "streamableHttp"` と `url` |
 | Zed | `~/.config/zed/settings.json` | `context_servers` → `url` |
 | Gemini CLI | `~/.gemini/settings.json`、またはプロジェクトごとの `.gemini/settings.json` | `mcpServers` → **`httpUrl`** |
 
-ブリッジ形式はどれも `url` の項目を `command` / `args` に置き換えたもの
-で、VS Code だけ `"type": "stdio"` を添える。
+ブリッジで繋ぐときは、`url` の項目を `command` / `args` に置き換える。
+VS Code だけは `"type": "stdio"` も書く。
 
-**キー名を間違えると黙って失敗する。** Gemini CLI の `url` は SSE を
-意味するので `/mcp` に向けると原因の分からない形で落ち、Cline は `type`
-の綴りを間違えると黙って SSE にフォールバックする。この二つは
-[繋がらないとき](#繋がらないとき)より先に疑う。
+**キー名を間違えても、原因の分かるエラーは出ない。** 次の二つは、
+[繋がらないとき](#繋がらないとき)より先に確かめる。
 
-この六つは各クライアント自身のドキュメントから 2026 年 7 月時点で
-写したもので、**ここでは誰も動かしていない** — 正はそれぞれのクライアント
-のドキュメントであり、食い違っていたら issue にする価値がある。設定の
-全文を置かないのはそのためである: 動かしていない設定が古びたことには、
-誰も気づかない(設計ドキュメント
-[0068](../spec/faces.md))。
+- Gemini CLI の `url` は SSE を意味する。`/mcp` を書くと、原因の分からない
+  形で失敗する。
+- Cline は、`type` の綴りを間違えるとエラーを出さずに SSE へ切り替わる。
 
-## identity を読むサーバーに対して機能する URL
+この表は、2026 年 7 月時点の各クライアントのドキュメントから写したもので、
+ochakai の側では動かして確かめていない。正しいのは各クライアントの
+ドキュメントなので、食い違いを見つけたら issue で知らせてほしい。確かめて
+いない設定は古くなっても気づけないので、設定の全文は載せていない(設計
+ドキュメント [0068](../spec/faces.md))。
 
-クライアントが URL しか取らず、サーバーが identity を読むなら、
-`ochakai ui` がその URL を与えるローカルのプロキシである。あなたの identity
-で認証し、web UI と並べて `/mcp` を、ループバックに束縛して公開する:
+## identity を読むサーバーに URL で繋ぐ
+
+URL しか書けないクライアントを、identity を読むサーバーに繋ぐときは、
+`ochakai ui` を使う。自分の identity で認証するローカルのプロキシで、web UI と
+`/mcp` をループバックで公開する。
 
 ```sh
 ochakai ui        # http://127.0.0.1:8098/mcp
 ```
 
-`gcloud run services proxy` が三つ目の方法である — MCP 固有の振る舞い
-を持たない、ただの HTTP トンネル。deploy ガイドはこれを `curl` 越しの
-デプロイ検証に使っているが
-([§3](../../deploy/cloudrun/README.md#3-deploy-cloud-run-dedicated-identity-passwordless-org-restricted))、
-クライアントを繋ぐためではない。そちらにはブリッジか上の
-`ochakai ui` を使う。
+`gcloud run services proxy` でも URL は得られるが、これはただの HTTP トンネルで、
+MCP のための処理は無い。デプロイガイドでは、`curl` でデプロイを確かめるときに
+使っている
+([§3](../../deploy/cloudrun/README.md#3-deploy-cloud-run-dedicated-identity-passwordless-org-restricted))。
+クライアントを繋ぐには、ブリッジか `ochakai ui` を使う。
 
 <a id="clients-that-cannot-reach-your-deployment"></a>
 
-## デプロイに届かないクライアント
+## ベンダー側から接続するクライアント
 
 ChatGPT のコネクタ、OpenAI の Responses API、Claude のカスタムコネクタは、
-いずれも接続を**あなたのマシンからではなくベンダーのインフラから**開く。
-`localhost` も IAM で制限された Cloud Run サービスも、そこからは届かず、
-どんな設定の書き方もそれを変えない — 到達できることがそのまま認可である
+自分のマシンではなくベンダーのインフラから接続する。そのため、`localhost` や、
+IAM で制限した Cloud Run サービスには、設定をどう書いても接続できない
 (設計ドキュメント [0065](../spec/identity.md#記録される名前))。
 
-**Claude には、そのための経路がある**(設計ドキュメント
+**Claude からは、OIDC でトークンを検証するデプロイにすれば接続できる**(設計
+ドキュメント
 [0151](../spec/identity.md#mcp-クライアントに行き先を教える))。
-トークンを自分で検証するデプロイ(`OCHAKAI_OIDC_ISSUER`)は、トークンを
-持たないクライアントに「どこでサインインするか」を教え、Claude の人は
-**Google Workspace でサインイン**して届く。デプロイは公開到達になるが、
-どの呼び出しも Google が発行し ochakai が確かめたトークンを要り、記録は
-その人の名前である。ochakai は secret を持たない(OAuth クライアントの
-secret は Claude の組織設定に入る)。手順は
-[デプロイガイド §5e](../../deploy/cloudrun/README.md#5e-optional-the-claude-connector)。
+`OCHAKAI_OIDC_ISSUER` を設定したデプロイは、トークンの無いクライアントに
+サインイン先を教える。Claude の利用者は Google Workspace でサインインして
+接続する。
+
+このデプロイにはインターネットからアクセスできるようになるが、どの呼び出しにも
+Google が発行したトークンが要り、ochakai がそれを検証する。記録に残るのは
+本人の名前である。OAuth クライアントの secret は Claude の組織設定に入れ、
+ochakai には置かない。手順は
+[デプロイガイド §5e](../../deploy/cloudrun/README.md#5e-optional-the-claude-connector)
+にある。
 
 <a id="mcpb-or-claude-connector"></a>
 
 ### `.mcpb` か、Claude のコネクタか
 
-同じ Claude でも、二つは**違うデプロイに答える**。
+どちらを使うかは、デプロイをインターネットからアクセスできるようにして
+よいかで決める。よいなら、コネクタだけで全員が使え、バンドルは要らない。
+できないなら、使えるのはバンドルと Claude Code だけである。
 
 | | `.mcpb`(バンドル) | Claude のコネクタ |
 |---|---|---|
@@ -348,40 +339,34 @@ secret は Claude の組織設定に入る)。手順は
 | 使える Claude | Claude Desktop | claude.ai・モバイル・Cowork・Desktop |
 | 本人であることの証明 | 手元の `gcloud auth login` | ブラウザでの Google Workspace のサインイン |
 | 各人が入れるもの | バンドルと gcloud | 何も無い(「接続」を押す) |
-| デプロイ | 非公開のまま(Cloud Run IAM) | 公開到達(どの呼び出しも確かめたトークンを要る) |
-| 選ぶとき | 何も公開到達にできない組織 | Web やモバイルから問う人がいる組織 — Desktop もこれで足りる |
+| デプロイ | 非公開のまま(Cloud Run IAM) | インターネットからアクセスできる(どの呼び出しにも、検証できるトークンが要る) |
+| 選ぶとき | デプロイを公開できない組織 | Web やモバイルから質問する人がいる組織。Desktop もこれで使える |
 
-**迷ったら、公開到達を受け入れられるかで決める。** 受け入れられるなら
-コネクタ一つで全員に届き、バンドルは要らない。受け入れられないなら、
-バンドル(と Claude Code)が届く経路のすべてである。
-
-**それ以外のホスト型アシスタント**(ChatGPT のコネクタなど)は、同じ
-握手を話し、Google のアクセストークンを持ってくるなら届くかもしれないが、
-ここでは誰も確かめていない。公開することが決定のデプロイ — `public` と
-サンドボックス([0066](../spec/deployment.md#姿勢-ochakai_mode)・
-[0087](../spec/deployment.md))— には、どこから届いても
-失うものが無い。
+**それ以外のホスト型アシスタント**(ChatGPT のコネクタなど)も、同じ手順で
+サインインし、Google のアクセストークンを送ってくるなら接続できるかもしれ
+ないが、確かめていない。`public` とサンドボックス
+([0066](../spec/deployment.md#姿勢-ochakai_mode)・
+[0087](../spec/deployment.md))は、もともと公開するための
+デプロイなので、どこから接続してもよい。
 
 ## 繋がらないとき
 
-- **ツールが一つも出ず、エラーも出ない。** クライアントはブリッジを
-  起動したが、ブリッジがサーバーに届かなかったか、`ochakai` が
-  クライアントの `PATH` に無かった。端末で `ochakai whoami` を走らせる
-  — どのサーバーに誰として話していて、応答するかを表示する。その上で
-  `command` に絶対パスを使う。
-- **ツールは出るが、呼び出しがすべて失敗する。** たいてい identity の
-  問題である: Cloud Run に対してはブリッジが `gcloud auth login`
-  (または ADC)を済ませている必要があり、呼び出し元は
-  `roles/run.invoker` を持っている必要がある。deploy ガイドの
+- **ツールが一つも出ず、エラーも出ない。** クライアントが起動したブリッジが
+  サーバーに接続できなかったか、`ochakai` がクライアントの `PATH` に無い。
+  端末で `ochakai whoami` を実行し、どのサーバーに誰として接続しているか、
+  応答があるかを確かめる。そのうえで `command` に絶対パスを書く。
+- **ツールは出るが、呼び出しがすべて失敗する。** たいてい identity の問題で
+  ある。Cloud Run に対しては、`gcloud auth login`(または ADC)を済ませ、
+  呼び出し元に `roles/run.invoker` を付けておく。Google 側の症状は、
+  デプロイガイドの
   [§7](../../deploy/cloudrun/README.md#7-troubleshooting-in-a-security-hardened-org)
-  が Google 側の症状を扱う。
-- **サーバーは curl には応答するがクライアントには応答しない。** パス
-  を確認する — `/mcp` であって、ルートではない。ochakai サーバーへの
-  `GET /` は、それが提供するエンドポイントを表示する。
+  にある。
+- **サーバーは curl には応答するがクライアントには応答しない。** URL のパスが
+  `/mcp` になっているか確かめる。ルートでは繋がらない。`GET /` を送ると、
+  サーバーが提供するエンドポイントが表示される。
 - **concept があるはずのベースで検索が空を返す。** 接続の問題ではない。
-  日本語のナレッジベースは埋め込みを有効にしておきたい —
-  [architecture の検索の節](../architecture.md#search)を見よ。
+  日本語のナレッジベースでは、埋め込みを有効にしておく
+  ([アーキテクチャの検索の節](../architecture.md#search))。
 
-`ochakai mcp-stdio` は診断情報を stderr に書き、stdout はプロトコル
-専用に残すので、サーバーのログを表示するクライアントは、それが見た
-ものをそのまま表示する。
+`ochakai mcp-stdio` は診断情報を stderr に書く(stdout はプロトコル専用)。
+サーバーのログを表示できるクライアントなら、そこで読める。

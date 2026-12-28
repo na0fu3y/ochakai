@@ -3130,7 +3130,7 @@ func TestIntegrationStoredDocumentMatchesTheIndex(t *testing.T) {
 }
 
 // A date-only stale_after is one of SPEC §5's two spellings, and ochakai
-// returns the text it has (docs/spec/okf.md, 瞬間の綴り): an entry written
+// returns the text it has (docs/spec/okf.md, 日時の書き方): an entry written
 // with a date stores the date, while the column, which holds only the
 // moment, reads back as the RFC 3339 midnight. The two must still agree —
 // a row whose document and column spell one moment differently is not a

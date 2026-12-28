@@ -1,124 +1,115 @@
 # ドキュメント
 
-まずは [README](../README.md) を読む — ochakai とは何か、クイックスタート、
-そして何をしないか。README はわざと短くしてあり、詳しい説明はここにある。
+ochakai が何をし、何をしないかと、クイックスタートは
+[README](../README.md) にある。このページは、その先のくわしい説明の目次で
+ある。
 
-**English speakers: [docs/en.md](en.md)** — one page that says what each
-Japanese page holds, in what order to read them, and the names you would
-otherwise have to hunt for. Not a translation; a way in.
+**English speakers: start with [docs/en.md](en.md).** It is one page in
+English that says what each Japanese page covers, which order to read them
+in, and which names to look for. It is not a translation of the manual.
 
-**このマニュアルは日本語である**(G5、[surface.md](surface.md))。英語で
-残るのは玄関と契約だけで、それは決定である — [README](../README.md)
-(使うかどうかを決める場所であり、その読者は国際的である)、
-[api/openapi.yaml](../api/openapi.yaml)、[cli.md](cli.md)(バイナリの
-`-h` から生成されるので、ページを訳すことはバイナリを訳すことになる)、
-[互換性](compatibility.md)、[ROADMAP](../ROADMAP.md)、
-[SECURITY](../SECURITY.md)、[SUPPORT](../SUPPORT.md)。**対訳は置かない**
-— 同じことを言う二本のテキストは、どちらが古いか誰にも分からなくなる。
+このマニュアルは日本語で書く([surface.md](surface.md) の G5)。次のページは
+英語で書く。
+
+- [README](../README.md)
+- [api/openapi.yaml](../api/openapi.yaml)
+- [cli.md](cli.md)(バイナリの `-h` から生成する)
+- [互換性](compatibility.md)
+- [ROADMAP](../ROADMAP.md)
+- [SECURITY](../SECURITY.md)
+- [SUPPORT](../SUPPORT.md)
+
+対訳は置かない。片方だけが古くなると、どちらが正しいか分からなくなる。
 
 ## 導入を検討している人へ
 
-- [FAQ](faq.md) — 検証済みナレッジに対してエージェントが何をしてよいか、
-  二人が同じ concept を編集したらどうなるか、誰が読み書きできるか、そして
-  辞めるときは何が起こるか。他のページが持っている問いには短い答えと
-  そこへのリンクだけを置き、二重に書かない。
-- [ポジショニング](positioning.md) — 「X を使えばいいのでは」への答えを
-  一箇所に集めたページ: semantic layer、カタログ、メモリ層、RAG、
-  AI アナリスト製品に内蔵された検証済みクエリストア、MCP サーバー付きの
-  markdown vault。ochakai が劣る場面と、そのとき何を選ぶべきかも含む。
-- [互換性とサポート](compatibility.md) — REST は `/api/v1` で凍結済み。
-  MCP・CLI・保存形式はまだ 0.x のままで不安定、名前の猶予期間は一リリース
-  だけ、サポートされるのは最新リリースのみ。ochakai の上に何かを組む前に
-  読む。
-- [ROADMAP](../ROADMAP.md) — いま取り組んでいること、そして意図して
-  断っていること。
-- [CHANGELOG](../CHANGELOG.md) — リリース間で何が変わったか。
+- [FAQ](faq.md): 検証済みのナレッジをエージェントが書き換えられるか、二人が
+  同じ concept を編集したらどうなるか、誰が読み書きできるか、使うのをやめたら
+  ナレッジはどうなるか、など。
+- [ポジショニング](positioning.md): 「X を使えばいいのでは」への答え。
+  semantic layer、カタログ、メモリ層、RAG、AI アナリスト製品の検証済み
+  クエリ、MCP サーバー付きの markdown vault と比べる。ochakai が劣る場面と、
+  そのとき選ぶべきものも書いてある。
+- [互換性とサポート](compatibility.md): REST は `/api/v1` で凍結済み。MCP、
+  CLI、保存形式はまだ 0.x で、変わることがある。古い名前が使えるのは一
+  リリースの間だけで、サポートするのは最新リリースだけである。ochakai の上に
+  何かを作る前に読む。
+- [ROADMAP](../ROADMAP.md): いま取り組んでいることと、やらないと決めたこと。
+- [CHANGELOG](../CHANGELOG.md): リリースごとの変更点。
 
 ## 使う人へ
 
-- [改善ループ](loop.md) — 思い出す・書き戻す・裁定する・結果報告の四つ:
-  それを端から端まで歩く四つのプロンプト、Web UI の四つのフィード、
-  そして何が測られているか。
-- [最初のひと月](guides/onboarding.md) — 空のベースから始める人の一本道:
-  範囲の決め方と先に書き出す 20 の問い、型ごとの取り込み順序と分量の目安、
-  **書いたものをエージェントが検索で見つけられるかの確かめ方**、そして
-  二周目から週次で何を見るか。
-- [アーキテクチャ](architecture.md) — マニュアルの参照側。concept とは
-  何か、type、住所としての id、本文から導かれるリンク、trust を運ぶ OKF
-  の frontmatter、検索が何をするか、部品がどう組み合わさるか。**何であり
-  なぜ選ぶか**は README にあり、このページは読み終えて作業を始めた人を
-  前提にする。
-- [CLI リファレンス](cli.md) — 全コマンドの synopsis、フラグ、実例。
-  `ochakai <command> -h` をそのまま出力したもので、両者が食い違えば
-  テストが落ちる。バイナリを持つ前から読め、持った後も古びない。
-- [MCP クライアントを繋ぐ](guides/mcp-clients.md) — エージェントに見える
-  六つのツール、そしてクライアントごとの URL か `mcp-stdio` ブリッジ、
-  各クライアントが読む設定ファイル。
-- [最初のカタログを作る](../examples/bigquery-catalog) — BigQuery の
-  テーブルを concept として取り込む day-one の手順、それを走らせる job、
-  そして走りが正しかったかを判定する attester。コネクタではなく、自分の
-  サービスアカウントで動く普通のクライアントである。
+- [改善ループ](loop.md): 思い出す、書き戻す、裁定する、結果を報告する、の
+  四つを一周する。試すためのプロンプト、Web UI の四つのフィード、測っている
+  数の読み方もここにある。
+- [最初のひと月](guides/onboarding.md): 空のベースから始めるときの手順。
+  範囲の決め方、先に書き出す 20 の質問、型ごとの順番と量の目安、書いたものが
+  エージェントの検索で見つかるかの確かめ方、二周目から毎週見るもの。
+- [アーキテクチャ](architecture.md): 仕組みの説明。concept と type、パスに
+  なる id、本文から読み取るリンク、信頼の記録が入る OKF の frontmatter、
+  検索の動き、部品の組み合わせ。README を読み終えて、使い始めた人向け。
+- [CLI リファレンス](cli.md): 全コマンドの書式、フラグ、実例。
+  `ochakai <command> -h` の出力そのものなので、バイナリを入れる前にも読める。
+  食い違いはテストで見つかる。
+- [MCP クライアントを繋ぐ](guides/mcp-clients.md): エージェントが使う
+  六つのツールと、クライアントごとのつなぎ方(URL か `mcp-stdio` ブリッジ)、
+  設定ファイルの場所。
+- [最初のカタログを作る](../examples/bigquery-catalog): BigQuery のテーブルを
+  concept として取り込む初日の手順と、それを実行するジョブ、実行結果が
+  正しかったかを確かめる attester。コネクタではなく、自分のサービス
+  アカウントで動くふつうのクライアントである。
 
 ## 運用する人へ
 
-- [動作要件と設定](configuration.md) — ochakai が起動前に必要とするもの、
-  そして読み込むすべての環境変数。
-- [Terraform でデプロイ](../deploy/terraform/README.md) — 推奨される
-  経路で、月 $10 程度: `terraform apply` 一回と、手作業ひとつ(スキーマの
-  bootstrap)で済む。gcloud を直接叩くと、同じものを一手順ずつ組み立てる
-  ことになる。
-- [Cloud Run にデプロイ](../deploy/cloudrun/README.md) — module の内側で
-  実際に走っている gcloud の手順そのもの。コマンドを自分の手で打ちたい
-  ときは module の代わりにここを読む。各リソースが何で、なぜ必要かの
-  リファレンスでもある: private IP、IAP 越しの web UI、security
-  hardening のチェックリスト、アップグレードの経路。
-- [deploy/compose.yaml](../deploy/compose.yaml) — ローカルのスタック。
-  Google アカウントは要らない。手元から CLI で触るならバイナリも要る
+- [動作要件と設定](configuration.md): 起動に必要なものと、すべての環境変数。
+- [Terraform でデプロイ](../deploy/terraform/README.md): 推奨の方法。費用は
+  月 $10 程度。`terraform apply` を二回実行し、そのあいだにスキーマの
+  bootstrap を一度だけ手で行う。
+- [Cloud Run にデプロイ](../deploy/cloudrun/README.md): 同じ構成を gcloud の
+  コマンドで一つずつ作る手順。各リソースの役割と必要な理由、private IP、IAP
+  を前に置いた web UI、セキュリティのチェックリスト、アップグレードの手順も
+  ここにある。
+- [deploy/compose.yaml](../deploy/compose.yaml): 手元で動かす構成。Google
+  アカウントは要らない。CLI で操作するならバイナリも要る
   ([動作要件](configuration.md#requirements))。
-- [デプロイの運用](guides/operating.md) — 二種類のバックアップとそれぞれ
-  が何を復旧するか、OKF バンドルからの復元が持ち帰ら*ない*もの、デプロイ
-  が劣化しつつも動いているときログが何と言うか、スケールについて分かって
-  いること — そして分かっていないこと。
-- [golden query canary](guides/golden-query-canary.md) — 検証済みクエリ
-  を CI から実行し、静かに壊れたナレッジベースがそうと分かるようにする。
-- [Git をレビュー経路にする](guides/git-review.md) — export した木を Git
-  に置き、ナレッジの変更を PR で通す運用。往復で何が動かないか、なぜ
-  merge が verify ではないか、そして CI から取り込むと誰が記録されるか。
-- [トラブルシューティング](guides/troubleshooting.md) — ローカルとクライ
-  アント側の半分: 空の検索結果、スキップされた import、404 や 412、空の
-  web UI、起動を拒むサーバー。Google Cloud 側の症状はデプロイガイドの
-  §7 にある。
+- [デプロイの運用](guides/operating.md): 二種類のバックアップとそれぞれで
+  復旧できるもの、OKF バンドルから復元したときに戻らないもの、機能の一部が
+  落ちたまま動いているときのログ、規模について測ったことと測っていないこと。
+- [golden query canary](guides/golden-query-canary.md): 検証済みのクエリを CI
+  から定期的に実行し、壊れたことに気づけるようにする。
+- [Git をレビュー経路にする](guides/git-review.md): 書き出したファイルを Git
+  に置き、ナレッジの変更を PR で通す。往復しても変わらないもの、merge が
+  verify にならない理由、CI から取り込むと誰の名前で記録されるか。
+- [トラブルシューティング](guides/troubleshooting.md): 手元とクライアント側の
+  症状。空の検索結果、スキップされた import、404 や 412、空の web UI、起動
+  しないサーバー。Google Cloud 側の症状はデプロイガイドの §7 にある。
 
 ## 組み込んで使う人へ
 
-- [api/openapi.yaml](../api/openapi.yaml) — REST の契約。説明ではなく
-  検査される対象で、統合テストがすべてのリクエストとレスポンスをこれと
-  突き合わせるので、乖離したエンドポイントは CI で落ちる。
-- [examples/demo](../examples/demo) — import して触れる 37 concept の
-  ナレッジベース(`ochakai import examples/demo`)。リンクした concept、
-  混在する status、宣言された期限を過ぎた concept があり、フィードと
-  検索に何か表示するものがある。
-- [examples/claude-code](../examples/claude-code) — そのまま使える
-  エージェント向けの指示と、思い出す/書き戻すのフック、答えられなかった
-  問いを棚卸しする skill。
-- [REST API を組み込む](guides/rest-integration.md) — 認証の方法、
-  利用者本人の identity をサービスアカウントに潰さず転送する方法、他の
-  書き込みと競合しない書き方。
+- [api/openapi.yaml](../api/openapi.yaml): REST の契約。統合テストが、すべての
+  リクエストとレスポンスをこのファイルと照合する。
+- [examples/demo](../examples/demo): 取り込んで試せる 37 concept のナレッジ
+  ベース(`ochakai import examples/demo`)。concept どうしがリンクしていて、
+  status はまちまちで、期限を過ぎたものもあるので、フィードと検索をすぐに
+  試せる。
+- [examples/claude-code](../examples/claude-code): そのまま使えるエージェント
+  向けの指示、思い出すフックと書き戻すフック、答えられなかった質問を棚卸し
+  する skill。
+- [REST API を組み込む](guides/rest-integration.md): 認証の方法、サービス
+  アカウントではなく利用者本人の名前で記録する方法、ほかの人の書き込みと
+  競合しない書き方。
 
 ## 変更する人へ
 
-- [CONTRIBUTING.md](../CONTRIBUTING.md) — ローカルのセットアップ、CI が
-  走らせる正確なチェック、design doc の仕組み。
-- [表面](surface.md) — ochakai の性質・目的・手段の三つの層、そして
-  REST operation・クエリパラメータ・ヘッダ・MCP ツール・CLI コマンド・
-  CLI フラグ・環境変数・語彙・このマニュアルのページを一箇所で数えた
-  もの。表面を一つ足す変更が答えるべき三つの問いもここにある。既定の
-  答えは no である。九つの一覧すべてをビルドから読み戻すテストがある
-  ので数はずれず、機能は diff に出ないままでは現れない — それを説明
-  する散文も同じで、これが九つ目の一覧であり、最も速く増えている。
-- [docs/spec](spec/README.md) — 領域ごとの現行仕様。いまどう動くか、
-  なぜそうかを書き、振る舞いが変わるたびに書き換える。問い直されそうな
-  選択の理由は [決定ログ](decisions/README.md) にある。0152 までの番号は
-  [対応表](decisions/records.md) で引ける。
-- [SECURITY.md](../SECURITY.md) — 脆弱性の報告方法、そして何が脆弱性に
-  数えられるか。
+- [CONTRIBUTING.md](../CONTRIBUTING.md): 手元の準備、CI が実行するチェック、
+  設計の文書の書き方。
+- [表面](surface.md): ochakai の性質、目的、手段の三つの層と、使う人が触れる
+  ものの一覧。REST operation、クエリパラメータ、ヘッダ、MCP ツール、CLI
+  コマンド、CLI フラグ、環境変数、語彙、このマニュアルのページの九つを数え、
+  テストがビルドと照合する。表面を足す変更の既定の答えは no で、足す前に
+  答える三つの質問もここにある。
+- [docs/spec](spec/README.md): 領域ごとの現行仕様。いまどう動くかと、その理由。
+  振る舞いを変えるたびに書き換える。また議論になりそうな選択の理由は
+  [決定ログ](decisions/README.md)にある。0152 までの番号は
+  [対応表](decisions/records.md)で引ける。
+- [SECURITY.md](../SECURITY.md): 脆弱性の報告方法と、何を脆弱性として扱うか。
