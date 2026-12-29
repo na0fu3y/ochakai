@@ -21,13 +21,7 @@ last entry.
 
 ## [Unreleased]
 
-### Fixed
-
-- **`terraform destroy` gets past the database.** It stopped at the
-  database, which still had connections, and at the runtime's login, which
-  owns the tables. Both now go with the instance. A deployment made by an
-  earlier version needs one `terraform apply` with this module before
-  `destroy`; the documented teardown already starts with one.
+## [0.35.1] - 2026-12-29
 
 ### Changed
 
@@ -56,6 +50,11 @@ last entry.
   announced as an unnamed text box beside fields that all had one.
 - **The copy button on a code block shows its icon on Linux.** It was a
   character many Linux fonts lack, and appeared as an empty box.
+- **`terraform destroy` gets past the database.** It stopped at the
+  database, which still had connections, and at the runtime's login, which
+  owns the tables. Both now go with the instance. A deployment made by an
+  earlier version needs one `terraform apply` with this module before
+  `destroy`; the documented teardown already starts with one.
 
 ## [0.35.0] - 2026-12-29
 
@@ -8971,7 +8970,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/na0fu3y/ochakai/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/na0fu3y/ochakai/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/na0fu3y/ochakai/compare/v0.33.4...v0.34.0
 [0.33.4]: https://github.com/na0fu3y/ochakai/compare/v0.33.3...v0.33.4
