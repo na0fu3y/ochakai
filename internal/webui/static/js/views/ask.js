@@ -24,12 +24,13 @@
 // the proposal's controls, the verdict — sit under a rule beneath it.
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
-import { citedRow, confirmedBy } from '../cards.js';
+import { citedRow, confirmedBy, tierMark } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { conceptURL, entryHash, failed, trustOf } from '../format.js';
+import { conceptURL, displayTitle, entryHash, failed, trustOf } from '../format.js';
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
+import { commandsOf, matching, typedCommand } from '../skills.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
@@ -58,6 +59,11 @@ const known = new Map();
 // under it, so this stays well below the listing's own limit.
 const PER_LIST = 20;
 let open = ''; // the cited concept in the panel beside the conversation
+// The Skills a slash lists: null until one is typed on this visit, then
+// the listing or the promise of it. rows is what the list shows now.
+let skills = null;
+let rows = [];
+let active = 0;
 let ticking = 0; // the interval counting a pending answer's seconds
 
 function load() {
@@ -87,7 +93,8 @@ export function viewAsk() {
       <div>
         <div id="ask-turns"></div>
         <div class="ask-form">
-          <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信)" aria-label="エージェントへの質問"></textarea>
+          <div id="ask-skills" hidden></div>
+          <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信、/ で手順を呼び出し)" aria-label="エージェントへの質問" aria-controls="ask-skills" aria-autocomplete="list"></textarea>
           <div class="toolbar">
             <button type="button" id="ask-send" class="btn primary">送信</button>
             <button type="button" id="ask-new" class="btn">新しい会話</button>
@@ -103,7 +110,10 @@ export function viewAsk() {
   // read-only deployment, and the page's submit buttons are the ones the
   // read-only rule hides.
   $('#ask-send').addEventListener('click', send);
+  $('#ask-text').addEventListener('input', offerSkills);
+  $('#ask-text').addEventListener('blur', closeSkills);
   $('#ask-text').addEventListener('keydown', e => {
+    if (skillKey(e)) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
   });
   $('#ask-new').addEventListener('click', () => { turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
@@ -117,7 +127,106 @@ export function viewAsk() {
   $('#ask-turns').addEventListener('click', pick);
   known.clear();
   open = '';
+  skills = null;
+  rows = [];
   draw();
+}
+
+// offerSkills lists the base's Skills beside the box while a slash command
+// is being named, the way a terminal agent does. It lists rather than
+// searches, which records no use of any of them; the server records one
+// when the command is sent.
+async function offerSkills() {
+  const word = typedCommand($('#ask-text').value);
+  if (word === null) { closeSkills(); return; }
+  try {
+    skills ||= api('/api/v1/search?type=Skill&limit=1000').then(r => commandsOf(r.hits || []));
+    await skills;
+  } catch (e) {
+    skills = null; // asked again at the next key
+    toast(failed('手順の一覧を取得できませんでした', e), 6000);
+    return;
+  }
+  const box = $('#ask-text');
+  // The listing may land after the person typed on, or left.
+  if (!box || document.activeElement !== box || typedCommand(box.value) !== word) return;
+  const { ready, waiting } = await skills;
+  rows = matching(ready, word);
+  active = 0;
+  drawSkills(matching(waiting, word), ready.length + waiting.length);
+}
+
+// The unconfirmed ones are named under the list instead of left out: the
+// person looking for one learns why it is not there, and where to go.
+function drawSkills(waiting, total) {
+  const options = rows.map((h, i) => `<div class="palette-row" id="ask-skill-${i}" role="option" data-i="${i}">
+      <span class="palette-title"><code>/${esc(h.command)}</code> ${esc(displayTitle(h))}</span>
+      <span class="palette-id">${esc(h.description || '')}</span>${tierMark(h)}
+    </div>`).join('');
+  const none = total ? '一致する手順はありません。' : '呼び出せる手順はありません。type が Skill のナレッジを作成し、検証すると、ここから呼び出せます。';
+  const links = waiting.slice(0, 3).map(h => `<a href="${esc(entryHash(h))}">${esc(displayTitle(h))}</a>`).join('、');
+  $('#ask-skills').innerHTML = (options ? `<div role="listbox" aria-label="手順">${options}</div>` : waiting.length ? '' : `<div class="empty">${none}</div>`)
+    + (waiting.length ? `<div class="hint">人が検証していないため、呼び出せない手順: ${links}${waiting.length > 3 ? ` ほか ${waiting.length - 3} 件` : ''}</div>` : '');
+  // The box is at the top of an empty conversation and at the window's
+  // foot in a long one; the list takes the side with more room.
+  const form = document.querySelector('.ask-form').getBoundingClientRect();
+  $('#ask-skills').classList.toggle('below', form.top < window.innerHeight - form.bottom);
+  $('#ask-skills').hidden = false;
+  // Pressing in the list must not take the focus from the box, which
+  // would close the list before the click lands.
+  $('#ask-skills').onmousedown = e => e.preventDefault();
+  document.querySelectorAll('#ask-skills [role="option"]').forEach(el => {
+    el.addEventListener('click', () => pickSkill(Number(el.dataset.i)));
+    el.addEventListener('mousemove', () => markSkill(Number(el.dataset.i)));
+  });
+  markSkill(0);
+}
+
+function markSkill(i) {
+  active = i;
+  document.querySelectorAll('#ask-skills [role="option"]').forEach((el, k) => {
+    el.classList.toggle('active', k === i);
+    el.setAttribute('aria-selected', String(k === i));
+    if (k === i) el.scrollIntoView({ block: 'nearest' });
+  });
+  $('#ask-text').setAttribute('aria-activedescendant', rows.length ? `ask-skill-${i}` : '');
+}
+
+function closeSkills() {
+  rows = [];
+  const list = $('#ask-skills');
+  if (!list) return;
+  list.hidden = true;
+  $('#ask-text').removeAttribute('aria-activedescendant');
+}
+
+// pickSkill puts the command in the box and leaves it there: what follows
+// the name is the person's to add, and sending is a separate key.
+function pickSkill(i) {
+  const box = $('#ask-text');
+  box.value = `/${rows[i].command} `;
+  closeSkills();
+  box.focus();
+}
+
+// skillKey takes the keys that move through an open list, and says
+// whether it took this one. An Enter that ends a conversion is the input
+// method's.
+function skillKey(e) {
+  if ($('#ask-skills').hidden || e.isComposing) return false;
+  if (e.key === 'Escape') {
+    closeSkills();
+  } else if (!rows.length || e.metaKey || e.ctrlKey) {
+    return false;
+  } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    markSkill((active + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length);
+  } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
+    pickSkill(active);
+  } else {
+    return false;
+  }
+  e.preventDefault();
+  return true;
 }
 
 // draw redraws the conversation. pending is 'read' while the agent is
@@ -515,6 +624,7 @@ async function send() {
   if (!text || $('#ask-send').disabled) return;
   turns.push({ role: 'user', text });
   box.value = '';
+  closeSkills();
   if (!await answer()) box.value = text;
 }
 

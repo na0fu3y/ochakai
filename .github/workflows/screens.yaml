@@ -95,9 +95,11 @@ jobs:
           before=$RUNNER_TEMP/before
           serve "$before" t
           "$before" import "$RUNNER_TEMP/base/examples/demo"
-          # An empty queue, trend or policy is a page with nothing on it
-          # to compare, and an import makes none of the three.
+          # An empty queue, trend, policy or list of Skills is a page
+          # with nothing on it to compare, and an import makes none of
+          # the four.
           "$before" verify metrics/revenue
+          "$before" verify skills/diagnose-a-metric
           "$before" report computations/monthly-revenue failed --note "先週のレポートと数字が合わない"
           "$before" access -f - <<'JSON'
           {"rules": [

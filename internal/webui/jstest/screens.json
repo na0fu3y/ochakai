@@ -12,6 +12,7 @@
     { "go": "#/edit/metrics/revenue" }, { "shot": "editor" },
     { "go": "#/new" }, { "shot": "editor-new" },
     { "go": "#/seed" }, { "shot": "seed" },
+    { "go": "#/ask" }, { "type": "/", "into": "エージェントへの質問" }, { "shot": "ask-skills" },
     { "go": "#/access" }, { "shot": "access" },
     { "click": "ルール" }, { "shot": "access-rules" },
     { "click": "権限の確認" }, { "type": "human:sato@example.co.jp", "into": "確認するユーザー" }, { "shot": "access-check" },
