@@ -1004,6 +1004,7 @@ main:has(.ask-chat) { padding-bottom: 0; }
 .ask-chat.empty-chat { display: flex; flex-direction: column; justify-content: center; min-height: calc(100vh - var(--top) - 3 * var(--s64)); }
 .empty-chat #ask-turns { text-align: center; margin-bottom: var(--s16); }
 .empty-chat .ask-form { position: relative; }
+.empty-chat .ask-foot { min-height: 0; }
 .ask-hello { font-size: var(--t24); font-weight: 600; line-height: var(--lh-title); margin: 0 0 var(--s8); }
 #ask-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s8); min-height: var(--tap); margin-top: var(--s8); }
 #ask-examples .btn { border-color: var(--line); border-radius: var(--r24); padding: var(--s4) var(--s16); white-space: normal; text-align: left; }

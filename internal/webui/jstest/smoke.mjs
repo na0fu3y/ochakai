@@ -387,6 +387,25 @@ try {
     await waitFor(`document.querySelectorAll('#access-rows tbody tr').length === 2
       && document.querySelector('#access-rows tbody tr:last-child [data-f="kind"]').value !== '*'`), shown);
 
+  await go('#/access/in/metrics');
+  await check('leaving rows that are not saved asks first',
+    await waitFor(`document.querySelector('#ask-dialog').open && location.hash === '#/access'`), shown);
+  await evalJS(`document.querySelector('#ask-form').requestSubmit()`);
+  // A directory's own tab does not offer the first rule: it would close
+  // every directory without one from the page of a single one.
+  await check('a directory has an access tab of its own',
+    await waitFor(`${textOf('#view')}.includes('アクセスは制限されていません')`), shown);
+
+  // The agent's page draws without an agent, up to sending: an example
+  // is placed in the box, and there is something to send only then.
+  await go('#/ask');
+  await check('an empty conversation offers a question to start from',
+    await waitFor(`(() => { const b = document.querySelector('#ask-examples button');
+      if (!b || !document.querySelector('#ask-send').disabled) return false;
+      b.click();
+      return document.querySelector('#ask-text').value === b.textContent
+        && !document.querySelector('#ask-send').disabled; })()`), shown);
+
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);
   // The fields are drawn from the server's read of the textarea beside
