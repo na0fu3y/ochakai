@@ -187,10 +187,12 @@ export async function api(path, opts = {}) {
   if (opts.ifMatch) {
     init.headers['If-Match'] = opts.ifMatch;
   }
+  if (opts.signal) init.signal = opts.signal;
   let res;
   try {
     res = await fetch(BASE + path, init);
   } catch (e) {
+    if (opts.signal?.aborted) throw e; // the caller stopped it
     e.code = 'unreachable'; // no answer at all, so no code came with it
     throw e;
   }

@@ -25,6 +25,7 @@
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { citedRow, confirmedBy, tierMark } from '../cards.js';
+import { ASK, digestAt, outbound } from '../digest.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { conceptURL, displayTitle, entryHash, failed, trustOf } from '../format.js';
@@ -38,10 +39,6 @@ import { chartHTML, NUMERIC_TYPES } from '../chart.js';
 import { statusClass } from '../vocab.js';
 import { asFailure, asMessage, fmtBytes, fold, hasToken, MAX_BYTES_BILLED, PROJECT_KEY, run, signIn } from '../sql.js';
 
-// The server refuses a conversation longer than this (internal/agent).
-// Said here so the page can offer a fresh start before the refusal, not
-// after it.
-const MAX_TURNS = 40;
 const KEY = 'ochakai.ask';
 // Whether the person agreed to automatic runs in this conversation. Kept
 // beside the conversation, and ended with it.
@@ -70,6 +67,11 @@ let skills = null;
 let concepts = null;
 let rows = [];
 let active = 0;
+// What the page is waiting for: {kind, start, ctl}, or null. kind is 'read'
+// while the agent answers, 'digest' while it summarises, 'run' while the
+// page runs its query. Held here and not in the view, so that leaving the
+// page and coming back finds it still waiting, and still stoppable.
+let work = null;
 let ticking = 0; // the interval counting a pending answer's seconds
 
 function load() {
@@ -103,10 +105,10 @@ export function viewAsk() {
           <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信、/ で手順を呼び出し、@ でナレッジを添付)" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
           <div class="toolbar">
             <button type="button" id="ask-send" class="btn primary">送信</button>
+            <button type="button" id="ask-stop" class="btn" hidden>停止</button>
             <button type="button" id="ask-new" class="btn">新しい会話</button>
             <span class="grow"></span>
             <span id="ask-auto-state"></span>
-            <span class="hint" id="ask-count"></span>
           </div>
         </div>
       </div>
@@ -121,8 +123,10 @@ export function viewAsk() {
   $('#ask-text').addEventListener('keydown', e => {
     if (menuKey(e)) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+    if (e.key === 'Escape' && work && !e.isComposing) { e.preventDefault(); stop(); }
   });
-  $('#ask-new').addEventListener('click', () => { turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
+  $('#ask-stop').addEventListener('click', stop);
+  $('#ask-new').addEventListener('click', () => { stop(); work = null; turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
   // A request another view wrote for the person (the import's "fill the
   // descriptions with the agent"), placed in the box rather than sent:
   // the person reads it, changes it, and sends it.
@@ -282,33 +286,57 @@ function menuKey(e) {
   return true;
 }
 
-// draw redraws the conversation. pending is 'read' while the agent is
-// answering and 'run' while the page is running its query.
-function draw(pending) {
+// begin and end bracket what the page waits for. A new conversation takes
+// the place of the one that was waiting, so an end that comes later is not
+// the end of what came after it.
+function begin(kind, ctl = new AbortController()) {
+  work = { kind, start: Date.now(), ctl };
+  draw();
+  return ctl;
+}
+
+function end(ctl) {
+  if (work?.ctl === ctl) work = null;
+}
+
+// stop ends the wait. The server sees the connection close and stops
+// asking the model; what the agent had already written stays written.
+function stop() {
+  work?.ctl.abort();
+}
+
+const PENDING = {
+  read: 'エージェントが回答を作成しています…',
+  digest: '会話が長くなったため、これまでの内容を要約しています…',
+  run: '提案された SQL を実行しています…',
+};
+
+// draw redraws the conversation, with what the page is waiting for.
+function draw() {
   if (!$('#ask-turns')) return; // the person has moved to another view
-  const last = turns.length - 1;
+  const pending = work?.kind;
+  const last = turns.length - 1, digested = turns.findLastIndex(t => t.digest);
   const out = turns.map((t, i) => t.role === 'user'
     ? (t.res || t.sqlFailed ? resultHTML(t, i)
       : `<div class="ask-turn ask-user">${t.sqlResult ? md(t.text) : esc(t.text).replace(/\n/g, '<br>')}</div>`)
     : `<div class="card ask-turn ask-agent"><div class="ask-said md">${md(t.text)}</div>`
-      + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>`).join('');
+      + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>${i === digested ? digestHTML(t) : ''}`).join('');
   // A conversation that ends with a result and no answer is one whose
   // answer failed: offer to ask for it again rather than to type.
   const tail = turns.at(-1);
   const retry = !pending && tail && tail.role === 'user' && (tail.sqlResult || tail.sqlFailed)
     ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn">再試行</button></div>' : '';
   $('#ask-turns').innerHTML = out + retry + (pending
-    ? `<div class="empty" id="ask-pending">${pending === 'run' ? '提案された SQL を実行しています…' : 'エージェントが回答を作成しています…'}</div>`
+    ? `<div class="empty" id="ask-pending">${PENDING[pending]}</div>`
     : (turns.length ? '' : '<div class="empty">売上などの指標の定義や集計条件を質問できます。</div>'));
   clearInterval(ticking);
-  if (pending === 'read') tick(Date.now());
+  if (pending) tick(work);
   $('#ask-auto-state').innerHTML = auto
     ? '<span class="hint">SQL の自動実行: オン</span> <button type="button" id="ask-auto-off" class="btn">自動実行を停止</button>'
     : '';
   $('#ask-auto-off')?.addEventListener('click', () => { setAuto(false); draw(); });
-  const left = MAX_TURNS - turns.length;
-  $('#ask-count').textContent = left <= 6 ? `この会話の残り送信回数: ${Math.max(0, Math.floor(left / 2))} 回` : '';
-  $('#ask-send').disabled = !!pending || left < 1;
+  $('#ask-send').disabled = !!pending;
+  $('#ask-stop').hidden = !pending;
   $('#ask-run')?.addEventListener('click', runProposal);
   $('#ask-retry')?.addEventListener('click', () => answer());
   document.querySelectorAll('[data-verdict]').forEach(b => b.addEventListener('click', openVerdict));
@@ -322,14 +350,20 @@ function draw(pending) {
 // tick says how long a pending answer has taken. The server answers in
 // one piece, often after half a minute of reading, and a line that never
 // changes for that long reads as a page that has stopped.
-function tick(start) {
+function tick({ kind, start }) {
   ticking = setInterval(() => {
     const el = $('#ask-pending');
     if (!el) { clearInterval(ticking); return; }
     const s = Math.round((Date.now() - start) / 1000);
-    el.textContent = `エージェントが回答を作成しています…(${s} 秒)`
-      + (s >= 15 ? ' 1 分ほどかかる場合があります。' : '');
+    el.textContent = `${PENDING[kind]}(${s} 秒)`
+      + (kind === 'read' && s >= 15 ? ' 1 分ほどかかる場合があります。' : '');
   }, 1000);
+}
+
+// digestHTML marks where the agent stops reading the conversation as it is
+// shown, and shows what it reads instead.
+function digestHTML(t) {
+  return `<details class="ask-turn"><summary>ここまでの会話は、要約をエージェントに渡しています</summary><div class="ask-said md">${md(t.digest)}</div></details>`;
 }
 
 // The verdict of the person who asked (design doc 0142 §3), once per
@@ -345,7 +379,7 @@ function verdictHTML(t, i) {
   if (!t.turn) return '';
   if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較用の質問に追加しました)' : ''}</div>`;
   if (t.verdict) {
-    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}">修正案を作成</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`}`;
+    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${work ? ' disabled' : ''}>修正案を作成</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`}`;
   }
   return `<div class="ask-verdict write-only">
       <button type="button" class="btn" data-verdict="good" data-i="${i}" title="正しい回答として記録します" aria-label="正しい回答">👍</button>
@@ -477,12 +511,24 @@ async function autoRun() {
 // agent reads the error and corrects the SQL. Only a sign-in that failed
 // stops here — that is the page's problem, not the query's.
 async function execute(query, proj) {
+  const mine = turns;
   const tok = PROXY_RUNS ? null : await signIn(AGENT_CLIENT);
-  draw('run');
+  if (turns !== mine || work) return; // the conversation went on during the sign-in
+  const ctl = begin('run');
   try {
-    const res = await run(tok, proj, query);
+    const res = await run(tok, proj, query, ctl.signal);
     turns.push({ role: 'user', text: asMessage(query, res), sqlResult: true, res: { query, ...res } });
   } catch (e) {
+    end(ctl);
+    if (turns !== mine) return;
+    if (ctl.signal.aborted) {
+      draw();
+      // The proposal is drawn as the agent wrote it; the person may have
+      // edited what was run.
+      if ($('#ask-sql')) $('#ask-sql').value = query;
+      toast('SQL の結果を待つのをやめました。BigQuery では実行が続き、課金される場合があります。', 8000);
+      return;
+    }
     turns.push({ role: 'user', text: asFailure(query, e), sqlFailed: true, error: e.message, query });
   }
   save();
@@ -678,29 +724,59 @@ async function send() {
   turns.push({ role: 'user', text });
   box.value = '';
   closeMenu();
-  if (!await answer()) box.value = text;
+  if (!await answer()) giveBack(text);
+}
+
+// giveBack returns a message that got no answer to the box, before
+// anything typed there since; from another view, it waits for the next
+// visit.
+function giveBack(text) {
+  const box = $('#ask-text');
+  if (box) { box.value = box.value.trim() ? `${text}\n${box.value}` : text; return; }
+  try { sessionStorage.setItem('ochakai.ask.prefill', text); } catch { /* the words are lost with the view */ }
+}
+
+// shorten has the agent summarise the older part of a conversation that no
+// longer fits in one call. A dry run: the summary is the page's own
+// request, so it is not kept as a question and what it reads is not a use.
+async function shorten(ctl) {
+  const at = digestAt(turns);
+  if (at < 0) return;
+  begin('digest', ctl);
+  let ans;
+  try {
+    ans = await api('/api/v1/agent?dry_run=true', {
+      method: 'POST', signal: ctl.signal,
+      body: { messages: wire([...outbound(turns.slice(0, at + 1)), { role: 'user', text: ASK }]) },
+    });
+    // Its text would be what the query is for, not a summary.
+    if (ans.sql) throw new Error('要約の代わりに SQL が返されました');
+    ctl.signal.throwIfAborted();
+  } catch (e) {
+    if (!ctl.signal.aborted) e.digest = true;
+    throw e;
+  }
+  turns[at].digest = ans.text;
+  save();
+  begin('read', ctl);
+}
+
+// wire is messages as the API takes them. Older results are folded where
+// the whole would not fit; the page keeps showing them in full.
+function wire(msgs) {
+  return fold(msgs).map(({ role, text }) => ({ role, text }));
 }
 
 // answer asks the agent for the next turn of the conversation as it
 // stands. On failure the last message comes off again: left there, the
 // next send would carry it as history the agent never answered.
 async function answer() {
-  draw('read');
+  const mine = turns, ctl = begin('read');
   try {
-    const ans = await api('/api/v1/agent', {
-      method: 'POST',
-      // A proposal travels back as part of the agent's own message, so
-      // the model reads what it asked for beside what came back. Older
-      // results are folded where the whole would not fit; the page keeps
-      // showing them in full.
-      body: {
-        messages: fold(turns.map(t => ({
-          role: t.role,
-          text: t.sql ? `${t.text}\n\n\`\`\`sql\n${t.sql.query}\n\`\`\`` : t.text,
-          result: !!t.sqlResult,
-        }))).map(({ role, text }) => ({ role, text })),
-      },
-    });
+    await shorten(ctl);
+    const ans = await api('/api/v1/agent', { method: 'POST', signal: ctl.signal, body: { messages: wire(outbound(turns)) } });
+    end(ctl);
+    if (turns !== mine) return true; // a new conversation began meanwhile
     turns.push({ role: 'agent', text: ans.text, read: ans.read || [], drafts: ans.drafts || [], revisions: ans.revisions || [], sql: ans.sql || null, turn: ans.turn || '' });
     save();
     draw();
@@ -709,6 +785,8 @@ async function answer() {
     autoRun().catch(e => { toast(failed('実行できませんでした', e), 8000); draw(); });
     return true;
   } catch (e) {
+    end(ctl);
+    if (turns !== mine) return true;
     // A query's result stays: it ran, as the person, and was paid for —
     // dropping it would put the proposal back to be run again. The person
     // asks for the answer again instead. Their own words come off, as
@@ -716,7 +794,8 @@ async function answer() {
     const last = turns.at(-1);
     if (!(last && (last.sqlResult || last.sqlFailed))) turns.pop();
     save();
-    toast(failed('回答を取得できませんでした', e), 8000);
+    toast(ctl.signal.aborted ? '回答を停止しました。停止前に draft が作成されていた場合は、レビュー待ちに残っています。'
+      : failed(e.digest ? '会話を要約できなかったため、回答を取得できませんでした' : '回答を取得できませんでした', e), 8000);
     draw();
     return false;
   }
