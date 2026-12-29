@@ -95,3 +95,34 @@ func TestAgentRefusesWhatItCannotRead(t *testing.T) {
 		}
 	}
 }
+
+func streamAgent(t *testing.T, svc *service.Service, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/agent", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "text/event-stream, application/json")
+	rec := httptest.NewRecorder()
+	Handler(svc).ServeHTTP(rec, req)
+	return rec
+}
+
+func TestAgentStreamsItsAnswerWhereAsked(t *testing.T) {
+	rec := streamAgent(t, &service.Service{Model: onlyText("答え\n続き")},
+		`{"messages":[{"role":"user","text":"売上は?"}]}`)
+	if got := rec.Header().Get("Content-Type"); rec.Code != http.StatusOK || got != "text/event-stream" {
+		t.Fatalf("status %d, content type %q", rec.Code, got)
+	}
+	want := "event: answer\ndata: {\"text\":\"答え\\n続き\",\"read\":[]}\n\n"
+	if rec.Body.String() != want {
+		t.Errorf("body = %q, want %q", rec.Body, want)
+	}
+}
+
+// A call refused before the agent did anything answers as it would have
+// without a stream, so a client branches on the status as everywhere else.
+func TestAgentStreamKeepsTheStatusOfARefusal(t *testing.T) {
+	rec := streamAgent(t, &service.Service{Model: onlyText("x")}, `{"messages":[]}`)
+	if rec.Code != http.StatusBadRequest || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+		t.Errorf("status %d, content type %q; want a 400 in JSON", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}

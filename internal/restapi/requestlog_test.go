@@ -12,6 +12,7 @@ import (
 
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/httpauth"
+	"github.com/na0fu3y/ochakai/internal/service"
 )
 
 // logLines decodes what a handler wrote to its logger.
@@ -103,6 +104,22 @@ func TestRequestLogRecordsTheErrorCode(t *testing.T) {
 	}
 	if lines[0]["code"] != domain.CodeAlreadyExists {
 		t.Errorf("code = %v, want %q", lines[0]["code"], domain.CodeAlreadyExists)
+	}
+}
+
+// The same through the whole handler, whose own wrappers sit between the
+// log and what answered: a handler's refusal, and the mux's.
+func TestHandlerLogsTheErrorCode(t *testing.T) {
+	for path, want := range map[string]string{
+		"/api/v1/search?nope=1": domain.CodeInvalid,
+		"/api/v1/nowhere":       domain.CodeNotFound,
+	} {
+		buf := &bytes.Buffer{}
+		h := Handler(&service.Service{Log: slog.New(slog.NewJSONHandler(buf, nil))})
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+		if lines := logLines(t, buf); len(lines) != 1 || lines[0]["code"] != want {
+			t.Errorf("%s logged %v, want one line with code %q", path, lines, want)
+		}
 	}
 }
 

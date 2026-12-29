@@ -96,10 +96,27 @@ var ErrOff = service.Unsupportedf("this deployment has no agent: set OCHAKAI_AGE
 // the loop's own counts, or queued drafts for a person, would be
 // measuring itself.
 func Run(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool) (*Answer, error) {
+	return Watch(ctx, svc, msgs, dryRun, func(Step) {})
+}
+
+// Step is one thing the agent did on the way to its answer: Kind is
+// "search" with the Query it searched for, or "read" or "draft" with the
+// ID. Reads and drafts are the ones the answer lists, as they happen —
+// what the person asking may not read is never a step (decision 0171).
+type Step struct {
+	Kind  string `json:"-"`
+	Query string `json:"query,omitempty"`
+	ID    string `json:"id,omitempty"`
+}
+
+// Watch is Run, telling step what the agent does as it does it. The
+// answer's text is not among the steps: until the last round is in, it may
+// still be asked for again or turn out to be a proposal.
+func Watch(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool, step func(Step)) (*Answer, error) {
 	if dryRun {
 		ctx = service.Unmeasured(ctx)
 	}
-	ans, err := answer(ctx, svc, msgs, dryRun)
+	ans, err := answer(ctx, svc, msgs, dryRun, step)
 	if err != nil || svc.Store == nil || dryRun {
 		return ans, err
 	}
@@ -127,7 +144,7 @@ func firstAsked(msgs []Message) string {
 	return ""
 }
 
-func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool) (*Answer, error) {
+func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool, step func(Step)) (*Answer, error) {
 	if svc.Model == nil {
 		return nil, ErrOff
 	}
@@ -138,7 +155,7 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	r := &run{svc: svc, read: []string{}, seen: map[string]bool{}}
+	r := &run{svc: svc, step: step, read: []string{}, seen: map[string]bool{}}
 	if err := r.command(ctx, msgs, contents); err != nil {
 		return nil, err
 	}
@@ -307,6 +324,7 @@ func validate(msgs []Message) ([]llm.Content, error) {
 // and what it has written, for its `drafts`.
 type run struct {
 	svc       *service.Service
+	step      func(Step)
 	read      []string
 	seen      map[string]bool
 	drafts    []string
@@ -344,6 +362,7 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		if q == "" {
 			return nil, errors.New("search_concepts needs a query")
 		}
+		r.step(Step{Kind: "search", Query: q})
 		page, err := r.svc.SearchOrList(ctx, q, "", "", a.filter(), a.int("limit", 8))
 		if err != nil {
 			return nil, err
@@ -395,6 +414,7 @@ func (r *run) get(ctx context.Context, id string) (domain.View, error) {
 	if !r.seen[k.ID] {
 		r.seen[k.ID] = true
 		r.read = append(r.read, k.ID)
+		r.step(Step{Kind: "read", ID: k.ID})
 	}
 	return okf.ViewOf(k)
 }
@@ -435,6 +455,7 @@ func (r *run) writeDraft(ctx context.Context, id, document string) (any, error) 
 		return nil, err
 	}
 	r.drafts = append(r.drafts, created.ID)
+	r.step(Step{Kind: "draft", ID: created.ID})
 	out := map[string]any{"id": created.ID, "status": created.Status}
 	if len(notes) > 0 {
 		out["notes"] = notes

@@ -1313,16 +1313,35 @@ func Handler(svc *service.Service) http.Handler {
 		if !readJSON(w, r, &in) {
 			return
 		}
-		ans, err := agent.Run(r.Context(), svc, in.Messages, dry)
+		// The same call, answered as it goes where the caller asks for that
+		// (decision 0171). The stream opens at the first step, so a call
+		// refused before it keeps its status.
+		var stream *eventStream
+		step := func(agent.Step) {}
+		if acceptsType(r, eventStreamMediaType) {
+			stream = &eventStream{w: w}
+			step = func(s agent.Step) { stream.send(s.Kind, s) }
+		}
+		ans, err := agent.Watch(r.Context(), svc, in.Messages, dry, step)
 		if r.Context().Err() != nil {
 			// The person stopped it: nobody reads this response, and it is
 			// not a failure an operator should find among the 500s. 499 is
 			// what nginx logs for the same thing.
-			w.WriteHeader(499)
+			if stream == nil || !stream.open {
+				w.WriteHeader(499)
+			}
 			return
 		}
 		if err != nil {
+			if stream != nil && stream.open {
+				stream.fail(err)
+				return
+			}
 			writeError(w, err)
+			return
+		}
+		if stream != nil {
+			stream.send("answer", ans)
 			return
 		}
 		writeJSON(w, http.StatusOK, ans)
@@ -1533,6 +1552,7 @@ func (w *defaultEnvelopeWriter) WriteHeader(status int) {
 	if status == http.StatusMethodNotAllowed {
 		msg, code = "method not allowed", domain.CodeMethodNotAllowed
 	}
+	w.recordCode(code)
 	body, _ := json.Marshal(map[string]string{"error": msg, "code": code})
 	h := w.Header()
 	h.Set("Content-Type", "application/json; charset=utf-8")
@@ -1546,6 +1566,19 @@ func (w *defaultEnvelopeWriter) Write(b []byte) (int, error) {
 		return len(b), nil
 	}
 	return w.ResponseWriter.Write(b)
+}
+
+// Flush and recordCode reach the writers this one wraps: without them a
+// stream is held to its end, and the request log never learns a failure's
+// condition.
+func (w *defaultEnvelopeWriter) Flush() {
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+func (w *defaultEnvelopeWriter) recordCode(code string) {
+	if rec, ok := w.ResponseWriter.(codeRecorder); ok {
+		rec.recordCode(code)
+	}
 }
 
 // AnnounceReadOnly marks every REST response from a read-only deployment
@@ -1706,6 +1739,41 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+const eventStreamMediaType = "text/event-stream"
+
+// eventStream answers in server-sent events, opening the response at the
+// first one. The last is "answer" or "error"; a stream that ends without
+// either was cut off.
+type eventStream struct {
+	w    http.ResponseWriter
+	open bool
+}
+
+func (s *eventStream) send(event string, v any) {
+	data, err := json.Marshal(v)
+	if err != nil {
+		slog.Default().Error("unencodable event", "event", event, "error", err)
+		return
+	}
+	if !s.open {
+		s.open = true
+		s.w.Header().Set("Content-Type", eventStreamMediaType)
+		s.w.WriteHeader(http.StatusOK)
+	}
+	_, _ = fmt.Fprintf(s.w, "event: %s\ndata: %s\n\n", event, data)
+	_ = http.NewResponseController(s.w).Flush()
+}
+
+// fail is writeError for a response whose status has already gone out: the
+// same envelope, as the last event.
+func (s *eventStream) fail(err error) {
+	_, code, msg := errorAnswer(err)
+	if rec, ok := s.w.(codeRecorder); ok {
+		rec.recordCode(code)
+	}
+	s.send("error", map[string]string{"error": msg, "code": code})
 }
 
 // readBody reads at most limit bytes of the request body. Exceeding the
@@ -2254,7 +2322,12 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 // sixty-odd call sites: what a caller can branch on is the condition,
 // and the condition is what the sentinel already names.
 func writeError(w http.ResponseWriter, err error) {
-	status, code := http.StatusInternalServerError, domain.CodeInternal
+	status, code, msg := errorAnswer(err)
+	writeErrorBody(w, status, code, msg)
+}
+
+func errorAnswer(err error) (status int, code, msg string) {
+	status, code = http.StatusInternalServerError, domain.CodeInternal
 	var inputErr *service.InvalidInputError
 	var unsupportedErr *service.UnsupportedError
 	switch {
@@ -2301,10 +2374,9 @@ func writeError(w http.ResponseWriter, err error) {
 		// text or a connection string. Logged for an operator instead of
 		// put on the wire.
 		slog.Default().Error("unhandled REST error", "error", err)
-		writeErrorBody(w, status, domain.CodeInternal, "internal error")
-		return
+		return status, domain.CodeInternal, "internal error"
 	}
-	writeErrorBody(w, status, code, err.Error())
+	return status, code, err.Error()
 }
 
 // writeErrorBody is the one place the error envelope is spelled: a

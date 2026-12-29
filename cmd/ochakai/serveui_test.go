@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/na0fu3y/ochakai/internal/httpauth"
 )
@@ -361,4 +363,37 @@ func TestServeUIHealthStaysOutsideIAP(t *testing.T) {
 			t.Errorf("GET %s = %d, want 200", path, resp.StatusCode)
 		}
 	}
+}
+
+// The agent's steps are worth sending only while they are news: the proxy
+// has to pass each event on as it comes (decision 0171).
+func TestCredentialProxyPassesEventsOnAsTheyCome(t *testing.T) {
+	read := make(chan struct{})
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("event: read\n"))
+		_ = http.NewResponseController(w).Flush()
+		select {
+		case <-read:
+		case <-r.Context().Done():
+		}
+	}))
+	defer backend.Close()
+	u, _ := url.Parse(backend.URL)
+	local := httptest.NewServer(newCredentialProxy(u, func(http.Header) {}))
+	defer local.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodPost, local.URL, nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	buf := make([]byte, len("event: read\n"))
+	if _, err := io.ReadFull(resp.Body, buf); err != nil {
+		t.Fatalf("the event was held back: %v", err)
+	}
+	close(read)
 }

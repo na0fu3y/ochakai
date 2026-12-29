@@ -1557,6 +1557,12 @@ paths:
         `maximumBytesBilled`.
         The model runs in the deployment's region (design doc 0142 §5); a
         failure to reach it is a 500 naming the model's answer.
+
+
+        **The steps can be watched as they happen** (decision 0171): a
+        caller whose `Accept` names `text/event-stream` gets the same
+        answer as server-sent events. Without it the reply is JSON, as
+        before.
       parameters:
         - $ref: "#/components/parameters/OnBehalfOf"
         - $ref: "#/components/parameters/Producer"
@@ -1663,6 +1669,28 @@ paths:
               example:
                 text: "売上は税と送料を除く(metrics/revenue、human-reviewed)。"
                 read: [metrics/revenue, insights/revenue-seasonality]
+            text/event-stream:
+              schema:
+                type: string
+                description: >
+                  Each event's `data` is one line of JSON. `search`
+                  (`{query}`), `read` and `draft` (`{id}`) are what the
+                  agent did, in order; a client skips a name it does not
+                  know. The last event is `answer`, the JSON reply above,
+                  or `error`, the error body (`{error, code}`) for a
+                  failure after the first event; one before it has its
+                  ordinary status and a JSON body. A stream that ends with
+                  neither was cut off. The reply's text is never sent in
+                  part.
+              example: |
+                event: search
+                data: {"query":"売上"}
+
+                event: read
+                data: {"id":"metrics/revenue"}
+
+                event: answer
+                data: {"text":"売上は税と送料を除く(metrics/revenue、human-reviewed)。","read":["metrics/revenue"]}
           headers:
             Ochakai-Read-Only: { $ref: "#/components/headers/ReadOnly" }
         "400": { $ref: "#/components/responses/Error" }

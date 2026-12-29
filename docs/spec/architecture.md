@@ -201,6 +201,11 @@ ochakai は人がキュレートするナレッジベースで、コネクタに
 - **途中で止められる。** 呼び出し側が接続を切ると、サーバーはモデルへの
   問い合わせをやめる。止めた回答は turn に残らない。止めるまでに書いた
   draft は残る。
+- **途中経過を受け取れる。** `Accept: text/event-stream` を付けて同じ
+  `POST /api/v1/agent` を呼ぶと、検索した語・読んだ concept・書いた draft が
+  起きた順に届き、最後に答えが届く。質問した人が読めない concept は、
+  途中経過にも出ない。答えの文章は、書きかけでは送らない
+  ([0171](../decisions/0171-the-agents-steps-are-another-form-of-its-one-answer.md))。
 
 ツールの結果は、一件 24 KiB で切って渡す。
 

@@ -67,7 +67,9 @@ let skills = null;
 let concepts = null;
 let rows = [];
 let active = 0;
-// What the page is waiting for: {kind, start, ctl}, or null. kind is 'read'
+// What the page is waiting for: {kind, start, ctl, search, read, drafts},
+// or null. The last three are what the agent has done so far: the queries
+// it searched for and the ids it read and wrote. kind is 'read'
 // while the agent answers, 'digest' while it summarises, 'run' while the
 // page runs its query. Held here and not in the view, so that leaving the
 // page and coming back finds it still waiting, and still stoppable.
@@ -290,9 +292,30 @@ function menuKey(e) {
 // the place of the one that was waiting, so an end that comes later is not
 // the end of what came after it.
 function begin(kind, ctl = new AbortController()) {
-  work = { kind, start: Date.now(), ctl };
+  work = { kind, start: Date.now(), ctl, search: [], read: [], drafts: [] };
   draw();
   return ctl;
+}
+
+// note takes one step of the answer being waited for. Only the pending
+// line is redrawn, so nothing being typed or read is disturbed.
+function note(ctl, name, data) {
+  if (work?.ctl !== ctl) return;
+  if (name === 'search') work.search.push(data.query);
+  else if (name === 'read') work.read.push(data.id);
+  else if (name === 'draft') work.drafts.push(data.id);
+  const el = $('#ask-steps');
+  if (!el) return;
+  el.innerHTML = stepsHTML();
+  learn();
+}
+
+// stepsHTML is what the agent has done so far, the reads drawn as the
+// answer will draw them: with the tier of each.
+function stepsHTML() {
+  const { search, read, drafts } = work;
+  return (search.length ? `<div class="hint">検索: ${[...new Set(search)].map(q => `「${esc(q)}」`).join('')}</div>` : '')
+    + readLine(read) + draftLine(drafts);
 }
 
 function end(ctl) {
@@ -327,7 +350,7 @@ function draw() {
   const retry = !pending && tail && tail.role === 'user' && (tail.sqlResult || tail.sqlFailed)
     ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn">再試行</button></div>' : '';
   $('#ask-turns').innerHTML = out + retry + (pending
-    ? `<div class="empty" id="ask-pending">${PENDING[pending]}</div>`
+    ? `<div class="empty" id="ask-pending">${PENDING[pending]}</div><div id="ask-steps">${stepsHTML()}</div>`
     : (turns.length ? '' : '<div class="empty">売上などの指標の定義や集計条件を質問できます。</div>'));
   clearInterval(ticking);
   if (pending) tick(work);
@@ -347,9 +370,9 @@ function draw() {
   learn();
 }
 
-// tick says how long a pending answer has taken. The server answers in
-// one piece, often after half a minute of reading, and a line that never
-// changes for that long reads as a page that has stopped.
+// tick says how long a pending answer has taken. One round of the model
+// can take half a minute, and a line that never changes for that long
+// reads as a page that has stopped.
 function tick({ kind, start }) {
   ticking = setInterval(() => {
     const el = $('#ask-pending');
@@ -593,7 +616,7 @@ function readHTML(ids) {
 // read of a concept counts as somebody using it, and drawing this page is
 // not that. Only the rows are redrawn, so nothing being typed is lost.
 async function learn() {
-  const missing = [...new Set(turns.flatMap(t => t.read || []))].filter(id => !known.has(id));
+  const missing = [...new Set([...turns, ...(work ? [work] : [])].flatMap(t => t.read || []))].filter(id => !known.has(id));
   if (!missing.length) return;
   // Asked once: an id that is gone, or a listing that failed, stays an id.
   for (const id of missing) known.set(id, null);
@@ -774,7 +797,7 @@ async function answer() {
   const mine = turns, ctl = begin('read');
   try {
     await shorten(ctl);
-    const ans = await api('/api/v1/agent', { method: 'POST', signal: ctl.signal, body: { messages: wire(outbound(turns)) } });
+    const ans = await api('/api/v1/agent', { method: 'POST', signal: ctl.signal, onEvent: (name, data) => note(ctl, name, data), body: { messages: wire(outbound(turns)) } });
     end(ctl);
     if (turns !== mine) return true; // a new conversation began meanwhile
     turns.push({ role: 'agent', text: ans.text, read: ans.read || [], drafts: ans.drafts || [], revisions: ans.revisions || [], sql: ans.sql || null, turn: ans.turn || '' });
@@ -785,6 +808,7 @@ async function answer() {
     autoRun().catch(e => { toast(failed('実行できませんでした', e), 8000); draw(); });
     return true;
   } catch (e) {
+    const drafts = work?.ctl === ctl ? work.drafts : [];
     end(ctl);
     if (turns !== mine) return true;
     // A query's result stays: it ran, as the person, and was paid for —
@@ -794,8 +818,9 @@ async function answer() {
     const last = turns.at(-1);
     if (!(last && (last.sqlResult || last.sqlFailed))) turns.pop();
     save();
-    toast(ctl.signal.aborted ? '回答を停止しました。停止前に draft が作成されていた場合は、レビュー待ちに残っています。'
-      : failed(e.digest ? '会話を要約できなかったため、回答を取得できませんでした' : '回答を取得できませんでした', e), 8000);
+    const left = drafts.length ? `作成済みの draft(${drafts.join('、')})は、レビュー待ちに残っています。` : '';
+    toast(ctl.signal.aborted ? '回答を停止しました。' + (left || '停止前に draft が作成されていた場合は、レビュー待ちに残っています。')
+      : left + failed(e.digest ? '会話を要約できなかったため、回答を取得できませんでした' : '回答を取得できませんでした', e), 8000);
     draw();
     return false;
   }
