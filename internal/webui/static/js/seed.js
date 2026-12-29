@@ -29,7 +29,7 @@ export function parseSource(s) {
   const [project, dataset, table = ''] = parts;
   if (parts.length < 2 || parts.length > 3 || !PROJECT.test(project || '') || !DATASET.test(dataset || '')
       || (table && !TABLE.test(table))) {
-    throw new Error('取り込み元は project.dataset か project.dataset.table の形で書いてください(例: bigquery-public-data.thelook_ecommerce)');
+    throw new Error('取り込み元は project.dataset または project.dataset.table の形式で入力してください(例: bigquery-public-data.thelook_ecommerce)');
   }
   return { project, dataset, table };
 }

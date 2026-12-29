@@ -8,7 +8,7 @@ import { api, toast } from '../api.js';
 import { cardThumbs, rowMeta, tierCell } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { actorStr, daysSince, displayTitle, entryHash, fmtAge } from '../format.js';
+import { actorStr, daysSince, displayTitle, entryHash, failed, fmtAge } from '../format.js';
 import { descHTML, md } from '../markdown.js';
 import { queueStrip, refreshQueues } from '../queues.js';
 import { knownDirs } from '../tree.js';
@@ -35,26 +35,26 @@ export const review = { loaded: [], cursor: '', days: 30, prefix: '' };
 export function viewReview() {
   view.innerHTML = `
     <h1 class="section-title">レビュー</h1>
-    <div class="read-only-note">この ochakai は read-only のため、ここでは検証・却下できません。</div>
+    <div class="read-only-note">読み取り専用のため、検証と却下はできません。</div>
     <div class="queue-bar">
-      <nav id="queue-strip" class="queue-tabs" aria-label="レビューのキュー">${queueStrip()}</nav>
-      <label class="check queue-scope">範囲
-        <input type="text" id="loop-prefix" list="loop-dirs" placeholder="全体" aria-label="集計範囲のパス"
-               title="このパスの下にあるナレッジだけを数えます(例: teams/growth)"
+      <nav id="queue-strip" class="queue-tabs" aria-label="レビュー待ちの種類">${queueStrip()}</nav>
+      <label class="check queue-scope">対象のパス
+        <input type="text" id="loop-prefix" list="loop-dirs" placeholder="全体" aria-label="対象のパス"
+               title="このパスにあるナレッジだけを表示し、集計します(例: teams/growth)"
                value="${esc(review.prefix)}"></label>
       <datalist id="loop-dirs"></datalist>
     </div>
     <div class="agent-only" id="triage">
       <div class="toolbar">
-        <button id="triage-run" class="btn">棚卸しを依頼</button>
+        <button id="triage-run" class="btn">エージェントに棚卸しを依頼</button>
       </div>
       <div id="triage-out"></div>
     </div>
     <div id="review-results">${LOADING}</div>
     <section class="loop-numbers">
-      <div class="toolbar review-totals">
-        <div class="section-title flush">集計</div>
-        <label class="check nowrap">集計期間
+      <div class="toolbar">
+        <h2 class="section-title flush">利用状況</h2>
+        <label class="check nowrap"><span class="sr-only">集計期間</span>
           <select id="loop-days" aria-label="集計期間">${STATS_WINDOWS.map(d =>
             `<option value="${d}"${d === review.days ? ' selected' : ''}>直近 ${d} 日</option>`).join('')}</select></label>
       </div>
@@ -84,7 +84,7 @@ export function viewReview() {
 async function runTriage() {
   const btn = $('#triage-run'), out = $('#triage-out');
   btn.disabled = true;
-  out.innerHTML = '<div class="empty">エージェントが読んでいます。1〜2 分かかることがあります…</div>';
+  out.innerHTML = '<div class="empty">エージェントが棚卸しをしています。1〜2 分かかる場合があります。</div>';
   const scope = review.prefix ? `範囲は ${review.prefix} の下だけにして。` : '';
   try {
     const ans = await api('/api/v1/agent', {
@@ -94,10 +94,10 @@ async function runTriage() {
     const read = (ans.read || []).map(id =>
       `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
     out.innerHTML = `<div class="card triage-answer">${md(ans.text)}</div>`
-      + (read ? `<div class="hint">読んだナレッジ: ${read}</div>` : '');
+      + (read ? `<div class="hint">参照したナレッジ: ${read}</div>` : '');
   } catch (e) {
     out.innerHTML = '';
-    toast('棚卸しできませんでした: ' + e.message, 6000);
+    toast(failed('棚卸しの結果を取得できませんでした', e), 6000);
   } finally {
     btn.disabled = false;
   }
@@ -108,12 +108,10 @@ async function runTriage() {
 // questions that came back empty — not a dashboard: what a curator can
 // act on this morning, which is what the queues below are for.
 //
-// They come in two kinds and are read differently, so they are drawn as
-// two bands rather than one row: a *state* is how the base stands right
-// now, a *flow* is what happened inside the window (design doc 0069 §5
-// says which is which, field by field). Split, the window control
-// visibly moves the second band and leaves the first alone; mixed, the
-// reader had to know the schema to tell which numbers just changed.
+// They come in two kinds and are read differently: a *state* is how the
+// base stands right now, a *flow* is what happened inside the window
+// (design doc 0069 §5 says which is which, field by field). The state is
+// one sentence, and only the flow is the table the window control moves.
 //
 // sparkline draws the review trend: eight weeks of verifications, oldest
 // first (design doc 0095). Inline SVG rather than a chart library — this
@@ -133,14 +131,14 @@ function sparkline(weeks) {
     const tall = Math.max(2, Math.round((week.verifications / peak) * h));
     return `<rect class="spark-bar${week.verifications ? '' : ' zero'}"
       x="${i * (w + gap)}" y="${h - tall}" width="${w}" height="${tall}"
-      ><title>${esc(week.from)} からの1週間: ${week.verifications} 件</title></rect>`;
+      ><title>${esc(week.from)} からの 1 週間: ${week.verifications} 件</title></rect>`;
   }).join('');
   const total = weeks.reduce((n, week) => n + week.verifications, 0);
   return `<figure class="spark">
     <svg viewBox="0 0 ${weeks.length * (w + gap) - gap} ${h}" width="${weeks.length * (w + gap) - gap}"
          height="${h}" role="img" aria-label="直近 ${weeks.length} 週の検証数、古い順: ${
       weeks.map(week => week.verifications).join('、')}">${bars}</svg>
-    <figcaption>週ごとの検証数(直近 ${weeks.length} 週・計 ${total} 件)</figcaption>
+    <figcaption>週ごとの検証数(直近 ${weeks.length} 週、計 ${total} 件)</figcaption>
   </figure>`;
 }
 
@@ -161,14 +159,14 @@ export async function loadLoopStats() {
   let s;
   try { s = await api('/api/v1/stats' + (query ? '?' + query : '')); } catch (e) {
     if (my !== loadLoopStats._seq || out !== $('#loop-stats')) return;
-    out.innerHTML = `<div class="error-banner" role="alert">集計を読み込めませんでした: ${esc(e.message)}</div>`;
+    out.innerHTML = `<div class="error-banner" role="alert">${esc(failed('集計を読み込めませんでした', e))}</div>`;
     return;
   }
   if (my !== loadLoopStats._seq || out !== $('#loop-stats')) return;
   const trust = s.concepts?.trust || {};
   const confirmed = (trust['human-reviewed'] || 0) + (trust['machine-confirmed'] || 0);
   const gaps = (s.misses?.recording && !s.misses?.withheld) ? (s.misses.queries || []) : [];
-  // Shown only when it happened. The tiles above are the always-there
+  // Shown only when it happened. The counts above are the always-there
   // numbers; this is a fault in the measurement behind them, and a
   // permanent "0 lost" line would be one more thing to read past.
   const dropped = (s.dropped?.events ?? 0) + (s.dropped?.misses ?? 0);
@@ -190,32 +188,28 @@ export async function loadLoopStats() {
   const scoped = Array.isArray(s.scope);
   const withheld = !!s.misses?.withheld;
   out.innerHTML = `
-    <div class="tile-band">現在の件数</div>
-    <div class="stat-tiles band review-band">
-      <div class="tile"><div class="num">${s.concepts?.total ?? 0}</div><div class="lbl">ナレッジ</div></div>
-      <div class="tile"><div class="num">${confirmed}</div><div class="lbl">検証済み</div></div>
-    </div>
-    ${(s.concepts?.total && !confirmed) ? '<p class="tile-note">まだ検証されたナレッジはありません。上のキューから draft を開き、読んでから検証してください。</p>' : ''}
-    <div class="tile-band">直近 ${s.window_days} 日の動き</div>
-    <div class="stat-tiles band review-band">
-      <div class="tile"><div class="num">${s.concepts?.created ?? 0}</div><div class="lbl">新規ナレッジ</div></div>
-      <div class="tile"><div class="num">${s.review?.verifications ?? 0}</div><div class="lbl">検証</div></div>
-      <div class="tile"><div class="num"><span class="unit">成功</span> ${s.outcomes?.worked ?? 0} <span class="unit">失敗</span> ${s.outcomes?.failed ?? 0}</div>
-        <div class="lbl">結果報告</div></div>
-      <div class="tile"><div class="num">${s.outcomes?.concepts_reported ?? 0} / ${s.outcomes?.concepts_used ?? 0}</div>
-        <div class="lbl">結果報告 / 利用</div></div>
-      <div class="tile"><div class="num">${(withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)}</div>
-        <div class="lbl">該当なしの検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}</div></div>
-    </div>` + sparkline(s.review?.weekly) + (dropped ? `
+    <p>ナレッジ ${s.concepts?.total ?? 0} 件(うち検証済み ${confirmed} 件)</p>
+    <table class="kv counts">
+      <caption>直近 ${s.window_days} 日の動き</caption>
+      ${[
+        ['新規ナレッジ', s.concepts?.created ?? 0],
+        ['検証', s.review?.verifications ?? 0],
+        ['成功の報告', s.outcomes?.worked ?? 0],
+        ['失敗の報告', s.outcomes?.failed ?? 0],
+        ['利用されたナレッジ', s.outcomes?.concepts_used ?? 0],
+        ['結果の報告があったナレッジ', s.outcomes?.concepts_reported ?? 0],
+        [`キーワードが一致しなかった検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}`, (withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)],
+      ].map(([k, n]) => `<tr><td class="k">${k}</td><td class="n">${n}</td></tr>`).join('')}
+    </table>` + sparkline(s.review?.weekly) + (dropped ? `
     <p class="review-note">
-      この ${s.window_days} 日で、記録できなかった利用が ${dropped} 件あります。上の数値は、少なくともその分だけ実際より小さくなっています。</p>` : '') + (truncated ? `
+      直近 ${s.window_days} 日の利用のうち、少なくとも ${dropped} 件を記録できませんでした。上の数値には含まれていません。</p>` : '') + (truncated ? `
     <p class="review-note">
-      ${truncated} 件のナレッジは長すぎるため、<strong>後半の内容</strong>が意味での検索に載っていません(全 ${s.embedding.vectors} 件中)。語句がそのまま含まれていれば見つかります。長いナレッジは分けてください。</p>` : '') + (gaps.length ? `
+      本文が長い ${truncated} 件(${s.embedding.vectors} 件中)は、後半が意味検索の対象になっていません。ナレッジを分割してください。</p>` : '') + (gaps.length ? `
     <details class="review-gaps">
-      <summary class="muted-summary">該当なしの検索(次に書くべきもの)</summary>
-      <p class="gaps-lead">直近 ${s.window_days} 日で、どのナレッジの言葉にも一致しなかった検索を、多く尋ねられた順に並べています。</p>
+      <summary class="muted-summary">キーワードが一致しなかった検索</summary>
+      <p class="gaps-lead">直近 ${s.window_days} 日の検索語です(検索回数の多い順)。</p>
       ${gaps.map(g => `<div class="gap-row">
-        <span class="badge">${g.count}×</span>
+        <span class="badge">${g.count} 回</span>
         <a href="#/search" class="mono" data-gap="${esc(g.query)}">${esc(g.query)}</a></div>`).join('')}
     </details>` : '');
   // The strip is drawn from this same answer, so its depths narrow with
@@ -265,15 +259,16 @@ export async function runReview(append = false) {
       out.innerHTML = `<div class="empty">レビュー待ちの draft はありません。</div>`;
       return;
     }
-    out.innerHTML = list.map(reviewCard).join('')
+    const days = list.map(h => h.usage?.recent?.days).find(Boolean);
+    out.innerHTML = `<p class="hint list-order">参照回数の多い順${days ? `(直近 ${days} 日)` : ''}</p>`
+      + list.map(reviewCard).join('')
       + (review.cursor
-        ? `<div class="truncation-note">draft ${list.length} 件を表示 ·
-             <a href="#" id="review-more">さらに読み込む</a></div>`
+        ? `<div class="truncation-note">draft ${list.length} 件を表示しています。<a href="#" id="review-more">さらに読み込む</a></div>`
         : '');
     $('#review-more')?.addEventListener('click', e => { e.preventDefault(); runReview(true); });
   } catch (e) {
     if (my !== runReview._seq || out !== $('#review-results')) return;
-    out.innerHTML = `<div class="error-banner" role="alert">レビューキューを読み込めませんでした: ${esc(e.message)}</div>`;
+    out.innerHTML = `<div class="error-banner" role="alert">${esc(failed('レビュー待ちの一覧を読み込めませんでした', e))}</div>`;
   }
 }
 
@@ -291,30 +286,30 @@ export function reviewCard(h) {
   // bare 「直近 90 日」 looked like a mistake.
   const r = u.recent || {};
   //
-  // One figure on the row, the one the order stands on; the lifetime
-  // totals are its tooltip. Three counts in a run read as a sentence a
-  // curator had to parse before deciding whether to open the draft.
-  const usageBits = (u.search_hits || u.fetches)
-    ? `<span title="累計: 取得 ${u.fetches || 0} 回・検索ヒット ${u.search_hits || 0} 回">直近 ${r.days || 0} 日の取得 ${r.fetches || 0} 回</span>`
-    : 'まだ使われていません';
+  // One figure on the row, the one the order stands on, in the column at
+  // its end so the list can be read down it; the lifetime totals are its
+  // tooltip. The window it counts is said once, above the list.
+  const usage = `<span class="meta" title="累計: 参照 ${u.fetches || 0} 回、検索結果への表示 ${u.search_hits || 0} 回">参照 ${r.fetches || 0} 回</span>`;
   const outcomeBits = (u.worked || u.failed)
-    ? `成功 ${u.worked || 0} · 失敗 ${u.failed || 0}`
+    ? `成功 ${u.worked || 0} 件、失敗 ${u.failed || 0} 件`
     : '';
   const meta = [
-    who ? esc(who) : '',
-    age !== null ? '作成 ' + esc(fmtAge(age)) : '',
-    usageBits,
+    (who ? `${esc(who)} が` : '') + (age === null ? '作成' : `${age > 1 ? ' ' : ''}${esc(fmtAge(age))}${age > 1 ? 'に' : ''}作成`),
     outcomeBits,
-  ].filter(Boolean).join(' · ');
-  return `<article class="card" data-id="${esc(h.id)}" data-version="${esc(h.content_hash || '')}" data-href="${entryHash(h)}">
-    <div class="head">
-      <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${isStaleDraft(h) ? '<span class="status-word other" title="作成から日が経っても検索で見つかっていません(却下の候補)">未使用</span>' : ''}
-      ${tierCell(h)}
+  ].filter(Boolean).join('、');
+  return `<article class="card hit" data-id="${esc(h.id)}" data-version="${esc(h.content_hash || '')}" data-href="${entryHash(h)}">
+    <div class="hit-name">
+      <div class="head">
+        <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
+        ${isStaleDraft(h) ? `<span class="status-word other" title="作成から ${STALE_DAYS} 日以上、検索結果に一度も表示されていません">検索表示なし</span>` : ''}
+      </div>
+      ${rowMeta(h)}
     </div>
-    ${rowMeta(h)}
-    <div class="meta">${meta}</div>
-    ${h.description ? descHTML(h.description) : ''}
-    ${cardThumbs(h)}
+    <div class="row-side">${tierCell(h)}${usage}</div>
+    <div class="hit-text">
+      ${h.description ? descHTML(h.description) : ''}
+      <div class="meta">${meta}</div>
+      ${cardThumbs(h)}
+    </div>
   </article>`;
 }

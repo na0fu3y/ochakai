@@ -65,7 +65,7 @@ function markVersion(server) {
   const el = $('#ver');
   if (page && server && page !== server) {
     el.textContent = `UI ${page} / API ${server}`;
-    el.title = 'UI とサーバーのバージョンが違うため、UI を更新してください';
+    el.title = 'UI とサーバーのバージョンが異なります。UI を更新してください';
     el.classList.add('differs');
   } else {
     // One of them, or the one that spoke. The label stays on when only
@@ -149,7 +149,7 @@ export async function downloadBundle(e) {
   e.preventDefault();
   const res = await fetch(BASE + '/api/v1/bundle/', { headers: { Accept: 'application/gzip' } });
   if (!res.ok) {
-    toast('書き出せませんでした: ' + res.status);
+    toast(`エクスポートできませんでした。しばらくしてから、もう一度お試しください。(詳細: ${res.status})`, 6000);
     return;
   }
   const url = URL.createObjectURL(await res.blob());
@@ -187,7 +187,13 @@ export async function api(path, opts = {}) {
   if (opts.ifMatch) {
     init.headers['If-Match'] = opts.ifMatch;
   }
-  const res = await fetch(BASE + path, init);
+  let res;
+  try {
+    res = await fetch(BASE + path, init);
+  } catch (e) {
+    e.code = 'unreachable'; // no answer at all, so no code came with it
+    throw e;
+  }
   // A read-only deployment says so on every response (design doc 0040).
   // The page learns it from whatever request it made first and hides the
   // write affordances; a button that can only ever 403 is a lie.
@@ -197,7 +203,7 @@ export async function api(path, opts = {}) {
     // sentence for a person and may be reworded in any release
     // (docs/compatibility.md), `code` is the part to branch on. Anything
     // here that decides what to *do* reads err.code; err.message is only
-    // ever shown.
+    // ever shown, as the detail behind the page's own words (failed).
     let msg = res.status + ' ' + res.statusText, code = '';
     try {
       const text = await res.text();
@@ -209,6 +215,7 @@ export async function api(path, opts = {}) {
     } catch { /* keep status text */ }
     const err = new Error(msg);
     err.code = code;
+    err.status = res.status;
     throw err;
   }
   if (res.status === 204) return null;

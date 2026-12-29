@@ -184,7 +184,7 @@ try {
   await go('#/k/insights/reading-revenue');
   await check('an imported concept shows what its bundle claimed',
     await waitFor(`${textOf('#received-line')}.includes('tanaka@example.co.jp')
-      && ${textOf('#received-line')}.includes('バンドルの申告')`), shown);
+      && ${textOf('#received-line')}.includes('取り込み元の記録')`), shown);
   await check('and the claim did not move the trust tier',
     await waitFor(`${textOf('#view')}.includes('売上の読み方')
       && !document.querySelector('#view .verified-mark')`), shown);
@@ -234,7 +234,7 @@ try {
   await check('the links tab draws what this concept points at',
     await waitFor(`!!document.querySelector('#tab-body > .card a[href$="/insights/reading-revenue"]')`), shown);
   await check('and, under its own heading, what points at it',
-    await waitFor(`${textOf('#linked-sec')}.includes('参照元')
+    await waitFor(`${textOf('#linked-sec')}.includes('リンク元')
       && ${countOf('#linked-sec .card')} > 0`), shown);
   await evalJS(tab('overview'));
 
@@ -346,7 +346,7 @@ try {
   // instance's and cannot be anything else (design doc 0069 §5.1) — the
   // one number that did not narrow says so on its tile.
   await check('a scoped reading marks the number it could not scope',
-    await waitFor(`${textOf('#loop-stats')}.includes('該当なしの検索(全体)')`), shown);
+    await waitFor(`${textOf('#loop-stats')}.includes('キーワードが一致しなかった検索(全体)')`), shown);
 
   // The access policy (design doc 0109 §5). The tab is absent until the
   // server answers for it, so this is also the check that the probe ran
@@ -358,7 +358,7 @@ try {
   await go('#/access');
   // CI's deployment has no policy, so the page opens straight on the
   // editor with the sentence that says what no grants means.
-  await check('the access policy renders', await waitFor(`${textOf('#view')}.includes('付与が 1 件も無い')`), shown);
+  await check('the access policy renders', await waitFor(`${textOf('#view')}.includes('ルールが 1 件もない')`), shown);
   // The first row on an empty policy is the one that says what holds
   // now — everybody, the whole bundle, read and write — and the "no
   // grants yet" line yields to it.

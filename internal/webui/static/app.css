@@ -2,549 +2,416 @@
    below; docs/spec/webui.md says which goes where, and
    internal/webui/jstest/style.test.js fails on a value that is not. */
 :root {
-  /* The page follows the OS theme through the media query below, but the
-     controls the UA draws itself — a date input's calendar popup, a
-     select's dropdown, scrollbars — never see those variables.
-     color-scheme is what tells the UA which way to paint them. */
-  color-scheme: light dark;
-
-  /* Three grounds, told apart by lightness: the frame the rail and the
-     top bar sit on, the sheet the work is read on, and a recess in the
-     sheet. What opens over the sheet takes --raised. */
-  --ground: #edf1e3;
+  color-scheme: light dark; /* the controls the UA draws itself follow the theme too */
+  /* One white page. --panel is code and what the pointer is on, --pick is
+     what is chosen, --raised is what floats. None of them has a hue, so a
+     colour on this page always means something. */
   --bg: #ffffff;
-  --panel: #f4f7ed;
+  --panel: #f5f5f5;
   --raised: #ffffff;
-  /* Matcha: what is chosen, and the one field that carries the brand.
-     Only --ink is written on either. */
-  --tint: #e0ebc3;
-  --field: #d5e4a8;
-  --ink: #171c12;
-  --sub: #454c3d;
-  --line: #dde3d2;
-  --edge: #7a836e;   /* the edge of something you type in */
-  --brand: #4c7012;  /* lines and marks, never text */
-  --fill: #35591a;   /* the one filled button, and the words on it */
-  --on-fill: #ffffff;
-  --mark: #e9ef7a;   /* a searched word where it matched */
-  --miss: #971a14;
-  --ok: #0a5731;
+  --pick: #ebebeb;
+  --ink: #1f1f1f;
+  --sub: #505050;
+  --line: #dcdcdc;                       /* between things */
+  --edge: #8a8a8a;                       /* around a field or a button */
+  --link: #0b4f9c;                       /* what goes somewhere, and the focus ring */
+  --brand: #35591a;                      /* the bowl */
+  --fill: #35591a; --on-fill: #ffffff;   /* the one filled button */
+  --mark: #fbeea0;                       /* the words a reader searched for */
+  --miss: #971a14;                       /* a failure, a rejection, a dead link */
+  --ok: #0a5731;                         /* a person confirmed this */
   --draft: #654703;
-  --old: #85310e;
-  /* A delegated job's confirmation (machine-confirmed): its own hue, so
-     it is never read as the person's green beside it (0160). */
-  --machine: #144e8c;
-  --add: #e2f3e3;
-  --del: #fbe9e6;
-  --shade: rgb(23 28 18 / .45);
-  /* A shadow is for what floats: a menu, a dialog, the toast. */
-  --float: 0 1px 2px rgb(23 28 18 / .08), 0 8px 24px rgb(23 28 18 / .14);
-  /* A chart's series, in a fixed order: a series' colour is its column's
-     place in the result. Validated as an adjacent-pair categorical set
-     against --bg in both modes; two light slots sit under 3:1, and the
-     table drawn under every chart is the relief for that. */
+  --old: #85310e;                        /* deprecated */
+  --add: #e2f3e3; --del: #fbe9e6;        /* a diff's lines; --del is a failure's ground too */
+  --shade: rgb(0 0 0 / .4);
+  --float: 0 1px 2px rgb(0 0 0 / .08), 0 8px 24px rgb(0 0 0 / .14);
+  /* Chart series (charts.js). A reference palette whose order separates
+     under the common kinds of colour blindness; the light sheet puts two
+     of them under 3:1, which the table under every chart answers. */
   --series-1: #2a78d6; --series-2: #eb6834; --series-3: #1baf7a; --series-4: #eda100;
 
-  --s4: .25rem;
-  --s8: .5rem;
-  --s12: .75rem;
-  --s16: 1rem;
-  --s24: 1.5rem;
-  --s32: 2rem;
-  --s48: 3rem;
-  --s64: 4rem;
-
-  --t13: .8125rem;   /* counts, paths, dates, hints */
-  --t15: .9375rem;   /* controls, the tree, a row's description, tables */
-  --t17: 1.0625rem;  /* a document's body, a row's title */
-  --t22: 1.375rem;   /* section headings */
-  --t28: 1.75rem;    /* the page's title */
-  --t34: 2.125rem;   /* the home page's one line */
-  --lh-title: 1.3;
-  --lh-ui: 1.6;
-  --lh-text: 1.8;
-
-  --hair: 1px;
-  --rule: 2px;
-  --bar: 4px;
-
-  /* Corners, on the spacing's own steps and by size of the thing: a code
-     span, a control, a block in the sheet, the sheet and a dialog. */
-  --r4: .25rem;
-  --r8: .5rem;
-  --r12: .75rem;
-  --r16: 1rem;
-  --round: 50vh;
-
+  --s4: .25rem; --s8: .5rem; --s12: .75rem; --s16: 1rem;
+  --s24: 1.5rem; --s32: 2rem; --s48: 3rem; --s64: 4rem;
+  --t13: .8125rem; --t14: .875rem; --t16: 1rem; --t20: 1.25rem; --t24: 1.5rem;
+  --lh-title: 1.4; --lh-ui: 1.6; --lh-text: 1.85;
+  --hair: 1px; --rule: 2px;
+  --r4: .25rem; --r8: .5rem;
   --quick: .12s ease-out;
-
-  /* Widths of fields, columns and boxes. */
-  --w96: 6rem;
-  --w128: 8rem;
-  --w192: 12rem;
-  --w272: 17rem;
-  --w384: 24rem;
-  --w544: 34rem;
-  --measure: 42.5rem;  /* forty characters of a document's body */
-  --content: 64.5rem;
-
+  /* Widths a control or a column stops at. */
+  --w96: 6rem; --w128: 8rem; --w152: 9.5rem; --w192: 12rem; --w256: 16rem; --w336: 21rem; --w384: 24rem; --w544: 34rem;
+  --rail: 15.5rem;                       /* the column beside a document */
+  --measure: 42rem;                      /* 42 characters of the document's text */
+  --content: 64rem;
   --margin: var(--s16);
-  --tap: 2rem;         /* the least height of a control */
-  --top: calc(var(--tap) + var(--s24));
+  --tap: 2rem;                           /* a button, a field */
+  --row: 1.75rem;                        /* a row of the tree */
+  --top: 3rem;                           /* the top bar, for what sticks under it */
 
-  /* The faces are the OS's own, named, and nothing is downloaded: its
-     Latin face first, for paths and figures, then its Japanese gothic.
-     system-ui is late in the list: on Japanese Windows it resolves to
-     Yu Gothic UI, which is hard to read in paragraphs. */
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Hiragino Sans", "Noto Sans JP", monospace;
 }
 
 /* The breakpoints are 600px, 840px and 1024px, in em so that somebody who
-   enlarges the browser's text gets the layout with fewer columns. */
+   enlarges the text gets the layout with fewer columns. */
 @media (min-width: 37.5em) { :root { --margin: var(--s24); } }
 @media (min-width: 52.5em) { :root { --margin: var(--s32); } }
-@media (pointer: coarse), (max-width: 52.49em) { :root { --tap: 2.75rem; } }
-
+/* A finger needs more than a pointer does. */
+@media (pointer: coarse), (max-width: 52.49em) { :root { --tap: 2.75rem; --row: 2.75rem; } }
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #0f130c;
-    --bg: #171c13;
-    --panel: #20261b;
-    --raised: #252c20;
-    --tint: #33431b;
-    --field: #2a3a17;
-    --ink: #eceee4;
-    --sub: #b9c0ad;
-    --line: #333b2c;
-    --edge: #7f8973;
+    --bg: #1b1b1b;
+    --panel: #252525;
+    --raised: #2a2a2a;
+    --pick: #383838;
+    --ink: #ececec;
+    --sub: #bdbdbd;
+    --line: #3a3a3a;
+    --edge: #8a8a8a;
+    --link: #9cc5f7;
     --brand: #a9c95a;
-    --fill: #b5d468;
-    --on-fill: #151c0a;
-    --mark: #474f10;
+    --fill: #3a611d; --on-fill: #ffffff;
+    --mark: #4d4512;
     --miss: #ffa196;
     --ok: #55d093;
     --draft: #ecb02a;
     --old: #f5a786;
-    --machine: #8cbcf2;
-    --add: #1c3324;
-    --del: #43211d;
+    --add: #1c3324; --del: #43211d;
     --shade: rgb(0 0 0 / .6);
     --float: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .5);
     --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --series-4: #c98500;
   }
 }
 @media (prefers-contrast: more) {
-  :root { --sub: var(--ink); --line: var(--ink); --edge: var(--ink); --brand: #35500c; }
+  :root { --sub: var(--ink); --line: var(--ink); --edge: var(--ink); --link: #08386f; }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root { --brand: #cfe58c; }
+  :root { --link: #cfe3fb; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+/* Nothing below may draw what the page says is not there: a rule that
+   sets display would otherwise win over the attribute. */
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-/* The frame. The sheet a reader reads is .content, a step lighter, so the
-   work leads and the rail and the top bar follow. */
 body {
-  margin: 0; background: var(--ground); color: var(--ink);
-  font-family: var(--sans); font-size: var(--t15); line-height: var(--lh-ui);
-  /* Strict kinsoku: no line starts with a small kana, a long-vowel mark
-     or closing punctuation. */
-  line-break: strict;
-  /* A path, a URL or a principal has nowhere to break, and must not push
-     the page wider than the screen. A table's columns are sized by their
-     words instead, and a table too wide scrolls in its own box. */
-  overflow-wrap: anywhere;
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--sans); font-size: var(--t14); line-height: var(--lh-ui);
+  line-break: strict; overflow-wrap: anywhere; text-autospace: normal;
 }
 table { overflow-wrap: break-word; }
 table.kv { overflow-wrap: anywhere; }
 h1, h2, h3, h4, h5, h6 { font-weight: 600; line-height: var(--lh-ui); }
-h1 { font-size: var(--t28); line-height: var(--lh-title); }
+h1 { font-size: var(--t24); line-height: var(--lh-title); }
 /* Proportional kana in headings only, as Japanese typesetting does: body
-   text is set solid, and palt there makes long passages uneven. */
+   text keeps the even grid it is read by. */
 h1, h2, h3, .section-title { font-feature-settings: "palt"; }
 /* Break headings, titles and table labels between phrases rather than
-   inside a word, and balance two-line headings. Browsers without
-   support ignore both. In tables this applies only to the header row and
-   the first column: on every cell it made wide tables wrap one word per
-   line. */
-h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child {
-  word-break: auto-phrase; text-wrap: balance;
-}
+   inside a word, and leave no last line with a character or two on it. */
+h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: auto-phrase; text-wrap: balance; }
 .md p, .md li { text-wrap: pretty; }
-/* Tabular figures, so counts line up and don't shift when they change. */
-.count, .waiting, .tile { font-variant-numeric: tabular-nums; }
+.count, .waiting, .qn { font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* A link is its underline; the words keep the text's colour. The places
-   that are links all through — the tabs, the tree, a row's title — drop
-   it: there the row answers the pointer with a tint. */
-a { color: inherit; text-decoration-color: var(--brand); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
+/* A link in text is blue and underlined. Where a whole list is links the
+   colour says it alone, and in the frame the place does. */
+a { color: var(--link); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
 a:hover { text-decoration-thickness: var(--rule); }
-a:active { color: var(--sub); }
-:is(.brand, .topnav a, .qtab, .crumbs a, .toc a, .tree-entry, .dir-name, .node-new, .card a.title, .btn, .thumb-file) { text-decoration-line: none; }
-:is(.crumbs a, .toc a, .card a.title):hover,
-.card[data-href]:hover a.title {
-  text-decoration: underline; text-decoration-color: var(--brand);
-  text-decoration-thickness: var(--rule); text-underline-offset: var(--s4);
-}
+:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .dir-name, .node-new, .btn, .thumb-file) { color: inherit; text-decoration-line: none; }
+:is(.crumbs a, .card a.title, .idx-row a) { text-decoration-line: none; }
+:is(.crumbs a, .toc a, .card a.title, .idx-row a):hover, .card[data-href]:hover a.title { text-decoration-line: underline; }
 /* One focus ring for every control reached by keyboard. */
-:focus-visible { outline: var(--rule) solid var(--brand); outline-offset: var(--rule); }
+:focus-visible { outline: var(--rule) solid var(--link); outline-offset: var(--rule); }
+/* A field already has an edge: the ring takes its place. */
+:is(input, textarea, select):focus-visible { outline-offset: calc(-1 * var(--hair)); }
 :is(a, summary):focus-visible { border-radius: var(--r4); }
 
 code, pre, .mono { font-family: var(--mono); }
-code, pre { font-size: var(--t15); }
+code, pre { font-size: var(--t14); }
 code { background: var(--panel); padding: 0 var(--s4); border-radius: var(--r4); }
-:is(h1, h2, h3, h4, table, .hint, .row-meta, .meta, .provenance, .sidebar) code { font-size: inherit; }
-pre {
-  background: var(--panel); border-radius: var(--r12); padding: var(--s16); overflow-x: auto; margin: var(--s16) 0;
-  position: relative; /* the copy button sits in the corner of the block */
-}
+:is(h1, h2, h3, h4, table, .hint, .row-meta, .meta, .provenance, .record, .sidebar) code { font-size: inherit; }
+pre { position: relative; background: var(--panel); border-radius: var(--r4); padding: var(--s12) var(--s16); overflow-x: auto; margin: var(--s16) 0; }
 pre code { background: none; padding: 0; }
 /* Half of what the line leaves of a control's height, above and below. */
 summary { cursor: pointer; padding-block: calc((var(--tap) - 1lh) / 2); }
-summary::marker { color: var(--brand); }
+summary::marker { color: var(--sub); }
 
 /* ---- copy buttons ----
    Quiet until the block is under the pointer, and always there where
-   there is no pointer to hover with. */
+   nothing hovers. */
 /* Room for the button, kept only where there is one: the first line of
-   a block would otherwise run underneath it. */
+   an SQL block must not run under it. */
 pre[data-copy-wired] { padding-right: var(--s64); }
 .copy-btn {
-  position: absolute; top: var(--s8); right: var(--s8); min-height: var(--tap); min-width: var(--tap);
-  background: var(--raised); color: var(--ink); border: var(--hair) solid var(--line); border-radius: var(--r8);
-  padding: 0 var(--s8); font: inherit; font-size: var(--t13); cursor: pointer;
-  opacity: 0; transition: opacity var(--quick);
+  position: absolute; top: var(--s4); right: var(--s4); min-height: var(--tap); min-width: var(--tap);
+  background: var(--raised); color: var(--ink); border: var(--hair) solid var(--line); border-radius: var(--r4);
+  padding: 0 var(--s8); font: inherit; font-size: var(--t13); cursor: pointer; opacity: 0; transition: opacity var(--quick);
 }
 pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
-/* Inline: the ochakai:// address beside a concept's breadcrumb, which
-   belongs to the line rather than to a corner. It is drawn as a button —
-   an icon and the words for what it copies — because a bare
-   "ochakai://" read as a fragment of the breadcrumb that had failed to
-   render. */
+/* Inline: the ochakai:// address in a concept's record, which nobody
+   finds by hovering. */
 .copy-btn.inline {
-  position: static; opacity: 1; padding: 0 var(--s4); border-color: transparent; background: none; color: var(--sub);
-  display: inline-flex; align-items: center; gap: var(--s4); vertical-align: middle;
+  position: static; opacity: 1; display: inline-flex; align-items: center; gap: var(--s4); vertical-align: middle;
+  min-height: 0; min-width: 0; padding: var(--s4); border-color: transparent; background: none; color: var(--sub);
 }
 .copy-btn.inline:hover { color: var(--ink); background: var(--panel); }
-.copy-ico { width: 1em; height: 1em; flex-shrink: 0; }
-@media (hover: none) { .copy-btn { opacity: 1; } }
+.copy-ico { width: 1em; height: 1em; flex-shrink: 0; vertical-align: middle; }
+@media (hover: none) {
+  .copy-btn { opacity: 1; }
+  .copy-btn.inline { min-height: var(--tap); min-width: var(--tap); }
+}
 
 /* ---- top bar ---- */
 .topbar {
-  display: flex; align-items: center; gap: var(--s16);
-  background: var(--ground);
-  padding: 0 var(--s16) 0 var(--s12); height: var(--top); position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--s24); background: var(--bg);
+  border-bottom: var(--hair) solid var(--line); padding: 0 var(--s16); height: var(--top);
+  position: sticky; top: 0; z-index: 10;
 }
-.brand {
-  display: flex; align-items: center; gap: var(--s8); min-height: var(--tap);
-  font-weight: 600; font-size: var(--t17); white-space: nowrap;
-}
-.bowl { height: var(--s24); width: auto; fill: var(--fill); flex-shrink: 0; }
-.bowl-line { stroke: var(--ground); stroke-width: 2.5; }
-/* Which build is answering, beside the name it is answering as. Muted
-   and small: it is read once, when somebody asks which version this
-   deployment is on, and is scenery every other time. */
+.brand { display: flex; align-items: center; gap: var(--s8); min-height: var(--tap); font-weight: 600; font-size: var(--t16); white-space: nowrap; }
+.bowl { height: var(--s24); width: auto; fill: var(--brand); flex-shrink: 0; }
+.bowl-line { stroke: var(--bg); stroke-width: 2.5; }
 .brandline { display: flex; align-items: center; gap: var(--s8); }
+/* Which build is answering, beside the name it is answering as. */
 .ver { color: var(--sub); font-size: var(--t13); white-space: nowrap; }
 /* The page's build and the API's disagreeing. Muted is wrong for this
-   one: it is scenery every other time precisely because the two agree,
-   and when they do not it is the answer somebody came to the topbar
-   for. Amber rather than red: shipping the UI ahead of the server is the
-   supported order, not an error. */
+   one: it is why a page may behave unlike its server. */
 .ver.differs { color: var(--draft); font-weight: 600; }
-.topnav { display: flex; gap: var(--s4); }
-.topnav a {
-  display: flex; align-items: center; min-height: var(--tap); padding: 0 var(--s12); white-space: nowrap;
-  border: var(--hair) solid transparent; border-radius: var(--r8); transition: background var(--quick);
-}
-.topnav a:hover { background: var(--tint); }
-/* Where you are takes the sheet's own colour, here and in the tree. */
-.topnav a.active { background: var(--bg); font-weight: 600; }
-/* A tab the server has not answered for yet — the access policy, which
-   only an administrator may read. The rule is needed because the display
-   above beats the [hidden] attribute's own, and a tab that shipped
-   visible would 403 for everybody it is hidden from. */
-.topnav a[hidden] { display: none; }
+.topnav { display: flex; gap: var(--s24); }
+.topnav a { display: flex; align-items: center; height: var(--top); white-space: nowrap; border-block: var(--rule) solid transparent; }
+.topnav a:hover { border-bottom-color: var(--line); }
+.topnav a.active { border-bottom-color: currentColor; font-weight: 600; }
 /* How much is waiting, on the tab that leads to it (design doc 0049).
    Absent rather than zero when there is nothing: a number that is always
-   there is scenery, and the point is to be noticed. */
-.topnav .waiting {
-  margin-left: var(--s8); padding: 0 var(--s8); border-radius: var(--round);
-  background: var(--fill); color: var(--on-fill); font-size: var(--t13); font-weight: 600;
-}
-.topnav .waiting[hidden] { display: none; }
+   there stops being read. */
+.topnav .waiting { margin-left: var(--s4); color: var(--sub); font-size: var(--t13); font-weight: 400; }
 .topbar .spacer { flex: 1; }
 /* Narrow screens: brand + actions on the first row, nav tabs on their own row. */
 @media (max-width: 52.49em) {
-  /* Not sticky on a phone: wrapped onto two rows it held a fifth of the
-     screen over every page, and a pinned bar that tall covers the very
-     rows a tap scrolls into view. The build number goes too, unless it
-     disagrees with the API's: only the disagreement is worth the room. */
-  .topbar { flex-wrap: wrap; height: auto; gap: var(--s4) var(--s8); padding: var(--s8) var(--margin); position: static; }
+  .topbar { flex-wrap: wrap; height: auto; gap: 0 var(--s8); padding: var(--s4) var(--margin) 0; position: static; }
   .ver:not(.differs) { display: none; }
   .ver.differs { white-space: normal; }
-  .topnav { order: 10; flex-basis: 100%; flex-wrap: wrap; margin: 0 calc(-1 * var(--s12)); }
+  .topnav { order: 10; flex-basis: 100%; flex-wrap: wrap; }
+  .topnav a { height: var(--tap); }
 }
 
-/* ---- quick open (Ctrl+K) ---- */
+/* ---- quick open (Ctrl+K) and dialogs ---- */
 .palette-btn {
   font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s8);
-  min-height: var(--tap); min-width: var(--w272); background: var(--bg); border: var(--hair) solid var(--line);
-  border-radius: var(--r8); color: var(--sub); padding: 0 var(--s12); white-space: nowrap; transition: border-color var(--quick);
+  min-height: var(--tap); min-width: var(--w256); background: var(--bg); border: var(--hair) solid var(--edge);
+  border-radius: var(--r4); color: var(--sub); padding: 0 var(--s8); white-space: nowrap;
 }
-.palette-btn:hover { border-color: var(--edge); }
+.palette-btn:hover { border-color: var(--ink); }
 .palette-btn kbd { font-family: inherit; font-size: var(--t13); margin-left: auto; }
 /* On a phone the shortcut is not real; the button shrinks to its icon. */
 @media (max-width: 52.49em) {
-  .palette-btn { min-width: var(--tap); justify-content: center; }
+  .palette-btn { min-width: var(--tap); justify-content: center; border-color: transparent; }
   .palette-btn :is(span, kbd) { display: none; }
 }
 dialog {
-  border: var(--hair) solid var(--line); border-radius: var(--r16); box-shadow: var(--float);
+  border: var(--hair) solid var(--line); border-radius: var(--r8); box-shadow: var(--float);
   background: var(--raised); color: var(--ink); width: min(var(--w544), 92vw);
 }
 dialog::backdrop { background: var(--shade); }
 /* Near the top, like every service's palette: the eye is already there,
-   and results growing downward never push the input away. */
+   and the list grows down without moving the box. */
 #palette { padding: 0; margin: 10vh auto auto; overflow: hidden; }
 #ask-dialog { padding: var(--s24); }
-#ask-dialog h2 { font-size: var(--t22); margin: 0 0 var(--s8); }
-#ask-dialog .hint { color: var(--sub); margin: 0 0 var(--s16); }
+#ask-dialog h2 { font-size: var(--t16); margin: 0 0 var(--s8); }
+#ask-dialog .hint { margin: 0 0 var(--s16); }
 /* The message keeps its lines: the access page's list of what a save
-   changes is one line per person and directory. */
+   changes is one line per person. */
 #ask-message { white-space: pre-line; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: var(--s12); margin-top: var(--s16); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--s8); margin-top: var(--s16); }
 /* Alone in its dialog and focused the whole time it is open, so its own
-   edge carries the focus rather than a ring around it. */
-input#palette-q {
-  border: 0; border-bottom: var(--rule) solid var(--line); border-radius: 0; background: none;
-  font-size: var(--t17); padding: var(--s16);
-}
-input#palette-q:focus { outline: none; border-bottom-color: var(--brand); }
-#palette-list { max-height: var(--w384); overflow-y: auto; padding: var(--s8); }
-#palette-list .empty { padding: var(--s24) 0; }
-.palette-row {
-  display: flex; align-items: center; gap: var(--s8); cursor: pointer; min-height: var(--tap);
-  padding: var(--s4) var(--s8); border-radius: var(--r8);
-}
-.palette-row.active { background: var(--tint); }
+   line says so rather than a ring around the dialog's top. */
+input#palette-q { border: 0; border-bottom: var(--rule) solid var(--line); border-radius: 0; background: none; font-size: var(--t16); padding: var(--s12) var(--s16); }
+input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
+#palette-list { max-height: var(--w384); overflow-y: auto; padding: var(--s4) 0; }
+#palette-list .empty { padding: var(--s12) var(--s16); }
+.palette-row { display: flex; align-items: center; gap: var(--s8); cursor: pointer; min-height: var(--tap); padding: var(--s4) var(--s16); }
+.palette-row.active { background: var(--pick); }
 .palette-row.active :is(.palette-id, .tier) { color: var(--ink); }
-.palette-row .palette-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.palette-row .palette-id {
-  color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
+.palette-row .palette-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-row .palette-id { color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-row .tier { font-size: var(--t13); }
 /* On a phone the title takes the line, and the path and tier the next. */
 @media (max-width: 37.49em) {
   .palette-row { flex-wrap: wrap; gap: 0 var(--s8); }
   .palette-row .palette-title { flex: 1 0 100%; white-space: normal; }
   .palette-row .palette-id { flex-basis: var(--w96); }
 }
-.palette-hint { border-top: var(--hair) solid var(--line); color: var(--sub); font-size: var(--t13); padding: var(--s8) var(--s16); }
+.palette-hint { display: flex; gap: var(--s16); border-top: var(--hair) solid var(--line); color: var(--sub); font-size: var(--t13); padding: var(--s8) var(--s16); }
+/* Keys, so not where there is no keyboard to press them on. */
+@media (max-width: 37.49em) { .palette-hint { display: none; } }
 
 /* ---- layout: persistent tree sidebar + content pane ---- */
 /* The tree column is the dragged width when the user set one (--side-w,
-   written by main.js), the default otherwise. Clamped where it is used,
-   not where it is set, so a stale stored value can never wedge the page:
-   the floor keeps the tree readable, the ceiling keeps the content pane
-   the wider half on any viewport. */
+   main.js) and 16rem otherwise, held to widths that leave both usable. */
 .shell {
-  display: grid;
-  --side-col: clamp(var(--w192), var(--side-w, var(--w272)), min(var(--w544), 45vw));
-  grid-template-columns: var(--side-col) minmax(0, 1fr);
-  position: relative; /* anchors the drag handle to the column edge */
-  min-height: calc(100vh - var(--top));
+  display: grid; --side-col: clamp(var(--w192), var(--side-w, var(--w256)), min(var(--w544), 45vw));
+  grid-template-columns: var(--side-col) minmax(0, 1fr); position: relative; min-height: calc(100vh - var(--top));
 }
 /* The topbar toggle collapses the sidebar for reading room; the choice
-   persists per browser. Narrow screens have their own disclosure, so
-   the toggle is desktop-only. */
+   persists (main.js). */
 .shell.side-collapsed { grid-template-columns: minmax(0, 1fr); }
-.shell.side-collapsed .sidebar { display: none; }
+.shell.side-collapsed :is(.sidebar, .side-resize) { display: none; }
 /* The handle rides the sidebar's right edge for the shell's full height.
    Wide enough to be grabbed; visible only on hover or mid-drag. */
-.side-resize {
-  position: absolute; top: 0; bottom: 0; left: calc(var(--side-col) - var(--s4));
-  width: var(--s8); cursor: col-resize; touch-action: none;
-}
-.side-resize:hover, .side-resize.dragging { background: var(--edge); border-radius: var(--round); }
-.shell.side-collapsed .side-resize { display: none; }
+.side-resize { position: absolute; top: 0; bottom: 0; left: calc(var(--side-col) - var(--s4)); width: var(--s8); cursor: col-resize; touch-action: none; }
+.side-resize:hover, .side-resize.dragging { background: var(--line); }
 /* The second cell holds the view and whatever banner sits above it, so
-   the grid has exactly two children however many banners are shown. A
-   grid item's floor is its own content, which an unbreakable line — a
-   long id in a code span — would push the column past; min-width is
-   what keeps the column at the track minmax(0, 1fr) declares. */
-.content {
-  min-width: 0; background: var(--bg); border: var(--hair) solid var(--line); border-radius: var(--r16);
-  margin: 0 var(--s8) var(--s8) 0;
-}
-.shell.side-collapsed .content { margin-left: var(--s8); }
-#side-toggle {
-  font: inherit; font-size: var(--t17); background: none; border: 0; cursor: pointer; color: var(--ink);
-  min-width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--r8);
-}
-#side-toggle:hover { background: var(--tint); }
+   a banner never becomes a grid row of its own. */
+.content { min-width: 0; }
+#side-toggle { font: inherit; font-size: var(--t16); background: none; border: 0; cursor: pointer; color: var(--ink); min-width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--r4); margin-right: calc(-1 * var(--s16)); }
+#side-toggle:hover { background: var(--panel); }
 .sidebar {
   position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto;
-  padding: var(--s8) var(--s12) var(--s32);
+  padding: var(--s8) var(--s8) var(--s32); border-right: var(--hair) solid var(--line); font-size: var(--t13);
 }
 /* Like the filters, the sidebar is a disclosure only on narrow screens:
-   always open (summary hidden) on desktop, collapsed by default on
-   mobile so content isn't pushed below a page of tree. */
-:is(.sidebar #side-details, .filterbar) > summary { font-weight: 600; list-style: none; display: none; align-items: center; min-height: var(--tap); }
-:is(.sidebar #side-details, .filterbar) > summary::before { content: '▸'; margin-right: var(--s8); }
+   on a wide one the summary is hidden and main.js holds it open. */
+.sidebar #side-details > summary { display: none; align-items: center; min-height: var(--tap); list-style: none; font-size: var(--t14); }
+:is(.sidebar #side-details, .filterbar) > summary::-webkit-details-marker { display: none; }
+:is(.sidebar #side-details, .filterbar) > summary::before { content: '▸'; color: var(--sub); margin-right: var(--s8); }
 :is(.sidebar #side-details, .filterbar)[open] > summary::before { content: '▾'; }
-.side-head { display: flex; align-items: center; gap: var(--s8); margin-bottom: var(--s8); }
-.side-head .lbl { padding-left: var(--s8); font-weight: 600; flex: 1; }
-.side-head .btn { min-width: var(--tap); }
+.side-head { display: flex; align-items: center; margin-bottom: var(--s4); }
+.side-head .lbl { padding-left: var(--s8); color: var(--sub); flex: 1; }
+.side-head .btn { min-width: var(--tap); padding: 0; border-color: transparent; background: none; }
+.side-head .btn:hover { background: var(--panel); }
 @media (max-width: 52.49em) {
   .side-resize, #side-toggle { display: none; }
   .shell { display: block; min-height: 0; }
-  /* The sheet runs to the screen's edges; only its top is a corner. */
-  .content, .shell.side-collapsed .content { margin: 0; border-width: var(--hair) 0 0; border-radius: var(--r16) var(--r16) 0 0; min-height: 100vh; }
-  .sidebar { position: static; height: auto; padding: 0 var(--margin); }
-  :is(.sidebar #side-details, .filterbar) > summary { display: flex; }
-  .sidebar details[open] { padding-bottom: var(--s16); }
-  /* The summary already names the tree; keep just the buttons. */
-  .side-head .lbl { display: none; }
+  .sidebar { position: static; height: auto; padding: 0 var(--margin); border-right: 0; border-bottom: var(--hair) solid var(--line); font-size: var(--t14); }
+  .sidebar #side-details > summary { display: flex; }
+  .sidebar details[open] { padding-bottom: var(--s8); }
   .side-head { justify-content: flex-end; }
+  .side-head .lbl { display: none; }
 }
-/* A container, so the outline beside a document answers to the pane and
-   not the window: collapsing the tree is what makes room for it. */
-main {
-  max-width: calc(var(--content) + 2 * var(--margin)); margin: 0 auto; width: 100%;
-  padding: var(--s32) var(--margin) var(--s64); container-type: inline-size;
-}
+/* A container, so what stands beside a document answers to the pane and
+   not to the window: the sidebar's width is the reader's to drag. */
+main { max-width: calc(var(--content) + 2 * var(--margin)); width: 100%; padding: var(--s24) var(--margin) var(--s64); container-type: inline-size; }
 /* The view takes focus after every navigation (router.js), so the next
    Tab starts inside it and a screen reader reads it out. It is a place,
-   not a control: nothing happens if it is activated, so the ring would
-   be drawn around the whole page and read as a selection nobody made.
-   The controls inside keep their own focus styles. */
+   not a control, so it draws no ring. */
 #view:focus { outline: none; }
 
 /* ---- filters ----
-   Four labelled lines — what kind, what state, where, which feed —
-   rather than one wall of twenty equal pills. The options are words, and
-   the chosen one is tinted and bold, as a chosen tab is. */
-.filterbar { margin-bottom: var(--s24); }
-.fb-row { display: flex; flex-direction: column; gap: var(--s8); padding: var(--s16); background: var(--panel); border-radius: var(--r12); }
-.fb-group { display: flex; align-items: baseline; gap: var(--s12); }
-/* Under the review tabs the feed line would repeat them. */
-.fb-group[hidden] { display: none; }
-.fb-label { flex: 0 0 var(--w96); color: var(--sub); font-weight: 600; }
-.fb-opts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); min-width: 0; }
-.fb-opts > input { margin-right: var(--s8); }
-.chip {
-  display: inline-flex; align-items: center; gap: var(--s4); cursor: pointer; min-height: var(--tap);
-  border: var(--hair) solid transparent; border-radius: var(--r8); padding: 0 var(--s8); color: var(--sub); white-space: nowrap;
-  transition: background var(--quick);
+   One line until somebody opens it: most searches need none of them, and
+   the summary says which are on. */
+.filterbar { margin-bottom: var(--s16); }
+.filterbar > summary { list-style: none; display: inline-flex; align-items: center; min-height: var(--tap); padding-block: 0; }
+.fb-row { display: flex; flex-direction: column; gap: var(--s4); padding: var(--s8) 0 var(--s16); border-bottom: var(--hair) solid var(--line); }
+.fb-group { display: flex; align-items: flex-start; gap: var(--s16); }
+.fb-label { display: flex; align-items: center; flex: 0 0 var(--w96); min-height: var(--tap); color: var(--sub); }
+.fb-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s16); min-width: 0; }
+.chip, label.check { display: inline-flex; align-items: center; gap: var(--s8); min-height: var(--tap); max-width: 100%; cursor: pointer; }
+.chip { white-space: nowrap; gap: var(--s4); }
+@media (max-width: 37.49em) {
+  .fb-group { flex-direction: column; gap: 0; }
+  .fb-label { flex-basis: auto; min-height: 0; margin-top: var(--s8); }
+  .chip { white-space: normal; }
 }
-.chip:hover { background: var(--bg); color: var(--ink); }
-.chip input { position: absolute; opacity: 0; width: var(--hair); height: var(--hair); pointer-events: none; }
-.chip:has(input:focus-visible) { outline: var(--rule) solid var(--brand); outline-offset: var(--rule); }
-.chip:has(input:checked) { background: var(--tint); color: var(--ink); font-weight: 600; }
-@media (prefers-contrast: more), (forced-colors: active) { :is(.chip:has(input:checked), .topnav a.active, .tabs button.active, .qtab.active) { border-color: currentColor; } }
-@media (max-width: 37.49em) { .fb-group { flex-direction: column; gap: 0; } .fb-opts { max-width: 100%; } .fb-label { flex-basis: auto; } }
-label.check { display: inline-flex; align-items: center; gap: var(--s8); min-height: var(--tap); max-width: 100%; cursor: pointer; }
 label.check input[type=text] { min-width: 0; }
-label.check[hidden] { display: none; }
-input[type=checkbox] { accent-color: var(--brand); width: var(--s16); height: var(--s16); margin: 0; flex-shrink: 0; }
-.count { color: var(--sub); font-size: var(--t13); margin-left: auto; }
+input[type=checkbox] { accent-color: var(--fill); width: var(--s16); height: var(--s16); margin: 0; flex-shrink: 0; }
+.count { color: var(--sub); font-size: var(--t13); }
 
 /* ---- inputs & buttons ---- */
 /* type=date belongs in this list like any other field: left out, it
-   keeps the UA's own font, padding and intrinsic width. */
+   keeps the UA's font and height beside the ones that do not. */
 input[type=text], input[type=number], input[type=date], select, textarea {
-  font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: var(--hair) solid var(--edge); border-radius: var(--r8);
-  min-height: var(--tap); padding: var(--s4) var(--s8); width: 100%; max-width: 100%; transition: border-color var(--quick);
+  font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: var(--hair) solid var(--edge); border-radius: var(--r4);
+  min-height: var(--tap); padding: var(--s4) var(--s8); width: 100%; max-width: 100%;
 }
 :is(input[type=text], input[type=number], input[type=date], select, textarea):hover { border-color: var(--ink); }
 input:disabled, select:disabled, textarea:disabled { background: var(--panel); color: var(--sub); cursor: not-allowed; }
 ::placeholder { color: var(--sub); opacity: 1; }
 textarea { resize: vertical; padding: var(--s8); }
 /* An empty date input is all separators ("年/月/日"), which reads as
-   noise beside filled fields; the muted tone keeps it as the hint it is
-   until the field carries a date. */
+   text somebody typed. */
 input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-shown { color: var(--sub); }
-/* Over 16px where a finger types, so iOS Safari doesn't zoom on focus. */
+/* 16px where a finger types, so iOS Safari doesn't zoom on focus. */
 @media (pointer: coarse), (max-width: 52.49em) {
-  input[type=text], input[type=number], input[type=date], select, textarea { font-size: var(--t17); }
+  input[type=text], input[type=number], input[type=date], select, textarea { font-size: var(--t16); }
 }
-/* A light button with an edge, and one filled button to a screen at most. */
+/* A plain button with an edge, and one filled button to a screen at most. */
 .btn {
-  font: inherit; font-weight: 600; cursor: pointer; border: var(--hair) solid var(--edge); border-radius: var(--r8);
-  background: var(--bg); color: var(--ink); min-height: var(--tap); padding: var(--s4) var(--s16); white-space: nowrap;
+  font: inherit; cursor: pointer; border: var(--hair) solid var(--edge); border-radius: var(--r4); background: var(--bg); color: var(--ink);
+  min-height: var(--tap); padding: 0 var(--s12); white-space: nowrap;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s8);
-  transition: background var(--quick), border-color var(--quick);
 }
-.btn.small { padding: 0 var(--s12); }
-/* One line where there is room for it. */
-@media (max-width: 37.49em) { .btn, .chip { white-space: normal; } }
+@media (max-width: 37.49em) { .btn { white-space: normal; } }
 .btn:hover { background: var(--panel); border-color: var(--ink); }
-.btn:active { background: var(--tint); }
+.btn:active { background: var(--pick); }
 .btn.danger:hover { border-color: var(--miss); color: var(--miss); }
-.btn.primary { background: var(--fill); border-color: var(--fill); color: var(--on-fill); }
-.btn.primary:hover { background: color-mix(in srgb, var(--fill) 88%, var(--ink)); border-color: transparent; }
+.btn.primary { background: var(--fill); border-color: var(--fill); color: var(--on-fill); font-weight: 600; }
+.btn.primary:hover { background: color-mix(in srgb, var(--fill) 88%, var(--ink)); }
 .btn.primary:active { background: var(--ink); color: var(--bg); }
+/* The dialog's own button for an act that removes something. */
+.btn.primary.danger { background: var(--miss); border-color: var(--miss); color: var(--bg); }
 .btn:disabled { border-color: var(--line); background: var(--panel); color: var(--sub); cursor: not-allowed; }
-
-/* The row wraps: the input keeps a readable line and the button drops
-   below it where sharing the row would squeeze both. */
-.searchbox { display: flex; flex-wrap: wrap; gap: var(--s12); margin-bottom: var(--s16); }
-.searchbox input[type=text] { font-size: var(--t17); padding: var(--s8) var(--s12); flex: 1 1 var(--w192); width: auto; min-width: 0; }
+.searchbox { display: flex; flex-wrap: wrap; gap: var(--s8); margin-bottom: var(--s8); }
+.searchbox input[type=text] { font-size: var(--t16); min-height: calc(var(--tap) + var(--s8)); padding: 0 var(--s12); flex: 1 1 var(--w256); width: auto; min-width: 0; }
+.searchbox .btn { min-height: calc(var(--tap) + var(--s8)); }
+/* Reading comes first on a phone; the tree's ＋ writes there. */
+@media (max-width: 37.49em) { .searchbox > .btn { display: none; } }
 .searchbox .feed-banner { flex: 1 1 var(--w384); margin-bottom: 0; }
+.searchbox .feed-head { flex: 1 1 100%; }
 
 /* ---- listings ---- */
-/* A listing is rows on the sheet, not cards on a tray: a hairline between
-   rows and the type doing the rest. A row that opens something answers
-   the pointer with a tint that reaches past the words, so the words stay
-   on the page's own left edge. */
-.card { position: relative; padding: var(--s16) 0; margin: 0; }
+/* Rows with a hairline between them: a name, what it is, and its tier,
+   each in a column of its own where the pane has room for three. */
+.card { position: relative; padding: var(--s12) 0; margin: 0; }
 .card + .card { border-top: var(--hair) solid var(--line); }
 .card[data-href] { cursor: pointer; isolation: isolate; }
-.card[data-href]::before {
-  content: ''; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--s12)); border-radius: var(--r12);
-  transition: background var(--quick);
-}
+.card[data-href]::before { content: ''; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--s8)); }
 .card[data-href]:hover::before { background: var(--panel); }
-.card .thumbs { display: flex; gap: var(--s8); margin-top: var(--s8); flex-wrap: wrap; }
-.card .thumbs img { height: var(--w96); max-width: var(--w192); object-fit: cover; border: var(--hair) solid var(--line); border-radius: var(--r8); }
-.card .head { display: flex; align-items: baseline; gap: var(--s8); }
-.card .head .title { font-weight: 600; font-size: var(--t17); min-width: 0; overflow-wrap: anywhere; }
-/* A directory row's count, in figures that line up down the list. */
-.card .head .count { margin-left: auto; }
-/* The tier's column (cards.js, tierCell): the row's end, a fixed width,
-   the mark left-aligned in it so the checks line up down the list. */
-.row-tier { margin-left: auto; flex: 0 0 var(--w192); display: flex; }
-@media (max-width: 37.49em) {
-  .card .head { flex-wrap: wrap; }
-  .row-tier { flex: 0 1 auto; min-width: 0; }
+.card .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s8); }
+.card .head .title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.row-tier { display: flex; font-size: var(--t13); }
+.head > .row-tier { margin-left: auto; }
+/* What a list is ranked by, in figures under the tier. */
+.row-side { font-size: var(--t13); }
+.row-side .meta { display: block; font-variant-numeric: tabular-nums; }
+.card.hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s16); grid-template-areas: "name tier" "text text" "note note"; }
+.card.hit > .hit-name { grid-area: name; min-width: 0; }
+.card.hit > .hit-text { grid-area: text; min-width: 0; }
+.card.hit > :is(.row-tier, .row-side) { grid-area: tier; align-self: start; }
+.card.hit > .failed-note { grid-area: note; }
+@container (min-width: 48rem) {
+  .card.hit {
+    grid-template-columns: minmax(var(--w192), var(--w336)) minmax(0, 1fr) var(--w128); column-gap: var(--s24);
+    grid-template-areas: "name text tier" "name note tier";
+  }
+  .card.hit .hit-text > :first-child { margin-top: 0; }
 }
-.row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--s12); color: var(--sub); font-size: var(--t13); }
+/* The state follows the title's last word rather than taking a line. */
+.hit-name .head { display: block; }
+.hit-name .head > * { margin-right: var(--s8); }
+/* The path gives way before the row does; the title's tooltip has it whole. */
+.card.hit .row-meta { flex-wrap: nowrap; }
+.card.hit .row-meta .row-id { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--s8); color: var(--sub); font-size: var(--t13); }
 .row-meta .row-id { overflow-wrap: anywhere; min-width: 0; }
 .row-meta .row-type { white-space: nowrap; }
 /* A lifecycle that is not the norm, in its colour, as words. */
-.status-word { font-size: var(--t13); font-weight: 600; white-space: nowrap; color: var(--sub); }
+.status-word { font-size: var(--t13); white-space: nowrap; color: var(--sub); }
 .status-word.draft { color: var(--draft); }
 .status-word.deprecated { color: var(--old); }
 .card .meta { color: var(--sub); font-size: var(--t13); overflow-wrap: anywhere; }
 .card .desc { margin-top: var(--s4); overflow-wrap: anywhere; }
 /* The passage that matched, as plain text: it is cut from the body
-   mid-sentence, so it is quoted rather than rendered as markdown, and
-   held to two lines. */
-.card .desc.snippet {
-  color: var(--sub);
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-}
+   mid-structure, so it is not rendered. */
+.card .desc.snippet { color: var(--sub); font-size: var(--t13); margin-top: var(--s4); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 /* Under a type's own heading, the row need not say its type again. */
 #linked-sec .row-type { display: none; }
 /* The compact row (cards.js, linkCard): its description one line. */
-.card.compact { padding: var(--s12) 0; }
+.card.compact { padding: var(--s8) 0; }
 .card .desc.line { margin-top: 0; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card pre:last-child { margin-bottom: 0; }
+.card pre { margin: var(--s8) 0 0; }
+.card .thumbs { display: flex; gap: var(--s8); margin-top: var(--s8); flex-wrap: wrap; }
+.card .thumbs img { height: var(--w96); max-width: var(--w192); object-fit: cover; border: var(--hair) solid var(--line); }
 
 /* A state in a word, in its colour. Never a pill: the words carry it. */
-.badge { font-size: var(--t13); font-weight: 600; color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.badge { font-size: var(--t13); color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .badge.verified-mark { color: var(--ok); }
 .badge.rejected-mark { color: var(--miss); }
 .badge.deprecated { color: var(--old); }
@@ -554,60 +421,58 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
    and the draft's colour is the one that already means "unsettled". */
 .badge.draft, .badge.edited-mark { color: var(--draft); }
 /* The trust tier (cards.js, tierMark): words first, the shape and hue
-   only repeating them. It is the one mark a reader opens the page to
-   check. */
-.tier { display: inline-flex; align-items: center; gap: var(--s4); white-space: nowrap; font-weight: 600; color: var(--ok); }
-@media (max-width: 37.49em) { .tier { white-space: normal; } }
-.tier.machine-confirmed { color: var(--machine); }
-.tier.unverified { color: var(--sub); font-weight: 400; }
+   only repeating them. Green is a person's confirmation and nothing
+   else, so a machine's has the outline and the text's own colour. */
+.tier { display: inline-flex; align-items: center; gap: var(--s4); white-space: nowrap; color: var(--ok); }
+.tier.machine-confirmed { color: var(--ink); }
+.tier.unverified { color: var(--sub); }
 .tier-ico { width: 1em; height: 1em; flex-shrink: 0; }
+@media (max-width: 37.49em) { .tier { white-space: normal; } }
 /* A status or a type OKF does not define is the producer's string as
    written (decisions 0166, 0167): it may be long or span lines. Its
    start shows on one line and stops at a width, with the whole value in
    the tooltip — it must not push a row's title off the row. */
 .status-word.other, .badge.other:not(.status-pick), .badge.status-pick.other > span, .type-name {
-  display: inline-block; max-width: var(--w272); overflow: hidden; text-overflow: ellipsis;
+  display: inline-block; max-width: var(--w256); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; vertical-align: bottom;
 }
 /* The status doubles as its own picker: one control shows the status and
    changes it. The select sits transparent over the label so the control
-   hugs the current status instead of the widest option. Muted words with
-   the chevron that says they open, and colour only on the states that
-   ask for attention: the tier above it is the first fact. */
+   hugs the current status instead of the widest option. */
 .badge.status-pick {
-  position: relative; display: inline-flex; align-items: center; gap: var(--s8); cursor: pointer; min-height: var(--tap);
-  border-radius: var(--r8); padding: 0 var(--s8); margin-left: calc(-1 * var(--s8)); font-size: var(--t15);
+  position: relative; display: inline-flex; align-items: center; gap: var(--s4); cursor: pointer; min-height: var(--row);
+  border-radius: var(--r4); font-size: inherit;
 }
-.badge.status-pick.stable { color: var(--ink); font-weight: 400; }
+.badge.status-pick.stable { color: var(--ink); }
 .badge.status-pick:hover { background: var(--panel); }
-.badge.status-pick::before { content: 'ステータス'; color: var(--sub); font-weight: 400; }
+.badge.status-pick::before { content: 'ステータス'; color: var(--sub); }
 .badge.status-pick::after { content: '▾'; color: var(--sub); }
 /* A read-only deployment has no picker under the label, so it draws no
    chevron to press either. */
 body.read-only .badge.status-pick::after { content: none; }
 .badge.status-pick select {
-  position: absolute; inset: 0; width: 100%; height: 100%;
+  position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0;
   opacity: 0; cursor: pointer; appearance: none; -webkit-appearance: none; border: 0; padding: 0;
 }
-.badge.status-pick:focus-within { outline: var(--rule) solid var(--brand); outline-offset: var(--rule); }
-.empty { color: var(--sub); text-align: center; padding: var(--s48) 0; }
-.children > .empty { text-align: left; padding: var(--s4) var(--s8); }
+.badge.status-pick:focus-within { outline: var(--rule) solid var(--link); outline-offset: var(--rule); }
+.empty { color: var(--sub); padding: var(--s16) 0; }
+.children > .empty { padding: var(--s4) var(--s24); }
 /* Loading placeholder (dom.js, LOADING): bars roughly the size of the
    rows that replace them. Shown after 300ms so fast responses don't
    flash it; the pulse is off under prefers-reduced-motion. */
 .loading { padding: var(--s12) 0; animation: loading-in .2s ease-out .3s both; }
-.loading span { display: block; height: var(--s12); background: var(--line); border-radius: var(--r4); margin-bottom: var(--s16); animation: loading-breathe 1.6s ease-in-out .5s infinite; }
+.loading span { display: block; height: var(--s12); background: var(--pick); border-radius: var(--r4); margin-bottom: var(--s16); animation: loading-breathe 1.6s ease-in-out .5s infinite; }
 .loading span:nth-child(1) { width: 38%; }
 .loading span:nth-child(2) { width: 82%; }
 .loading span:nth-child(3) { width: 64%; }
-.browse .loading { padding: var(--s8); }
+.browse .loading { padding: var(--s8) var(--s24); }
 @keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes loading-breathe { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) {
   .loading, .loading span { animation: none; }
 }
 .weak-matches > summary { color: var(--sub); }
-.truncation-note { color: var(--sub); text-align: center; padding: var(--s12) 0; }
+.truncation-note { color: var(--sub); font-size: var(--t13); padding: var(--s8) 0; }
 /* Where the tree or a table starts, when that is not the bundle's root.
    Above the first row, because it is context rather than an entry. */
 .walked-from { color: var(--sub); font-size: var(--t13); padding-bottom: var(--s8); overflow-wrap: anywhere; }
@@ -615,88 +480,90 @@ body.read-only .badge.status-pick::after { content: none; }
 .walked-from a { margin-right: var(--s4); }
 
 /* ---- notes ----
-   Words on a tinted block. Red is for a failure and for what somebody
+   A thin box. The red ground is for a failure and for what somebody
    loses by not reading. */
-.feed-banner, .error-banner, .status-note, .read-only-note, .dev-note, .sandbox-note {
-  background: var(--panel); border-radius: var(--r12); padding: var(--s12) var(--s16);
-}
+.feed-banner, .error-banner, .status-note, .read-only-note { border: var(--hair) solid var(--line); border-radius: var(--r4); padding: var(--s8) var(--s12); }
 .feed-banner { margin-bottom: var(--s16); }
 /* Code in a note takes the note's ground. */
 :is(.error-banner, .status-note, .dev-note, .sandbox-note, .read-only-note) code { background: none; padding: 0; }
-.error-banner { background: var(--del); color: var(--miss); margin: var(--s16) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.status-note { margin-top: var(--s16); }
-.status-note.failed-note { background: var(--del); }
-.status-note.failed-note .provenance { color: var(--ink); }
-.status-note.failed-note .provenance { display: inline; margin-left: var(--s4); }
+.error-banner { background: var(--del); color: var(--miss); border-color: transparent; margin: var(--s16) 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.status-note { margin-top: var(--s12); max-width: var(--measure); }
+.status-note.failed-note { background: var(--del); border-color: transparent; }
+.status-note.failed-note .provenance { display: inline; color: var(--ink); margin-left: var(--s4); }
 .card .failed-note { margin-top: var(--s8); }
 
-/* ---- detail ---- */
-.crumbs { color: var(--sub); margin-bottom: var(--s4); }
-.crumbs .crumb-type::before { content: '·'; margin-right: var(--s8); }
-.detail-head { display: flex; align-items: center; gap: var(--s8) var(--s12); flex-wrap: wrap; }
+/* ---- one concept ----
+   Path, title, one line on whether to trust it, then the document. What
+   ochakai recorded about it stands beside the text, or under it where
+   there is no beside. */
+.crumbs { color: var(--sub); font-size: var(--t13); margin-bottom: var(--s4); overflow-wrap: anywhere; }
+.detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s16); align-items: start; }
 .detail-head h1 { margin: 0; overflow-wrap: anywhere; }
-.detail-head .actions { margin-left: auto; display: flex; gap: var(--s8); flex-wrap: wrap; }
-/* The second line under the title: the lifecycle control and the tags,
-   which say what the concept is filed as rather than how far to trust
-   it. The tier stays beside the title, alone. */
-.detail-meta { display: flex; align-items: center; gap: var(--s4) var(--s16); flex-wrap: wrap; margin-top: var(--s4); }
-.tag-list { display: inline-flex; flex-wrap: wrap; gap: 0 var(--s12); color: var(--sub); }
-.tag-word::before { content: '#'; }
-/* Edit stays a button; the rarer Move / Delete live behind ⋯. */
+.detail-head .actions { grid-area: 1 / 2; display: flex; gap: var(--s8); flex-wrap: wrap; }
+.standing { grid-column: 1 / -1; display: flex; align-items: center; gap: 0 var(--s16); flex-wrap: wrap; }
+@media (max-width: 37.49em) {
+  .detail-head { grid-template-columns: minmax(0, 1fr); }
+  .detail-head .actions { grid-area: auto; }
+}
+.standing .who { color: var(--sub); }
+.standing .badge { font-size: inherit; }
+.concept-cols { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "toc" "body" "rec"; }
+#toc-slot { grid-area: toc; }
+#tab-body { grid-area: body; min-width: 0; }
+.record { grid-area: rec; min-width: 0; font-size: var(--t13); border-top: var(--hair) solid var(--line); margin-top: var(--s32); padding-top: var(--s16); }
+.record dl { display: grid; grid-template-columns: var(--s64) minmax(0, 1fr); gap: var(--s4) var(--s8); margin: 0; }
+.record dt { color: var(--sub); }
+.record dd { margin: 0; overflow-wrap: anywhere; }
+.record .when { color: var(--sub); white-space: nowrap; }
+.record h2 { font-size: inherit; margin: var(--s16) 0 var(--s4); }
+@container (min-width: 56rem) {
+  .concept-cols { grid-template-columns: minmax(0, 1fr) var(--rail); column-gap: var(--s48); grid-template-areas: "body rec" "body toc"; grid-template-rows: auto 1fr; }
+  .record { border-top: 0; margin-top: 0; padding-top: 0; }
+}
+/* Moving and deleting are rarer than editing, so they are behind ⋯. */
 .menu { position: relative; }
 .menu > summary { list-style: none; padding-block: 0; }
 .menu > summary::-webkit-details-marker { display: none; }
 .menu-body {
   position: absolute; right: 0; top: calc(100% + var(--s4)); z-index: 30; min-width: var(--w128);
-  display: flex; flex-direction: column; padding: var(--s4);
-  background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r12); box-shadow: var(--float);
+  display: flex; flex-direction: column; padding: var(--s4) 0;
+  background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r4); box-shadow: var(--float);
 }
-.menu-body button {
-  font: inherit; text-align: left; cursor: pointer; background: none; border: 0; min-height: var(--tap);
-  padding: var(--s4) var(--s12); border-radius: var(--r8); color: var(--ink); white-space: nowrap;
-}
+@media (max-width: 37.49em) { .menu-body { right: auto; left: 0; } }
+.menu-body button { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; min-height: var(--tap); padding: 0 var(--s16); color: var(--ink); white-space: nowrap; }
 .menu-body button:hover { background: var(--panel); }
 .menu-body button.danger { color: var(--miss); }
-/* Moving and deleting change where a concept is or whether it is; the
-   rule keeps the second from sitting under the pointer meant for the first. */
 .menu-body hr { border: 0; border-top: var(--hair) solid var(--line); margin: var(--s4) 0; width: 100%; }
-.provenance { color: var(--sub); margin: var(--s4) 0 0; }
-/* One actor and what they did is kept on one line where it fits, so a
-   wrap falls between two people and never inside a date. */
-.prov-group { display: inline-block; }
-.prov-group:not(:last-child)::after { content: '·'; margin: 0 var(--s8); }
-/* With two provenance records (ours and an imported bundle's claim about
-   itself), lay them out as label + value rows so the labels line up, one
-   actor to a line. */
-.prov-src { font-weight: 600; }
-.provenance:has(> .prov-src) { display: grid; grid-template-columns: var(--w192) minmax(0, 1fr); column-gap: var(--s16); }
-.provenance:has(> .prov-src) > .prov-src { grid-row: 1 / span 9; }
-.provenance:has(> .prov-src) .prov-group:not(:last-child)::after { content: none; }
+/* One actor and what they did is kept on one line where it fits. */
+.provenance { color: var(--sub); font-size: var(--t13); margin: var(--s4) 0 0; }
+
+/* ---- tabs ---- words on a line, and the current one underlined. */
+.tabs, .queue-tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s24); border-bottom: var(--hair) solid var(--line); }
+.tabs { margin: var(--s16) 0; }
+/* On a phone the line scrolls, and the tab cut at the edge says so. */
 @media (max-width: 37.49em) {
-  .provenance:has(> .prov-src), .provenance:has(> .prov-src) > .prov-src { display: block; }
+  .tabs, .queue-tabs { flex-wrap: nowrap; gap: 0 var(--s16); overflow-x: auto; scrollbar-width: none; }
 }
-/* ---- tabs ---- words, and the current one tinted and bold. The strip
-   starts where the text above it does: the first tab hangs out by its
-   own padding. */
-.tabs { display: flex; flex-wrap: wrap; gap: var(--s4); margin: var(--s24) 0; }
-.tabs[hidden] { display: none; }
 .tabs button, .qtab {
-  font: inherit; background: none; border: var(--hair) solid transparent; border-radius: var(--r8);
-  display: inline-flex; align-items: center; gap: var(--s8); min-height: var(--tap);
-  cursor: pointer; color: var(--sub); padding: 0 var(--s12); white-space: nowrap; transition: background var(--quick);
+  font: inherit; background: none; border: 0; border-bottom: var(--rule) solid transparent; margin-bottom: calc(-1 * var(--hair));
+  display: inline-flex; align-items: center; gap: var(--s4); min-height: var(--tap); cursor: pointer; color: var(--sub); padding: 0; white-space: nowrap;
 }
-:is(.tabs button, .qtab):hover { background: var(--panel); color: var(--ink); }
-:is(.tabs button, .qtab).active { background: var(--tint); color: var(--ink); font-weight: 600; }
+:is(.tabs button, .qtab):hover { color: var(--ink); }
+:is(.tabs button, .qtab).active { border-bottom-color: currentColor; color: var(--ink); font-weight: 600; }
 /* The review page's queues, as tabs under its heading (queues.js), with
-   the scope field on the same line at its end. */
-.queue-bar { display: flex; align-items: center; gap: var(--s8) var(--s16); flex-wrap: wrap; margin: var(--s16) 0; }
-.queue-tabs { display: flex; flex-wrap: wrap; gap: var(--s4); }
-.feed-head .queue-tabs { margin: var(--s16) 0; }
-.qtab .qn { font-size: var(--t13); font-weight: 600; font-variant-numeric: tabular-nums; }
-.qtab.empty-q .qn { font-weight: 400; }
-.queue-scope { margin-left: auto; white-space: nowrap; color: var(--sub); }
-.searchbox .feed-head { flex: 1 1 100%; }
-.feed-lead { color: var(--sub); margin: 0; max-width: var(--measure); }
+   how many are waiting in each. */
+.queue-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--s24); margin: var(--s16) 0; border-bottom: var(--hair) solid var(--line); }
+.queue-bar .queue-tabs { flex: 1; min-width: 0; border-bottom: 0; }
+.feed-head .queue-tabs { margin: var(--s16) 0 var(--s12); }
+.qtab .qn { font-size: var(--t13); font-weight: 400; }
+.queue-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); color: var(--sub); margin-bottom: var(--s8); }
+/* On a phone the two take a line each, and the rule stays under the tabs. */
+@media (max-width: 52.49em) {
+  .queue-bar { display: block; border-bottom: 0; }
+  .queue-bar .queue-tabs { border-bottom: var(--hair) solid var(--line); margin-bottom: var(--s8); }
+}
+.list-order { font-size: var(--t13); margin: 0; }
+.feed-lead { margin: 0; max-width: var(--measure); }
 /* The links tab holds both directions of one graph; the gap says the
    reader has finished one question and is starting the other. */
 #linked-sec { display: block; margin-top: var(--s32); }
@@ -708,70 +575,60 @@ pre.diff { padding: var(--s8) 0; }
 .diff .ln.add { background: var(--add); }
 .diff .ln.del { background: var(--del); }
 .diff .ln.skip { color: var(--sub); text-align: center; user-select: none; }
-.diffstat { font-size: var(--t13); font-weight: 600; margin-left: var(--s4); white-space: nowrap; }
+.diffstat { font-size: var(--t13); margin-left: var(--s4); white-space: nowrap; }
 .diffstat .add { color: var(--ok); }
 .diffstat .del { color: var(--miss); }
 
-/* ---- tables ---- one look for all of them: a rounded box, a tinted head
-   and a line between rows. table.kv is a page's own facts, not a table of
-   data, and stays open. */
+/* ---- tables ---- lines between the rows and nothing around them. */
 table { border-collapse: collapse; }
-th, td { text-align: left; vertical-align: top; padding: var(--s8) var(--s16); border-bottom: var(--hair) solid var(--line); font-weight: 400; }
-thead th, .ask-table th { font-weight: 600; background: var(--panel); }
-tbody tr:last-child > * { border-bottom: 0; }
-.scroll-x, .ask-table { border: var(--hair) solid var(--line); border-radius: var(--r12); }
+th, td { text-align: left; vertical-align: top; padding: var(--s8) var(--s16) var(--s8) 0; border-bottom: var(--hair) solid var(--line); font-weight: 400; }
+thead th, .ask-table th { font-weight: 600; }
+thead th { border-bottom-color: var(--edge); }
+.scroll-x { overflow-x: auto; margin-bottom: var(--s16); }
 table.kv { width: 100%; }
-table.kv td { padding-left: 0; }
 table.kv td.k { color: var(--sub); width: var(--w192); }
-table.kv.revs td.k { width: var(--w96); }
-.link-path { color: var(--sub); font-size: var(--t13); }
+table.kv.revs td.k { width: var(--s64); }
+table.kv.revs td { vertical-align: baseline; }
+.rev-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s12); min-height: var(--tap); }
+.rev-line > .btn { margin-left: auto; }
 /* Narrow screens: stack key over value so wide values (SQL) get the full width. */
 @media (max-width: 37.49em) {
   table.kv, table.kv tbody, table.kv tr, table.kv td { display: block; width: auto; }
   table.kv td.k, table.kv.revs td.k { width: auto; }
   table.kv td { border-bottom: 0; padding: 0; }
   table.kv tr { border-bottom: var(--hair) solid var(--line); padding: var(--s8) 0; }
+  table.counts tr { display: flex; justify-content: space-between; }
 }
 /* The access policy as the set it is read as (design doc 0109 §5). Five
    narrow columns, so on a phone the table scrolls inside its own box
    rather than stretching the page — stacking it the way table.kv does
    would lose the alignment that makes "who else has this" answerable at
    a glance. */
-.scroll-x { overflow-x: auto; margin-bottom: var(--s16); }
 table.rules { width: 100%; }
+table.rules code { background: none; padding: 0; }
 table.rules th, table.rules td { white-space: nowrap; }
-table.rules .flag { text-align: center; }
 /* The same table with its cells as controls, because a boundary is
    edited where it is read (design doc 0109 §5): the row is still one
    grant. The controls are sized to what goes in them — a path and an
    address — so the columns line up as a table rather than as a form. */
 table.rules.edit td { vertical-align: middle; }
-table.rules.edit :is(input[type=text], select) { width: var(--w192); }
+table.rules.edit input[type=text] { width: var(--w192); }
+table.rules.edit td.who input[type=text] { width: var(--w256); }
+table.rules.edit select { width: auto; }
 table.rules.edit td.who input[type=text] { margin-left: var(--s8); }
 table.rules.edit tr.invalid > td { background: var(--del); }
 
-/* ---- numbers ---- a figure and its label on a recess. auto-fill
-   keeps the tracks a shorter band would otherwise swallow, so the two
-   bands on the review page line up as one table of numbers. */
-.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w128), 1fr)); gap: var(--s12); }
-.stat-tiles .tile { background: var(--panel); border-radius: var(--r12); padding: var(--s12) var(--s16); }
-.tile .num { font-size: var(--t22); font-weight: 600; line-height: var(--lh-title); }
-.tile .lbl { color: var(--sub); font-size: var(--t13); }
-/* A word inside a figure — 成功 3 失敗 1 — says which number is which. */
-.tile .num .unit { color: var(--sub); font-size: var(--t13); font-weight: 400; }
-.tile-note { color: var(--sub); margin: 0 0 var(--s16); }
+/* Counts: a name and its number, no wider than the two need. */
+table.counts { width: auto; font-variant-numeric: tabular-nums; }
+table.counts caption { text-align: left; font-weight: 600; padding: var(--s16) 0 var(--s4); }
+table.counts td.k { width: var(--w256); }
+table.counts td.n { text-align: right; padding-right: 0; min-width: var(--s64); white-space: nowrap; }
 .loop-numbers { margin-top: var(--s48); }
-/* The loop's numbers are of two kinds and are read differently: a state
-   is how the base stands now, a flow is what happened inside the window
-   the reader picked (design doc 0069 §5). One band each, so the window
-   control visibly moves the second and leaves the first alone. */
-.tile-band { color: var(--sub); margin: var(--s8) 0 var(--s4); }
-/* What the outcome reports said (design doc 0137). A list rather than a
-   tile: these are sentences somebody wrote, and the reason they are on
-   this page is that they are read, not counted. */
-.report-title { font-size: var(--t17); margin: var(--s32) 0 var(--s8); }
+/* What the outcome reports said (design doc 0137): sentences somebody wrote, on
+   this page to be read rather than counted. */
+.report-title { font-size: var(--t14); margin: var(--s24) 0 var(--s4); }
 .reports { list-style: none; margin: 0; padding: 0; max-width: var(--measure); }
-.reports .report { padding: var(--s12) 0; }
+.reports .report { padding: var(--s8) 0; }
 .reports .report + .report { border-top: var(--hair) solid var(--line); }
 .report-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s8); color: var(--sub); font-size: var(--t13); }
 .report-note { margin: var(--s4) 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -780,16 +637,16 @@ table.rules.edit tr.invalid > td { background: var(--del); }
 /* A document is held to a line the eye can return from — about forty
    Japanese characters — at the line height Japanese text wants. A
    description is markdown too, and keeps the row's own size. */
-.md:not(.desc), .desc.lead { font-size: var(--t17); line-height: var(--lh-text); }
+.md:not(.desc), .desc.lead { font-size: var(--t16); line-height: var(--lh-text); }
 .prose, .desc.lead { max-width: var(--measure); }
 .md { overflow-wrap: break-word; }
-/* 22 / 17 / 17, starting from whichever level the document uses first
+/* 20 / 16 / 16, starting from whichever level the document uses first
    (# or ##): the top level is a section heading, smaller than the
    concept's own title, with more space above it than below. Past it a
    document is showing structure, so it leans on weight and colour. */
-.md :is(h1, h2, h3, h4, h5, h6) { font-size: var(--t17); line-height: var(--lh-ui); margin: var(--s24) 0 var(--s8); }
+.md :is(h1, h2, h3, h4, h5, h6) { font-size: var(--t16); line-height: var(--lh-ui); margin: var(--s24) 0 var(--s4); }
 .md :is(h4, h5, h6) { color: var(--sub); }
-.md h1, .md:not(:has(> h1)) h2 { font-size: var(--t22); margin: var(--s48) 0 var(--s16); }
+.md h1, .md:not(:has(> h1)) h2 { font-size: var(--t20); line-height: var(--lh-title); margin: var(--s32) 0 var(--s8); }
 .md > :is(h1, h2, h3):first-child { margin-top: 0; }
 /* An anchored heading lands below the sticky top bar, not under it. */
 .md [id] { scroll-margin-top: calc(var(--top) + var(--s16)); }
@@ -800,28 +657,26 @@ table.rules.edit tr.invalid > td { background: var(--del); }
 @media (hover: none) { .md .hlink { opacity: 1; } }
 .md p { margin: var(--s16) 0; }
 .md :is(ul, ol) { margin: var(--s16) 0; padding-left: var(--s24); }
-.md li + li { margin-top: var(--s8); }
-.md li > :is(ul, ol) { margin: var(--s8) 0 0; }
-.md ul > li::marker { color: var(--brand); }
-.md ol > li::marker { font-weight: 600; }
-.md :is(table, pre, img, blockquote) { margin: var(--s24) 0; }
-.md blockquote { padding-left: var(--s16); border-left: var(--bar) solid var(--line); }
+.md li + li { margin-top: var(--s4); }
+.md li > :is(ul, ol) { margin: var(--s4) 0 0; }
+.md :is(table, pre, img, blockquote), .md .scroll-x { margin: var(--s16) 0; }
+.md blockquote { padding-left: var(--s16); border-left: var(--rule) solid var(--line); color: var(--sub); }
 .md blockquote > :first-child { margin-top: 0; }
 .md blockquote > :last-child { margin-bottom: 0; }
-.md .scroll-x { margin: var(--s24) 0; width: fit-content; max-width: 100%; }
+.md .scroll-x { width: fit-content; max-width: 100%; }
 .md .scroll-x > table { margin: 0; }
-.md img { max-width: 100%; border: var(--hair) solid var(--line); border-radius: var(--r12); display: block; }
-.md table { width: 100%; font-size: var(--t15); line-height: var(--lh-ui); }
+.md img { max-width: 100%; border: var(--hair) solid var(--line); display: block; }
+.md table { font-size: var(--t14); line-height: var(--lh-ui); }
 .md hr { border: 0; border-top: var(--hair) solid var(--line); margin: var(--s32) 0; }
 /* A link to knowledge nobody has written, drawn as what it is. */
-a.dead { color: var(--miss); text-decoration-color: currentColor; text-decoration-style: dashed; }
+a.dead { color: var(--miss); text-decoration-style: dashed; }
 /* The words a reader searched for, where they matched. */
 mark, ::selection { background: var(--mark); color: var(--ink); }
 /* The footnote marker is a link the size of a marker, and the foot of
    the document is set apart from the body it annotates. */
 .md .fnref { font-size: var(--t13); line-height: 0; }
 .md .fnref a { padding: 0 var(--s4); }
-.md .footnotes { margin-top: var(--s32); padding-top: var(--s16); border-top: var(--hair) solid var(--line); font-size: var(--t15); line-height: var(--lh-ui); color: var(--sub); }
+.md .footnotes { margin-top: var(--s32); padding-top: var(--s16); border-top: var(--hair) solid var(--line); font-size: var(--t14); line-height: var(--lh-ui); color: var(--sub); }
 .md .footnotes ol { margin: 0; }
 /* The target of a jump gets a tint, so a reader who followed a marker
    can see where they landed. */
@@ -829,64 +684,57 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 /* A description on a row sits under its title, so one opening with
    "## Overview" keeps body-sized headings, and it neither leads nor
    trails with a margin of its own. */
-.card .desc :is(h1, h2, h3) { font-size: var(--t15); margin: var(--s8) 0 var(--s4); }
+.card .desc :is(h1, h2, h3) { font-size: var(--t14); margin: var(--s8) 0 var(--s4); }
 .card .desc :is(p, ul, ol) { margin: var(--s4) 0; }
 :is(.desc.md, .ask-said) > :first-child { margin-top: 0; }
 :is(.desc.md, .ask-said) > :last-child { margin-bottom: 0; }
 
 /* The outline (outline.js): the document's own shape, for the documents
-   long enough to need a map. A list beside a line, not a box. */
-.toc { border-left: var(--rule) solid var(--line); padding-left: var(--s16); margin: var(--s24) 0; }
-.toc summary { font-weight: 600; }
+   long enough to need a map. */
+.toc { font-size: var(--t13); margin: 0 0 var(--s16); }
 .toc ol { list-style: none; margin: 0; padding: 0; }
-.toc li a { display: flex; align-items: center; min-height: var(--tap); padding: var(--s4) 0; color: var(--sub); }
-.toc li.lv1 { padding-left: var(--s16); }
-.toc li.lv2 { padding-left: var(--s32); }
+.toc li a { display: block; padding: var(--s4) 0; color: var(--sub); }
+.toc li.lv1 { padding-left: var(--s12); }
+.toc li.lv2 { padding-left: var(--s24); }
 /* The section currently in view (outline.js, spyOutline). */
 .toc a[aria-current] { color: var(--ink); font-weight: 600; }
-/* When the pane has room for the body, a gap and a narrow column, the
-   outline moves beside the body and stays there, always open. */
-@container (min-width: 57.5rem) {
-  .overview.has-toc { display: grid; grid-template-columns: var(--measure) minmax(0, var(--w272)); column-gap: var(--s48); align-items: start; }
-  .overview.has-toc > :not(.toc) { grid-column: 1; min-width: 0; }
-  .overview.has-toc > .toc {
-    grid-column: 2; grid-row: 1 / span 3; margin: 0;
-    position: sticky; top: calc(var(--top) + var(--s24)); max-height: calc(100vh - var(--top) - var(--s48)); overflow-y: auto;
-  }
-  .overview.has-toc > .toc summary { pointer-events: none; list-style: none; }
-  .overview.has-toc > .toc summary::-webkit-details-marker { display: none; }
+@media (max-width: 52.49em) { .toc li a { display: flex; align-items: center; min-height: var(--tap); } }
+/* Beside the document it stays while the text scrolls, always open. */
+@container (min-width: 56rem) {
+  #toc-slot { padding-top: var(--s24); }
+  .toc { position: sticky; top: calc(var(--top) + var(--s16)); max-height: calc(100vh - var(--top) - var(--s32)); overflow-y: auto; margin: 0; }
 }
 /* The review trend. No axes and no grid: it answers one question — is
    reviewing picking up, holding, or stopping — and anything else drawn
    here would be the BI tool this surface is not. */
 .spark { margin: var(--s24) 0; }
 .spark svg { display: block; }
-.spark .spark-bar { fill: var(--brand); rx: var(--rule); }
+.spark .spark-bar { fill: var(--sub); }
 /* A week nobody verified anything still gets a mark, so the row reads as
    eight weeks rather than as missing data. */
 .spark .spark-bar.zero { fill: var(--line); }
 .spark figcaption { color: var(--sub); font-size: var(--t13); margin-top: var(--s4); }
 
 /* ---- browse tree ---- */
-.browse details.node > summary, .browse .tree-entry {
-  display: flex; gap: var(--s8); align-items: center; min-height: var(--tap); padding: 0 var(--s8);
-  border-radius: var(--r8); transition: background var(--quick);
-}
-.browse details.node > summary:hover, .browse .tree-entry:hover { background: var(--tint); }
-.browse details.node > summary::before { content: '▸'; color: var(--sub); }
+.browse details.node > summary, .browse .tree-entry { display: flex; gap: var(--s8); align-items: center; min-height: var(--row); padding: 0 var(--s8); border-radius: var(--r4); }
+.browse details.node > summary:hover, .browse .tree-entry:hover { background: var(--panel); }
+.browse details.node > summary::before { content: '▸'; color: var(--sub); flex: 0 0 var(--s8); }
 .browse details.node[open] > summary::before { content: '▾'; }
-.browse details.node > .children { margin-left: var(--s12); padding-left: var(--s8); border-left: var(--hair) solid var(--line); }
+.browse details.node > .children { margin-left: var(--s12); border-left: var(--hair) solid var(--line); }
+/* A title starts where a directory's name does: past the marker. */
+.browse .tree-entry { padding-left: var(--s24); }
 .browse .dir-name { display: flex; align-items: center; align-self: stretch; overflow-wrap: anywhere; }
-/* The row of the page on screen: the sheet's own colour, and bold. */
-.browse details.node > summary.active, .browse .tree-entry.active { background: var(--bg); font-weight: 600; }
-.browse .count { font-weight: 400; }
+/* The row of the page on screen. */
+.browse details.node > summary.active, .browse .tree-entry.active { background: var(--pick); font-weight: 600; }
+.browse .count { margin-left: auto; font-weight: 400; }
+.browse summary.active .count { color: var(--ink); }
 /* “New entry here” on a directory row — revealed on hover so the tree
    stays quiet; the router prefills the editor's ID with the prefix. */
 .browse details.node > summary { position: relative; }
 .browse .node-new { opacity: 0; position: absolute; right: var(--s4); padding: 0 var(--s8); border-radius: var(--r4); }
 .browse details.node > summary:hover .node-new, .browse .node-new:focus-visible { opacity: 1; }
 body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .count { opacity: 0; }
-.browse .node-new:hover { background: var(--bg); }
+.browse .node-new:hover { background: var(--pick); }
 .browse .tree-entry .entry-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Only the states that are not the norm are flagged, each by a shape of
    its own: a dot, a bar and a ring. */
@@ -896,16 +744,13 @@ body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .
 /* A status OKF does not define, shown as written: not stable (SPEC §5.4). */
 .status-dot.other { border: var(--rule) solid var(--sub); }
 /* Drag-and-drop move targets (directories and the root). */
-.browse details.node > summary.drop-hover, #tree.drop-hover { outline: var(--rule) solid var(--brand); border-radius: var(--r8); }
+.browse details.node > summary.drop-hover, #tree.drop-hover { outline: var(--rule) solid var(--link); border-radius: var(--r4); }
 
 /* ---- files ---- */
 .att-card { display: flex; gap: var(--s16); align-items: flex-start; }
 .att-card a.thumb { flex-shrink: 0; }
-.att-card img { max-width: var(--w192); max-height: var(--w128); object-fit: contain; display: block; border: var(--hair) solid var(--line); border-radius: var(--r8); }
-.att-card a.thumb-file {
-  display: flex; align-items: center; justify-content: center; width: var(--w96); height: var(--w96);
-  font-weight: 600; color: var(--sub); background: var(--panel); border-radius: var(--r8);
-}
+.att-card img { max-width: var(--w192); max-height: var(--w128); object-fit: contain; display: block; border: var(--hair) solid var(--line); }
+.att-card a.thumb-file { display: flex; align-items: center; justify-content: center; width: var(--w96); height: var(--w96); color: var(--sub); background: var(--panel); }
 .att-card .att-meta { min-width: 0; display: flex; flex-direction: column; gap: var(--s4); align-items: flex-start; }
 /* The head of a text file, on its card. Bounded in height so a list of
    files stays a list: the preview answers "is this the one" and the file
@@ -924,13 +769,12 @@ body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .
 .hint { color: var(--sub); }
 .form .hint { font-size: var(--t13); margin-top: var(--s4); }
 .form .req { color: var(--sub); font-weight: 400; font-size: var(--t13); }
-/* Repeatable rows (sources, an Attested Computation's parameters). Each
-   row is a tinted block so a list of them reads as a list rather than a
-   wall of inputs. */
+/* Repeatable rows (sources, an Attested Computation's parameters), a
+   line above each. */
 .rows { display: flex; flex-direction: column; gap: var(--s12); }
 .rows:not(:empty) { margin-bottom: var(--s8); }
 .rows:empty { display: none; }
-.row-card { padding: var(--s16); background: var(--panel); border-radius: var(--r12); }
+.row-card { padding-top: var(--s12); border-top: var(--hair) solid var(--line); }
 .row-card > :last-child, .row-card > :last-child .field { margin-bottom: 0; }
 .row-card .row-head { display: flex; align-items: center; gap: var(--s8); margin-bottom: var(--s8); }
 .row-card .row-head .n { color: var(--sub); }
@@ -941,9 +785,9 @@ body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .
    side rather than in tabs so the writer can watch the second happen.
    Narrow, they stack, and the fields come first: that is the pane
    somebody came for. */
-.editor-panes { display: grid; gap: var(--s24); align-items: start; }
+.editor-panes { display: grid; gap: var(--s32); align-items: start; }
 .editor-panes .pane { min-width: 0; }
-.editor-panes .pane-head { font-size: var(--t17); font-weight: 600; margin-bottom: var(--s12); }
+.editor-panes .pane-head { font-size: var(--t16); font-weight: 600; margin-bottom: var(--s16); }
 /* The fields flow with the page; the document pane sticks instead, so
    the text the fields are writing stays in view while the page scrolls. */
 @media (min-width: 64em) {
@@ -966,46 +810,37 @@ body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .
 .fm-item .fm-del, .row-card .fm-del { flex-shrink: 0; }
 input[type=checkbox].check { display: block; margin: var(--s8) 0; }
 
-.section-title { font-size: var(--t22); font-weight: 600; margin: 0 0 var(--s16); }
-h1.section-title { font-size: var(--t28); }
+.section-title { font-size: var(--t16); font-weight: 600; margin: 0 0 var(--s8); }
+h1.section-title { font-size: var(--t24); }
 .section-title.flush { margin: 0; }
 /* A directory page holding more than one type: one heading per type. */
-.type-group { display: flex; align-items: baseline; gap: var(--s8); font-size: var(--t17); margin: var(--s24) 0 var(--s4); }
-.type-group .count { margin-left: 0; font-weight: 400; }
-/* Directories are names and counts, so they stand two abreast where the
-   pane has room; concepts, which carry a sentence each, do not. */
-.dirs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(var(--w384), 100%), 1fr)); column-gap: var(--s48); }
-.dirs .card { border-top: var(--hair) solid var(--line); padding: var(--s12) 0; }
-.dirs .card:first-child { border-top-color: transparent; }
-@container (min-width: 51rem) { .dirs .card:nth-child(2) { border-top-color: transparent; } }
+.type-group { display: flex; align-items: baseline; gap: var(--s8); font-size: var(--t14); margin: var(--s24) 0 var(--s4); }
+.type-group .count { font-weight: 400; }
 .dirs + .card { border-top: var(--hair) solid var(--line); }
-/* The home page opens on the matcha field: one line, the search box, and
-   the way into the work that is waiting. It is the only screen that has
-   one; everywhere else the brand is the filled button and what is chosen. */
-.home-field {
-  position: relative; overflow: hidden; background: var(--field); border-radius: var(--r16);
-  padding: calc(var(--margin) + var(--s8)) var(--margin) var(--margin); margin-bottom: var(--s32);
-}
-.home-field > :not(.home-bowl) { position: relative; }
-/* The mark itself, large and cut by the corner. */
-.home-bowl { display: none; position: absolute; right: calc(-1 * var(--s48)); bottom: calc(-1 * var(--s48)); height: 110%; width: auto; fill: var(--tint); }
-.home-bowl .bowl-line { stroke: var(--field); }
-@container (min-width: 57.5rem) { .home-bowl { display: block; } }
-.home-title { font-size: var(--t34); margin: 0 0 var(--s8); }
-.home-lead { margin: 0 0 var(--s24); max-width: var(--measure); word-break: auto-phrase; }
-.home-lead code { background: var(--bg); }
+/* The home page is a search box and the base's table of contents. */
 .home-search { max-width: var(--measure); }
-.home-search input[type=text] { border-color: transparent; min-height: calc(var(--tap) + var(--s12)); padding-inline: var(--s16); }
-.home-links { display: flex; flex-wrap: wrap; gap: 0 var(--s24); list-style: none; margin: 0; padding: 0; }
-.home-links a { display: inline-flex; align-items: center; min-height: var(--tap); }
-.home-links .qn { font-weight: 600; margin-left: var(--s4); }
-.toolbar { display: flex; align-items: center; gap: var(--s8) var(--s12); margin-bottom: var(--s16); flex-wrap: wrap; }
+.home-waiting { margin: 0 0 var(--s16); display: flex; flex-wrap: wrap; gap: 0 var(--s24); }
+.home-waiting a { padding: var(--s4) 0; }
+.idx-row { display: grid; gap: 0 var(--s24); padding: var(--s12) 0; border-top: var(--hair) solid var(--line); }
+.idx-row:last-of-type { border-bottom: var(--hair) solid var(--line); }
+.idx-dir { font-size: inherit; margin: 0; }
+.idx-dir a { color: inherit; }
+.idx-dir .count { font-weight: 400; margin-left: var(--s4); }
+.idx-titles { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s24); }
+.idx-titles .status-dot { display: inline-block; margin-left: var(--s4); vertical-align: middle; }
+.idx-titles .more { white-space: nowrap; }
+@container (min-width: 37.5rem) { .idx-row { grid-template-columns: var(--w152) minmax(0, 1fr); } }
+@media (max-width: 52.49em) { .idx-titles { line-height: var(--lh-text); } }
+.home-links { display: flex; flex-wrap: wrap; gap: 0 var(--s24); list-style: none; margin: var(--s24) 0 0; padding: 0; }
+.home-links a { padding: var(--s4) 0; }
+.toolbar { display: flex; align-items: center; gap: var(--s8); margin-bottom: var(--s16); flex-wrap: wrap; }
 .toolbar .grow { flex: 1; }
+@media (max-width: 37.49em) { .toolbar > h1 { flex-basis: 100%; } .toolbar > h1 + .grow { display: none; } }
 .toolbar.end { justify-content: flex-end; }
 
 #toast {
   position: fixed; bottom: var(--s24); left: 50%; transform: translateX(-50%); max-width: 92vw;
-  background: var(--ink); color: var(--bg); border-radius: var(--r12); box-shadow: var(--float); padding: var(--s12) var(--s16);
+  background: var(--ink); color: var(--bg); border-radius: var(--r4); box-shadow: var(--float); padding: var(--s8) var(--s16);
   opacity: 0; transition: opacity var(--quick); pointer-events: none; z-index: 100;
 }
 #toast.show { opacity: 1; }
@@ -1017,11 +852,12 @@ h1.section-title { font-size: var(--t28); }
 body.read-only .write-only { display: none !important; }
 .read-only-note, .dev-note, .sandbox-note { display: none; }
 body.read-only .read-only-note { display: block; margin-bottom: var(--s16); }
-/* Both page-wide banners ride above the view inside the content pane, so
-   they take the view's text column. A sandbox is writable, so nothing is
-   hidden — it says what it is on every page (design doc 0087), because
-   somebody's writing is going to be erased. */
-.dev-note, .sandbox-note { background: var(--del); max-width: calc(min(var(--content) + 2 * var(--margin), 100%) - 2 * var(--margin)); margin: var(--s24) auto 0; }
+body:not(.read-only) .read-only-only { display: none; }
+/* Both page-wide banners are one line above the view, in the view's text
+   column. A sandbox is writable, so nothing is hidden — it says what it
+   is on every page (design doc 0087), because somebody's writing is
+   going to be erased. */
+.dev-note, .sandbox-note { font-size: var(--t13); padding: var(--s4) var(--margin); border-bottom: var(--hair) solid var(--line); }
 body.insecure-dev .dev-note, body.sandbox .sandbox-note { display: block; }
 /* What the dev note warns about is not recoverable by re-writing: a
    ruling recorded here is a ruling nobody made. */
@@ -1048,22 +884,23 @@ body:not(.reads-policy) .policy-only { display: none !important; }
 body:not(.bounded) .bounded-only { display: none !important; }
 
 /* ---- seeding and asking ---- */
-.seed-form { display: flex; flex-direction: column; gap: var(--s8); max-width: var(--w544); margin: var(--s24) 0; }
+.seed-form { display: flex; flex-direction: column; gap: var(--s8); max-width: var(--w544); margin: var(--s16) 0; }
 .seed-form label { display: flex; flex-direction: column; gap: var(--s4); font-weight: 600; }
-.seed-form .hint { margin: 0 0 var(--s8); }
+.seed-form .hint { margin: 0 0 var(--s8); font-size: var(--t13); }
 .seed-form .btn { align-self: flex-start; }
-p.seed-lead { max-width: var(--measure); }
+p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
+#ask-turns { max-width: var(--measure); }
 .ask-turn { margin: var(--s24) 0; }
-.ask-user { margin-left: auto; max-width: 80%; width: fit-content; font-size: var(--t17); padding: var(--s8) var(--s16); background: var(--tint); border-radius: var(--r16); white-space: normal; }
+.ask-user { margin-left: auto; max-width: 80%; width: fit-content; font-size: var(--t16); padding: var(--s8) var(--s16); background: var(--panel); border-radius: var(--r8); white-space: normal; }
 .card.ask-agent { padding: 0 0 var(--s24); }
 .ask-said, .triage-answer { max-width: var(--measure); }
 /* The page's own lines under the agent's words, never mixed into them. */
 .ask-meta:not(:empty) { margin-top: var(--s16); }
+.ask-agent pre + .hint { margin: var(--s12) 0 var(--s24); }
 .ask-proposal, .ask-revision { margin: var(--s16) 0; }
 .ask-proposal textarea { font-family: var(--mono); margin: var(--s8) 0; }
 .ask-verdict { margin-top: var(--s12); display: flex; flex-wrap: wrap; gap: var(--s8); align-items: center; }
 .ask-verdict-form { flex-basis: 100%; display: flex; gap: var(--s8); align-items: flex-end; }
-.ask-verdict-form[hidden] { display: none; }
 .ask-verdict-form textarea { flex: 1; }
 /* What a query returned is the page's, not the person's: full width, and
    a wide result scrolls inside its own box rather than the page. */
@@ -1071,7 +908,7 @@ p.seed-lead { max-width: var(--measure); }
 .ask-table table { font-variant-numeric: tabular-nums; }
 .ask-table th, .ask-table td { white-space: nowrap; }
 .ask-table .num { text-align: right; }
-.ask-table th { position: sticky; top: 0; }
+.ask-table th { position: sticky; top: 0; background: var(--bg); }
 /* A result's chart (design doc 0145 §5.4): bars only, a recessive grid,
    text in the text colours and never the series colour. On a phone it
    scrolls rather than shrinking its labels past reading. */
@@ -1086,13 +923,13 @@ p.seed-lead { max-width: var(--measure); }
 .chart .bar.s3, .swatch.s3 { fill: var(--series-3); background: var(--series-3); }
 .chart .bar.s4, .swatch.s4 { fill: var(--series-4); background: var(--series-4); }
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s16); font-size: var(--t13); margin-bottom: var(--s4); }
-.swatch { border-radius: var(--r4); display: inline-block; width: var(--s12); height: var(--s12); margin-right: var(--s4); vertical-align: middle; }
-.ask-form { position: sticky; bottom: 0; background: var(--bg); padding: var(--s8) 0; }
+.swatch { display: inline-block; width: var(--s12); height: var(--s12); margin-right: var(--s4); vertical-align: middle; }
+.ask-form { position: sticky; bottom: 0; background: var(--bg); padding: var(--s8) 0; max-width: var(--measure); }
 .ask-form .toolbar { margin: var(--s8) 0 0; }
 
 /* ---- the access page ---- */
-h2.access-h { font-size: var(--t22); margin: var(--s32) 0 var(--s8); }
-p.access-note { color: var(--sub); max-width: var(--measure); margin: var(--s16) 0; }
+h2.access-h { font-size: var(--t16); margin: var(--s24) 0 var(--s8); }
+p.access-note { max-width: var(--measure); margin: var(--s16) 0; }
 table.rules td.granted-by { color: var(--sub); }
 /* The effective grid: directories down, principals across, and each
    cell what they add up to. Inherited cells are quieter than direct
@@ -1115,7 +952,17 @@ table.eff-grid td.eff.inherited { color: var(--sub); }
 .eff-dup { color: var(--draft); font-weight: 600; margin-left: var(--s4); }
 .check-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); margin: var(--s16) 0; }
 .check-form input[type=text] { width: var(--w384); max-width: 100%; }
-#access-empty { padding: var(--s16) 0; }
+#access-empty { max-width: var(--measure); margin: 0 0 var(--s16); }
+.access-actions { margin: var(--s16) 0; }
+.access-help { max-width: var(--measure); margin-top: var(--s24); }
+.access-help ul { margin: var(--s8) 0 0; padding-left: var(--s24); }
+.access-help li { margin: var(--s4) 0; }
+/* The numbers the effective view cites, counted so that adding and
+   removing rows keeps them in order. */
+table.rules tbody { counter-reset: rule; }
+table.rules tbody tr { counter-increment: rule; }
+td.rule-n { color: var(--sub); }
+td.rule-n::before { content: counter(rule); }
 
 /* What the views' templates once said in style attributes. The page's
    policy allows no inline style (style-src 'self', design doc 0094 §5),
@@ -1129,7 +976,6 @@ th.al-right, td.al-right { text-align: right; }
 #loop-prefix, #f-prefix, #ask-project { width: var(--w192); }
 #f-type-extra, #f-tag { width: var(--w128); }
 #move-to { max-width: var(--w384); }
-.stat-tiles.review-band { margin-bottom: var(--s16); }
 p.review-note, details.review-gaps { max-width: var(--measure); margin: 0 0 var(--s16); }
 p.review-note, p.gaps-lead { color: var(--sub); }
 .gap-row { display: flex; gap: var(--s12); align-items: center; }

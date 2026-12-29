@@ -24,7 +24,7 @@ export function failedSince(reports, since) {
 export function failedNoteHTML(failed, lead) {
   if (!failed.length) return '';
   const [r] = failed;
-  const more = failed.length > 1 ? ` ほか ${failed.length - 1} 件` : '';
+  const more = failed.length > 1 ? `(ほか ${failed.length - 1} 件)` : '';
   return `<div class="status-note failed-note">${esc(lead)}「${esc(r.note)}」` +
-    `<span class="provenance">— ${esc(actorStr(r.by))}、${esc(fmtDate(r.at))}${more}</span></div>`;
+    `<span class="provenance">${esc(actorStr(r.by))}、${esc(fmtDate(r.at))}${more}</span></div>`;
 }

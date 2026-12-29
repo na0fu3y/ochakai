@@ -5,7 +5,7 @@ import { api, toast } from '../api.js';
 import { templateDocument, TYPE_REQUIRED } from '../documents.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { actorStr, conceptURL, fmtDate, idPath } from '../format.js';
+import { actorStr, conceptURL, displayTitle, failed, fmtDate, idPath } from '../format.js';
 import {
   FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
@@ -38,6 +38,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   const editing = id !== null;
   let doc = templateDocument('Insight', '');
   let entryID = prefix;
+  let name = id;
   // The version this edit is against: the ETag of the read that filled
   // the textarea, echoed back when it is saved.
   //
@@ -59,6 +60,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         const v = await api(conceptURL(id));
         doc = v.document || '';
         entryID = v.id;
+        name = displayTitle({ id: v.id, ...v.summary });
         version = v.etag || '';
       } catch (e) {
         if (!rev || e.code !== 'not_found') throw e;
@@ -70,7 +72,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         doc = await writable(entryID, past.document || '');
       }
     } catch (e) {
-      view.innerHTML = `<div class="error-banner" role="alert">${esc(id)} を読み込めませんでした: ${esc(e.message)}</div>`;
+      view.innerHTML = `<div class="error-banner" role="alert">${esc(failed(`${id} を読み込めませんでした`, e))}</div>`;
       return;
     }
   }
@@ -78,17 +80,18 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   // The id is one field, the way the address is one string (design doc
   // 0016) and the way the Move panel already takes it. Its last segment
   // is the entry's name unless a title overrides it (design doc 0022).
-  const idField = `
+  const idField = editing ? '' : `
         <div class="field">
           <label class="top" for="e-id">パス <span class="req">必須</span></label>
           <input type="text" id="e-id" class="mono" value="${esc(entryID)}"
                  placeholder="sales/monthly-revenue"
-                 ${editing ? 'disabled' : 'required'}>
+                 required>
         </div>`;
 
   view.innerHTML = `
-    <h1 class="section-title">${editing ? `${esc(entryID)} を編集` : 'ナレッジの新規作成'}</h1>
-    ${past ? `<div class="status-note" id="restoring">履歴の #${past.rev}(${esc(actorStr(past.changed_by))} · ${esc(fmtDate(past.changed_at))})のドキュメントを開いています。保存すると${deleted ? 'ナレッジが復活し' : 'いまの内容と置き換わり'}、履歴に新しい版として残ります。当時の検証は戻りません。</div>` : ''}
+    ${editing ? `<nav class="crumbs" aria-label="パス"><a class="mono" href="#/k/${idPath(entryID)}">${esc(entryID)}</a></nav>` : ''}
+    <h1 class="section-title">${editing ? `${esc(name)}の編集` : 'ナレッジの作成'}</h1>
+    ${past ? `<div class="status-note" id="restoring">履歴 #${past.rev}(${esc(actorStr(past.changed_by))}、${esc(fmtDate(past.changed_at))})の内容を表示しています。保存すると${deleted ? 'ナレッジが復元され' : '現在の内容と置き換わり'}、未検証になります。</div>` : ''}
     <form class="form wide" id="editor">
       ${idField}
       <div class="editor-panes">
@@ -100,8 +103,8 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         </div>
         <div class="pane">
           <div class="pane-head">ドキュメント</div>
-          <textarea id="e-doc" rows="30" class="mono" spellcheck="false" required>${esc(doc)}</textarea>
-          <div class="hint">他のナレッジへは、そのパスへの markdown リンク(<code>[revenue](/metrics/revenue.md)</code>)で結びます。</div>
+          <textarea id="e-doc" rows="30" class="mono" spellcheck="false" aria-label="ドキュメント" required>${esc(doc)}</textarea>
+          <div class="hint">他のナレッジには <code>[売上](/metrics/revenue.md)</code> の形式でリンクできます。</div>
         </div>
       </div>
       <div id="editor-error"></div>
@@ -135,7 +138,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       $('#fm-error').innerHTML = '';
       return out;
     } catch (e) {
-      $('#fm-error').innerHTML = `<div class="error-banner" role="alert">このドキュメントの frontmatter を欄に出せません: ${esc(e.message)}</div>`;
+      $('#fm-error').innerHTML = `<div class="error-banner" role="alert">frontmatter の書式に誤りがあるため、項目を表示できません。ドキュメント欄で修正してください。(詳細: ${esc(e.message)})</div>`;
       fields.innerHTML = '';
       $('#fm-other').innerHTML = '';
       drawn = null;
@@ -183,7 +186,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   function drawOther(keys) {
     const rest = otherKeys(keys);
     $('#fm-other').innerHTML = rest.length
-      ? `<div class="hint">この欄に無いキーはそのまま残っています: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。右のドキュメントで直せます。</div>`
+      ? `<div class="hint">その他のキー: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。ドキュメント欄で編集できます。</div>`
       : '';
   }
 
@@ -367,7 +370,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     errBox.innerHTML = '';
     const entryId = editing ? entryID : $('#e-id').value.trim().replace(/^\/+|\/+$/g, '');
     if (!entryId) {
-      errBox.innerHTML = '<div class="error-banner" role="alert">パスは必須です。</div>';
+      errBox.innerHTML = '<div class="error-banner" role="alert">パスを入力してください。</div>';
       return;
     }
     const document_ = docEl.value;
@@ -375,7 +378,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     // stays the only judge of a document; this just saves a round trip on
     // the mistake a text editor makes most (design doc 0130 §3).
     if (!/^---\r?\n[\s\S]*?\r?\n---/.test(document_.trim())) {
-      errBox.innerHTML = '<div class="error-banner" role="alert">ドキュメントには YAML frontmatter が必要です: <code>---</code> の行、キー、そして閉じる <code>---</code> の行。</div>';
+      errBox.innerHTML = '<div class="error-banner" role="alert">YAML frontmatter がないため、保存できません。ドキュメントの先頭に、<code>---</code> で囲んだ frontmatter を記述してください。</div>';
       return;
     }
     try {
@@ -393,7 +396,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       // and until the notes were in the body this screen was the surface
       // that never saw them — the header was there, and nothing read it.
       const notes = (saved && saved.notes) || [];
-      toast(notes.length ? said + ' ただし: ' + notes.join(' / ') : said, notes.length ? 9000 : undefined);
+      toast(notes.length ? said + ' 確認が必要な項目: ' + notes.join(' / ') : said, notes.length ? 9000 : undefined);
       refreshTree();
       refreshQueues(); // an edit is what clears the past-expiry queue (design doc 0037 §2.2)
       location.hash = '#/k/' + idPath((saved && saved.id) || entryId);
@@ -405,19 +408,20 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       // what to do about it. The condition arrives as a code now, on a
       // 412 rather than a 409 because the page writes with If-None-Match
       // and that is a precondition failing (design doc 0083).
-      const dupLink = !editing && e.code === 'already_exists'
-        ? `(<a href="#/k/${idPath(entryId)}">既にある ${esc(entryId)} を開く</a>か、別のパスを選んでください)`
-        : '';
+      if (!editing && e.code === 'already_exists') {
+        errBox.innerHTML = `<div class="error-banner" role="alert">同じパスのナレッジがすでにあるため、作成できませんでした。別のパスを入力するか、<a href="#/k/${idPath(entryId)}">既存の ${esc(entryId)}</a> を編集してください。</div>`;
+        return;
+      }
       // The precondition failed: somebody else saved while this form was
       // open. Say that rather than showing the server's sentence about
       // ETags, and do not offer to retry — the answer is to read what
       // they wrote, because the text in this box is now the older of two
       // edits and only the person holding it knows which parts survive.
       if (editing && (e.code === 'precondition_failed' || (deleted && e.code === 'already_exists'))) {
-        errBox.innerHTML = `<div class="error-banner" role="alert">このナレッジは、この画面を開いてから他の人が保存しました。上書きを避けるため保存していません。書いた内容は、この欄に残っています。<a href="#/k/${idPath(entryId)}" target="_blank" rel="noopener">新しい版を別タブで開き</a>、残すべきところを移してから、もう一度この画面を開いてください。</div>`;
+        errBox.innerHTML = `<div class="error-banner" role="alert">他のユーザーがこのナレッジを更新したため、保存できませんでした。入力した内容は残っています。<a href="#/k/${idPath(entryId)}" target="_blank" rel="noopener">最新の版を別のタブで開き</a>、変更を反映してください。</div>`;
         return;
       }
-      errBox.innerHTML = `<div class="error-banner" role="alert">${editing ? '保存' : '作成'}できませんでした: ${esc(e.message)}${dupLink}</div>`;
+      errBox.innerHTML = `<div class="error-banner" role="alert">${esc(failed(editing ? '保存できませんでした' : '作成できませんでした', e))}</div>`;
     }
   });
 }

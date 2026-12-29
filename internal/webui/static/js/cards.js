@@ -28,14 +28,15 @@ export function cardThumbs(h) {
 // is not a statement a reader can see.
 //
 // Three marks, unequal on purpose: a person's confirmation is a filled
-// check, a delegated job's is an outline one in another hue (it is read
-// as machine-confirmed and never as human-reviewed, 0160), and
-// unverified is plain muted words — the default, so it is the quietest.
+// check in green, a delegated job's is an outline one in the text's own
+// colour (it is read as machine-confirmed and never as human-reviewed,
+// 0160), and unverified is plain muted words — the default, so it is the
+// quietest.
 // The words are the tier's own, which a reader also meets in the API and
 // the CLI; the shape and colour only repeat them.
 const TIER_TITLES = {
-  'human-reviewed': '人が内容を確かめて検証したナレッジです',
-  'machine-confirmed': '人が任せた確認ジョブによる検証で、人の確認ではありません',
+  'human-reviewed': '人が内容を確認し、検証したナレッジです',
+  'machine-confirmed': '確認ジョブが検証したナレッジです。人はまだ確認していません',
   unverified: 'まだ誰も検証していないナレッジです',
 };
 const CHECK_FILLED = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -54,30 +55,33 @@ export function tierMark(h) {
   return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${ico}${esc(t)}</span>`;
 }
 
-// The card leads with what the entry says (title, status, description,
-// SQL); the id, author, and dates live on the detail view — on a result
-// list they were noise (the title link's URL still carries the id).
+// A row: what it is called, what it says, and its tier, in that order for
+// a phone and in three columns where there is room (app.css, .card.hit).
+// Author, dates and tags stay on the concept's own page. On every row they
+// were the same words repeated down the list, until the one thing that
+// differed was the hardest to find.
 //
-// A row, not a card: one line a reader scans down — the title, the state
-// that needs their attention, the tier at the row's end — and the type and
-// path quieter on the line under it.
-// Tags and the type's emoji stay on the detail page. On every row they
-// were the same three green pills and a picture, repeated down the list
-// until the one thing that differed, the status, was the hardest to find.
-export function hitCard(h) {
+// inDir is a row on the directory's own page, under a heading that names
+// the type: its path and type are the page's, so the row does not repeat
+// them.
+export function hitCard(h, { inDir = false } = {}) {
   const sql = h.attrs && h.attrs.sql ? `<pre>${esc(h.attrs.sql)}</pre>` : '';
-  return `<article class="card" data-href="${entryHash(h)}">
-    <div class="head">
-      <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
-      ${statusWord(h.status)}
-      ${staleWord(h)}
-      ${tierCell(h)}
+  return `<article class="card hit" data-href="${entryHash(h)}">
+    <div class="hit-name">
+      <div class="head">
+        <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
+        ${statusWord(h.status)}
+        ${staleWord(h)}
+      </div>
+      ${inDir ? '' : rowMeta(h)}
     </div>
-    ${rowMeta(h)}
-    ${h.description ? descHTML(h.description) : ''}
-    ${h.snippet ? `<div class="desc snippet">${esc(plainSnippet(h.snippet))}</div>` : ''}
-    ${sql}
-    ${cardThumbs(h)}
+    ${tierCell(h)}
+    <div class="hit-text">
+      ${h.description ? descHTML(h.description) : ''}
+      ${h.snippet ? `<div class="desc snippet">${esc(plainSnippet(h.snippet))}</div>` : ''}
+      ${sql}
+      ${cardThumbs(h)}
+    </div>
   </article>`;
 }
 
@@ -103,6 +107,13 @@ export function linkCard(h) {
 export function statusWord(status) {
   return status === 'stable' ? ''
     : `<span class="status-word ${statusClass(status)}" title="${esc(status)}">${esc(status)}</span>`;
+}
+
+// The same state where a row has no room for the word: the tree and the
+// home page's titles.
+export function statusDot(status) {
+  return status === 'stable' ? ''
+    : `<span class="status-dot ${statusClass(status)}" role="img" aria-label="${esc(status)}" title="${esc(status)}"></span>`;
 }
 
 // A passed stale_after, on the row: due for a re-check, not wrong (OKF
@@ -142,12 +153,12 @@ export function rowMeta(h) {
 
 export function dirCard(prefix, d) {
   const href = dirHash(prefix + d.name);
-  return `<article class="card" data-href="${href}">
-    <div class="head">
+  return `<article class="card hit" data-href="${href}">
+    <div class="hit-name head">
       <a class="title" href="${href}">${esc(d.name)}</a>
       <span class="count">${d.count} 件</span>
     </div>
-    ${d.description ? descHTML(d.description) : ''}
+    <div class="hit-text">${d.description ? descHTML(d.description) : ''}</div>
   </article>`;
 }
 
@@ -160,7 +171,7 @@ export function fileCard(f) {
   return `<article class="card">
     <div class="head">
       <a class="title mono" href="${href}" target="_blank" rel="noopener">${esc(f.name)}</a>
-      <span class="meta">${esc(f.media_type || '')} · ${fmtSize(f.size)}</span>
+      <span class="meta">${esc(f.media_type || '')}、${fmtSize(f.size)}</span>
     </div>
   </article>`;
 }

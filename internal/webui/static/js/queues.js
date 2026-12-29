@@ -29,13 +29,17 @@ export async function refreshQueues() {
     : 0;
   badge.textContent = total;
   badge.hidden = !total;
-  badge.title = total ? `未処理 ${total} 件(draft ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・編集後未検証 ${waiting.edited || 0})` : '';
+  badge.title = total ? `未処理 ${total} 件(draft ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・検証後に変更あり ${waiting.edited || 0})` : '';
 }
 
-// The count beside a link into a queue, on the home page: absent while
-// there is nothing waiting, as on the tab.
+// The count in a link into a queue, on the home page. The link itself is
+// absent while there is nothing waiting, as the count on the tab is.
 export function fillQueueCounts() {
-  for (const el of document.querySelectorAll('[data-queue]')) el.textContent = waiting?.[el.dataset.queue] || '';
+  for (const el of document.querySelectorAll('[data-queue]')) {
+    const n = waiting?.[el.dataset.queue] || 0;
+    el.textContent = n;
+    el.closest('a').hidden = !n;
+  }
 }
 
 // The same four numbers as links into the feed each one counts. Zero is
@@ -55,7 +59,7 @@ export function queueStrip(counts = waiting) {
     // Confirmed once, then edited or moved: no verification stands for
     // the current content, so the tier reads unverified until somebody
     // re-confirms it (design doc 0138).
-    ['#/search/edited', counts.edited || 0, '編集後未検証'],
+    ['#/search/edited', counts.edited || 0, '検証後に変更あり'],
   ].map(([href, n, label]) => {
     // A tab for each queue, the one on screen marked as current; the
     // count is a figure beside the word, muted when it is zero so the

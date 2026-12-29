@@ -25,23 +25,23 @@ export function validateRules(list) {
   return (list || []).map((r, i) => {
     const n = i + 1;
     if (!r || typeof r !== 'object' || Array.isArray(r)) {
-      throw rowError(n, `${n} 番目の付与がオブジェクトではありません。`);
+      throw rowError(n, `ルール ${n} がオブジェクトではありません。`);
     }
     const raw = r.prefix ?? '';
     if (typeof raw !== 'string') {
-      throw rowError(n, `${n} 番目の prefix が文字列ではありません。ナレッジベース全体は "" です。`);
+      throw rowError(n, `ルール ${n} の prefix が文字列ではありません。ナレッジベース全体は "" と指定してください。`);
     }
     if (typeof r.principal !== 'string' || !validPrincipal(r.principal.trim())) {
-      throw rowError(n, `${n} 番目の principal は human:<名前>・process:<名前>・"*" のいずれかで書いてください。`);
+      throw rowError(n, `ルール ${n} の対象を確認してください。メールアドレスなど、空白を含まない名前で指定します。`);
     }
     if (r.may_write !== undefined && typeof r.may_write !== 'boolean') {
-      throw rowError(n, `${n} 番目の may_write が true / false ではありません。`);
+      throw rowError(n, `ルール ${n} の may_write が true / false ではありません。`);
     }
     if (r.may_admin !== undefined && typeof r.may_admin !== 'boolean') {
-      throw rowError(n, `${n} 番目の may_admin が true / false ではありません。`);
+      throw rowError(n, `ルール ${n} の may_admin が true / false ではありません。`);
     }
     if (r.may_admin === true && trimPrefix(raw) === '') {
-      throw rowError(n, `${n} 番目: ナレッジベース全体への「付与」は置けません(全体の管理者は運用者が OCHAKAI_ADMINS で決めます)。`);
+      throw rowError(n, `ルール ${n}: ナレッジベース全体の「管理」は、このページでは付与できません。環境変数 OCHAKAI_ADMINS で設定してください。`);
     }
     const rule = {
       prefix: trimPrefix(raw),
@@ -52,8 +52,8 @@ export function validateRules(list) {
     };
     const key = rule.prefix + '\u0000' + rule.principal;
     if (seen.has(key)) {
-      throw rowError(n, `${rule.principal} への ${rule.prefix || '(ナレッジベース全体)'} の付与が二行あります。`
-        + '一行にまとめてください(「書込」は「読取」を含みます)。');
+      throw rowError(n, `${rule.principal} への ${rule.prefix || '(ナレッジベース全体)'} のルールが重複しています。`
+        + '1 件にまとめてください。');
     }
     seen.add(key);
     return rule;
@@ -117,7 +117,7 @@ export function joinPrincipal(kind, name) {
 // The three powers in containment order: writing includes reading,
 // administering includes writing. The index is the rank.
 export const LEVELS = ['read', 'write', 'admin'];
-export const LEVEL_LABELS = { read: '読取', write: '書込', admin: '付与' };
+export const LEVEL_LABELS = { read: '閲覧', write: '編集', admin: '管理' };
 
 export function levelOf(rule) {
   return rule.may_admin === true ? 'admin' : (rule.may_write === true ? 'write' : 'read');

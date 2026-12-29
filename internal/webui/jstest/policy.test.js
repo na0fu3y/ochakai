@@ -21,7 +21,7 @@ test('a prefix is trimmed the way the server trims it', () => {
 test('two rows for one grant are refused, however they are spelled', () => {
   assert.throws(() => validateRules(
     [{ prefix: 'sales', principal: '*' }, { prefix: 'sales/', principal: '*' }]),
-  /二行/);
+  /重複/);
 });
 
 test('a nested prefix is not a duplicate of the one above it', () => {
@@ -43,11 +43,11 @@ test('may_write defaults to false and refuses anything but a boolean', () => {
 test('a bad row is named by its position', () => {
   assert.throws(() => validateRules(
     [{ prefix: 'a', principal: '*' }, { prefix: 'b', principal: 'tanaka@example.co.jp' }]),
-  /^Error: 2 番目の principal/);
+  /^Error: ルール 2 の対象/);
 });
 
 test('the shapes that are not a rule say so', () => {
-  assert.throws(() => validateRules([null]), /1 番目/);
+  assert.throws(() => validateRules([null]), /ルール 1 /);
   assert.throws(() => validateRules([{ prefix: 2, principal: '*' }]), /prefix/);
 });
 
@@ -103,7 +103,7 @@ test('a principal the ledger cannot spell keeps its text and is still refused', 
   const { kind, name } = splitPrincipal('tanaka@example.co.jp');
   assert.equal(name, 'tanaka@example.co.jp');
   assert.equal(kind, 'human');
-  assert.throws(() => validateRules([{ prefix: 'a', principal: 'tanaka@example.co.jp' }]), /principal/);
+  assert.throws(() => validateRules([{ prefix: 'a', principal: 'tanaka@example.co.jp' }]), /対象/);
 });
 
 // What the form builds is normalized once, so what is sent is what a
@@ -119,7 +119,7 @@ test('normalization is idempotent', () => {
 // the error beside the sentence.
 test('a refusal carries the row it is about', () => {
   const bad = [{ prefix: 'a', principal: '*' }, { prefix: 'b', principal: 'nobody' }];
-  assert.throws(() => validateRules(bad), e => e.row === 2 && /2 番目/.test(e.message));
+  assert.throws(() => validateRules(bad), e => e.row === 2 && /ルール 2 /.test(e.message));
 });
 
 // ---- What the rules add up to (decision 0170) ----

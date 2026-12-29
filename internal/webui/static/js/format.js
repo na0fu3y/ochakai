@@ -39,55 +39,25 @@ export function actorStr(a) {
   return (a.kind === 'human' ? '' : 'process:') + a.name +
     (notes.length ? '(' + notes.join('・') + ')' : '');
 }
-// The header's provenance line: when this concept was written,
-// confirmed and last changed, and who each of those was.
+// Who made what the page shows and who last changed it, as rows for the
+// record beside the document: {label, who, at}. The verification is not
+// among them, because the line under the title already says it.
 //
-// An actor is named once. A delegated identity is two identities wide —
-// the caller is kept beside the person it acted for, never dropped
-// (design doc 0065 §3) — so a concept somebody created and later edited
-// through the same embedded application printed that pair twice, and
-// filled a phone's header with one name repeated. Nothing is dropped
-// here either: the events are grouped under the actor who did them, in
-// the order that actor first appears, and an event whose actor is
-// unknown groups with the others that have none.
-export function provenanceLine(entry, observed) {
+// The 更新 date is generated.at — when the content last meaningfully
+// changed (OKF SPEC §5.2) — rather than updated_at, which moves for a
+// write that only reformatted the document; drawing generated.by beside
+// updated_at named a date generated never claimed (design doc 0064 fixed
+// the same mismatch in the JSON).
+export function provenanceRows(entry, observed) {
   const o = observed || {};
-  const lv = lastVerification(o);
-  // The 更新 date is generated.at — when the content last meaningfully
-  // changed (OKF SPEC §5.2) — rather than updated_at, which moves for a
-  // write that only reformatted the document; drawing generated.by
-  // beside updated_at named a date generated never claimed (design doc
-  // 0064 fixed the same mismatch in the JSON).
-  const changedAt = (o.generated || {}).at || entry.updated_at;
-  const events = [
-    { text: `作成 ${fmtDate(entry.created_at)}`, by: o.created_by },
-    lv
-      ? {
-        text: `検証 ${fmtDate(lv.at)}`
-          + ((o.verified || []).length > 1 ? `(計 ${o.verified.length} 件)` : ''),
-        by: lv.by,
-      }
-      : null,
+  const gen = o.generated || {};
+  const changedAt = gen.at || entry.updated_at;
+  return [
+    { label: '作成', who: actorStr(o.created_by), at: entry.created_at },
     changedAt && changedAt !== entry.created_at
-      ? { text: `更新 ${fmtDate(changedAt)}`, by: (o.generated || {}).by }
+      ? { label: '更新', who: actorStr(gen.by), at: changedAt }
       : null,
   ].filter(Boolean);
-
-  return groupedByActor(events);
-}
-// The grouping both provenance lines share: events under the actor who
-// did them, in the order that actor first appears. Shared because the
-// claim a bundle carries is read the same way as the ledger this
-// instance keeps — one reading, two sources.
-function groupedByActor(events) {
-  const groups = [];
-  for (const e of events) {
-    const who = actorStr(e.by);
-    const g = groups.find(x => x.who === who);
-    if (g) g.texts.push(e.text);
-    else groups.push({ who, texts: [e.text] });
-  }
-  return groups.map(g => (g.who ? g.who + ' が' : '') + g.texts.join('・')).join(' · ');
 }
 // An actor as a *document* spells one, which is not the shape a read
 // hands back. OKF writes `<kind>:<name>` (SPEC §7), but a hand-written
@@ -112,24 +82,15 @@ export function parseActorText(s) {
 // Drawing it is the whole point — the bundle says an agent wrote this
 // and a person confirmed it, and until now the only place a reader could
 // see that was the raw YAML one tab over.
-export function receivedLine(received) {
+export function receivedRows(received) {
   const r = received || {};
   const gen = r.generated || {};
   const vs = (Array.isArray(r.verified) ? r.verified : []).filter(v => v && (v.at || v.by));
-  const last = vs.length ? vs[vs.length - 1] : null;
-  const events = [
-    gen.at || gen.by
-      ? { text: gen.at ? `生成 ${fmtDate(gen.at)}` : '生成', by: parseActorText(gen.by) }
-      : null,
-    last
-      ? {
-        text: (last.at ? `検証 ${fmtDate(last.at)}` : '検証')
-          + (vs.length > 1 ? `(計 ${vs.length} 件)` : ''),
-        by: parseActorText(last.by),
-      }
-      : null,
+  const last = vs[vs.length - 1];
+  return [
+    gen.at || gen.by ? { label: '生成', who: actorStr(parseActorText(gen.by)), at: gen.at } : null,
+    last ? { label: '検証', who: actorStr(parseActorText(last.by)), at: last.at, count: vs.length } : null,
   ].filter(Boolean);
-  return events.length ? groupedByActor(events) : '';
 }
 // The ledgers a read carries beside the document (design doc 0043
 // §§3.2-3.3). Verification is plural and stored oldest-first, so the
@@ -162,6 +123,35 @@ export function editedSinceVerified(observed) {
   const changed = Date.parse(at), confirmed = Date.parse(v.at);
   return !isNaN(changed) && !isNaN(confirmed) && changed > confirmed ? at : '';
 }
+
+// What a failed call means to the person who made it, and what to do
+// next. The server's own sentence is English and written for whoever is
+// calling the API, so it comes last, as the detail to pass on to an
+// operator — never as the message. Decided on the code, like everything
+// else that reads a refusal (api.js), with the status behind it for the
+// answers a proxy in front of the server gives without one.
+const CAUSES = {
+  unreachable: 'サーバーに接続できません。ネットワーク接続を確認して、もう一度お試しください。',
+  forbidden: '権限がありません。必要な場合は、管理者に権限の付与を依頼してください。',
+  read_only: '読み取り専用のため、変更できません。',
+  invalid: '入力内容に誤りがあります。',
+  not_found: '移動または削除された可能性があります。',
+  already_exists: '同じパスがすでに使われています。',
+  precondition_failed: '他のユーザーが先に更新しました。ページを再読み込みして、もう一度操作してください。',
+  too_large: 'サイズの上限を超えています。',
+};
+export function causeOf(e) {
+  const cause = CAUSES[e.code]
+    || (e.status === 401 ? 'ログインの有効期限が切れた可能性があります。ページを再読み込みしてください。'
+      : e.status === 403 ? CAUSES.forbidden
+        : e.status >= 500 ? 'サーバーでエラーが発生しました。しばらくしてから、もう一度お試しください。'
+          : '');
+  // An error with neither is one the page raised itself, or BigQuery's:
+  // its message is the reason.
+  if (!cause && !e.status) return e.message;
+  return cause + (e.message ? `(詳細: ${e.message})` : '');
+}
+export const failed = (what, e) => `${what}。${causeOf(e)}`;
 
 // Whole days since an ISO timestamp (null for unparseable input).
 export function daysSince(s) {
@@ -234,7 +224,7 @@ export const dirHash = p => '#/dir/' + idPath(String(p).replace(/\/+$/, ''));
 // while an entry's breadcrumb stops at its folder (the entry's own name
 // is right below it, as the heading).
 export function crumbTrail(dirs, leaf) {
-  let prefix = '', out = '<a href="#/" title="ルートの索引を開きます">/</a>';
+  let prefix = '', out = '<a href="#/" title="ホームを開きます">/</a>';
   for (const d of dirs) {
     prefix += d + '/';
     out += `<a href="${dirHash(prefix)}">${esc(d)}/</a>`;
