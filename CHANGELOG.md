@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.35.3] - 2026-12-29
+
 ### Added
 
 - **A Skill can be called with a slash on the agent's page.** Typing `/`
@@ -29,8 +31,6 @@ last entry.
   search. Only a human-reviewed Skill can be called; the list names the
   others and links to them. `POST /api/v1/agent` reads the same command
   in a message's text, so any client can send one.
-
-## [0.35.3] - 2026-12-29
 
 ### Changed
 
