@@ -89,15 +89,17 @@ export function resolvers(id, files = []) {
 }
 
 // readingHTML is a concept as the panel shows it: where it is, what it is
-// called, `under` (the caller's own line about it), the description and
-// the whole body. Its tabs, its history and what may be done to it stay on
-// its page, which the last line opens.
-export function readingHTML(h, document_, under = '') {
+// called, `under` (the caller's own line about it), `mark` (what goes in
+// the corner), the description and the whole body. Its tabs, its history
+// and its other actions stay on its page, which the last line opens.
+export function readingHTML(h, document_, { under = '', mark = '' } = {}) {
   const { resolveFile, resolveEntry } = resolvers(h.id, h.files);
   const body = bodyOf(document_);
-  return `<p class="reading-path mono">${esc(h.id)}</p>
-    <h2 class="reading-title">${esc(displayTitle(h))}</h2>
-    ${under}
+  return `<header class="reading-head"><div>
+      <p class="reading-path mono">${esc(h.id)}</p>
+      <h2 class="reading-title">${esc(displayTitle(h))}</h2>
+      ${under}
+    </div>${mark}</header>
     ${h.description ? descHTML(h.description, 'lead') : ''}
     ${body ? `<div class="md">${md(body, resolveFile, resolveEntry)}</div>` : ''}
     ${!h.description && !body ? '<div class="empty">説明も本文もありません。</div>' : ''}

@@ -11,7 +11,7 @@ const stubEl = () => ({
 globalThis.document = {
   querySelector: stubEl, querySelectorAll: () => [], addEventListener() {}, body: stubEl(),
 };
-const { citedRow, confirmedBy } = await import('../static/js/cards.js');
+const { citedRow, confirmedBy, wordRow } = await import('../static/js/cards.js');
 const { fmtDate } = await import('../static/js/format.js');
 
 const row = {
@@ -33,4 +33,9 @@ test('an unverified row names nobody', () => {
 
 test('a name is text, whatever is in it', () => {
   assert.doesNotMatch(citedRow({ ...row, confirmation: { by: { kind: 'human', name: '<b>x' }, at: row.verified_at } }), /<b>/);
+});
+
+test('a word on the home page says its tier without the stamp', () => {
+  assert.match(wordRow(row), /class="sr-only">human-reviewed</);
+  assert.match(wordRow({ id: 'metrics/x' }), /class="sr-only">unverified</);
 });

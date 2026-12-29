@@ -24,12 +24,14 @@
 // the proposal's controls, the verdict — sit under a rule beneath it.
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
-import { citedRow } from '../cards.js';
-import { $, view } from '../dom.js';
+import { citedRow, confirmedBy } from '../cards.js';
+import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { conceptURL, entryHash, failed } from '../format.js';
+import { conceptURL, entryHash, failed, trustOf } from '../format.js';
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
+import { smallStamp } from '../stamp.js';
+import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
 import { asFailure, asMessage, fmtBytes, fold, hasToken, MAX_BYTES_BILLED, PROJECT_KEY, run, signIn } from '../sql.js';
 
@@ -55,6 +57,7 @@ const known = new Map();
 // How many ids one listing asks about. A prefix also matches what is
 // under it, so this stays well below the listing's own limit.
 const PER_LIST = 20;
+let open = ''; // the cited concept in the panel beside the conversation
 let ticking = 0; // the interval counting a pending answer's seconds
 
 function load() {
@@ -80,16 +83,21 @@ function save() {
 export function viewAsk() {
   view.innerHTML = `
     <h1 class="section-title">エージェント</h1>
-    <div id="ask-turns"></div>
-    <div class="ask-form">
-      <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信)" aria-label="エージェントへの質問"></textarea>
-      <div class="toolbar">
-        <button type="button" id="ask-send" class="btn primary">送信</button>
-        <button type="button" id="ask-new" class="btn">新しい会話</button>
-        <span class="grow"></span>
-        <span id="ask-auto-state"></span>
-        <span class="hint" id="ask-count"></span>
+    <div class="ask-cols">
+      <div>
+        <div id="ask-turns"></div>
+        <div class="ask-form">
+          <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信)" aria-label="エージェントへの質問"></textarea>
+          <div class="toolbar">
+            <button type="button" id="ask-send" class="btn primary">送信</button>
+            <button type="button" id="ask-new" class="btn">新しい会話</button>
+            <span class="grow"></span>
+            <span id="ask-auto-state"></span>
+            <span class="hint" id="ask-count"></span>
+          </div>
+        </div>
       </div>
+      <aside id="ask-panel" class="reading" tabindex="-1" aria-label="参照したナレッジ"></aside>
     </div>`;
   // Not a form submit: asking writes nothing, so it stays available on a
   // read-only deployment, and the page's submit buttons are the ones the
@@ -98,7 +106,7 @@ export function viewAsk() {
   $('#ask-text').addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
   });
-  $('#ask-new').addEventListener('click', () => { turns = []; save(); setAuto(false); draw(); $('#ask-text').focus(); });
+  $('#ask-new').addEventListener('click', () => { turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
   // A request another view wrote for the person (the import's "fill the
   // descriptions with the agent"), placed in the box rather than sent:
   // the person reads it, changes it, and sends it.
@@ -106,7 +114,9 @@ export function viewAsk() {
     const pre = sessionStorage.getItem('ochakai.ask.prefill');
     if (pre) { $('#ask-text').value = pre; sessionStorage.removeItem('ochakai.ask.prefill'); }
   } catch { /* nothing to place */ }
+  $('#ask-turns').addEventListener('click', pick);
   known.clear();
+  open = '';
   draw();
 }
 
@@ -143,6 +153,7 @@ function draw(pending) {
   document.querySelectorAll('[data-diagnose]').forEach(b => b.addEventListener('click', diagnose));
   document.querySelectorAll('[data-rev-diff]').forEach(d => d.addEventListener('toggle', showRevisionDiff));
   document.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', applyRevision));
+  markOpen();
   learn();
 }
 
@@ -387,6 +398,50 @@ async function learn() {
     } catch { /* the ids are links already */ }
   }));
   document.querySelectorAll('.ask-read').forEach(el => { el.innerHTML = readHTML(JSON.parse(el.dataset.ids)); });
+  markOpen();
+}
+
+function markOpen() {
+  document.querySelectorAll('.cited a').forEach(a =>
+    a.toggleAttribute('aria-current', !!open && idFromHash(a.getAttribute('href')) === open));
+}
+
+// pick opens a cited concept beside the conversation, so checking what an
+// answer stands on does not leave the answer. The same row closes it.
+// Where there is no room (reading.js, beside) the row leads to the page.
+function pick(e) {
+  const row = e.target.closest('.cited li');
+  if (!row || !beside(e, $('#ask-panel')) || getSelection().toString()) return;
+  e.preventDefault();
+  const id = idFromHash(row.querySelector('a').getAttribute('href'));
+  show(id === open ? '' : id);
+}
+
+// show reads the concept the way its own page does, which counts as a
+// use of it: somebody asked for this one.
+async function show(id) {
+  const panel = $('#ask-panel');
+  open = id;
+  markOpen();
+  panel.parentElement.classList.toggle('open', !!id);
+  panel.innerHTML = id ? LOADING : '';
+  if (!id) return;
+  let body;
+  try {
+    const v = await api(conceptURL(id));
+    const h = { id: v.id, files: v.files || [], ...v.summary };
+    body = readingHTML(h, v.document, { under: `<p class="meta reading-tier">${smallStamp(trustOf(h))}<span>${esc(trustOf(h) + confirmedBy(h))}</span></p>` });
+  } catch (e) {
+    body = `<div class="error-banner" role="alert">${esc(failed('ナレッジを読み込めませんでした', e))}</div>`;
+  }
+  if (open !== id || panel !== $('#ask-panel')) return;
+  panel.innerHTML = `<div class="toolbar"><span class="grow">参照したナレッジ</span><button type="button" class="btn" id="ask-close">閉じる</button></div>${body}`;
+  panel.focus({ preventScroll: true });
+  $('#ask-close').addEventListener('click', () => {
+    const back = $('.cited a[aria-current]');
+    show('');
+    back?.focus();
+  });
 }
 
 // revisionsHTML lists the changes the agent proposed to drafts nobody

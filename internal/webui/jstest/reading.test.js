@@ -32,7 +32,7 @@ test('an id comes back out of the route a link draws', () => {
 });
 
 test('the panel shows the whole body and leads to the concept', () => {
-  const html = readingHTML({ id: 'metrics/revenue', title: '<b>売上' }, '---\ntype: Metric\n---\n\n[注文](./orders.md)から計算する。', '<p>under</p>');
+  const html = readingHTML({ id: 'metrics/revenue', title: '<b>売上' }, '---\ntype: Metric\n---\n\n[注文](./orders.md)から計算する。', { under: '<p>under</p>' });
   assert.doesNotMatch(html, /<b>売上/);
   assert.match(html, /<p>under<\/p>/);
   assert.match(html, /href="#\/k\/metrics\/orders"/);

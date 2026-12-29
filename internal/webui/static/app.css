@@ -362,6 +362,10 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .searchbox .btn { min-height: calc(var(--tap) + var(--s8)); }
 /* Reading comes first on a phone; the tree's ＋ writes there. */
 @media (max-width: 37.49em) { .searchbox > .btn { display: none; } }
+.search-label { display: block; margin-bottom: var(--s4); }
+/* Whether anyone confirmed it, asked beside the words and not below them. */
+.trust-toggle { min-height: calc(var(--tap) + var(--s8)); padding: 0 var(--s12); border: var(--hair) solid var(--edge); white-space: nowrap; }
+.trust-toggle:has(:checked) { background: var(--pick); }
 .searchbox .feed-banner { flex: 1 1 var(--w384); margin-bottom: 0; }
 .searchbox .feed-head { flex: 1 1 100%; }
 
@@ -540,6 +544,46 @@ body.read-only .badge.status-pick::after { content: none; }
   /* The whole stamp is in view beside the text: the title's line keeps
      the word and leaves the mark to it. */
   .standing .tier .stamp { display: none; }
+}
+
+/* ---- a concept read beside a list (reading.js) ---- */
+/* The review page's queue and the agent's cited rows open one where the
+   pane has room, and lead to its page where it does not. */
+.reading, .ruling { display: none; min-width: 0; }
+.reading:focus { outline: none; }
+.reading-head { margin-bottom: var(--s16); display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s16); }
+.reading-head > div { min-width: 0; }
+.reading-path { color: var(--sub); font-size: var(--t13); margin: 0; }
+.reading-title { font-size: var(--t20); line-height: var(--lh-title); margin: var(--s4) 0; }
+.reading .meta { color: var(--sub); font-size: var(--t13); margin: 0; }
+.reading-tier { display: flex; align-items: center; gap: var(--s8); }
+.reading-tier .stamp { margin-block: 0; }
+.reading-open { margin: var(--s24) 0 0; }
+.reading-head .stamp { margin: 0; }
+.stamp.rejected { color: var(--ink); }
+.review-cols { scroll-margin-top: calc(var(--top) + var(--s16)); }
+@container (min-width: 56rem) {
+  .review-cols { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) minmax(0, 4fr); gap: var(--s32); align-items: start; }
+  .review-cols > :first-child:has(~ [hidden]) { grid-column: 1 / -1; }
+  .review-cols > .reading, .review-cols > .ruling { display: block; }
+  .review-cols > :is(#review-results, .ruling) { position: sticky; top: calc(var(--top) + var(--s16)); max-height: calc(100vh - var(--top) - var(--s32)); overflow-y: auto; }
+  /* The queue beside an open draft: a name and its figures. What a draft
+     says is in the pane. */
+  #review-results { padding: 0 var(--s8); margin-left: calc(-1 * var(--s8)); }
+  #review-results .card.hit { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "tier"; }
+  #review-results .hit-text { display: none; }
+  #review-results .row-side { display: flex; justify-content: space-between; align-items: center; gap: var(--s8); }
+  #review-results .row-side > .row-tier { margin: 0; }
+  #review-results .card:has([aria-current])::before { background: var(--pick); }
+  .ruling { background: var(--pick); padding: var(--s24); }
+  .ruling h2 { font-size: var(--t14); margin: 0; }
+  .ruling p { margin: var(--s4) 0; }
+  .ruling ul { list-style: none; margin: var(--s8) 0 var(--s24); padding: 0; }
+  .ruling li { margin: var(--s4) 0; }
+  .ruling-acts { display: grid; gap: var(--s8); }
+  .ruling dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4) var(--s16); margin: var(--s24) 0 0; font-size: var(--t13); }
+  .ruling dt { color: var(--sub); }
+  .ruling dd { margin: 0; }
 }
 /* Moving and deleting are rarer than editing, so they are behind ⋯. */
 .menu { position: relative; }
@@ -842,16 +886,21 @@ h1.section-title { font-size: var(--t24); }
 .home-search { max-width: var(--measure); }
 .home-waiting { margin: 0 0 var(--s16); display: flex; flex-wrap: wrap; gap: 0 var(--s24); }
 .home-waiting a { padding: var(--s4) 0; }
-.idx-row { display: grid; gap: 0 var(--s24); padding: var(--s12) 0; border-top: var(--hair) solid var(--line); }
-.idx-row:last-of-type { border-bottom: var(--hair) solid var(--line); }
-.idx-dir { font-size: inherit; margin: 0; }
-.idx-dir a { color: inherit; }
-.idx-dir .count { font-weight: 400; margin-left: var(--s4); }
-.idx-titles { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s24); }
-.idx-titles .status-dot { display: inline-block; margin-left: var(--s4); vertical-align: middle; }
-.idx-titles .more { white-space: nowrap; }
-@container (min-width: 37.5rem) { .idx-row { grid-template-columns: var(--w152) minmax(0, 1fr); } }
-@media (max-width: 52.49em) { .idx-titles { line-height: var(--lh-text); } }
+/* Set like a dictionary: columns that are read down, a hairline between
+   them, and an entry is a stamp, a name and what it means. */
+.dict-h { font-size: var(--t16); margin: var(--s32) 0 var(--s12); }
+.dict-cols { columns: 3 var(--w256); column-gap: var(--s48); column-rule: var(--hair) solid var(--line); }
+.words { list-style: none; margin: 0; padding: 0; }
+.words li { display: grid; grid-template-columns: var(--stamp) minmax(0, 1fr); gap: 0 var(--s12); padding: var(--s8) 0; break-inside: avoid; }
+.word-tier .stamp { display: block; margin-block: 0; }
+.words .title { color: inherit; font-weight: 600; }
+.words .desc { font-size: var(--t13); color: var(--sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.words .status-dot { display: inline-block; margin-left: var(--s4); vertical-align: middle; }
+.idx-dir { break-inside: avoid; padding-bottom: var(--s24); }
+.idx-dir h3 { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s8); font-size: inherit; margin: 0 0 var(--s4); padding-bottom: var(--s4); border-bottom: var(--hair) solid var(--line); }
+.idx-dir h3 a { color: inherit; }
+.idx-dir .count { font-weight: 400; white-space: nowrap; }
+.idx-dir p { margin: 0; }
 .home-links { display: flex; flex-wrap: wrap; gap: 0 var(--s24); list-style: none; margin: var(--s24) 0 0; padding: 0; }
 .home-links a { padding: var(--s4) 0; }
 .toolbar { display: flex; align-items: center; gap: var(--s8); margin-bottom: var(--s16); flex-wrap: wrap; }
@@ -929,6 +978,15 @@ p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
 .cited .title { color: inherit; font-weight: 600; margin-right: var(--s8); }
 .cited .meta { display: inline-block; color: var(--sub); font-size: var(--t13); }
 .cited .desc { grid-column: 2; }
+@container (min-width: 56rem) {
+  /* Displayed though empty, which is how the page knows a row can open
+     beside the conversation rather than lead away from it. */
+  .ask-cols > .reading { display: block; }
+  .ask-cols .cited li { cursor: pointer; }
+  .ask-cols .cited li:has([aria-current]) { background: var(--bg); }
+  .ask-cols.open { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: var(--s48); align-items: start; }
+  .ask-cols.open > .reading { position: sticky; top: calc(var(--top) + var(--s16)); max-height: calc(100vh - var(--top) - var(--s32)); overflow-y: auto; border: var(--hair) solid var(--line); padding: var(--s24) var(--s32); }
+}
 .ask-agent pre + .hint { margin: var(--s12) 0 var(--s24); }
 .ask-proposal, .ask-revision { margin: var(--s16) 0; }
 .ask-proposal textarea { font-family: var(--mono); margin: var(--s8) 0; }

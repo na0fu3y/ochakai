@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { smallStamp, stampDate, stampName, wholeStamp } from '../static/js/stamp.js';
+import { rejectedMark, smallStamp, stampDate, stampName, wholeStamp } from '../static/js/stamp.js';
 
 const person = (name, at) => ({ by: { kind: 'human', name }, at });
 const job = (name, at) => ({ by: { kind: 'process', name }, at });
@@ -56,4 +56,9 @@ test('a name is text, whatever is in it', () => {
 test('a day that is not one is left out', () => {
   assert.equal(stampDate('not a day'), '');
   assert.equal(stampDate(new Date(2026, 0, 5)), '2026.01.05');
+});
+
+test('a rejection is not drawn as a stamp', () => {
+  assert.match(rejectedMark(), /却下/);
+  assert.doesNotMatch(rejectedMark(), /<circle|human-reviewed/);
 });
