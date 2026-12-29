@@ -620,6 +620,36 @@ func TestTrustOfCountsOnlyStandingVerifications(t *testing.T) {
 	}
 }
 
+// The name a row shows beside its tier is the one the tier rests on, not
+// the ledger's newest: a job that re-checks after a person has not become
+// the reviewer, and a person whose confirmation an edit lapsed is not one.
+func TestConfirmationOfNamesWhoTheTierRestsOn(t *testing.T) {
+	edit := time.Date(2026, 8, 20, 0, 0, 0, 0, time.UTC)
+	at := func(kind, name string, hours int) Verification {
+		return Verification{By: Actor{Kind: kind, Name: name}, At: edit.Add(time.Duration(hours) * time.Hour)}
+	}
+	for _, tc := range []struct {
+		name string
+		vs   []Verification
+		want string
+	}{
+		{"no ledger", nil, ""},
+		{"a lapsed person is nobody", []Verification{at(ActorHuman, "sato", -1)}, ""},
+		{"a job after a lapsed person", []Verification{at(ActorHuman, "sato", -1), at(ActorProcess, "ci", 1)}, "ci"},
+		{"a person outranks a later job", []Verification{at(ActorHuman, "sato", 1), at(ActorProcess, "ci", 2)}, "sato"},
+		{"a person outranks an earlier job", []Verification{at(ActorProcess, "ci", 1), at(ActorHuman, "sato", 2)}, "sato"},
+		{"the newer of two people", []Verification{at(ActorHuman, "ito", 2), at(ActorHuman, "sato", 1)}, "ito"},
+	} {
+		got := ""
+		if c := ConfirmationOf(tc.vs, edit); c != nil {
+			got = c.By.Name
+		}
+		if got != tc.want {
+			t.Errorf("%s: ConfirmationOf names %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
 // TestSummaryOfFillsEveryField guards the one projection every listing
 // and search row goes through: the store, the service and the bundle
 // view all build rows with SummaryOf, so a Summary field it leaves unset

@@ -305,6 +305,8 @@ components/schemas/SearchHit/allOf/1.usage required=false readOnly=true
 components/schemas/SearchHit/allOf/1.usage/allOf/0 ref=Usage
 components/schemas/Status type=string
 components/schemas/Summary type=object
+components/schemas/Summary.confirmation required=false
+components/schemas/Summary.confirmation/allOf/0 ref=Verification
 components/schemas/Summary.content_hash required=true type=string
 components/schemas/Summary.created_at required=true type=string format="date-time"
 components/schemas/Summary.created_by required=true

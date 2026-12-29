@@ -12,7 +12,7 @@
 //       { "go": "#/review" },
 //       { "shot": "queue" },
 //       { "click": "検証" },              // by the name a reader sees
-//       { "type": "売上", "into": "検索" }, // into the field so labelled
+//       { "type": "売上", "into": "ことば、指標、テーブルを引く" }, // into the field so labelled
 //       { "key": "Enter" },
 //       { "shot": "after-verify" } ] }
 //
@@ -44,7 +44,7 @@ const SCALE = Number(process.argv[5] || 1);
 
 const TOUR = [
   { go: '#/' }, { shot: 'home' },
-  { go: '#/search' }, { type: 'revenue', into: '検索' }, { shot: 'search' },
+  { go: '#/search' }, { type: 'revenue', into: 'ことば、指標、テーブルを引く' }, { shot: 'search' },
   { go: '#/k/metrics/revenue' }, { shot: 'concept' },
   { go: '#/review' }, { shot: 'review' },
   { go: '#/new' }, { shot: 'new' },

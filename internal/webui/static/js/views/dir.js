@@ -2,7 +2,7 @@
 // index.md the OKF export writes at every level (design doc 0046 §3.7).
 
 import { api, downloadBundle } from '../api.js';
-import { dirCard, fileCard, hitCard, statusDot } from '../cards.js';
+import { dirCard, fileCard, hitCard, wordRow } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { crumbTrail, dirHash, displayTitle, entryHash, failed, idPath, plainSnippet } from '../format.js';
@@ -56,43 +56,72 @@ export function viewDir(rawPrefix) {
   loadDirIndex($('#dir-index'), prefix, 'このディレクトリにナレッジはありません。');
 }
 
-// How many titles stand for a directory on the home page before "ほか N 件".
+// How many titles stand for a directory on the home page before "ほか N 件",
+// and how many words its dictionary opens with.
 const TITLES_PER_DIR = 8;
+const WORDS = 12;
+// What the dictionary is of: what the company calls its numbers and its
+// terms, wherever in the bundle they are kept.
+const WORD_TYPES = ['Metric', 'Glossary Term'];
 
-// The home page's table of contents: every directory at the level the
-// tree starts at, with the titles in it. A directory's name says little
-// to somebody new to the base ("references"), and its titles say what a
-// search could find. The most used come first.
+// The home page, set like a dictionary: the metrics and terms with what
+// they mean, then every directory at the level the tree starts at with
+// the titles in it. A directory's name says little to somebody new to the
+// base ("references"), and its titles say what a search could find. The
+// most used come first, and a word is not listed twice.
 //
-// Two reads the page already has: the level's index.md, and the listing.
-// The listing is an extra — a base that refuses it, or a directory whose
-// titles are past its first hundred, falls back to the description.
+// The level's index.md is the page; the two listings are extras — a base
+// that refuses them, or a directory whose titles are past the first
+// hundred, falls back to the description.
 async function loadHomeIndex(container, root, emptyText) {
   const at = root ? `/api/v1/bundle/${idPath(root.replace(/\/$/, ''))}/index.md` : '/api/v1/bundle/index.md';
   const under = root ? `&prefix=${encodeURIComponent(root)}` : '';
+  const list = q => api(`/api/v1/search?sort=usage${q}${under}`).catch(() => ({ hits: [] }));
   try {
-    const [index, listing] = await Promise.all([
-      api(at), api(`/api/v1/search?sort=usage&limit=100${under}`).catch(() => ({ hits: [] })),
+    const [index, listing, dictionary] = await Promise.all([
+      api(at), list('&limit=100'),
+      list(WORD_TYPES.map(t => '&type=' + encodeURIComponent(t)).join('') + `&limit=${WORDS + 1}`),
     ]);
     if (!container.isConnected) return; // navigated away while loading
-    const titles = {};
-    for (const h of listing.hits || []) {
+    const words = (dictionary.hits || []).slice(0, WORDS);
+    const dirOf = h => {
       const [dir, ...rest] = h.id.slice(root.length).split('/');
-      if (rest.length) (titles[dir] ||= []).push(h);
-    }
+      return rest.length ? dir : '';
+    };
+    const shown = new Set(words.map(h => h.id));
+    const titles = {}, above = {};
+    for (const h of words) above[dirOf(h)] = (above[dirOf(h)] || 0) + 1;
+    for (const h of listing.hits || []) if (!shown.has(h.id)) (titles[dirOf(h)] ||= []).push(h);
     const dirs = (index.dirs || []).map(d => {
       const href = dirHash(root + d.name);
-      const shown = (titles[d.name] || []).slice(0, TITLES_PER_DIR);
-      const more = d.count - shown.length;
-      const links = shown.map(h => `<span><a href="${entryHash(h)}">${esc(displayTitle(h))}</a>${statusDot(h.status)}</span>`).join('');
-      return `<section class="idx-row">
-        <h2 class="idx-dir"><a href="${href}">${esc(d.name)}</a><span class="count">${d.count}</span></h2>
-        <p class="idx-titles">${links}${links && more > 0 ? `<a class="more" href="${href}">ほか ${more} 件</a>` : ''}${links ? '' : esc(plainSnippet(d.description || ''))}</p>
+      const top = (titles[d.name] || []).slice(0, TITLES_PER_DIR);
+      const more = d.count - top.length - (above[d.name] || 0);
+      // Every concept in it is a word above: the section says nothing new.
+      if (!top.length && more <= 0) return '';
+      const described = plainSnippet(d.description || '');
+      return `<section class="idx-dir">
+        <h3><a href="${href}">${esc(d.name)}</a><span class="count">${d.count} 件</span></h3>
+        ${top.length ? `<ul class="words">${top.map(h => wordRow(h)).join('')}</ul>` : described ? `<p>${esc(described)}</p>` : ''}
+        ${top.length && more > 0 ? `<a class="more" href="${href}">ほか ${more} 件</a>` : ''}
       </section>`;
     }).join('');
-    const rest = (index.concepts || []).map(h => hitCard(h)).join('') + (index.files || []).map(fileCard).join('');
+    const rest = (index.concepts || []).filter(h => !shown.has(h.id)).map(h => hitCard(h)).join('')
+      + (index.files || []).map(fileCard).join('');
     const note = index.truncated ? `<div class="truncation-note">${TRUNCATED}</div>` : '';
-    container.innerHTML = dirs + rest + note || `<div class="empty">${emptyText}</div>`;
+    const dict = words.length ? `<section>
+        <h2 class="dict-h">指標と用語</h2>
+        <ul class="words dict-cols">${words.map(h => wordRow(h, { desc: true })).join('')}</ul>
+        ${dictionary.hits.length > WORDS ? '<p><a href="#/search" id="words-more">指標と用語をすべて表示</a></p>' : ''}
+      </section>` : '';
+    const others = dirs + rest + note;
+    container.innerHTML = dict + (others && `<section>
+        ${dict ? '<h2 class="dict-h">ほかのナレッジ</h2>' : ''}
+        ${dirs ? `<div class="dict-cols">${dirs}</div>` : ''}${rest}${note}
+      </section>`) || `<div class="empty">${emptyText}</div>`;
+    $('#words-more')?.addEventListener('click', () => {
+      explore.q = '';
+      explore.types = new Set(WORD_TYPES);
+    });
   } catch (e) {
     if (!container.isConnected) return;
     container.innerHTML = `<div class="error-banner" role="alert">${esc(failed('一覧を読み込めませんでした', e))}</div>`;
@@ -102,8 +131,9 @@ async function loadHomeIndex(container, root, emptyText) {
 export function viewHome() {
   view.innerHTML = `
     <h1 class="sr-only">ホーム</h1>
+    <label class="search-label" for="home-q">ことば、指標、テーブルを引く</label>
     <div class="searchbox home-search">
-      <input type="text" id="home-q" placeholder="指標、クエリ、用語、テーブルを検索" autocomplete="off" aria-label="検索語">
+      <input type="text" id="home-q" placeholder="例: 売上、返品率、order_items" autocomplete="off">
       <a class="btn primary" id="home-go" href="#/search" aria-label="入力した語で検索">検索</a>
     </div>
     <p class="home-waiting">

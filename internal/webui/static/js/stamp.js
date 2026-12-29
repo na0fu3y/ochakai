@@ -47,6 +47,13 @@ export function wholeStamp(tier, observed, { pressed = false } = {}) {
     : svg(tier, `<path d="M5 5h110v110h-110zM5 45h110M5 75h110" fill="none" stroke="currentColor" stroke-width="3"/>${body}`);
 }
 
+// rejectedMark stands where the stamp would have gone, once a person has
+// turned the concept down. Two lines in the text's ink: the vermilion is
+// a confirmation's alone.
+export function rejectedMark() {
+  return `<svg class="stamp whole rejected pressed" viewBox="0 0 120 120" aria-hidden="true"><path d="M10 42h100M10 82h100" fill="none" stroke="currentColor" stroke-width="3"/>${line('却下', 71, 25)}</svg>`;
+}
+
 function line(text, y, size) {
   return `<text x="60" y="${y}" text-anchor="middle" font-size="${size}" font-weight="700">${esc(text)}</text>`;
 }
@@ -66,7 +73,7 @@ export function stampName(name, room) {
   // A bold face runs about .62 of its size for a Latin letter, and all of
   // it for a Japanese one.
   const width = cs => cs.reduce((w, c) => w + (c.charCodeAt(0) < 0x2e80 ? 0.62 : 1), 0);
-  const MAX = 17, MIN = 10;
+  const MAX = 17, MIN = 11;
   const size = Math.min(MAX, room / (width(chars) || 1));
   if (size >= MIN) return { text: chars.join(''), size: Math.floor(size * 10) / 10 };
   while (width(chars) + 1 > room / MIN) chars.pop();

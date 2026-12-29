@@ -8,6 +8,7 @@ import { entryHash, failed as failedText, idPath } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
 import { queueStrip, refreshQueues } from '../queues.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
+import { smallStamp } from '../stamp.js';
 import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 
 // Filter state survives navigation within the session.
@@ -21,7 +22,7 @@ export const explore = { q: '', types: new Set(), statuses: new Set(), tag: '', 
 function filterSummary() {
   const on = [
     ...[...explore.types].map(typeLabel), ...explore.statuses,
-    explore.verified ? '検証済み' : '', explore.tag ? `タグ ${explore.tag}` : '',
+    explore.tag ? `タグ ${explore.tag}` : '',
   ].filter(Boolean);
   return '絞り込み' + (on.length ? `: ${on.join('、')}` : '');
 }
@@ -36,13 +37,14 @@ export function viewExplore() {
   const statusChips = STATUSES.map(s => `
     <label class="chip"><input type="checkbox" data-status="${s}" aria-label="ステータス ${s}" ${explore.statuses.has(s) ? 'checked' : ''}>${s}</label>`).join('');
   // The verification ledger, asked independently of the lifecycle value
-  // (design doc 0043 §3.2). There is no rejected chip: a rejection is a
-  // deletion (design doc 0135), so what a curator turned down is not in
-  // any listing to filter for.
-  const trustChip = `
-    <label class="chip" title="検証済みのナレッジだけを表示します"><input type="checkbox" id="f-verified"
-      aria-label="検証済みのみ" ${explore.verified ? 'checked' : ''}>検証済み</label>
-`;
+  // (design doc 0043 §3.2). It stands beside the field and not among the
+  // filters below, because whether somebody confirmed an answer is the
+  // question this page exists for. There is no rejected choice: a
+  // rejection is a deletion (design doc 0135), so what a curator turned
+  // down is not in any listing to filter for.
+  const trustToggle = `
+      <label class="check trust-toggle" title="検証済みのナレッジだけを表示します"><input type="checkbox" id="f-verified"
+        ${explore.verified ? 'checked' : ''}>${smallStamp('human-reviewed')}検証済みのみ</label>`;
   // A feed is a queue to work down, not a place to start writing, so it
   // has no create button.
   const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
@@ -54,6 +56,7 @@ export function viewExplore() {
   view.innerHTML = `
   <section>
     ${queueFeed ? '' : '<h1 class="sr-only">検索</h1>'}
+    ${feedOpen ? '' : '<label class="search-label" for="q">ことば、指標、テーブルを引く</label>'}
     <div class="searchbox">
       ${explore.ageFeed
         ? `<div class="feed-banner">最後に検証した日が古い順に表示しています。<a href="#/search">検索に戻る</a></div>`
@@ -67,8 +70,9 @@ export function viewExplore() {
                : explore.expiredFeed
                ? '確認期限を過ぎたナレッジを、期限の古い順に表示しています。<strong>再検証しても一覧から消えません。</strong>編集画面で確認期限を更新または削除してください。'
                : '検証後に編集または移動され、未検証に戻ったナレッジを表示しています。再検証すると一覧から消えます。'}</p></div>`
-        : `<input type="text" id="q" placeholder="指標、クエリ、用語、テーブルを検索" aria-label="検索語"
+        : `<input type="text" id="q" placeholder="例: 売上、返品率、order_items"
                   value="${esc(explore.q)}" autocomplete="off">`}
+      ${explore.editedFeed ? '' : trustToggle}
       ${feedOpen ? '' : '<a class="btn write-only" href="#/new">＋ ナレッジを作成</a>'}
     </div>
     <details id="filter-details" class="filterbar" ${explore.filtersOpen ? 'open' : ''}>
@@ -84,10 +88,6 @@ export function viewExplore() {
         <div class="fb-group" role="group" aria-labelledby="fb-l-state">
           <span class="fb-label" id="fb-l-state">ステータス</span>
           <div class="fb-opts">${statusChips}</div>
-        </div>
-        <div class="fb-group" role="group" aria-labelledby="fb-l-trust">
-          <span class="fb-label" id="fb-l-trust">検証</span>
-          <div class="fb-opts">${trustChip}</div>
         </div>
         <div class="fb-group" role="group" aria-labelledby="fb-l-where">
           <span class="fb-label" id="fb-l-where">タグ・パス</span>
@@ -135,9 +135,7 @@ export function viewExplore() {
     cb.addEventListener('change', () => { cb.checked ? explore.types.add(cb.dataset.type) : explore.types.delete(cb.dataset.type); rerun(); }));
   document.querySelectorAll('.fb-row input[data-status]').forEach(cb =>
     cb.addEventListener('change', () => { cb.checked ? explore.statuses.add(cb.dataset.status) : explore.statuses.delete(cb.dataset.status); rerun(); }));
-  for (const [sel, key] of [['#f-verified', 'verified']]) {
-    $(sel).addEventListener('change', () => { explore[key] = $(sel).checked; rerun(); });
-  }
+  $('#f-verified')?.addEventListener('change', e => { explore.verified = e.target.checked; rerun(); });
   $('#f-type-extra').addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.value.trim()) { explore.types.add(e.target.value.trim()); viewExplore(); }
   });

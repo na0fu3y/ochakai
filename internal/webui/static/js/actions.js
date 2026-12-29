@@ -171,12 +171,25 @@ export async function applyStatus(id, status) {
 // If-Match so the ruling stands on what they read: an edit that landed
 // since is a 412 (err.code 'precondition_failed') and nothing is
 // recorded, rather than a verification of text nobody here saw.
+//
+// It answers with the concept as it now stands, the ruling included.
 export async function verifyEntry(id, version) {
-  await api('/api/v1/review/' + idPath(id), {
+  const ruled = await api('/api/v1/review/' + idPath(id), {
     method: 'POST', body: { ruling: 'verified' }, ifMatch: version || undefined,
   });
   refreshQueues();
-  return true;
+  return ruled;
+}
+
+// askVerify is the question before the ruling. A ruling is the one act
+// that raises trust (P1), so no click makes it: the dialog says what
+// would be recorded, this version under the person's name, and its own
+// button does.
+export function askVerify(id, { draft = false, again = false } = {}) {
+  return askConfirm(again ? '再検証しますか？' : '検証しますか？',
+    `表示中の ${id} の内容を検証済みとして記録します。検証者として、自分の名前が記録されます。`
+      + (draft ? 'ステータスは draft から stable に変わります。' : ''),
+    again ? '再検証する' : '検証する');
 }
 
 // Rejecting removes the concept and puts the reason on the revision that
