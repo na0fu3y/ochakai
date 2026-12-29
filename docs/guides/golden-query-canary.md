@@ -129,7 +129,7 @@ concept が並ぶ。`sort=verified_at` と合わせて使うと、失敗の多�
 name: golden-query-canary
 on:
   schedule:
-    - cron: "0 21 * * 1" # 月曜 06:00 JST
+    - cron: "0 21 * * 0" # 月曜 06:00 JST(日曜 21:00 UTC)
 jobs:
   canary:
     runs-on: ubuntu-latest
