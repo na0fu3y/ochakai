@@ -224,6 +224,10 @@ resource "google_sql_database" "ochakai" {
   project  = var.project_id
   name     = var.name
   instance = google_sql_database_instance.ochakai.name
+
+  # `terraform destroy` leaves this to the instance, which takes it along.
+  # Deleted on its own it is refused: connections outlive the service.
+  deletion_policy = "ABANDON"
 }
 
 # Note what is absent: the guide's password-holding admin user. This module
@@ -319,6 +323,11 @@ resource "google_sql_user" "ochakai_run" {
   instance = google_sql_database_instance.ochakai.name
   name     = local.db_service_account_user
   type     = "CLOUD_IAM_SERVICE_ACCOUNT"
+
+  # Also left to the instance: it owns every table, so Postgres refuses to
+  # drop it. The maintenance logins above are deleted for real, because
+  # taking a person off that list has to end their access.
+  deletion_policy = "ABANDON"
 }
 
 # The Postgres-side setup for this principal — the extensions and the object

@@ -21,6 +21,14 @@ last entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`terraform destroy` gets past the database.** It stopped at the
+  database, which still had connections, and at the runtime's login, which
+  owns the tables. Both now go with the instance. A deployment made by an
+  earlier version needs one `terraform apply` with this module before
+  `destroy`; the documented teardown already starts with one.
+
 ### Changed
 
 - **The web UI is laid out as a document store rather than a dashboard.**
