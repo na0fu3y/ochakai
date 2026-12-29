@@ -405,17 +405,38 @@ func TrustsHint() string {
 // the authorship). The ledger itself keeps every row: what lapses is the
 // claim about the current content, never the history.
 func TrustOf(vs []Verification, contentChangedAt time.Time) Trust {
-	tier := TrustUnverified
+	switch v := ConfirmationOf(vs, contentChangedAt); {
+	case v == nil:
+		return TrustUnverified
+	case v.By.Kind == ActorHuman:
+		return TrustHuman
+	default:
+		return TrustMachine
+	}
+}
+
+// ConfirmationOf is the verification TrustOf's answer rests on: among the
+// rows that stand, the newest a person recorded, or the newest of any
+// when no person has. Nil means none stands. It is not the ledger's
+// newest row — that one may confirm content an edit has since replaced,
+// or be a job's re-check after a person's, and its name beside
+// human-reviewed would credit the wrong reviewer.
+func ConfirmationOf(vs []Verification, contentChangedAt time.Time) *Verification {
+	var c *Verification
 	for i := range vs {
-		if vs[i].At.Before(contentChangedAt) {
+		v := &vs[i]
+		if v.At.Before(contentChangedAt) {
 			continue
 		}
-		if vs[i].By.Kind == ActorHuman {
-			return TrustHuman
+		person := v.By.Kind == ActorHuman
+		switch {
+		case c == nil, person && c.By.Kind != ActorHuman:
+			c = v
+		case person == (c.By.Kind == ActorHuman) && v.At.After(c.At):
+			c = v
 		}
-		tier = TrustMachine
 	}
-	return tier
+	return c
 }
 
 // Lifecycle is the entry's status as a reader sees it: what it says, or
@@ -1465,11 +1486,11 @@ func ToStatuses(ss []string) []Status {
 // exists to remove. What is here is either an address (id), a signal a
 // caller ranks or filters on, or a ledger's answer reduced to a bool.
 //
-// Trust and VerifiedAt are those answers. A row does not carry the
-// ledger itself: "has anyone confirmed this" is what a reader of a list
-// wants, and who and when is a question about one entry. There is no
-// rejected flag, because a rejected concept is a deleted one and no
-// listing carries it (design doc 0135).
+// Trust, Confirmation and VerifiedAt are those answers. A row does not
+// carry the ledger itself: "has anyone confirmed this, and who" is what
+// a reader of a list wants, and how often is a question about one entry.
+// There is no rejected flag, because a rejected concept is a deleted one
+// and no listing carries it (design doc 0135).
 //
 // CreatedBy is the one piece of the provenance a row does carry. Among
 // unverified rows the tier draws no distinction, and whether a person or
@@ -1495,6 +1516,11 @@ type Summary struct {
 	// ledger; a boolean is not a distinction the spec draws (design doc
 	// 0046 §3.10).
 	Trust Trust `json:"trust"`
+	// Confirmation is the verification that tier rests on
+	// (ConfirmationOf), absent exactly when the tier is unverified. Its
+	// time is not VerifiedAt's: that one is the ledger's newest row,
+	// whether or not it still stands.
+	Confirmation *Verification `json:"confirmation,omitempty"`
 	// VerifiedAt is the newest verification's time, absent when there is
 	// none. A row carries it because it is what the verification-age feed
 	// ranks by — a reviewer reading that feed is reading these times.
@@ -1518,6 +1544,10 @@ func SummaryOf(k *Knowledge) Summary {
 		Resource: k.Resource, Tags: k.Tags, Status: k.Lifecycle(), StaleAfter: k.StaleAfter,
 		Trust: TrustOf(k.Verifications, k.ContentChangedAt), CreatedBy: k.CreatedBy, Links: k.Links,
 		ContentHash: k.ContentHash, CreatedAt: k.CreatedAt, UpdatedAt: k.UpdatedAt,
+	}
+	if v := ConfirmationOf(k.Verifications, k.ContentChangedAt); v != nil {
+		c := *v
+		s.Confirmation = &c
 	}
 	if v := k.LastVerified(); v != nil {
 		at := v.At

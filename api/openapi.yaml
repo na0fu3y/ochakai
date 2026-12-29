@@ -3459,14 +3459,22 @@ components:
             Who has confirmed the concept, in OKF's own vocabulary (SPEC
             §5.3), derived from the verifications ledger. Independent of
             status: a draft may be human-reviewed and a stable concept
-            unverified (design doc 0075 §4.1). Who confirmed
-            it, and how often, is in observed.verified.
+            unverified (design doc 0075 §4.1). Who confirmed it is in
+            `confirmation`; how often is in observed.verified.
+        confirmation:
+          allOf: [{ $ref: "#/components/schemas/Verification" }]
+          description: >
+            The verification `trust` rests on: the newest a person
+            recorded since the content last changed, or the newest a
+            process did when no person has. Absent exactly when `trust` is
+            unverified. It names who stands behind the content as it
+            reads now, so its time can be earlier than `verified_at`.
         verified_at:
           type: string
           format: date-time
           description: >
             When the newest confirmation was recorded, absent when there
-            is none. A row carries it because it is what sort=verified_at
+            is none — including one an edit has since lapsed. A row carries it because it is what sort=verified_at
             ranks by — a reviewer reading that feed is reading these times.
         created_by:
           allOf: [{ $ref: "#/components/schemas/Actor" }]
