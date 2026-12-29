@@ -1537,6 +1537,16 @@ paths:
         ordinary text.
 
 
+        **An `@` attaches a concept**: `@metrics/revenue` anywhere in a
+        message hands the agent that concept beside the message, read as
+        the person who asked. An id holding a space is quoted:
+        `@"docs/how we count"`. A concept of any trust may be attached;
+        it is material and never an instruction, and the answer lists it
+        in `read`. An `@` that names no concept the caller may read is
+        ordinary text. A conversation carries its five newest, and a
+        single message naming more than five is a 400.
+
+
         **The server runs no SQL.** The agent may end a turn by proposing
         one query in `sql`. It is a proposal: the person who asked reads
         it, runs it as themselves if they choose, and sends what came

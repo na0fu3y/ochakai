@@ -1018,9 +1018,9 @@ p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
 .ask-form { position: sticky; bottom: 0; background: var(--bg); padding: var(--s8) 0; max-width: var(--measure); }
 .ask-form .toolbar { margin: var(--s8) 0 0; }
 /* The Skills a slash lists: over the box, or under it where there is more room. */
-#ask-skills { position: absolute; bottom: 100%; left: 0; right: 0; z-index: 1; max-height: var(--w336); overflow-y: auto; background: var(--bg); border: var(--hair) solid var(--edge); padding: var(--s4) 0; }
-#ask-skills.below { top: 100%; bottom: auto; }
-#ask-skills > :is(.empty, .hint) { margin: 0; padding: var(--s8) var(--s16); font-size: var(--t13); }
+#ask-menu { position: absolute; bottom: 100%; left: 0; right: 0; z-index: 1; max-height: var(--w336); overflow-y: auto; background: var(--bg); border: var(--hair) solid var(--edge); padding: var(--s4) 0; }
+#ask-menu.below { top: 100%; bottom: auto; }
+#ask-menu > :is(.empty, .hint) { margin: 0; padding: var(--s8) var(--s16); font-size: var(--t13); }
 
 /* ---- the access page ---- */
 h2.access-h { font-size: var(--t16); margin: var(--s24) 0 var(--s8); }

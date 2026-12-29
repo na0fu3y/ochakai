@@ -1,0 +1,136 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/na0fu3y/ochakai/internal/config"
+	"github.com/na0fu3y/ochakai/internal/domain"
+	"github.com/na0fu3y/ochakai/internal/httpauth"
+	"github.com/na0fu3y/ochakai/internal/llm"
+	"github.com/na0fu3y/ochakai/internal/service"
+	"github.com/na0fu3y/ochakai/internal/store"
+	"github.com/na0fu3y/ochakai/internal/testdb"
+)
+
+// An @ hands the model the concept it names, on that turn and the ones
+// that follow, and the system prompt names the Skills a person confirmed.
+func TestAnAtAttachesAConceptIntegration(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.New(ctx, testdb.Private(t, "agent_mention"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	m := &scripted{}
+	svc := &service.Service{Store: s, Model: m, Log: slog.New(slog.DiscardHandler), Config: &config.Config{Version: "v9"}}
+	asker := domain.Actor{Kind: domain.ActorHuman, Name: "sato@example.com"}
+	ctx = httpauth.WithActor(ctx, asker)
+	create := func(id string, typ domain.Type, status domain.Status, verified bool) {
+		t.Helper()
+		if err := s.Create(ctx, &domain.Knowledge{Type: typ, ID: id, Status: status, Description: "概要 " + id,
+			CreatedBy: asker, Body: "本文 " + id + " 終わり"}, false); err != nil {
+			t.Fatal(err)
+		}
+		if verified {
+			if _, err := svc.Verify(ctx, id, asker, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	create("skills/close", domain.TypeSkills, domain.StatusStable, true)
+	create("skills/unread", domain.TypeSkills, domain.StatusDraft, false)
+	create("skills/retired", domain.TypeSkills, domain.StatusDeprecated, true)
+	create("metrics/revenue", domain.TypeMetrics, domain.StatusStable, true)
+	create("指標/粗 利", domain.TypeMetrics, domain.StatusDraft, false)
+	for i := range maxAttached + 1 {
+		create(fmt.Sprintf("many/m%d", i), domain.TypeMetrics, domain.StatusDraft, false)
+	}
+
+	ask := func(msgs ...string) (*Answer, llm.Request, error) {
+		m.seen, m.turns = nil, []*llm.Turn{text("答え")}
+		var conv []Message
+		for i, text := range msgs {
+			conv = append(conv, Message{Role: []string{"user", "agent"}[i%2], Text: text})
+		}
+		ans, err := Run(ctx, svc, conv, false)
+		if err != nil {
+			return nil, llm.Request{}, err
+		}
+		return ans, m.seen[0], nil
+	}
+	handed := func(c llm.Content) (ids []string) {
+		for _, p := range c.Parts[1:] {
+			_, rest, _ := strings.Cut(p.Text, "本文 ")
+			id, _, _ := strings.Cut(rest, " 終わり")
+			ids = append(ids, id)
+		}
+		return ids
+	}
+
+	ans, req, err := ask(`@metrics/revenueと @"指標/粗 利" の違いは? @metrics/revenue @metrics/none`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"metrics/revenue", "指標/粗 利"}
+	if got := handed(req.Contents[0]); !slices.Equal(got, want) || !slices.Equal(ans.Read, want) {
+		t.Errorf("attached %q and cited %q, want %q", got, ans.Read, want)
+	}
+	if !strings.Contains(req.System, "- skills/close: 概要 skills/close") ||
+		strings.Contains(req.System, "skills/unread") || strings.Contains(req.System, "skills/retired") {
+		t.Errorf("the system prompt should name skills/close alone:\n%s", req.System[strings.LastIndex(req.System, "従える手順"):])
+	}
+
+	uses := func() int64 {
+		t.Helper()
+		u, err := svc.Usage(ctx, "metrics/revenue")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u.Fetches
+	}
+	before := uses()
+	// Attached to an earlier message, it stays there and is one use.
+	if _, req, err = ask("@metrics/revenue は?", "税抜です", "なぜ?"); err != nil {
+		t.Fatal(err)
+	}
+	if got := handed(req.Contents[0]); !slices.Equal(got, want[:1]) || len(req.Contents[2].Parts) != 1 {
+		t.Errorf("a later turn reached the model as %+v", req.Contents)
+	}
+	if after := uses(); after != before {
+		t.Errorf("a later turn counted a use: %d, then %d", before, after)
+	}
+
+	// A command and an attachment go together.
+	if _, req, err = ask("/close @metrics/revenue"); err != nil {
+		t.Fatal(err)
+	}
+	if got := handed(req.Contents[0]); !slices.Equal(got, []string{"skills/close", "metrics/revenue"}) {
+		t.Errorf("a command with an attachment handed %q", got)
+	}
+
+	var many string
+	for i := range maxAttached + 1 {
+		many += fmt.Sprintf("@many/m%d ", i)
+	}
+	if _, _, err := ask(many); err == nil {
+		t.Error("more attachments than a message may carry were accepted")
+	} else if _, ok := errors.AsType[*service.InvalidInputError](err); !ok {
+		t.Errorf("err = %v, want invalid input", err)
+	}
+	// Sent earlier, they do not end the conversation.
+	if _, req, err = ask(many, "答え", "@metrics/revenue は?"); err != nil {
+		t.Fatal(err)
+	}
+	if got := handed(req.Contents[2]); !slices.Equal(got, want[:1]) || len(handed(req.Contents[0])) != maxAttached-1 {
+		t.Errorf("the newest message's attachment should come first: %q, %q", got, handed(req.Contents[0]))
+	}
+}

@@ -142,6 +142,13 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	if err := r.command(ctx, msgs, contents); err != nil {
 		return nil, err
 	}
+	if err := r.attach(ctx, msgs, contents); err != nil {
+		return nil, err
+	}
+	catalog, err := r.catalog(ctx)
+	if err != nil {
+		return nil, err
+	}
 	// Every agent may propose a query. Whether the page in front can run
 	// it is the page's business — `ochakai ui` runs it itself, the team
 	// web UI needs an OAuth client, and anything else shows the SQL for
@@ -161,6 +168,7 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	default:
 		sys += systemNoDraft
 	}
+	sys += catalog
 	// The model does not know what day it is, and a note that says when
 	// something was checked is only as good as its date: on a real run it
 	// wrote "as of 2024-05-15" for a count taken on 2026-09-25.
