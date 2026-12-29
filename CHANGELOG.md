@@ -56,6 +56,9 @@ last entry.
 
 - **The request log carries `code` on a failed REST call**, as the
   operating guide says it does. It was dropped on every one.
+- **The files tab of a concept opens again.** It failed on every concept
+  in 0.35.3, leaving the overview on screen, so files could be neither
+  seen nor added there.
 
 ## [0.35.3] - 2026-12-29
 

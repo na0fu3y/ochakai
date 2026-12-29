@@ -71,7 +71,9 @@ async function go(hash) {
 }
 
 const json = v => JSON.stringify(v);
-const textOf = sel => `(document.querySelector(${json(sel)}) || {}).textContent || ''`;
+// In parentheses, so that what a check appends reads the text: without
+// them `.includes` belonged to the '' and any text at all passed.
+const textOf = sel => `((document.querySelector(${json(sel)}) || {}).textContent || '')`;
 const countOf = sel => `document.querySelectorAll(${json(sel)}).length`;
 
 const failed = [];
@@ -190,7 +192,7 @@ try {
       && !document.querySelector('#view .verified-mark')`), shown);
 
   await go('#/k/metrics/revenue');
-  await check('a concept renders', await waitFor(`${textOf('#view')}.includes('Revenue')`), shown);
+  await check('a concept renders', await waitFor(`${textOf('#view h1')}.includes('売上')`), shown);
   await check('its body renders as markdown', await waitFor(`${countOf('#view .md *')} > 0`), shown);
 
   // examples/demo's metrics/revenue cites a source with a footnote, which
@@ -236,6 +238,13 @@ try {
   await check('and, under its own heading, what points at it',
     await waitFor(`${textOf('#linked-sec')}.includes('リンク元')
       && ${countOf('#linked-sec .card')} > 0`), shown);
+  // The files tab threw on opening and left the overview on screen under
+  // its name, so it is asserted on something only it draws: how a file is
+  // written in the body, which a deployment that keeps no files hides but
+  // still has in the page.
+  await evalJS(tab('files'));
+  await check('the files tab opens',
+    await waitFor(`${textOf('#tab-body')}.includes('](revenue/')`), shown);
   await evalJS(tab('overview'));
 
   // The status picker, driven end to end. It is here because this is the

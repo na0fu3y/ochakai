@@ -339,6 +339,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   });
 
   const { canonicalPath, attPath, attURL, attAddr, findFile, resolveFile, resolveEntry } = resolvers(entry.id, atts);
+  const lastSeg = entry.id.split('/').pop(); // the directory its own files sit in, as the body writes it
 
   // The body's table of contents, which the overview fills and showTab
   // puts beside it (above it, where there is no beside).
@@ -845,8 +846,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   $('#act-move').addEventListener('click', () => {
     closeMenu();
     $('#move-panel').hidden = false;
-    const last = entry.id.split('/').pop();
-    $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + last)}">`).join('');
+    $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + lastSeg)}">`).join('');
     $('#move-to').focus();
   });
   $('#move-cancel').addEventListener('click', () => { $('#move-panel').hidden = true; });

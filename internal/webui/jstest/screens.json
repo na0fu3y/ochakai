@@ -5,6 +5,7 @@
     { "go": "#/search/reported-wrong" }, { "shot": "feed-reported-wrong" },
     { "go": "#/k/metrics/revenue" }, { "shot": "concept" },
     { "click": "リンク" }, { "shot": "concept-links" },
+    { "click": "ファイル" }, { "shot": "concept-files" },
     { "click": "履歴" }, { "shot": "concept-history" },
     { "go": "#/k/metrics/no-such-concept" }, { "shot": "concept-missing" },
     { "go": "#/dir/metrics" }, { "shot": "directory" },
