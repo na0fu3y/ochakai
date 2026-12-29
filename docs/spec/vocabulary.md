@@ -60,7 +60,8 @@
 決めるのは書いた人だけである。
 
 `Skill` には二つの使い方がある。デプロイ自身のエージェントは「棚卸し」のような
-手順を `Skill` から読む。MCP の instructions は、書く前に `Skill` を探すよう
+手順を `Skill` から読み、人は `/` と名前で呼び出せる
+([architecture.md](architecture.md#データエージェント))。MCP の instructions は、書く前に `Skill` を探すよう
 求める。どちらも **`human-reviewed` の `Skill` にだけ従う**。
 
 ## 知識の単位は concept と呼ぶ

@@ -1528,6 +1528,15 @@ paths:
         reply instead.
 
 
+        **A message that opens with a slash calls a Skill**:
+        `/ochakai-triage last week` hands the agent the `type: Skill`
+        concept whose id is, or ends in, `ochakai-triage`, with the rest
+        of the message as what to do with it. Only a `human-reviewed`
+        one is followed: calling any other, or a name that two Skills
+        share, is a 400 saying so. A slash that names no Skill is
+        ordinary text.
+
+
         **The server runs no SQL.** The agent may end a turn by proposing
         one query in `sql`. It is a proposal: the person who asked reads
         it, runs it as themselves if they choose, and sends what came

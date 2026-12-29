@@ -139,6 +139,9 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	defer cancel()
 
 	r := &run{svc: svc, read: []string{}, seen: map[string]bool{}}
+	if err := r.command(ctx, msgs, contents); err != nil {
+		return nil, err
+	}
 	// Every agent may propose a query. Whether the page in front can run
 	// it is the page's business — `ochakai ui` runs it itself, the team
 	// web UI needs an OAuth client, and anything else shows the SQL for
@@ -349,16 +352,7 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		}
 		return page.Hits, nil
 	case "get_concept":
-		id := a.str("id")
-		k, err := r.svc.Get(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		if !r.seen[k.ID] {
-			r.seen[k.ID] = true
-			r.read = append(r.read, k.ID)
-		}
-		v, err := okf.ViewOf(k)
+		v, err := r.get(ctx, a.str("id"))
 		if err != nil {
 			return nil, err
 		}
@@ -382,6 +376,19 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		return map[string]string{"log": string(doc)}, nil
 	}
 	return nil, fmt.Errorf("no tool named %q", c.Name)
+}
+
+// get reads one concept as the person who asked, and notes it as read.
+func (r *run) get(ctx context.Context, id string) (domain.View, error) {
+	k, err := r.svc.Get(ctx, id)
+	if err != nil {
+		return domain.View{}, err
+	}
+	if !r.seen[k.ID] {
+		r.seen[k.ID] = true
+		r.read = append(r.read, k.ID)
+	}
+	return okf.ViewOf(k)
 }
 
 // writeDraft creates one draft (design doc 0142 §3). It only ever
