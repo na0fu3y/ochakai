@@ -75,7 +75,7 @@ export IMAGE=$REGION-docker.pkg.dev/$PROJECT_ID/ghcr/na0fu3y/ochakai:$VERSION
 `:latest` ではなくバージョンを固定する。更新するときは、番号を変えて
 デプロイし直す。`gh` CLI が無ければ
 [リリースページ](https://github.com/na0fu3y/ochakai/releases)で番号を調べ、
-手で設定する: `export VERSION=0.35.0`。
+手で設定する: `export VERSION=0.35.1`。
 
 このガイドは 0.9.0 以降を前提にしている。それより前のリリースは
 [retract](https://go.dev/ref/mod#go-mod-file-retract) 済みで、サポート
