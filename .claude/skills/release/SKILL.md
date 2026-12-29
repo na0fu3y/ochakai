@@ -201,7 +201,7 @@ again is the person's, not yours**: ask them to run this in their own
 terminal. It shows each text and asks.
 
 ```bash
-REVIEWER=human:demo-reviewer@example.jp \
+REVIEWER=human:suzuki@example.jp \
 CALLER=demo-curator@ochakai-demo.iam.gserviceaccount.com \
   deploy/sandbox-reset/verify.sh "$(gcloud run services describe ochakai-seed \
     --project ochakai-demo --region asia-northeast1 --format='value(status.url)')"
