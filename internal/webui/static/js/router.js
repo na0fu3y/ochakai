@@ -154,6 +154,11 @@ export function route() {
       explore.source = decodeURIComponent(rest.slice(1).join('/'));
       explore.q = '';
       explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
+    } else if (rest[0] === 'tag') {
+      // Everything one tag is on: where a tag on a concept's page leads.
+      explore.tag = rest.slice(1).map(decodeURIComponent).join('/');
+      explore.q = explore.source = '';
+      explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
     } else if (rest.length === 0) {
       // Plain #/search is the search: the 検索 tab and every feed's
       // 検索に戻る land here, and leave whichever feed was open.

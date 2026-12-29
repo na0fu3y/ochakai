@@ -35,25 +35,28 @@
 
   --s4: .25rem; --s8: .5rem; --s12: .75rem; --s16: 1rem;
   --s24: 1.5rem; --s32: 2rem; --s48: 3rem; --s64: 4rem;
-  --t13: .8125rem; --t14: .875rem; --t16: 1rem; --t20: 1.25rem; --t24: 1.5rem;
-  --lh-title: 1.4; --lh-ui: 1.6; --lh-text: 1.85;
+  --t13: .8125rem; --t14: .875rem; --t16: 1rem; --t17: 1.0625rem; --t20: 1.25rem; --t21: 1.3125rem; --t24: 1.5rem;
+  --t32: 2rem; --t44: 2.75rem; --t52: 3.25rem;    /* a concept's name, on its own page */
+  --lh-head: 1.2; --lh-title: 1.4; --lh-ui: 1.6; --lh-text: 1.85; --lh-read: 1.95;
   --hair: 1px; --rule: 2px;
   /* Corners grow with what they are on: a word or a cell, a control or a
      row, what floats or stands as a panel, a dialog, the conversation. */
   --r4: .25rem; --r8: .5rem; --r12: .75rem; --r16: 1rem; --r24: 1.5rem;
-  --stamp: 1.75rem; --stamp-lg: 8rem;    /* the mark on a row, and on the concept itself */
+  --stamp: 1.75rem; --stamp-lg: 8rem;    /* the mark on a row, and on a document under review */
   --quick: .12s ease-out;
   /* Widths a control or a column stops at. */
   --w96: 6rem; --w128: 8rem; --w152: 9.5rem; --w192: 12rem; --w256: 16rem; --w336: 21rem; --w384: 24rem; --w544: 34rem;
   --rail: 15.5rem;                       /* the column beside a document */
   --measure: 42rem;                      /* 42 characters of the document's text */
+  --wide: 52rem;                         /* the same page where it holds a table or code */
   --content: 64rem;
   --margin: var(--s16);
   --tap: 2rem;                           /* a button, a field */
-  --row: 1.75rem;                        /* a row of the tree */
+  --row: 2.25rem;                        /* a row of the tree */
   --top: 3.5rem;                         /* the top bar, for what sticks under it */
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif; /* a concept's name */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Hiragino Sans", "Noto Sans JP", monospace;
 }
 
@@ -124,7 +127,7 @@ h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: au
    colour says it alone, and in the frame the place does. */
 a { color: var(--link); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
 a:hover { text-decoration-thickness: var(--rule); }
-:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .dir-name, .node-new, .btn, .thumb-file) { color: inherit; text-decoration-line: none; }
+:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file) { color: inherit; text-decoration-line: none; }
 :is(.crumbs a, .card a.title, .idx-row a) { text-decoration-line: none; }
 :is(.crumbs a, .toc a, .card a.title, .idx-row a):hover, .card[data-href]:hover a.title { text-decoration-line: underline; }
 /* One focus ring for every control reached by keyboard. */
@@ -274,26 +277,27 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 #side-toggle:hover { background: var(--pick); }
 .sidebar {
   position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto;
-  padding: var(--s8) var(--s8) var(--s32); border-right: var(--hair) solid var(--line); font-size: var(--t13);
+  padding: var(--s8) var(--s8) var(--s32); border-right: var(--hair) solid var(--line); background: var(--panel);
 }
-/* Like the filters, the sidebar is a disclosure only on narrow screens:
-   on a wide one the summary is hidden and main.js holds it open. */
-.sidebar #side-details > summary { display: none; align-items: center; min-height: var(--tap); list-style: none; font-size: var(--t14); }
-:is(.sidebar #side-details, .filterbar) > summary::-webkit-details-marker { display: none; }
-:is(.sidebar #side-details, .filterbar) > summary::before { content: '▸'; color: var(--sub); margin-right: var(--s8); }
-:is(.sidebar #side-details, .filterbar)[open] > summary::before { content: '▾'; }
+/* The button in the top bar opens it at every width (main.js), so the
+   disclosure's own summary is never drawn. */
+.sidebar #side-details > summary { display: none; }
+.filterbar > summary::-webkit-details-marker { display: none; }
+.filterbar > summary::before { content: '▸'; color: var(--sub); margin-right: var(--s8); }
+.filterbar[open] > summary::before { content: '▾'; }
 .side-head { display: flex; align-items: center; margin-bottom: var(--s4); }
-.side-head .lbl { padding-left: var(--s8); color: var(--sub); flex: 1; }
+.side-head .lbl { padding-left: var(--s8); color: var(--sub); font-size: var(--t13); flex: 1; }
 .side-head .btn { min-width: var(--tap); padding: 0; border-color: transparent; background: none; }
-.side-head .btn:hover { background: var(--panel); }
+.side-head .btn:hover { background: var(--pick); }
+/* Where there is no room for a column the tree is a drawer over the page,
+   and the shade beside it is the shell's own, so that a press on it
+   reaches the shell and closes the drawer. */
 @media (max-width: 52.49em) {
-  .side-resize, #side-toggle { display: none; }
-  .shell { display: block; min-height: 0; }
-  .sidebar { position: static; height: auto; padding: 0 var(--margin); border-right: 0; border-bottom: var(--hair) solid var(--line); font-size: var(--t14); }
-  .sidebar #side-details > summary { display: flex; }
-  .sidebar details[open] { padding-bottom: var(--s8); }
-  .side-head { justify-content: flex-end; }
-  .side-head .lbl { display: none; }
+  .side-resize { display: none; }
+  .shell, .shell.side-collapsed { display: block; min-height: 0; }
+  .shell .sidebar { display: none; }
+  .shell .sidebar:has(> #side-details[open]) { display: block; position: fixed; inset: var(--top) var(--s64) 0 0; height: auto; max-width: var(--w384); z-index: 20; padding-inline: var(--margin); overscroll-behavior: contain; }
+  .shell:has(> .sidebar > #side-details[open])::before { content: ''; position: fixed; inset: var(--top) 0 0; z-index: 15; background: var(--shade); }
 }
 /* A container, so what stands beside a document answers to the pane and
    not to the window: the sidebar's width is the reader's to drag. */
@@ -394,11 +398,12 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .card.hit > :is(.row-tier, .row-side) { grid-area: tier; align-self: start; }
 .card.hit > .failed-note { grid-area: note; }
 @container (min-width: 48rem) {
-  .card.hit {
+  /* A sheet is a column to read, too narrow for three. */
+  .card.hit:not(.sheet *) {
     grid-template-columns: minmax(var(--w192), var(--w336)) minmax(0, 1fr) var(--w152); column-gap: var(--s24);
     grid-template-areas: "name text tier" "name note tier";
   }
-  .card.hit .hit-text > :first-child { margin-top: 0; }
+  .card.hit:not(.sheet *) .hit-text > :first-child { margin-top: 0; }
 }
 /* The state follows the title's last word rather than taking a line. */
 .hit-name .head { display: block; }
@@ -501,7 +506,6 @@ body.read-only .badge.status-pick::after { content: none; }
    Above the first row, because it is context rather than an entry. */
 .walked-from { color: var(--sub); font-size: var(--t13); padding-bottom: var(--s8); overflow-wrap: anywhere; }
 .browse .walked-from { padding-left: var(--s8); }
-.walked-from a { margin-right: var(--s4); }
 
 /* ---- notes ----
    A thin box. The red ground is for a failure and for what somebody
@@ -516,44 +520,81 @@ body.read-only .badge.status-pick::after { content: none; }
 .status-note.failed-note .provenance { display: inline; color: var(--ink); margin-left: var(--s4); }
 .card .failed-note { margin-top: var(--s8); }
 
+/* ---- where a page is ----
+   A bar across the pane, on a concept, a directory and the editor alike. */
+main:has(> .crumbs:first-child) { max-width: none; padding-top: 0; }
+main:has(> .crumbs:first-child) > :not(.crumbs, .sheet, .dock) { max-width: var(--content); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; min-height: var(--s48); margin: 0 calc(-1 * var(--margin)) var(--s24); padding: var(--s4) var(--margin); border-bottom: var(--hair) solid var(--line); color: var(--sub); overflow-wrap: anywhere; }
+.crumbs a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--tap); }
+.crumbs > * + *::before { content: '›'; margin: 0 var(--s8); color: var(--sub); }
+
 /* ---- one concept ----
-   Path, title, one line on what it is, then the document. Whether to
-   trust it is one block, first beside the text; where there is no beside
-   it comes before the text, and the rest of the record after it. */
-.crumbs { color: var(--sub); font-size: var(--t13); margin-bottom: var(--s4); overflow-wrap: anywhere; }
-.detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s16); align-items: start; }
-.detail-head h1 { margin: 0; overflow-wrap: anywhere; }
-.detail-head .actions { grid-area: 1 / 2; display: flex; gap: var(--s8); flex-wrap: wrap; }
-.standing { grid-column: 1 / -1; display: flex; align-items: center; gap: 0 var(--s16); flex-wrap: wrap; }
+   A page to read: its kind, its name, one line on whether it is safe to
+   use, and the text. Everything else is behind その他 and takes the
+   text's place when it is asked for. */
+.sheet { width: 100%; max-width: var(--measure); margin-inline: auto; padding: var(--s16) 0 var(--s48); }
+.sheet.wide { max-width: var(--wide); }
+.kind { margin: 0; color: var(--sub); }
+.kind .badge { font-size: inherit; }
+.sheet-head h1 { margin: var(--s4) 0 var(--s16); font-family: var(--serif); font-size: var(--t32); line-height: var(--lh-head); overflow-wrap: anywhere; }
+@container (min-width: 40rem) {
+  .sheet-head h1 { font-size: var(--t52); }
+  .sheet.wide .sheet-head h1 { font-size: var(--t44); }
+}
+.standing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8) var(--s12); padding: var(--s12) 0; border-block: var(--hair) solid var(--line); margin-bottom: var(--s24); }
+.standing p { flex: 1 1 var(--w256); min-width: 0; margin: 0; color: var(--sub); overflow-wrap: anywhere; }
+.standing b { color: var(--ink); font-weight: 600; }
+.standing .stamp { display: block; margin-block: 0; }
+.standing-acts { display: flex; flex-wrap: wrap; gap: var(--s8); }
+.standing-acts:empty { display: none; }
+.sheet .md:not(.desc), .sheet .desc.lead { font-size: var(--t17); line-height: var(--lh-read); }
+.sheet .prose > h1, .sheet .prose:not(:has(> h1)) > h2 { font-size: var(--t21); margin: var(--s48) 0 var(--s8); }
+.sheet .prose > :is(h1, h2):first-child { margin-top: var(--s24); }
+.sheet.wide .prose { max-width: none; }
+.sheet.wide .prose > :is(p, ul, ol, blockquote, .noted) { max-width: var(--measure); }
+/* A cited source, after the paragraph that cites it, or beside it where
+   the pane has a margin to put it in. */
+.note { margin: 0 0 var(--s16); padding-left: var(--s12); border-left: var(--rule) solid var(--line); color: var(--sub); font-size: var(--t13); line-height: var(--lh-ui); overflow-wrap: anywhere; }
+.note b { display: block; font-weight: 600; }
+.noted { display: flex; flex-direction: column; }
+.noted > .note { order: 1; }
+@container (min-width: 60rem) {
+  .sheet.has-notes { max-width: calc(var(--measure) + var(--s32) + var(--rail)); padding-right: calc(var(--s32) + var(--rail)); }
+  .has-notes .noted { display: block; }
+  .has-notes .noted > .note { float: right; clear: right; width: var(--rail); margin-right: calc(-1 * (var(--rail) + var(--s32))); }
+}
+/* A computation: the text that is run, in a frame of its own so that it
+   reads as one thing, then what it takes and how it is run. */
+.computation { margin: var(--s16) 0; font-size: var(--t14); line-height: var(--lh-ui); }
+.code-panel { border: var(--hair) solid var(--line); border-radius: var(--r12); overflow: hidden; }
+.sheet .prose .code-panel h2 { margin: 0; padding: var(--s8) var(--s16); font-size: var(--t14); line-height: var(--lh-ui); background: var(--panel); border-bottom: var(--hair) solid var(--line); }
+.code-panel pre { margin: 0; border-radius: 0; background: none; }
+.code-more { font: inherit; display: block; width: 100%; min-height: var(--tap); padding: 0 var(--s16); text-align: left; background: none; border: 0; border-top: var(--hair) solid var(--line); color: var(--link); cursor: pointer; }
+.code-more:hover { background: var(--panel); }
+.computation h3 { margin-top: var(--s24); }
+.computation .scroll-x, .computation .scroll-x > table { width: 100%; }
+.how-to-run, dl.record { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s8) var(--s24); margin: var(--s16) 0; }
+:is(.how-to-run, dl.record) dt { color: var(--sub); }
+:is(.how-to-run, dl.record) dd { margin: 0; overflow-wrap: anywhere; }
+dl.record .when { color: var(--sub); white-space: nowrap; }
 @media (max-width: 37.49em) {
-  .detail-head { grid-template-columns: minmax(0, 1fr); }
-  .detail-head .actions { grid-area: auto; }
+  .how-to-run, dl.record { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :is(.how-to-run, dl.record) dd { margin-bottom: var(--s8); }
 }
-.standing .badge { font-size: inherit; }
-.concept-cols { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "trust" "tabs" "toc" "body" "rec"; }
-.concept-cols > .tabs { grid-area: tabs; }
-#toc-slot { grid-area: toc; }
-#tab-body { grid-area: body; min-width: 0; }
-.trust { grid-area: trust; display: flex; align-items: center; gap: var(--s16); margin-top: var(--s16); padding: var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r12); }
-.trust > div { min-width: 0; }
-.trust .tier { font-weight: 600; color: var(--ink); }
-.trust p { margin: 0; color: var(--sub); font-size: var(--t13); overflow-wrap: anywhere; }
-.trust p.edited-mark { color: var(--draft); }
-.trust-acts { display: flex; flex-wrap: wrap; gap: var(--s8); margin-top: var(--s12); }
-.trust .stamp.whole { width: var(--w96); height: var(--w96); margin: 0; }
-.record { grid-area: rec; min-width: 0; font-size: var(--t13); border-top: var(--hair) solid var(--line); margin-top: var(--s32); padding-top: var(--s16); }
-.record dl { display: grid; grid-template-columns: var(--s64) minmax(0, 1fr); gap: var(--s4) var(--s8); margin: 0; }
-.record dt { color: var(--sub); }
-.record dd { margin: 0; overflow-wrap: anywhere; }
-.record .when { color: var(--sub); white-space: nowrap; }
-.record summary { margin-top: var(--s16); color: var(--sub); }
-.record details p { margin: var(--s4) 0 var(--s8); color: var(--sub); }
-@container (min-width: 56rem) {
-  .concept-cols { grid-template-columns: minmax(0, 1fr) var(--rail); column-gap: var(--s48); grid-template-areas: "tabs trust" "body trust" "body rec" "body toc"; grid-template-rows: auto auto auto 1fr; }
-  .trust { display: block; align-self: start; margin-bottom: var(--s24); }
-  .trust .stamp.whole { width: var(--stamp-lg); height: var(--stamp-lg); margin: 0 auto var(--s16); }
-  .record { border-top: 0; margin-top: 0; padding-top: 0; }
-}
+.pane-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s8); margin-bottom: var(--s16); }
+.pane-top h2 { margin: 0; font-size: var(--t20); }
+.pane-top h2:focus { outline: none; }
+#tab-body { scroll-margin-top: calc(var(--top) + var(--s16)); }
+#concept-foot { margin-top: var(--s48); }
+.tags { display: flex; flex-wrap: wrap; gap: 0 var(--s16); margin: 0; }
+.tags a { display: inline-flex; align-items: center; min-height: var(--tap); }
+/* A list under the text, or under another list, is a section of its own. */
+#linked-sec > .section-title, #tab-body .section-title:not(:first-child), #missing-near > .section-title { margin-top: var(--s32); }
+/* What a reader does with the page stays at the foot of the pane, in
+   reach however far down the text they are. */
+.content:has(.dock) { display: flex; flex-direction: column; }
+.content:has(.dock) > main { flex: 1; display: flex; flex-direction: column; padding-bottom: 0; }
+.dock { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: center; gap: var(--s8); margin: auto calc(-1 * var(--margin)) 0; padding: var(--s8) var(--margin); background: var(--bg); border-top: var(--hair) solid var(--line); }
 
 /* ---- a concept read beside a list (reading.js) ---- */
 /* The review page's queue and the agent's cited rows open one where the
@@ -594,7 +635,7 @@ body.read-only .badge.status-pick::after { content: none; }
   .ruling dt { color: var(--sub); }
   .ruling dd { margin: 0; }
 }
-/* Moving and deleting are rarer than editing, so they are behind ⋯. */
+/* What is rarer than reading and editing. */
 .menu { position: relative; }
 .menu > summary { list-style: none; padding-block: 0; }
 .menu > summary::-webkit-details-marker { display: none; }
@@ -604,6 +645,9 @@ body.read-only .badge.status-pick::after { content: none; }
   background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r12); box-shadow: var(--float);
 }
 @media (max-width: 37.49em) { .menu-body { right: auto; left: 0; } }
+.menu.up > .menu-body { top: auto; bottom: calc(100% + var(--s4)); right: auto; left: 50%; transform: translateX(-50%); max-height: calc(100vh - var(--top) - var(--s64)); overflow-y: auto; }
+.menu-acts { display: flex; flex-direction: column; }
+.menu-acts .badge.status-pick { padding: 0 var(--s12); min-height: var(--tap); font-size: var(--t14); }
 .menu-body button { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; border-radius: var(--r8); min-height: var(--tap); padding: 0 var(--s12); color: var(--ink); white-space: nowrap; }
 .menu-body button:hover { background: var(--panel); }
 .menu-body button.danger { color: var(--miss); }
@@ -612,18 +656,18 @@ body.read-only .badge.status-pick::after { content: none; }
 .provenance { color: var(--sub); font-size: var(--t13); margin: var(--s4) 0 0; }
 
 /* ---- tabs ---- words on a line, and the current one underlined. */
-.tabs, .queue-tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s24); border-bottom: var(--hair) solid var(--line); }
-.tabs, .page-tabs { margin: var(--s16) 0; }
+.queue-tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s24); border-bottom: var(--hair) solid var(--line); }
+.page-tabs { margin: var(--s16) 0; }
 /* On a phone the line scrolls, and the tab cut at the edge says so. */
 @media (max-width: 37.49em) {
-  .tabs, .queue-tabs { flex-wrap: nowrap; gap: 0 var(--s16); overflow-x: auto; scrollbar-width: none; }
+  .queue-tabs { flex-wrap: nowrap; gap: 0 var(--s16); overflow-x: auto; scrollbar-width: none; }
 }
-.tabs button, .qtab {
+.qtab {
   font: inherit; background: none; border: 0; border-bottom: var(--rule) solid transparent; margin-bottom: calc(-1 * var(--hair));
   display: inline-flex; align-items: center; gap: var(--s4); min-height: var(--tap); cursor: pointer; color: var(--sub); padding: 0; white-space: nowrap;
 }
-:is(.tabs button, .qtab):hover { color: var(--ink); }
-:is(.tabs button, .qtab).active { border-bottom-color: currentColor; color: var(--ink); font-weight: 600; }
+.qtab:hover { color: var(--ink); }
+.qtab.active { border-bottom-color: currentColor; color: var(--ink); font-weight: 600; }
 /* The review page's queues, as tabs under its heading (queues.js), with
    how many are waiting in each. */
 .queue-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--s24); margin: var(--s16) 0; border-bottom: var(--hair) solid var(--line); }
@@ -638,9 +682,6 @@ body.read-only .badge.status-pick::after { content: none; }
 }
 .list-order { font-size: var(--t13); margin: 0; }
 .feed-lead { margin: 0; max-width: var(--measure); }
-/* The links tab holds both directions of one graph; the gap says the
-   reader has finished one question and is starting the other. */
-#linked-sec { display: block; margin-top: var(--s32); }
 /* A revision's diff (diff.js): a line each, told apart by its sign first
    and its tint second, and the elisions quiet, because they are the part
    that did not change. */
@@ -780,14 +821,7 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 .toc li a { display: block; padding: var(--s4) 0; color: var(--sub); }
 .toc li.lv1 { padding-left: var(--s12); }
 .toc li.lv2 { padding-left: var(--s24); }
-/* The section currently in view (outline.js, spyOutline). */
-.toc a[aria-current] { color: var(--ink); font-weight: 600; }
 @media (max-width: 52.49em) { .toc li a { display: flex; align-items: center; min-height: var(--tap); } }
-/* Beside the document it stays while the text scrolls, always open. */
-@container (min-width: 56rem) {
-  #toc-slot { padding-top: var(--s24); }
-  .toc { position: sticky; top: calc(var(--top) + var(--s16)); max-height: calc(100vh - var(--top) - var(--s32)); overflow-y: auto; margin: 0; }
-}
 /* The review trend. No axes and no grid: it answers one question — is
    reviewing picking up, holding, or stopping — and anything else drawn
    here would be the BI tool this surface is not. */
@@ -799,21 +833,23 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 .spark .spark-bar.zero { fill: var(--line); }
 .spark figcaption { color: var(--sub); font-size: var(--t13); margin-top: var(--s4); }
 
-/* ---- browse tree ---- */
-.browse :is(.node-row, .tree-entry) { display: flex; align-items: center; min-height: var(--row); border-radius: var(--r8); }
-.browse :is(.node-row, .tree-entry):hover { background: var(--panel); }
+/* ---- browse tree ---- on the sidebar's own ground, so the row of the
+   page on screen is the page's colour. */
+.browse :is(.node-row, .tree-entry, .tree-whole) { display: flex; align-items: center; min-height: var(--row); border-radius: var(--r8); border: var(--hair) solid transparent; }
+.browse :is(.node-row, .tree-entry, .tree-whole):hover { background: var(--pick); }
 /* The marker opens and closes; the rest of the row is the link. */
 .browse .twist { align-self: stretch; flex: 0 0 var(--row); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r8); background: none; color: var(--sub); cursor: pointer; }
-.browse .twist:hover { background: var(--pick); color: var(--ink); }
+.browse .twist:hover { color: var(--ink); }
 .browse .twist svg { width: var(--s16); height: var(--s16); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--quick); }
 .browse .twist[aria-expanded=true] svg { transform: rotate(90deg); }
-.browse .children { margin-left: calc(var(--row) / 2); border-left: var(--hair) solid var(--line); }
+.browse .children { margin-left: var(--s16); }
 .browse .dir-name { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: var(--s8); padding-right: var(--s8); border-radius: var(--r8); overflow-wrap: anywhere; }
 /* A title starts where a directory's name does: past the marker. */
 .browse .tree-entry { gap: var(--s8); padding: 0 var(--s8) 0 var(--row); }
+.browse .tree-whole { gap: var(--s8); padding: 0 var(--s8); }
 /* The row of the page on screen. */
-.browse :is(.node-row, .tree-entry).active { background: var(--pick); font-weight: 600; }
-.browse .count { margin-left: auto; font-weight: 400; }
+.browse :is(.node-row, .tree-entry, .tree-whole).active { background: var(--bg); border-color: var(--line); font-weight: 600; }
+.browse .count { margin-left: auto; font-weight: 400; font-size: var(--t13); }
 .browse .active .count { color: var(--ink); }
 /* “New entry here” on a directory row — revealed on hover so the tree
    stays quiet; the router prefills the editor's ID with the prefix. */
@@ -822,9 +858,10 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 .browse .node-row:hover .node-new, .browse .node-new:focus-visible { opacity: 1; }
 body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible)) .count { opacity: 0; }
 .browse .node-new:hover { background: var(--pick); }
-.browse .tree-entry .entry-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Only the states that are not the norm are flagged, each by a shape of
-   its own: a dot, a bar and a ring. */
+.browse .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Only what is not the norm is flagged, each by a shape of its own: a
+   dot, a bar, a ring, and the dashed ring a stamp has yet to go in. */
+.ring { width: var(--s12); height: var(--s12); margin-left: auto; border: var(--rule) dashed var(--sub); border-radius: 50%; flex-shrink: 0; }
 .status-dot { width: var(--s8); height: var(--s8); border-radius: 50%; flex-shrink: 0; }
 .status-dot.draft { background: var(--draft); }
 .status-dot.deprecated { background: var(--old); height: var(--rule); border-radius: 0; }

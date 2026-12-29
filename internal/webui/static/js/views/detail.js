@@ -3,19 +3,21 @@
 
 import { applyStatus, askVerify, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
-import { hitCard, linkCard, tierWord } from '../cards.js';
+import { hitCard, linkCard } from '../cards.js';
 import { COPY_ICON, copyText } from '../clipboard.js';
+import { computationHTML, computationText, placeComputation } from '../computation.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, failed, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows } from '../format.js';
+import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows, trustOf } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets } from '../links.js';
 import { descHTML, md } from '../markdown.js';
-import { headingAnchors, permalinks, spyOutline, tocHTML } from '../outline.js';
+import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
-import { failedNoteHTML, failedSince } from '../reports.js';
-import { wholeStamp } from '../stamp.js';
+import { failedSince } from '../reports.js';
+import { smallStamp } from '../stamp.js';
+import { goneStanding, standingOf } from '../standing.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
 import { STATUSES, foldType, groupByType, statusClass, typeLabel } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
@@ -36,17 +38,58 @@ export function resourceHTML(ref) {
 
 export const windowText = w => w && (w.from || w.to) ? `${w.from || '…'} → ${w.to || '…'}` : '';
 
-// The tab bar's labels, in one place because the failure message names
-// the tab it could not load and would otherwise spell it a second way.
-export const TAB_LABELS = {
-  overview: '概要',
-  document: 'ドキュメント',
-  sources: '出典',
-  links: 'リンク',
-  files: 'ファイル',
-  usage: '利用状況',
+// What the page holds besides the text, in the order その他 lists it. One
+// at a time takes the text's place, under its own heading and with the
+// way back, so the page opens as something to read rather than as a row
+// of tabs to choose among.
+const PANES = {
+  overview: '本文',
   history: '履歴',
+  files: 'ファイル',
+  sources: '出典とリンク先',
+  usage: '利用状況と報告',
+  record: '記録',
+  document: 'OKF の文書',
 };
+
+// The one link to the editor on this page, so that one guard finds every
+// place it is put.
+function editLink(id, cls) {
+  return `<a class="${cls}" href="#/edit/${idPath(id)}">編集</a>`;
+}
+
+// What a standing line offers. A ruling and an edit go in a container a
+// read-only deployment hides; what only opens a pane does not.
+const RULINGS = { verify: '検証…', reject: '却下…' };
+const LOOKS = { history: ['history', '変更箇所を見る'], reports: ['usage', '報告を見る'] };
+function writeActs(id, standing) {
+  return standing.acts.map((act, i) => {
+    const cls = `btn${standing.ask && i === 0 ? ' primary' : ''}`;
+    if (act === 'edit') return editLink(id, cls);
+    return RULINGS[act] ? `<button type="button" class="${cls}" data-do="${act}">${RULINGS[act]}</button>` : '';
+  }).join('');
+}
+
+// The line under the title: the tier's own mark, whether the concept is
+// safe to use in a sentence, and what to do about it (standing.js).
+function standingHTML(id, standing, tier, pressed) {
+  const mark = tier ? smallStamp(tier) : '';
+  return `${mark ? `<span class="standing-mark" title="${esc(tier)}">${pressed ? mark.replace('class="stamp ', 'class="stamp pressed ') : mark}<span class="sr-only">${esc(tier)}</span></span>` : ''}
+    <p><b>${esc(standing.lead)}</b> ${esc(standing.rest)}</p>
+    <span class="standing-acts write-only">${writeActs(id, standing)}</span>
+    ${standing.acts.filter(a => LOOKS[a]).map(a => `<button type="button" class="btn" data-pane="${LOOKS[a][0]}">${LOOKS[a][1]}</button>`).join('')}`;
+}
+
+// A cited source, as the note beside the paragraph that cites it.
+function noteHTML(source) {
+  const name = esc(scalarText(source.title || source.id));
+  const by = [
+    source.author ? scalarText(source.author).replace(/^human:/, '') : '',
+    source.last_modified ? `${fmtDate(scalarText(source.last_modified))} 更新` : '',
+  ].filter(Boolean).join('、');
+  return `<b>出典</b>${/^https?:/.test(source.resource)
+    ? `<a href="${esc(source.resource)}" target="_blank" rel="noopener">${name}</a>` : name}${by ? `<br>${esc(by)}` : ''}`;
+}
 
 // A source row's plain labelled pairs (OKF SPEC §5.1). The other keys
 // the spec gives a source are not here because each has a place of its
@@ -81,6 +124,9 @@ const scalarText = v => (v !== null && typeof v === 'object') ? JSON.stringify(v
 // have the page contradicting what it just did.
 const found = new Set();
 
+// How many of the concepts linking here a read carries (docs/spec, 0106).
+const LINKED_ROWS = 20;
+
 // A page asks about no more than this many neighbours. A probe is a
 // whole concept read — the contract has no lighter way to ask whether
 // something exists (design doc 0107 froze the core) — and a body citing
@@ -98,15 +144,21 @@ export async function viewMissing(id) {
   const segs = String(id).split('/');
   const name = segs.at(-1) || id;
   view.innerHTML = `
-    <nav class="crumbs mono">${crumbTrail(segs.slice(0, -1))}</nav>
-    <div class="detail-head"><h1>${esc(name)}</h1></div>
-    <div class="status-note" id="missing-note">このパスにナレッジはありません。移動または削除されたか、まだ作成されていません。<span class="bounded-only"> 閲覧権限がない場合も、この表示になります。自分の権限は<a href="#/access">アクセス</a>で確認できます。</span></div>
-    <div class="toolbar">
-      <button class="btn" id="missing-search" >「${esc(name)}」を検索</button>
-      <a class="btn write-only" href="#/new/${idPath(id)}" >ここに作成</a>
-    </div>
-    <div id="missing-history"></div>
-    <div id="missing-near"></div>`;
+    <nav class="crumbs" aria-label="場所">${crumbTrail(segs.slice(0, -1), name)}</nav>
+    <article class="sheet">
+      <header class="sheet-head">
+        <h1>${esc(name)}</h1>
+        <section id="standing" class="standing gone">
+          <p><b>このパスにナレッジはありません。</b> 移動または削除されたか、まだ作成されていません。<span class="bounded-only"> 閲覧権限がない場合も、この表示になります。自分の権限は<a href="#/access">アクセス</a>で確認できます。</span></p>
+        </section>
+      </header>
+      <div class="toolbar">
+        <button type="button" class="btn" id="missing-search">「${esc(name)}」を検索</button>
+        <a class="btn write-only" href="#/new/${idPath(id)}">ここに作成</a>
+      </div>
+      <div id="missing-history"></div>
+      <div id="missing-near"></div>
+    </article>`;
   $('#missing-search').addEventListener('click', () => {
     explore.q = name;
     explore.ageFeed = explore.failedFeed = explore.expiredFeed = false;
@@ -121,9 +173,7 @@ export async function viewMissing(id) {
   const past = $('#missing-history');
   fetchRevisions(id).then(revs => {
     if (!past.isConnected || !revs.length) return;
-    $('#missing-note').textContent = revs[0].note
-      ? `このナレッジは却下されました。理由: ${revs[0].note}`
-      : 'このナレッジは削除されています。';
+    $('#standing').innerHTML = standingHTML(id, goneStanding(revs[0]), '', false);
     past.innerHTML = '<h2 class="section-title">履歴</h2>' + historyHTML(id, revs, { live: false });
   }).catch(() => { /* never written, or not this reader's to know */ });
   // Whatever the base does have under that name, in place. A search that
@@ -138,9 +188,6 @@ export async function viewMissing(id) {
   } catch { /* the page stands without it */ }
 }
 
-// Rejecting is a ruling, like verifying, and on a draft it is the other
-// of the two answers the reader came to give — so there it stands beside
-// 検証する, and on anything else it waits in the menu.
 // The record's rows: what happened, who did it, and when.
 const recordRows = rows => rows.map(r => `<dt>${r.label}</dt>
   <dd>${r.who ? esc(r.who) + ' ' : ''}<span class="when">${esc(fmtDate(r.at))}${r.count > 1 ? `(計 ${r.count} 回)` : ''}</span></dd>`).join('');
@@ -159,16 +206,12 @@ function linkedGroups(hits) {
     + g.concepts.map(linkCard).join('')).join('');
 }
 
-function rejectButton(cls) {
-  return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>`;
-}
-
 // pressed is the draw that follows a verification: the stamp lands rather
 // than being there already.
 export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   revealInTree(id); // in parallel with the entry fetch; harmless on 404
   view.innerHTML = LOADING;
-  let entry, observed, document_, version;
+  let entry, observed, document_, version, linkedFrom;
   try {
     // A read is {id, document, summary, observed, files} (design
     // doc 0043 §3.5). The summary is flattened onto entry so the header
@@ -186,6 +229,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     }
     entry = Object.assign({ id: v.id, files: v.files || [] }, v.summary);
     observed = v.observed || {};
+    linkedFrom = v.linked_from || [];
     document_ = v.document || '';
     version = v.etag || ''; // the ETag of this read, for the ruling to stand on
   } catch (e) {
@@ -200,35 +244,9 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   }
   const docBody = bodyOf(document_);
 
-  // Whether to trust the page, and why, is said in one place: the stamp,
-  // the tier, who gave it and when, and the two rulings that would change
-  // it. The line under the title says what the page is, and the rest of
-  // the record is read afterwards or not at all.
-  const edited = editedSinceVerified(observed);
-  const lv = lastVerification(observed);
-  const times = (observed.verified || []).length;
-  const verified = isVerified(entry);
-  const trust = `
-      <section class="trust" aria-label="検証">
-        ${entry.trust ? wholeStamp(entry.trust, observed, { pressed }) : ''}
-        <div>
-          ${tierWord(entry)}
-          <p>${lv ? `${esc(actorStr(lv.by))} が ${esc(fmtDate(lv.at))}に検証${times > 1 ? `(計 ${times} 回)` : ''}` : verified ? '' : 'まだ誰も検証していません'}</p>
-          ${edited ? `<p class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">検証後に変更あり</p>` : ''}
-          <div class="trust-acts write-only">
-            <button class="btn${verified ? '' : ' primary'}" id="act-verify" title="${verified
-              ? '表示中の内容に、検証の記録を追加します'
-              : '表示中の内容を、検証済みとして記録します'}">${verified ? '再検証…' : '検証…'}</button>
-            ${entry.status === 'draft' ? rejectButton('btn danger') : ''}
-          </div>
-        </div>
-      </section>`;
-
   // The document's own frontmatter, parsed once by the server and shared
-  // by everything on this page that needs a key out of it — the claim
-  // line below and the 出典 tab. One request either way: the tab used to
-  // make it on open, and now the header has already made it, so opening
-  // 出典 draws immediately.
+  // by everything on this page that needs a key out of it: the units under
+  // the title, the notes beside the text, the panes. One request for all.
   //
   // Posting the bytes rather than naming the concept is deliberate
   // (design doc 0130 §3.3): there is no id, no ETag and nothing stored,
@@ -238,121 +256,86 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   const frontmatter = () => (frontmatterOnce ??= api('/api/v1/frontmatter',
     { method: 'POST', body: { document: document_ } }).catch(() => ({})));
 
-  // A passed stale_after is a prompt to re-check, never a claim the entry
-  // is wrong (OKF SPEC §5.5) — the comparison is a plain one against now.
-  // A moment still in the future says nothing a reader needs yet, so
-  // nothing is drawn until it passes.
-  //
-  // Date.parse reads both spellings the key takes (design doc 0133), and
-  // reads a bare date as the UTC midnight opening it, which is what the
-  // server compares too. Comparing the strings instead would have put a
-  // datetime and a date in the wrong order on the day they share.
-  //
-  // "malformed" is what the server reads a stale_after that is not an
-  // instant as (SPEC §5.5: never fresh, shown as malformed). It is due
-  // now, and what to fix is the document's own value.
-  const staleAt = entry.stale_after ? Date.parse(entry.stale_after) : NaN;
-  const staleNote = entry.stale_after === 'malformed'
-    ? '<div class="status-note">確認期限(<code>stale_after</code>)が日時として読み取れないため、期限切れとして扱っています。内容を確認し、確認期限を修正してください。</div>'
-    : !Number.isNaN(staleAt) && staleAt <= Date.now()
-      ? `<div class="status-note">確認期限(${esc(String(entry.stale_after).slice(0, 10))})を過ぎています。内容を確認し、編集画面で確認期限を更新してください。</div>`
-      : '';
-
-  // Tags are words to find the concept by, not marks of its state, so
-  // they are in the record and not beside the tier.
-  const tags = (entry.tags || []).map(esc).join('、');
+  // An Attested Computation's text is drawn as the panel it is run from
+  // (computation.js), where the body has one.
+  const code = foldType(entry.type) === 'attested computation' ? computationText(docBody) : null;
+  // Whether the text cites anything is known before the frontmatter is
+  // read, so the column its notes go in is there from the first draw.
+  const cites = code === null && /\[\^[^\]\s]+\]/.test(docBody);
+  const tier = trustOf(entry);
+  const segs = entry.id.split('/');
+  const tags = (entry.tags || []).map(t => `<a href="#/search/tag/${encodeURIComponent(t)}">#${esc(t)}</a>`).join(' ');
   const atts = entry.files || [];
 
+  const paneButton = name => `<button type="button" data-pane="${name}">${PANES[name]}${name === 'files' && atts.length ? `(${atts.length})` : ''}</button>`;
   view.innerHTML = `
-    <nav class="crumbs mono">${crumbTrail(entry.id.split('/').slice(0, -1))}</nav>
-    <div class="detail-head">
-      <h1>${esc(displayTitle(entry))}</h1>
-      <div class="standing">
-        <span class="type-name" title="型: ${esc(entry.type)}">${esc(typeLabel(entry.type))}</span>
-        <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(現在は ${esc(entry.status)})">
-          <span aria-hidden="true">${esc(entry.status)}</span>
-          <select class="write-only" id="act-status" aria-label="ステータス">
-            ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
-            ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
-          </select>
-        </span>
-      </div>
-      <span class="actions write-only">
-        <a class="btn" href="#/edit/${idPath(entry.id)}">編集</a>
-        <details class="menu" id="more-menu">
-          <summary class="btn" title="その他の操作" aria-label="その他の操作">⋯</summary>
-          <div class="menu-body">
-            ${entry.status === 'draft' ? '' : rejectButton('danger')}
-            <button id="act-move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
-            <hr>
-            <button class="danger" id="act-delete">削除…</button>
+    <nav class="crumbs" aria-label="場所">${crumbTrail(segs.slice(0, -1), displayTitle(entry))}</nav>
+    <article class="sheet">
+      <header class="sheet-head">
+        <p class="kind"><span class="type-name" title="型: ${esc(entry.type)}">${esc(typeLabel(entry.type))}</span><span id="kind-more"></span>
+          ${entry.status === 'stable' ? '' : `<span class="badge ${statusClass(entry.status)}">${esc(entry.status)}</span>`}</p>
+        <h1>${esc(displayTitle(entry))}</h1>
+        <section id="standing" aria-label="検証"></section>
+        <div id="move-panel" hidden>
+          <div class="toolbar">
+            <input type="text" id="move-to" class="mono" list="move-dirs" value="${esc(entry.id)}"
+                   aria-label="新しいパス">
+            <datalist id="move-dirs"></datalist>
+            <button class="btn" id="move-go">移動</button>
+            <button class="btn" id="move-cancel">キャンセル</button>
           </div>
-        </details>
-      </span>
-    </div>
-    <div id="move-panel" hidden>
-      <div class="toolbar">
-        <input type="text" id="move-to" class="mono" list="move-dirs" value="${esc(entry.id)}"
-               aria-label="新しいパス">
-        <datalist id="move-dirs"></datalist>
-        <button class="btn" id="move-go">移動</button>
-        <button class="btn" id="move-cancel">キャンセル</button>
-      </div>
-      <p class="provenance">新しいパスを入力してください。このナレッジへのリンクは自動で更新されます。履歴、利用状況、ファイルも引き継がれます。</p>
-    </div>
-    ${entry.status_note ? `<div class="status-note">${esc(entry.status_note)}</div>` : ''}
-    ${staleNote}
-    <div id="failed-note"></div>
-    <div class="concept-cols">
-      ${trust}
-      <div class="tabs" id="tabs">
-        <button data-tab="overview" class="active">${TAB_LABELS.overview}</button>
-        <button data-tab="document">${TAB_LABELS.document}</button>
-        <button data-tab="sources">${TAB_LABELS.sources}</button>
-        <button data-tab="links">${TAB_LABELS.links}</button>
-        <button data-tab="files">${TAB_LABELS.files}${atts.length ? ' (' + atts.length + ')' : ''}</button>
-        <button data-tab="usage">${TAB_LABELS.usage}</button>
-        <button data-tab="history">${TAB_LABELS.history}</button>
-      </div>
+          <p class="provenance">新しいパスを入力してください。このナレッジへのリンクは自動で更新されます。履歴、利用状況、ファイルも引き継がれます。</p>
+        </div>
+      </header>
       <div id="toc-slot"></div>
       <div id="tab-body"></div>
-      <aside class="record" aria-label="ナレッジの記録">
-        <dl id="prov-line">
-          ${tags ? `<dt>タグ</dt><dd>${tags}</dd>` : ''}
-          ${recordRows(provenanceRows(entry, observed))}
-          ${entry.resource ? `<dt>リソース</dt><dd>${resourceHTML(entry.resource)}</dd>` : ''}
-          <dt>パス</dt><dd><span class="mono">${esc(entry.id)}</span>
-            <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
-              data-copy-done="URI をコピーしました。"
-              title="ochakai://${esc(entry.id)} をコピーします" aria-label="URI をコピー">${COPY_ICON}</button></dd>
-        </dl>
-        <details id="received-line" hidden></details>
-      </aside>
+      <footer id="concept-foot">
+        ${tags ? `<p class="tags">${tags}</p>` : ''}
+        <div id="linked-sec"></div>
+      </footer>
+    </article>
+    <div class="dock">
+      <span class="write-only">${editLink(entry.id, 'btn')}</span>
+      <details class="menu up" id="more-menu">
+        <summary class="btn">その他</summary>
+        <div class="menu-body">
+          ${Object.keys(PANES).filter(name => name !== 'overview').map(paneButton).join('')}
+          <div class="menu-acts write-only">
+            <hr>
+            <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(現在は ${esc(entry.status)})">
+              <span aria-hidden="true">${esc(entry.status)}</span>
+              <select class="write-only" id="act-status" aria-label="ステータス">
+                ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
+                ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </span>
+            <button type="button" data-do="verify">${isVerified(entry) ? '再検証…' : '検証…'}</button>
+            <button type="button" class="danger" data-do="reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>
+            <button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
+            <button type="button" class="danger" data-do="delete">削除…</button>
+          </div>
+        </div>
+      </details>
+      <button type="button" class="btn agent-only" data-do="ask">たずねる</button>
     </div>`;
 
-  // A concept this instance received rather than wrote says who the
-  // bundle claimed made and confirmed it. The line stays hidden when
-  // there is no claim, which is every concept written here — so a base
-  // nobody imported into looks exactly as it did.
-  //
-  // It is folded under the ledger's own rows, behind words that say whose
-  // record it is, because the two disagree by design: an import
-  // rules on nothing (design doc 0009 §3.2), so a document asserting a
-  // human confirmed it arrives, correctly, as unverified.
-  frontmatter().then(({ values = {} } = {}) => {
-    const rows = receivedRows(values['x-ochakai-received']);
-    const el = $('#received-line');
-    if (!rows.length || !el) return;
-    el.innerHTML = `<summary>取り込み元の記録(未確認)</summary>
-      <p>取り込んだファイルに書かれていた記録です。ochakai での検証には含まれません。</p><dl>${recordRows(rows)}</dl>`;
-    el.hidden = false;
-  });
+  // The standing line is drawn from the read, and again when the reports
+  // arrive if they say something has gone wrong since.
+  const drawStanding = (failures, landing) => {
+    const el = $('#standing');
+    if (!el) return;
+    const standing = standingOf(entry, observed, { failed: failures });
+    el.className = `standing ${standing.tone}${standing.confirms ? ' verified-mark' : ''}`;
+    el.innerHTML = standingHTML(entry.id, standing, tier, landing);
+  };
+  drawStanding([], pressed);
 
   const { canonicalPath, attPath, attURL, attAddr, findFile, resolveFile, resolveEntry } = resolvers(entry.id, atts);
   const lastSeg = entry.id.split('/').pop(); // the directory its own files sit in, as the body writes it
 
   // The body's table of contents, which the overview fills and showTab
-  // puts beside it (above it, where there is no beside).
+  // puts above it, folded: it is asked for on a long page, and a page
+  // that opened with it open would open on a list.
   let outline = '';
 
   const tabs = {
@@ -364,7 +347,11 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
       const body_ = docBody ? headingAnchors(md(docBody, resolveFile, resolveEntry)) : { html: '', headings: [] };
       // Each heading also gains a link to itself, so a section can be
       // sent as an address rather than described.
-      const bodyHTML = body_.html ? permalinks(body_.html, entry.id) : '';
+      let bodyHTML = body_.html ? permalinks(body_.html, entry.id) : '';
+      if (code !== null) {
+        bodyHTML = placeComputation(bodyHTML, `<div class="computation">${computationHTML(code)}</div>`);
+        for (const h of body_.headings) if (h.id === 'computation') h.text = '計算';
+      }
       outline = tocHTML(body_.headings);
       return `${entry.description ? descHTML(entry.description, 'lead') : ''}
       ${docBody ? `<div class="md prose">${bodyHTML}</div>` : ''}
@@ -382,43 +369,11 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     // recorded them and nothing is scored — §5.1 leaves weighing them to
     // whoever is reading.
     //
-    // They had been visible only as YAML in the document tab, while the
+    // They had been visible only as YAML in the document, while the
     // body cites them by `sources[].id` in a footnote whose text is the
     // writer's own line — so the address the citation stands on, and when
     // anybody last touched it, were on the page and unreadable.
     sources: () => LOADING,
-    // Both directions of one graph, in one tab. They were two, and the
-    // reader who wanted "what is this connected to" had to know which of
-    // two words named the direction they meant before they could look;
-    // the rows answer the same question and only the arrow differs, which
-    // a heading can say for a third of the tab bar's width.
-    //
-    // Outgoing is in hand: links come from the body's markdown links
-    // (design doc 0024), so the body editor is where they are changed.
-    // Incoming is a request, made when the tab is first opened.
-    links: () => {
-      const links = entry.links || [];
-      const rows = links.map(l => {
-        const target = String(l.target || '').replace(/^ochakai:\/\//, '');
-        // A target holding one of this concept's markdown files is that
-        // file, not a missing concept (decision 0165).
-        const file = target ? findFile('/' + target + '.md', false) : null;
-        const href = file ? attURL(attAddr(file)) : target ? '#/k/' + idPath(target) : null;
-        const text = l.text || target.split('/').pop() || target;
-        // The words the body linked with are the link, as they are in the
-        // body itself; the path beside them is what it resolves to, read
-        // when two titles are alike rather than clicked.
-        //
-        // The same row the リンク元 list below draws, so the tab reads as one
-        // list in two directions rather than a table and then cards.
-        return `<div class="card compact"><div class="head">${href ? `<a class="title" href="${href}">${esc(text)}</a>` : `<span class="title">${esc(text)}</span>`}</div>
-          <div class="row-meta"><span class="row-id mono">${esc(target)}</span></div></div>`;
-      }).join('');
-      return `
-        <h2 class="section-title">リンク先${links.length ? ` <span class="count">${links.length} 件</span>` : ''}</h2>
-        ${rows || '<div class="empty">本文に他のナレッジへのリンクはありません。</div>'}
-        <div id="linked-sec">${linkedHTML || '<h2 class="section-title">リンク元</h2>' + LOADING}</div>`;
-    },
     // A deployment with no bucket holds markdown concepts only (design
     // doc 0075 §1), so everything that would add a file can only be
     // refused, and the page stops offering it (design doc 0131). Which
@@ -475,12 +430,13 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     },
     usage: () => LOADING,
     history: () => LOADING,
+    record: () => LOADING,
   };
 
   // What the cards gain after they are drawn: which frontmatter key
   // names each file, and the head of the text ones. Both are cached
-  // rather than re-fetched, because a tab body is rebuilt from its
-  // template every time the tab is opened — the paint has to run again
+  // rather than re-fetched, because a pane is rebuilt from its
+  // template every time it is opened — the paint has to run again
   // on the second visit, and the requests must not.
   const pointedBy = new Map(); // bundle path -> ["computation", …]
   const previews = new Map();  // bundle path -> the head, as text
@@ -502,7 +458,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     }
   }
 
-  // One load per page, shared by every visit to the tab.
+  // One load per page, shared by every visit to the pane.
   //
   // The frontmatter half asks the server what the document's keys hold
   // (the browser parses no YAML, design doc 0130 §3.3) and keeps the
@@ -541,7 +497,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   function wireFiles() {
     paintFiles();
     loadFileExtras().then(() => {
-      if (document.querySelector('#tabs button.active')?.dataset.tab === 'files') paintFiles();
+      if (current === 'files') paintFiles();
     });
     const fileInput = $('#att-file');
     $('#att-choose').addEventListener('click', () => fileInput.click());
@@ -596,29 +552,19 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
       <p class="provenance">コメント付きの報告を新しい順に最大 10 件表示します。報告は 180 日後に削除されます。</p>`;
   };
 
-  // The incoming half of the links tab, once it has been fetched. It is
-  // held here rather than in the lazy table below because it is half of a
-  // tab: what the two directions cost is not the same, and a failure to
-  // reach the server about the backlinks must not take the outgoing links
-  // — which are already in hand, and are right — off the page with it.
-  // Failures reported since the last verification, under the header —
-  // the ✓ beside the title says who confirmed it, and this says whether
-  // somebody has since found it wrong. The usage it reads is the one the
-  // 利用状況 tab draws, fetched once for both.
+  // Failures reported since the last verification go into the standing
+  // line: the mark says who confirmed the concept, and the sentence says
+  // whether somebody has since found it wrong. The usage it reads is the
+  // one the 利用状況 pane draws, fetched once for both.
   let usageOnce;
   const usage = () => (usageOnce ??= api('/api/v1/usage/' + idPath(entry.id)));
   usage().then(u => {
-    const since = lastVerification(observed)?.at;
-    const html = failedNoteHTML(failedSince(u.reports, since),
-      since ? '最後の検証より後に、失敗の報告があります: ' : '失敗の報告があります: ');
-    const box = $('#failed-note');
-    if (box && box.isConnected) box.innerHTML = html;
+    const failures = failedSince(u.reports, lastVerification(observed)?.at);
+    if (failures.length && body.isConnected) drawStanding(failures, false);
   }).catch(() => { usageOnce = undefined; });
 
-  let linkedHTML = '';
-  let asking = false;
   const body = $('#tab-body');
-  // Lazily loaded tabs: fetch once on first open, then re-render from the
+  // Lazily loaded panes: fetch once on first open, then re-render from the
   // cached template. A failed fetch shows in place and retries next open.
   const lazy = {
     usage: async () => {
@@ -645,7 +591,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
       // source may name its own for itself — so the one below the table
       // is the entry's and a row that overrides it says so in place.
       const window_ = windowText(values.usage_window);
-      return () => {
+      const cited = () => {
         if (!rows.length) return '<div class="empty">出典はありません。</div>';
         const trs = rows.map(r => {
           const meta = [];
@@ -673,43 +619,75 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         return `<table class="kv">${trs}</table>
           ${window_ ? `<p class="provenance">参照回数の集計期間: ${esc(window_)}</p>` : ''}`;
       };
+      return () => cited() + linksHTML();
+    },
+    // Who made and confirmed it, by this instance's own ledger, and where
+    // it is. A concept that was received rather than written here also
+    // says who the bundle claimed made and confirmed it — under words
+    // that say whose record that is, because the two disagree by design:
+    // an import rules on nothing (design doc 0009 §3.2), so a document
+    // asserting a human confirmed it arrives, correctly, as unverified.
+    record: async () => {
+      const received = receivedRows(((await frontmatter()).values || {})['x-ochakai-received']);
+      return () => `
+        <dl class="record" id="prov-line">
+          ${recordRows(provenanceRows(entry, observed))}
+          ${entry.resource ? `<dt>リソース</dt><dd>${resourceHTML(entry.resource)}</dd>` : ''}
+          <dt>パス</dt><dd><span class="mono">${esc(entry.id)}</span>
+            <button type="button" class="copy-btn inline" data-copy="ochakai://${esc(entry.id)}"
+              data-copy-done="URI をコピーしました。"
+              title="ochakai://${esc(entry.id)} をコピーします" aria-label="URI をコピー">${COPY_ICON}</button></dd>
+        </dl>
+        ${received.length ? `<section id="received-line">
+          <h3>取り込み元の記録(未確認)</h3>
+          <p class="provenance">取り込んだファイルに書かれていた記録です。ochakai での検証には含まれません。</p>
+          <dl class="record">${recordRows(received)}</dl></section>` : ''}`;
     },
     history: async () => {
       const revs = await fetchRevisions(entry.id);
       return () => historyHTML(entry.id, revs, { live: true });
     },
   };
+  // What the body links to: in hand, because links come from the body's
+  // markdown links (design doc 0024), so the body editor is where they
+  // are changed. The words the body linked with are the link, as they are
+  // in the body itself; the path beside them is what it resolves to.
+  function linksHTML() {
+    const links = entry.links || [];
+    const rows = links.map(l => {
+      const target = String(l.target || '').replace(/^ochakai:\/\//, '');
+      // A target holding one of this concept's markdown files is that
+      // file, not a missing concept (decision 0165).
+      const file = target ? findFile('/' + target + '.md', false) : null;
+      const href = file ? attURL(attAddr(file)) : target ? '#/k/' + idPath(target) : null;
+      const text = l.text || target.split('/').pop() || target;
+      return `<div class="card compact"><div class="head">${href ? `<a class="title" href="${href}">${esc(text)}</a>` : `<span class="title">${esc(text)}</span>`}</div>
+        <div class="row-meta"><span class="row-id mono">${esc(target)}</span></div></div>`;
+    }).join('');
+    return `<h3 class="section-title">リンク先${links.length ? ` <span class="count">${links.length} 件</span>` : ''}</h3>
+      ${rows || '<div class="empty">本文に他のナレッジへのリンクはありません。</div>'}`;
+  }
+
   // What links at this concept — the one question its own document cannot
-  // answer (design doc 0106). The read that drew this page carries the
-  // first rows of it; this asks search for the whole set, which is what a
-  // curator following an edge is after, and it asks once.
-  async function fillLinked() {
-    if (linkedHTML || asking) return;
-    asking = true;
-    let html;
-    try {
-      const { hits = [] } = await api('/api/v1/search?links_to=' + encodeURIComponent(entry.id) + '&limit=100');
-      html = linkedHTML = `<h2 class="section-title">リンク元${hits.length ? ` <span class="count">${hits.length} 件</span>` : ''}</h2>`
-        + (hits.length ? linkedGroups(hits) : '<div class="empty">このナレッジにリンクしているナレッジはありません。</div>');
-    } catch (e) {
-      // Nothing is cached, so opening the tab again asks again.
-      html = `<h2 class="section-title">リンク元</h2>
-        <div class="error-banner" role="alert">${esc(failed('リンク元を読み込めませんでした', e))}</div>`;
-    } finally {
-      asking = false;
-    }
-    // The reader may have walked on while the request was out; the
-    // section this answers is the one that asked.
+  // answer (design doc 0106) — goes under the text, where a reader who
+  // has finished it is. The read that drew this page carries the first
+  // rows; only a full page of them asks search for the whole set.
+  const drawLinked = hits => {
     const sec = $('#linked-sec');
-    if (sec) {
-      sec.innerHTML = html;
-      markDead();
+    if (sec && hits.length) {
+      sec.innerHTML = `<h2 class="section-title">リンク元 <span class="count">${hits.length} 件</span></h2>` + linkedGroups(hits);
     }
+  };
+  drawLinked(linkedFrom);
+  if (linkedFrom.length >= LINKED_ROWS) {
+    api('/api/v1/search?links_to=' + encodeURIComponent(entry.id) + '&limit=100')
+      .then(({ hits = [] }) => { if (body.isConnected) drawLinked(hits); })
+      .catch(() => { /* the rows the read carried stay */ });
   }
 
   // Links to concepts that are not there, drawn as what they are. The
-  // verdict is this render's, and the marking runs after every tab
-  // render — a tab body is redrawn from its template each time it opens,
+  // verdict is this render's, and the marking runs after every
+  // render of a pane — one is redrawn from its template each time it opens,
   // which throws the classes away with the markup.
   const missing = new Set();
   function markDead() {
@@ -721,34 +699,73 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     }
   }
 
-  let spy = null;
+  // What the frontmatter adds to a page that is already being read: the
+  // units under the title, the computation's values, and each cited
+  // source beside the paragraph that cites it.
+  async function annotate() {
+    const { values = {} } = await frontmatter();
+    if (current !== 'overview' || !body.isConnected) return;
+    const more = [];
+    const say = (label, v) => { if (v !== undefined && v !== null && v !== '') more.push(`${label} ${scalarText(v)}`); };
+    if (code !== null) say('実行環境', values.runtime);
+    say('単位', values.unit);
+    say('粒度', values.grain);
+    if (Array.isArray(values.synonyms) && values.synonyms.length) say('別名', values.synonyms.map(scalarText).join('、'));
+    $('#kind-more').textContent = more.length ? `。${more.join('。')}` : '';
+    const panel = body.querySelector('.computation');
+    if (panel) {
+      panel.innerHTML = computationHTML(code, values, ref => {
+        const at = String(ref);
+        const href = resolveEntry(at);
+        if (href) return `<a href="${href}">${esc(idFromHash(href))}</a>`;
+        const file = findFile(at, false);
+        return file ? `<a class="mono" href="${attURL(attAddr(file))}" target="_blank" rel="noopener">${esc(at)}</a>` : resourceHTML(at);
+      });
+    }
+    for (const source of Array.isArray(values.sources) ? values.sources : []) {
+      if (!cites || !source || !source.id) continue;
+      const anchor = 'fn-' + scalarText(source.id).replace(/[^A-Za-z0-9_-]+/g, '-');
+      const at = body.querySelector(`.prose p .fnref a[href="#${anchor}"]`)?.closest('p');
+      if (!at) continue;
+      const note = document.createElement('aside');
+      note.className = 'note';
+      note.innerHTML = noteHTML(source);
+      if (at.parentElement.matches('.noted')) { at.before(note); continue; } // two sources, one paragraph
+      const noted = document.createElement('div');
+      noted.className = 'noted';
+      at.replaceWith(noted);
+      noted.append(note, at);
+    }
+    markDead();
+  }
+
+  const paneHead = name => (name === 'overview' ? '' : `<div class="pane-top">
+      <h2 class="section-title" tabindex="-1">${PANES[name]}</h2>
+      <button type="button" class="btn" data-pane="overview">本文に戻る</button></div>`);
+  let current = '';
   async function showTab(name) {
-    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
-    spy?.disconnect();
+    current = name;
     outline = '';
-    body.innerHTML = tabs[name]();
+    const draw = html => { body.innerHTML = paneHead(name) + html; };
+    draw(tabs[name]());
     $('#toc-slot').innerHTML = outline;
-    // Open beside the document, where it costs the text no room; above it,
-    // on a narrow pane, it waits to be asked for.
-    const toc = $('#toc-slot .toc');
-    if (toc) toc.open = getComputedStyle($('.concept-cols')).gridTemplateColumns.includes(' ');
-    if (name === 'overview') spy = spyOutline($('.concept-cols'));
+    const sheet = $('.sheet');
+    sheet.classList.toggle('wide', name !== 'overview' || code !== null);
+    sheet.classList.toggle('has-notes', name === 'overview' && cites);
+    $('#concept-foot').hidden = name !== 'overview';
+    if (name === 'overview') annotate();
     if (name === 'files') wireFiles();
-    if (name === 'links') fillLinked();
     if (lazy[name]) {
       try {
         tabs[name] = await lazy[name]();
         delete lazy[name];
-        if (document.querySelector('#tabs button.active')?.dataset.tab === name) body.innerHTML = tabs[name]();
+        if (current === name) draw(tabs[name]());
       } catch (e) {
-        if (document.querySelector('#tabs button.active')?.dataset.tab === name) {
-          body.innerHTML = `<div class="error-banner" role="alert">${esc(failed(`${TAB_LABELS[name] || name}を読み込めませんでした`, e))}</div>`;
-        }
+        if (current === name) draw(`<div class="error-banner" role="alert">${esc(failed(`${PANES[name]}を読み込めませんでした`, e))}</div>`);
       }
     }
     markDead();
   }
-  document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
   showTab('overview');
 
   // A heading named by the route: the overview renders synchronously
@@ -823,55 +840,84 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // with every directory the tree has loaded (plus the root) offered as
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
-  // The button is filled only while nobody has confirmed the concept,
-  // which is when it is what the page is waiting for.
-  $('#act-verify')?.addEventListener('click', async () => {
-    if (!await askVerify(entry.id, { draft: entry.status === 'draft', again: isVerified(entry) })) return;
-    try {
-      // The version this page shows, so the ruling stands on what the
-      // person read and not on an edit that landed while it was open.
-      await verifyEntry(entry.id, version);
-      toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、ステータスを stable に変更しました。' : '検証しました。');
-      viewDetail(entry.id, '', { pressed: true });
-    } catch (e) {
-      if (e.code === 'precondition_failed') {
-        toast('この画面を開いた後に内容が更新されたため、検証できませんでした。最新の内容を表示したので、確認してからもう一度検証してください。');
-        viewDetail(entry.id);
-        return;
+  const acts = {
+    verify: async () => {
+      if (!await askVerify(entry.id, { draft: entry.status === 'draft', again: isVerified(entry) })) return;
+      try {
+        // The version this page shows, so the ruling stands on what the
+        // person read and not on an edit that landed while it was open.
+        await verifyEntry(entry.id, version);
+        toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、ステータスを stable に変更しました。' : '検証しました。');
+        refreshTree(); // the tree marks what nobody has verified
+        viewDetail(entry.id, '', { pressed: true });
+      } catch (e) {
+        if (e.code === 'precondition_failed') {
+          toast('この画面を開いた後に内容が更新されたため、検証できませんでした。最新の内容を表示したので、確認してからもう一度検証してください。');
+          viewDetail(entry.id);
+          return;
+        }
+        toast(failed('検証できませんでした', e), 6000);
       }
-      toast(failed('検証できませんでした', e), 6000);
-    }
-  });
-  $('#act-reject')?.addEventListener('click', async () => {
-    closeMenu();
-    const note = await askRejectNote(entry.id);
-    if (note === null) return;
-    try {
-      await rejectEntry(entry.id, note);
-      toast('却下しました。');
-      refreshTree();
-      location.hash = '#/';
-    } catch (e) { toast(failed('却下できませんでした', e), 6000); }
-  });
-  $('#act-move').addEventListener('click', () => {
-    closeMenu();
-    $('#move-panel').hidden = false;
-    $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + lastSeg)}">`).join('');
-    $('#move-to').focus();
-  });
+    },
+    reject: async () => {
+      const note = await askRejectNote(entry.id);
+      if (note === null) return;
+      try {
+        await rejectEntry(entry.id, note);
+        toast('却下しました。');
+        refreshTree();
+        location.hash = '#/';
+      } catch (e) { toast(failed('却下できませんでした', e), 6000); }
+    },
+    move: () => {
+      $('#move-panel').hidden = false;
+      $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + lastSeg)}">`).join('');
+      $('#move-to').focus();
+    },
+    delete: async () => {
+      if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する', { danger: true })) return;
+      try {
+        await api(conceptURL(entry.id), { method: 'DELETE' });
+        toast('削除しました。');
+        refreshTree();
+        location.hash = '#/';
+      } catch (e) { toast(failed('削除できませんでした', e), 6000); }
+    },
+    // The question starts with what it is about, and the rest is typed.
+    ask: () => {
+      try { sessionStorage.setItem('ochakai.ask.prefill', `「${displayTitle(entry)}」について: `); } catch { /* the box starts empty */ }
+      location.hash = '#/ask';
+    },
+  };
   $('#move-cancel').addEventListener('click', () => { $('#move-panel').hidden = true; });
   $('#move-go').addEventListener('click', () => moveEntry(entry.id, $('#move-to').value.trim()));
   $('#move-to').addEventListener('keydown', e => {
     if (e.key === 'Enter') moveEntry(entry.id, $('#move-to').value.trim());
   });
-  $('#act-delete').addEventListener('click', async () => {
-    closeMenu();
-    if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する', { danger: true })) return;
-    try {
-      await api(conceptURL(entry.id), { method: 'DELETE' });
-      toast('削除しました。');
-      refreshTree();
-      location.hash = '#/';
-    } catch (e) { toast(failed('削除できませんでした', e), 6000); }
-  });
+
+  // The sheet and the dock name what they do in data-pane and data-do, so
+  // a line drawn again (the standing line, a pane) needs no wiring again.
+  const onClick = e => {
+    const b = e.target.closest?.('[data-pane], [data-do], .code-more');
+    if (!b) return;
+    if (b.dataset.do) {
+      closeMenu();
+      acts[b.dataset.do]();
+    } else if (b.dataset.pane) {
+      closeMenu();
+      showTab(b.dataset.pane);
+      // A pane replaces the text under the reader, so it starts at its top
+      // and the keyboard and a screen reader go there with it.
+      const head = body.querySelector('.pane-top h2') || view;
+      head.focus({ preventScroll: true });
+      (head === view ? view : body).scrollIntoView({ block: 'start' });
+    } else {
+      const rest = b.parentElement.querySelector('.code-rest');
+      rest.hidden = !rest.hidden;
+      b.setAttribute('aria-expanded', String(!rest.hidden));
+      b.textContent = rest.hidden ? b.dataset.more : '折りたたむ';
+    }
+  };
+  $('.sheet').addEventListener('click', onClick);
+  $('.dock').addEventListener('click', onClick);
 }

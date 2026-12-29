@@ -216,20 +216,16 @@ export const displayTitle = e => e.title || String(e.id).split('/').pop();
 // URL for a directory's index page; accepts "a/b" or "a/b/".
 export const dirHash = p => '#/dir/' + idPath(String(p).replace(/\/+$/, ''));
 
-// crumbTrail renders a breadcrumb of directories: each links to its
-// index page and the root "/" goes home (which shows the root index). A
-// separator belongs to the directory it closes ("insights/"), so the
-// whole crumb is one click target. `leaf` is the current page's own
-// segment, shown as plain text — a directory page names itself that way,
-// while an entry's breadcrumb stops at its folder (the entry's own name
-// is right below it, as the heading).
+// crumbTrail renders where a page is: the whole base, each directory on
+// the way as a link to its page, and the page itself as text. The
+// separators are app.css's, so a crumb's text is its name alone.
 export function crumbTrail(dirs, leaf) {
-  let prefix = '', out = '<a href="#/" title="ホームを開きます">/</a>';
+  let prefix = '', out = '<a href="#/">ナレッジ全体</a>';
   for (const d of dirs) {
     prefix += d + '/';
-    out += `<a href="${dirHash(prefix)}">${esc(d)}/</a>`;
+    out += `<a href="${dirHash(prefix)}">${esc(d)}</a>`;
   }
-  return leaf === undefined ? out : out + esc(leaf);
+  return leaf === undefined ? out : `${out}<span aria-current="page">${esc(leaf)}</span>`;
 }
 
 // The head of a text file, for the card that lists it. A files tab is

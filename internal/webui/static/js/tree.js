@@ -6,7 +6,7 @@ import { statusDot } from './cards.js';
 import { descendSingleRoad } from './descend.js';
 import { $, LOADING } from './dom.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, failed, idPath } from './format.js';
+import { dirHash, displayTitle, failed, idPath, trustOf } from './format.js';
 
 // The folder view of the ID hierarchy (design docs 0014, 0016) is the
 // primary navigation: a persistent sidebar where the id's segments are
@@ -53,8 +53,8 @@ async function loadTree() {
       p => api(`/api/v1/bundle/${idPath(p.replace(/\/$/, ''))}/index.md`));
     browse.root = walked.prefix;
     const body = levelHTML(walked.level, walked.prefix);
-    tree.innerHTML = (walkedFromHTML(walked.prefix) + body)
-      || '<div class="empty">ナレッジはありません。</div>';
+    tree.innerHTML = wholeHTML(walked.level) + walkedFromHTML(walked.prefix)
+      + (body || '<div class="empty">ナレッジはありません。</div>');
     wireNodes(tree);
     // A deep link may have rendered before the tree existed (boot) or
     // before this refresh; re-reveal the current entry or directory in
@@ -71,14 +71,22 @@ async function loadTree() {
 }
 $('#tree-refresh').addEventListener('click', refreshTree);
 
-// walkedFromHTML names the corridor the tree skipped, with the way back
-// to the real root. The tree starting somewhere other than the bundle's
-// root is a thing a reader has to be able to see, and undo: without this
-// line the page would be claiming an address it does not have.
+// wholeHTML is the first row: the whole base, with how much is in it. It
+// is the root of what is drawn below it, and the way back there. A level
+// cut at its limit gives no count, because a sum of part of it is wrong.
+export function wholeHTML(level) {
+  const n = (level.dirs || []).reduce((sum, d) => sum + d.count, 0) + (level.concepts || []).length;
+  return `<a class="tree-whole" href="#/"><span class="entry-title">ナレッジ全体</span>${
+    level.truncated ? '' : `<span class="count">${n}</span>`}</a>`;
+}
+
+// walkedFromHTML names the corridor the tree skipped. The tree starting
+// somewhere other than the bundle's root is a thing a reader has to be
+// able to see: without this line the page would be claiming an address it
+// does not have.
 function walkedFromHTML(prefix) {
   if (!prefix) return '';
-  return `<div class="walked-from"><a href="${dirHash('')}" title="ホームを開きます">/</a>${
-    esc(prefix.replace(/\/$/, ''))} 以下を表示しています</div>`;
+  return `<div class="walked-from">${esc(prefix.replace(/\/$/, ''))} 以下を表示しています</div>`;
 }
 
 // A directory's row is a link to its page from the marker to the far
@@ -126,9 +134,18 @@ export function levelHTML(res, prefix) {
     <a class="tree-entry" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
        title="${esc(e.id)}(${esc(e.status)})">
       <span class="entry-title">${esc(displayTitle(e))}</span>
-      ${statusDot(e.status)}
+      ${rowMark(e)}
     </a>`).join('');
   return dirs + concepts;
+}
+
+// One mark at a row's end, for what a reader has to know before opening
+// it: a deprecated concept is not for use, and an unverified one is still
+// waiting for somebody. Nothing is drawn where the server sent no trust.
+function rowMark(e) {
+  return e.trust && trustOf(e) === 'unverified' && e.status !== 'deprecated'
+    ? '<span class="ring" role="img" aria-label="未検証" title="まだ誰も検証していません"></span>'
+    : statusDot(e.status);
 }
 
 // wireNodes attaches lazy loading to every not-yet-wired node under
@@ -202,6 +219,14 @@ export function markTreeSelection() {
     row.classList.toggle('active', on);
     if (on) active = row;
   });
+  const whole = document.querySelector('#tree .tree-whole');
+  if (whole) {
+    const on = ['', '#/', '#/dir/'].includes(location.hash);
+    whole.classList.toggle('active', on);
+    if (on) active = whole;
+  }
+  document.querySelectorAll('#tree [aria-current]').forEach(a => a.removeAttribute('aria-current'));
+  (active?.matches('a') ? active : active?.querySelector('.dir-name'))?.setAttribute('aria-current', 'page');
   active?.scrollIntoView({ block: 'nearest' });
 }
 

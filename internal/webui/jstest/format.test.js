@@ -57,10 +57,10 @@ test('a concept without a title is named by its last segment', () => {
 });
 
 test('a breadcrumb links every directory and escapes every name', () => {
-  assert.equal(crumbTrail([]), '<a href="#/" title="ホームを開きます">/</a>');
-  assert.match(crumbTrail(['a', 'b']), /<a href="#\/dir\/a">a\/<\/a><a href="#\/dir\/a\/b">b\/<\/a>/);
+  assert.equal(crumbTrail([]), '<a href="#/">ナレッジ全体</a>');
+  assert.match(crumbTrail(['a', 'b']), /<a href="#\/dir\/a">a<\/a><a href="#\/dir\/a\/b">b<\/a>/);
   // The leaf is the current page's own name, as text.
-  assert.match(crumbTrail(['a'], '<x>'), /&lt;x&gt;$/);
+  assert.match(crumbTrail(['a'], '<x>'), /<span aria-current="page">&lt;x&gt;<\/span>$/);
 });
 
 test('an actor never loses who it was acting through', () => {

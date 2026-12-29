@@ -86,25 +86,3 @@ export function tocHTML(headings) {
     + items.map(h => `<li class="lv${h.level - top}"><a href="#${esc(h.id)}">${h.text}</a></li>`).join('')
     + '</ol></details>';
 }
-
-// Mark the outline link for the section in view: the last heading whose
-// top has scrolled past the top bar. Returns the observer so the caller
-// can disconnect it when the tab is redrawn.
-export function spyOutline(root) {
-  const links = [...root.querySelectorAll('.toc a[href^="#"]')];
-  if (!links.length || typeof IntersectionObserver === 'undefined') return null;
-  const byId = new Map(links.map(a => [decodeURIComponent(a.getAttribute('href').slice(1)), a]));
-  const heads = [...byId.keys()].map(id => document.getElementById(id)).filter(Boolean);
-  const mark = () => {
-    // 5rem: just below the sticky top bar.
-    const line = parseFloat(getComputedStyle(document.documentElement).fontSize) * 5;
-    let current = null;
-    for (const h of heads) if (h.getBoundingClientRect().top <= line) current = h;
-    for (const a of links) a.removeAttribute('aria-current');
-    if (current) byId.get(current.id)?.setAttribute('aria-current', 'location');
-  };
-  const obs = new IntersectionObserver(mark, { rootMargin: '0px 0px -60% 0px' });
-  heads.forEach(h => obs.observe(h));
-  mark();
-  return obs;
-}

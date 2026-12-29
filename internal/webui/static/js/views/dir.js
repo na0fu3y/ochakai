@@ -47,7 +47,7 @@ export function viewDir(rawPrefix, tab = 'index') {
   const link = (name, href, label) =>
     `<a class="qtab${tab === name ? ' active' : ''}" href="${href}"${tab === name ? ' aria-current="page"' : ''}>${label}</a>`;
   view.innerHTML = `
-    <nav class="crumbs">${crumbTrail(segs.slice(0, -1))}</nav>
+    <nav class="crumbs" aria-label="場所">${crumbTrail(segs.slice(0, -1), segs.at(-1))}</nav>
     <div class="toolbar">
       <h1 class="section-title flush">${esc(segs.at(-1) || '/')}</h1>
       <span class="grow"></span>

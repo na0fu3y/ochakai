@@ -184,12 +184,20 @@ try {
   // Asserted on the person the bundle names, who appears nowhere else on
   // the page: the ledger's own line names whoever ran the import.
   await go('#/k/insights/reading-revenue');
+  const opened = t => waitFor(`!!document.querySelector('.dock [data-pane=${json(t)}]')`);
+  const pane = t => evalJS(`document.querySelector('.dock [data-pane=${json(t)}]').click()`);
+  const back = () => evalJS(`document.querySelector('.pane-top [data-pane="overview"]').click()`);
+  // Asked before the record is opened: it is the page a reader lands on
+  // that must not carry the mark.
+  await check('a claim in a bundle does not move the trust tier',
+    await waitFor(`${textOf('#view')}.includes('売上の読み方')
+      && ${textOf('#standing')}.includes('まだ誰も検証していません')
+      && !document.querySelector('.sheet-head .verified-mark')`), shown);
+  await opened('record');
+  await pane('record');
   await check('an imported concept shows what its bundle claimed',
     await waitFor(`${textOf('#received-line')}.includes('tanaka@example.co.jp')
       && ${textOf('#received-line')}.includes('取り込み元の記録')`), shown);
-  await check('and the claim did not move the trust tier',
-    await waitFor(`${textOf('#view')}.includes('売上の読み方')
-      && !document.querySelector('#view .verified-mark')`), shown);
 
   await go('#/k/metrics/revenue');
   await check('a concept renders', await waitFor(`${textOf('#view h1')}.includes('売上')`), shown);
@@ -213,39 +221,37 @@ try {
 
   // The other half of that citation. The footnote above carries the
   // writer's own line; what the line stands on — the address, and when
-  // anybody last touched it — is `sources[].id`'s row, and the tab is
-  // where it is legible rather than as YAML in the document tab.
+  // anybody last touched it — is `sources[].id`'s row, and its pane is
+  // where it is legible rather than as YAML in the document's.
   //
-  // Asserted on the address, because that is the part no other tab
+  // Asserted on the address, because that is the part no other pane
   // shows: the title is also the footnote's text, so a check on it would
-  // pass against a tab that drew nothing of its own. The row is read out
+  // pass against a pane that drew nothing of its own. The row is read out
   // of the document by POST /api/v1/frontmatter (design doc 0130 §3.3),
   // so this is also the assertion that the page never parses YAML and
   // still shows the fields.
-  const tab = t => `document.querySelector('#tabs button[data-tab=${json(t)}]').click()`;
-  await evalJS(tab('sources'));
+  await pane('sources');
   await check('a source is drawn as a row, not as YAML',
     await waitFor(`${textOf('#tab-body')}.includes('wiki.example.co.jp/finance/revenue-recognition')
       && ${textOf('#tab-body')}.includes('[^rev-policy]')`), shown);
 
-  // Both directions of the graph under one tab: what this body points at
-  // (in hand, from the read that drew the page) and what points at it (a
-  // request, made when the tab is opened). A tab that lost one of them
-  // would still render, which is why each is asserted by its own row.
-  await evalJS(tab('links'));
-  await check('the links tab draws what this concept points at',
+  // The two directions of the graph are in two places: what this body
+  // points at is beside its sources, and what points at it is under the
+  // text, where somebody who has read it looks for how to use it.
+  await check('the same pane draws what this concept points at',
     await waitFor(`!!document.querySelector('#tab-body > .card a[href$="/insights/reading-revenue"]')`), shown);
-  await check('and, under its own heading, what points at it',
+  await back();
+  await check('and what points at it is under the text',
     await waitFor(`${textOf('#linked-sec')}.includes('リンク元')
       && ${countOf('#linked-sec .card')} > 0`), shown);
-  // The files tab threw on opening and left the overview on screen under
+  // The files pane threw on opening and left the overview on screen under
   // its name, so it is asserted on something only it draws: how a file is
   // written in the body, which a deployment that keeps no files hides but
   // still has in the page.
-  await evalJS(tab('files'));
-  await check('the files tab opens',
+  await pane('files');
+  await check('the files pane opens',
     await waitFor(`${textOf('#tab-body')}.includes('](revenue/')`), shown);
-  await evalJS(tab('overview'));
+  await back();
 
   // The status picker, driven end to end. It is here because this is the
   // check that would have caught what the picker shipped broken from
@@ -304,8 +310,8 @@ try {
     console.log('skip going back to a version: this deployment is read-only');
   } else {
     await go('#/k/metrics/revenue');
-    await waitFor(`!!document.querySelector('#tabs button[data-tab="history"]')`);
-    await evalJS(tab('history'));
+    await opened('history');
+    await pane('history');
     await check('a past version offers a way back to it',
       await waitFor(`${countOf('#tab-body a[href^="#/restore/"]')} > 0`), shown);
     await evalJS(`(() => { const a = [...document.querySelectorAll('#tab-body a[href^="#/restore/"]')].pop();
@@ -316,6 +322,13 @@ try {
         return d.includes('type: Metric') && !/^(generated|verified|x-ochakai-created-by):/m.test(d);
       })()`), async () => evalJS(`(document.querySelector('#e-doc') || {}).value || document.querySelector('#view').textContent`));
   }
+
+  // The panel takes the place of the block in the body, so a page that
+  // drew both, or neither, would still render.
+  await go('#/k/computations/revenue-drivers');
+  await check('a computation shows its text once, and the values it takes',
+    await waitFor(`${countOf('#view .code-panel pre')} === 1 && ${countOf('#view .md pre')} === 1
+      && ${textOf('#view')}.includes('from_month') && ${textOf('#view')}.includes('渡す値')`), shown);
 
   await go('#/review');
   await check('the review queue renders', await waitFor(`${textOf('#view')}.length > 100`), shown);
