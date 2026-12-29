@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.35.3] - 2026-12-29
+
 ### Changed
 
 - **The web UI shows a confirmation as a stamp.** Wherever a concept is
@@ -9031,7 +9033,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.2...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...HEAD
+[0.35.3]: https://github.com/na0fu3y/ochakai/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/na0fu3y/ochakai/compare/v0.35.1...v0.35.2
 [0.35.1]: https://github.com/na0fu3y/ochakai/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/na0fu3y/ochakai/compare/v0.34.0...v0.35.0
