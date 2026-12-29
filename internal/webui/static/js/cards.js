@@ -38,13 +38,18 @@ const TIER_TITLES = {
 // If the response has no trust field (an older server's directory
 // listing), show nothing rather than defaulting to "unverified".
 export function tierMark(h) {
+  return tierWord(h, smallStamp(trustOf(h)));
+}
+
+// The tier in its word alone, for beside a stamp that is already there.
+export function tierWord(h, mark = '') {
   if (!h.trust) return '';
   const t = trustOf(h);
   const known = t === 'human-reviewed' || t === 'machine-confirmed';
   // verified-mark names every confirmed tier, whatever its kind: it is
   // what a check reads to ask "does this page claim a confirmation".
   const cls = isVerified(h) ? `tier ${known ? t : 'other'} verified-mark` : 'tier unverified';
-  return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${smallStamp(t)}${esc(t)}</span>`;
+  return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${mark}${esc(t)}</span>`;
 }
 
 // A row: what it is called, what it says, and its tier, in that order for

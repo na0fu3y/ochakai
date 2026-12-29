@@ -3,7 +3,7 @@
 
 import { applyStatus, askVerify, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
-import { hitCard, linkCard, tierMark } from '../cards.js';
+import { hitCard, linkCard, tierWord } from '../cards.js';
 import { COPY_ICON, copyText } from '../clipboard.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
@@ -200,13 +200,29 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   }
   const docBody = bodyOf(document_);
 
-  // Whether to trust the page, and why, is one line under its title: the
-  // tier, who gave it and when. Everything else ochakai recorded about
-  // the concept is read afterwards or not at all, so it stands beside
-  // the document rather than between the title and the first sentence.
+  // Whether to trust the page, and why, is said in one place: the stamp,
+  // the tier, who gave it and when, and the two rulings that would change
+  // it. The line under the title says what the page is, and the rest of
+  // the record is read afterwards or not at all.
   const edited = editedSinceVerified(observed);
   const lv = lastVerification(observed);
   const times = (observed.verified || []).length;
+  const verified = isVerified(entry);
+  const trust = `
+      <section class="trust" aria-label="検証">
+        ${entry.trust ? wholeStamp(entry.trust, observed, { pressed }) : ''}
+        <div>
+          ${tierWord(entry)}
+          <p>${lv ? `${esc(actorStr(lv.by))} が ${esc(fmtDate(lv.at))}に検証${times > 1 ? `(計 ${times} 回)` : ''}` : verified ? '' : 'まだ誰も検証していません'}</p>
+          ${edited ? `<p class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">検証後に変更あり</p>` : ''}
+          <div class="trust-acts write-only">
+            <button class="btn${verified ? '' : ' primary'}" id="act-verify" title="${verified
+              ? '表示中の内容に、検証の記録を追加します'
+              : '表示中の内容を、検証済みとして記録します'}">${verified ? '再検証…' : '検証…'}</button>
+            ${entry.status === 'draft' ? rejectButton('btn danger') : ''}
+          </div>
+        </div>
+      </section>`;
 
   // The document's own frontmatter, parsed once by the server and shared
   // by everything on this page that needs a key out of it — the claim
@@ -252,9 +268,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     <div class="detail-head">
       <h1>${esc(displayTitle(entry))}</h1>
       <div class="standing">
-        ${tierMark(entry)}
-        ${lv ? `<span class="who">${esc(actorStr(lv.by))} が ${esc(fmtDate(lv.at))}に検証${times > 1 ? `(計 ${times} 回)` : ''}</span>` : ''}
-        ${edited ? `<span class="badge edited-mark" title="${esc(fmtDateTime(edited))} に編集されたため、再検証が必要です">検証後に変更あり</span>` : ''}
+        <span class="type-name" title="型: ${esc(entry.type)}">${esc(typeLabel(entry.type))}</span>
         <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(現在は ${esc(entry.status)})">
           <span aria-hidden="true">${esc(entry.status)}</span>
           <select class="write-only" id="act-status" aria-label="ステータス">
@@ -264,10 +278,6 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         </span>
       </div>
       <span class="actions write-only">
-        <button class="btn${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
-          ? '表示中の内容に、検証の記録を追加します'
-          : '表示中の内容を、検証済みとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
-        ${entry.status === 'draft' ? rejectButton('btn danger') : ''}
         <a class="btn" href="#/edit/${idPath(entry.id)}">編集</a>
         <details class="menu" id="more-menu">
           <summary class="btn" title="その他の操作" aria-label="その他の操作">⋯</summary>
@@ -293,22 +303,21 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     ${entry.status_note ? `<div class="status-note">${esc(entry.status_note)}</div>` : ''}
     ${staleNote}
     <div id="failed-note"></div>
-    <div class="tabs" id="tabs">
-      <button data-tab="overview" class="active">${TAB_LABELS.overview}</button>
-      <button data-tab="document">${TAB_LABELS.document}</button>
-      <button data-tab="sources">${TAB_LABELS.sources}</button>
-      <button data-tab="links">${TAB_LABELS.links}</button>
-      <button data-tab="files">${TAB_LABELS.files}${atts.length ? ' (' + atts.length + ')' : ''}</button>
-      <button data-tab="usage">${TAB_LABELS.usage}</button>
-      <button data-tab="history">${TAB_LABELS.history}</button>
-    </div>
     <div class="concept-cols">
+      ${trust}
+      <div class="tabs" id="tabs">
+        <button data-tab="overview" class="active">${TAB_LABELS.overview}</button>
+        <button data-tab="document">${TAB_LABELS.document}</button>
+        <button data-tab="sources">${TAB_LABELS.sources}</button>
+        <button data-tab="links">${TAB_LABELS.links}</button>
+        <button data-tab="files">${TAB_LABELS.files}${atts.length ? ' (' + atts.length + ')' : ''}</button>
+        <button data-tab="usage">${TAB_LABELS.usage}</button>
+        <button data-tab="history">${TAB_LABELS.history}</button>
+      </div>
       <div id="toc-slot"></div>
       <div id="tab-body"></div>
       <aside class="record" aria-label="ナレッジの記録">
-        ${entry.trust ? wholeStamp(entry.trust, observed, { pressed }) : ''}
         <dl id="prov-line">
-          <dt>型</dt><dd title="${esc(entry.type)}">${esc(typeLabel(entry.type))}</dd>
           ${tags ? `<dt>タグ</dt><dd>${tags}</dd>` : ''}
           ${recordRows(provenanceRows(entry, observed))}
           ${entry.resource ? `<dt>リソース</dt><dd>${resourceHTML(entry.resource)}</dd>` : ''}
@@ -317,7 +326,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
               data-copy-done="URI をコピーしました。"
               title="ochakai://${esc(entry.id)} をコピーします" aria-label="URI をコピー">${COPY_ICON}</button></dd>
         </dl>
-        <div id="received-line" hidden></div>
+        <details id="received-line" hidden></details>
       </aside>
     </div>`;
 
@@ -326,15 +335,16 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // there is no claim, which is every concept written here — so a base
   // nobody imported into looks exactly as it did.
   //
-  // It is drawn under the ledger's own rows, with a heading that says
-  // whose record it is, because the two disagree by design: an import
+  // It is folded under the ledger's own rows, behind words that say whose
+  // record it is, because the two disagree by design: an import
   // rules on nothing (design doc 0009 §3.2), so a document asserting a
   // human confirmed it arrives, correctly, as unverified.
   frontmatter().then(({ values = {} } = {}) => {
     const rows = receivedRows(values['x-ochakai-received']);
     const el = $('#received-line');
     if (!rows.length || !el) return;
-    el.innerHTML = `<h2 title="取り込んだファイルに書かれていた記録です。ochakai での検証には含まれません">取り込み元の記録(未確認)</h2><dl>${recordRows(rows)}</dl>`;
+    el.innerHTML = `<summary>取り込み元の記録(未確認)</summary>
+      <p>取り込んだファイルに書かれていた記録です。ochakai での検証には含まれません。</p><dl>${recordRows(rows)}</dl>`;
     el.hidden = false;
   });
 

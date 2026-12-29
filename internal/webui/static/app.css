@@ -517,9 +517,9 @@ body.read-only .badge.status-pick::after { content: none; }
 .card .failed-note { margin-top: var(--s8); }
 
 /* ---- one concept ----
-   Path, title, one line on whether to trust it, then the document. What
-   ochakai recorded about it stands beside the text, or under it where
-   there is no beside. */
+   Path, title, one line on what it is, then the document. Whether to
+   trust it is one block, first beside the text; where there is no beside
+   it comes before the text, and the rest of the record after it. */
 .crumbs { color: var(--sub); font-size: var(--t13); margin-bottom: var(--s4); overflow-wrap: anywhere; }
 .detail-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s16); align-items: start; }
 .detail-head h1 { margin: 0; overflow-wrap: anywhere; }
@@ -529,23 +529,30 @@ body.read-only .badge.status-pick::after { content: none; }
   .detail-head { grid-template-columns: minmax(0, 1fr); }
   .detail-head .actions { grid-area: auto; }
 }
-.standing .who { color: var(--sub); }
 .standing .badge { font-size: inherit; }
-.concept-cols { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "toc" "body" "rec"; }
+.concept-cols { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "trust" "tabs" "toc" "body" "rec"; }
+.concept-cols > .tabs { grid-area: tabs; }
 #toc-slot { grid-area: toc; }
 #tab-body { grid-area: body; min-width: 0; }
+.trust { grid-area: trust; display: flex; align-items: center; gap: var(--s16); margin-top: var(--s16); padding: var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r12); }
+.trust > div { min-width: 0; }
+.trust .tier { font-weight: 600; color: var(--ink); }
+.trust p { margin: 0; color: var(--sub); font-size: var(--t13); overflow-wrap: anywhere; }
+.trust p.edited-mark { color: var(--draft); }
+.trust-acts { display: flex; flex-wrap: wrap; gap: var(--s8); margin-top: var(--s12); }
+.trust .stamp.whole { width: var(--w96); height: var(--w96); margin: 0; }
 .record { grid-area: rec; min-width: 0; font-size: var(--t13); border-top: var(--hair) solid var(--line); margin-top: var(--s32); padding-top: var(--s16); }
 .record dl { display: grid; grid-template-columns: var(--s64) minmax(0, 1fr); gap: var(--s4) var(--s8); margin: 0; }
 .record dt { color: var(--sub); }
 .record dd { margin: 0; overflow-wrap: anywhere; }
 .record .when { color: var(--sub); white-space: nowrap; }
-.record h2 { font-size: inherit; margin: var(--s16) 0 var(--s4); }
+.record summary { margin-top: var(--s16); color: var(--sub); }
+.record details p { margin: var(--s4) 0 var(--s8); color: var(--sub); }
 @container (min-width: 56rem) {
-  .concept-cols { grid-template-columns: minmax(0, 1fr) var(--rail); column-gap: var(--s48); grid-template-areas: "body rec" "body toc"; grid-template-rows: auto 1fr; }
+  .concept-cols { grid-template-columns: minmax(0, 1fr) var(--rail); column-gap: var(--s48); grid-template-areas: "tabs trust" "body trust" "body rec" "body toc"; grid-template-rows: auto auto auto 1fr; }
+  .trust { display: block; align-self: start; margin-bottom: var(--s24); }
+  .trust .stamp.whole { width: var(--stamp-lg); height: var(--stamp-lg); margin: 0 auto var(--s16); }
   .record { border-top: 0; margin-top: 0; padding-top: 0; }
-  /* The whole stamp is in view beside the text: the title's line keeps
-     the word and leaves the mark to it. */
-  .standing .tier .stamp { display: none; }
 }
 
 /* ---- a concept read beside a list (reading.js) ---- */
