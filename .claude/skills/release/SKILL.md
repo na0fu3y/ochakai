@@ -174,17 +174,19 @@ gh api "repos/na0fu3y/ochakai/attestations/$digest" --jq '.attestations | length
 
 ## 5. Update demo.ochak.ai
 
-A release moves none of the demo by itself. It is two Cloud Run services
-and two jobs: `ochakai` is the sandbox people see, `ochakai-seed` is the
-private original it is restored from, `demo-seed` imports the release's
+A release moves none of the demo by itself. It is three Cloud Run services
+and two jobs: `ochakai-ui` is the page and what demo.ochak.ai points at,
+`ochakai` is the sandbox it proxies to, `ochakai-seed` is the private
+original the sandbox is restored from, `demo-seed` imports the release's
 `examples/demo` into the original, and `demo-reset` copies the original
 over the sandbox every six hours. The bundle is baked into the jobs'
 image, so a release that changed `examples/demo` keeps serving the old
-demo until the image is rebuilt. Both services move together: the reset
-refuses to copy between two schema versions.
+demo until the image is rebuilt. The services move together: the reset
+refuses to copy between two schema versions, and the page is written for
+its own release's API.
 
 ```bash
-for s in ochakai-seed ochakai; do
+for s in ochakai-seed ochakai ochakai-ui; do
   gcloud run services update $s --project ochakai-demo --region asia-northeast1 \
     --image asia-northeast1-docker.pkg.dev/ochakai-demo/ghcr/na0fu3y/ochakai:X.Y.Z
 done
@@ -217,7 +219,8 @@ curl -s https://demo.ochak.ai/api/v1/stats | jq '{version, concepts: .concepts.t
 `build.sh` pushes, so docker needs to be signed in to Artifact Registry
 first (`gcloud auth configure-docker asia-northeast1-docker.pkg.dev`).
 Expect the new version, the bundle's concept count, and five
-human-reviewed.
+human-reviewed. That version is the sandbox's; open
+<https://demo.ochak.ai> and look at the page too.
 
 ## Why the ceremony
 

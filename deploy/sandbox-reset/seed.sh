@@ -11,7 +11,10 @@ set -eu
 
 # The seed checks who is calling. A deployment that does not is the
 # sandbox itself, or a public demo, and this deletes concepts.
-if [ "$(ochakai stats --json | jq -r '.sandbox // false')" = true ]; then
+# Read first and tested after: a stats that failed inside the test would
+# read as "not a sandbox".
+stats=$(ochakai stats --json)
+if [ "$(printf '%s' "$stats" | jq -r .sandbox)" = true ]; then
 	echo "seed: ${OCHAKAI_URL} is a sandbox, not the seed behind one" >&2
 	exit 1
 fi
