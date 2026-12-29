@@ -4,7 +4,7 @@
 
 import { BASE } from './api.js';
 import { esc } from './escape.js';
-import { daysSince, dirHash, displayTitle, entryHash, fmtDate, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
+import { actorStr, daysSince, dirHash, displayTitle, entryHash, fmtDate, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
 import { smallStamp } from './stamp.js';
 import { statusClass, typeLabel } from './vocab.js';
@@ -95,15 +95,24 @@ export function linkCard(h) {
 
 // What an answer was written from: the stamp first, because whether
 // somebody stands behind it is what the reader is asking there, then the
-// name, the tier in words and the description cut to one line.
+// name, the tier in words, who gave it and when, and the description cut
+// to one line. `confirmation` is the verification the tier stands on, so
+// its name and its day belong together; verified_at is the newest of any
+// kind, which can be a job's after a person's.
 export function citedRow(h) {
-  const when = isVerified(h) && h.verified_at ? `、${fmtDate(h.verified_at)}` : '';
   return `<li>${smallStamp(trustOf(h)) || '<span></span>'}<div>
       <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
       ${statusWord(h.status)}
       ${staleWord(h)}
-      <span class="meta" title="${esc(TIER_TITLES[trustOf(h)] || '')}">${esc(trustOf(h) + when)}</span>
+      <span class="meta" title="${esc(TIER_TITLES[trustOf(h)] || '')}">${esc(trustOf(h) + confirmedBy(h))}</span>
     </div>${h.description ? `<div class="desc line">${esc(plainSnippet(h.description))}</div>` : ''}</li>`;
+}
+
+// confirmedBy is the rest of the tier's line: 、sato が 2026-12-01に検証.
+// Empty where nobody has, and on a server too old to say.
+export function confirmedBy(h) {
+  const c = h.confirmation;
+  return c ? `、${actorStr(c.by)} が ${fmtDate(c.at)}に検証` : '';
 }
 
 // The lifecycle beside a title, only when it is not the norm. Words in

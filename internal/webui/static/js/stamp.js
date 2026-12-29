@@ -66,7 +66,7 @@ export function stampName(name, room) {
   // A bold face runs about .62 of its size for a Latin letter, and all of
   // it for a Japanese one.
   const width = cs => cs.reduce((w, c) => w + (c.charCodeAt(0) < 0x2e80 ? 0.62 : 1), 0);
-  const MAX = 17, MIN = 10;
+  const MAX = 17, MIN = 11;
   const size = Math.min(MAX, room / (width(chars) || 1));
   if (size >= MIN) return { text: chars.join(''), size: Math.floor(size * 10) / 10 };
   while (width(chars) + 1 > room / MIN) chars.pop();

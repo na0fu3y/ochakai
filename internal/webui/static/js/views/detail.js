@@ -1,7 +1,7 @@
 // One concept, whole: the document, its provenance, its files, its
 // history, and the actions a reader can take on it.
 
-import { applyStatus, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
+import { applyStatus, askVerify, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard, tierMark } from '../cards.js';
 import { COPY_ICON, copyText } from '../clipboard.js';
@@ -9,10 +9,11 @@ import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, editedSinceVerified, failed, fmtDate, fmtDateTime, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
-import { checkTargets, targetPath } from '../links.js';
+import { checkTargets } from '../links.js';
 import { descHTML, md } from '../markdown.js';
 import { headingAnchors, permalinks, spyOutline, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
+import { bodyOf, idFromHash, resolvers } from '../reading.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
 import { wholeStamp } from '../stamp.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
@@ -79,10 +80,6 @@ const scalarText = v => (v !== null && typeof v === 'object') ? JSON.stringify(v
 // link is missing, and coming back to find the link still red would
 // have the page contradicting what it just did.
 const found = new Set();
-
-// The links a body draws are routes, so the ids come back out of them
-// the same way the router reads them.
-const idFromHash = href => parseKPath(String(href).replace(/^#\/k\//, '')).id;
 
 // A page asks about no more than this many neighbours. A probe is a
 // whole concept read — the contract has no lighter way to ask whether
@@ -201,13 +198,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     view.innerHTML = `<div class="error-banner" role="alert">${esc(failed(`${id} を読み込めませんでした`, e))}</div>`;
     return;
   }
-  // The body, cut from the document at the closing delimiter. Cutting on
-  // a delimiter is not parsing: nothing here reads a frontmatter value
-  // (design doc 0044 §2.3).
-  const docBody = (() => {
-    const m = document_.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n([\s\S]*)$/);
-    return (m ? m[1] : document_).trim();
-  })();
+  const docBody = bodyOf(document_);
 
   // Whether to trust the page, and why, is one line under its title: the
   // tier, who gave it and when. Everything else ochakai recorded about
@@ -273,7 +264,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         </span>
       </div>
       <span class="actions write-only">
-        <button class="btn" id="act-verify" title="${isVerified(entry)
+        <button class="btn${isVerified(entry) ? '' : ' primary'}" id="act-verify" title="${isVerified(entry)
           ? '表示中の内容に、検証の記録を追加します'
           : '表示中の内容を、検証済みとして記録します'}">${isVerified(entry) ? '再検証…' : '検証…'}</button>
         ${entry.status === 'draft' ? rejectButton('btn danger') : ''}
@@ -294,7 +285,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         <input type="text" id="move-to" class="mono" list="move-dirs" value="${esc(entry.id)}"
                aria-label="新しいパス">
         <datalist id="move-dirs"></datalist>
-        <button class="btn primary" id="move-go">移動</button>
+        <button class="btn" id="move-go">移動</button>
         <button class="btn" id="move-cancel">キャンセル</button>
       </div>
       <p class="provenance">新しいパスを入力してください。このナレッジへのリンクは自動で更新されます。履歴、利用状況、ファイルも引き継がれます。</p>
@@ -347,74 +338,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     el.hidden = false;
   });
 
-  // File paths and image resolution (design doc 0008). Body links
-  // are OKF bundle references: relative to the entry document's directory
-  // (the id's parent), or bundle-root when they start with "/".
-  const lastSeg = entry.id.split('/').pop();
-  const docDir = entry.id.includes('/') ? entry.id.slice(0, entry.id.lastIndexOf('/')) : '';
-  // A file is addressed by the path it lives at (design doc 0046 §3.3).
-  // Writing one from here puts it at the entry's canonical <id>/<name>;
-  // reading one follows the path the entry reported, which is where an
-  // imported file actually is.
-  const attPath = path => '/api/v1/bundle/' + idPath(path);
-  const attURL = path => BASE + attPath(path);
-  const canonicalPath = name => entry.id + '/' + name;
-  const normalize = p => {
-    const out = [];
-    for (const seg of p.split('/')) {
-      if (!seg || seg === '.') continue;
-      if (seg === '..') out.pop(); else out.push(seg);
-    }
-    return out.join('/');
-  };
-  // The address a file is drawn and fetched at, once, so the markup, the
-  // preview and the frontmatter all key on the same string.
-  const attAddr = a => a.path || canonicalPath(a.name);
-  // findFile is the matcher both readers of a reference share. `loose`
-  // is the forgiving half — names are unique within the entry, so a
-  // filename match resolves references written against a layout we do
-  // not know — and it is for markdown links, which say they are
-  // references. A frontmatter value says nothing of the kind, so it is
-  // matched strictly: `title: recompute.py` is a title, and treating it
-  // as a reference would be this page inventing one.
-  //
-  // Either way the reference is a URI reference (OKF SPEC §6), so it is
-  // matched as the path it names — `my%20file.csv` is `my file.csv`, and
-  // a #fragment is not part of the file's name (targetPath).
-  const findFile = (ref, loose) => {
-    const path = targetPath(ref);
-    if (!path) return null;
-    const p = normalize(path.startsWith('/') ? path : (docDir ? docDir + '/' : '') + path);
-    const canonical = a => entry.id + '/' + a.name;
-    const hit = atts.find(a => p === a.path || p === canonical(a));
-    if (hit || !loose) return hit || null;
-    return atts.find(a => a.name === path.split('/').pop()) || null;
-  };
-  const resolveFile = ref => {
-    const hit = findFile(ref, true);
-    return hit ? attURL(attAddr(hit)) : null;
-  };
-  // Links to other entries, resolved the way the server derives them from
-  // this same body (design doc 0024): SPEC §6's two forms, bundle-absolute
-  // "/x/y.md" and relative "./y.md" against the document's directory. A
-  // reference to anything else — a file, an external URL, an
-  // anchor, a URI scheme — is not an entry link and stays literal text.
-  // A .md path holding one of this concept's files is that file (OKF
-  // SPEC §6.1, decision 0165): the server attributes it to this concept
-  // because the body names it, so the link opens the file.
-  const resolveEntry = ref => {
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(String(ref).trim())) return null; // a scheme: outside the bundle
-    const target = targetPath(ref);
-    if (!target) return null;
-    let id;
-    if (!target.endsWith('.md')) return null; // a file, not an entry
-    else if (findFile(ref, false)) return null; // a markdown file, not an entry
-    else {
-      const rel = target.slice(0, -'.md'.length);
-      id = normalize(rel.startsWith('/') ? rel : (docDir ? docDir + '/' : '') + rel);
-    }
-    return id ? '#/k/' + idPath(id) : null;
-  };
+  const { canonicalPath, attPath, attURL, attAddr, findFile, resolveFile, resolveEntry } = resolvers(entry.id, atts);
 
   // The body's table of contents, which the overview fills and showTab
   // puts beside it (above it, where there is no beside).
@@ -888,16 +812,10 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // with every directory the tree has loaded (plus the root) offered as
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
+  // The button is filled only while nobody has confirmed the concept,
+  // which is when it is what the page is waiting for.
   $('#act-verify')?.addEventListener('click', async () => {
-    // A ruling is the one act that raises trust (P1), and it was a single
-    // click on the page's only filled button — the control a reader who
-    // opened the page to read met first. It asks now, the way 却下 does,
-    // and says what it records: this version, under the person's name.
-    const again = isVerified(entry);
-    if (!await askConfirm(again ? '再検証しますか？' : '検証しますか？',
-      `表示中の ${entry.id} の内容を検証済みとして記録します。検証者として、自分の名前が記録されます。`
-        + (entry.status === 'draft' ? 'ステータスは draft から stable に変わります。' : ''),
-      again ? '再検証する' : '検証する')) return;
+    if (!await askVerify(entry.id, { draft: entry.status === 'draft', again: isVerified(entry) })) return;
     try {
       // The version this page shows, so the ruling stands on what the
       // person read and not on an edit that landed while it was open.

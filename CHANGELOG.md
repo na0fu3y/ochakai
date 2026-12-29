@@ -29,8 +29,13 @@ last entry.
   dashed ring; the tier's word stays beside each. A concept's page carries
   the whole stamp, with the day and the name of whoever confirmed it.
 - **The agent's answer lists what it read as concepts, not ids.** Each row
-  has the title, the stamp, the tier, the day it was confirmed and the
+  has the title, the stamp, the tier, who confirmed it and when, and the
   description. Showing them does not count as a use of the concept.
+- **A listing says who confirmed a concept.** `summary` and every search
+  and directory row carry `confirmation` (`by`, `at`): the verification
+  the row's `trust` stands on. It is absent on an unverified concept. The
+  existing `verified_at` is the newest confirmation of any kind, so its
+  day could be a job's while the tier was a person's.
 - **The web UI has new colours.** The top bar is matcha green, links are
   green instead of blue, and corners are square. Routes, labels and the
   REST API are unchanged.

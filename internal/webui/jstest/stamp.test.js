@@ -43,7 +43,7 @@ test('a name is fitted, then cut', () => {
   const longer = stampName('hanako.yamada@example.com', 76);
   assert.equal(longer.text.endsWith('…') || longer.size < 17, true);
   const cut = stampName('a-service-account-with-a-long-name', 76);
-  assert.equal(cut.size, 10);
+  assert.equal(cut.size, 11);
   assert.match(cut.text, /^a-serv.*…$/);
   assert.deepEqual(stampName('佐藤 花子', 76).text, '佐藤 花子');
   assert.equal(stampName(undefined, 76).text, '');

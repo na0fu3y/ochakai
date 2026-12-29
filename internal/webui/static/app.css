@@ -39,7 +39,7 @@
   --lh-title: 1.4; --lh-ui: 1.6; --lh-text: 1.85;
   --hair: 1px; --rule: 2px;
   --bubble: 1.5rem;                      /* the one round corner: a turn of the conversation */
-  --stamp: 1.75rem; --stamp-lg: 10rem;   /* the mark on a row, and on the concept itself */
+  --stamp: 1.75rem; --stamp-lg: 8rem;    /* the mark on a row, and on the concept itself */
   --quick: .12s ease-out;
   /* Widths a control or a column stops at. */
   --w96: 6rem; --w128: 8rem; --w152: 9.5rem; --w192: 12rem; --w256: 16rem; --w336: 21rem; --w384: 24rem; --w544: 34rem;
