@@ -21,6 +21,23 @@ last entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A `pg_dump` of the database restores.** Since 0.21.0 a restore failed
+  at `CREATE TABLE object` with `function ochakai_cjk_class() does not
+  exist`, and so did `pg_upgrade` to a new PostgreSQL major version.
+  `psql` carries on after an error and exits 0, so what it left could
+  look restored while holding no concept and no file. Migration 0065
+  corrects the functions; it rewrites no row, and search answers what it
+  did. `ochakai export` was never affected. A dump an earlier version
+  took is complete, and restores once its `search_path` line names the
+  schema (for an archive, `pg_restore -f dump.sql <archive>` first):
+
+  ```sh
+  sed "1,/set_config/s/'search_path', ''/'search_path', 'public'/" dump.sql |
+    psql -v ON_ERROR_STOP=1 "$DATABASE_URL"
+  ```
+
 ## [0.35.1] - 2026-12-29
 
 ### Changed
