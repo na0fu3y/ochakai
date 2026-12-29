@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.35.4] - 2026-12-30
+
 ### Added
 
 - **A concept can be attached to a question with an `@`.** Typing `@` on
@@ -44,7 +46,6 @@ last entry.
   `POST /api/v1/agent` sends those steps as server-sent events to a
   caller whose `Accept` names `text/event-stream`; every other caller
   gets the same JSON as before.
-
 - **Who may do what in a directory is set on the directory's own page.**
   Its アクセス tab edits the rules placed on that directory, and lists
   what is inherited from above and set beneath it. The first rule of a
@@ -80,6 +81,11 @@ last entry.
 
 - **The request log carries `code` on a failed REST call**, as the
   operating guide says it does. It was dropped on every one.
+- **A question to the agent whose caller left is logged as a 499**, not
+  as a 500.
+- **An answer from the agent no longer lands in a conversation started
+  after it was asked for**, and leaving the page and coming back shows
+  that it is still pending.
 - **The files tab of a concept opens again.** It failed on every concept
   in 0.35.3, leaving the overview on screen, so files could be neither
   seen nor added there.
@@ -9111,7 +9117,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...HEAD
+[0.35.4]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/na0fu3y/ochakai/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/na0fu3y/ochakai/compare/v0.35.1...v0.35.2
 [0.35.1]: https://github.com/na0fu3y/ochakai/compare/v0.35.0...v0.35.1
