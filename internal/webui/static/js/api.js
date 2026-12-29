@@ -1,6 +1,7 @@
 // One call shape for the whole page: the origin it talks to, the errors
 // it turns responses into, the read-only banner, and the toast.
 
+import { lastEvent } from './events.js';
 import { $ } from './dom.js';
 
 // The page always talks to its own origin — both serving paths
@@ -187,6 +188,9 @@ export async function api(path, opts = {}) {
   if (opts.ifMatch) {
     init.headers['If-Match'] = opts.ifMatch;
   }
+  // The answer as it is written, where the server can send one; JSON is
+  // what a server from before that answers.
+  if (opts.onEvent) init.headers.Accept = 'text/event-stream, application/json';
   if (opts.signal) init.signal = opts.signal;
   let res;
   try {
@@ -221,6 +225,9 @@ export async function api(path, opts = {}) {
     throw err;
   }
   if (res.status === 204) return null;
+  if (opts.onEvent && (res.headers.get('Content-Type') || '').startsWith('text/event-stream')) {
+    return lastEvent(res.body, opts.onEvent);
+  }
   const data = await res.json();
   // The version this read saw, for a later conditional write. It is the
   // ETag the server sent rather than the content hash rebuilt out of the

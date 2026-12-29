@@ -971,6 +971,7 @@ p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
 .ask-said, .triage-answer { max-width: var(--measure); }
 /* The page's own lines under the agent's words, never mixed into them. */
 .ask-meta:not(:empty) { margin-top: var(--s16); padding-top: var(--s16); border-top: var(--hair) solid var(--line); }
+#ask-steps:not(:empty) { margin-bottom: var(--s24); }
 /* What the answer was written from, each with its own stamp. */
 .cited { list-style: none; margin: var(--s8) 0 0; padding: 0; }
 .cited li { display: grid; grid-template-columns: var(--stamp) minmax(0, 1fr); gap: 0 var(--s12); padding: var(--s8) 0; }

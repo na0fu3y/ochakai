@@ -21,16 +21,8 @@ last entry.
 
 ## [Unreleased]
 
-## [0.35.3] - 2026-12-29
-
 ### Added
 
-- **A Skill can be called with a slash on the agent's page.** Typing `/`
-  lists the base's `type: Skill` concepts, and `/ochakai-triage last week`
-  hands the agent that procedure instead of leaving it to find one by
-  search. Only a human-reviewed Skill can be called; the list names the
-  others and links to them. `POST /api/v1/agent` reads the same command
-  in a message's text, so any client can send one.
 - **A concept can be attached to a question with an `@`.** Typing `@` on
   the agent's page lists the base's concepts, and `@metrics/revenue` in a
   message hands the agent that concept instead of leaving it to find it
@@ -47,6 +39,11 @@ last entry.
   messages. The page still shows the whole conversation, and where the
   summary ends and what it says. The limits of `POST /api/v1/agent` are
   unchanged.
+- **The agent's page shows what is being read while it waits**: the
+  searches, each concept with its trust, and any draft written.
+  `POST /api/v1/agent` sends those steps as server-sent events to a
+  caller whose `Accept` names `text/event-stream`; every other caller
+  gets the same JSON as before.
 
 ### Changed
 
@@ -54,6 +51,22 @@ last entry.
   ids, titles and descriptions are in its instructions, up to 50, so a
   request in plain words reaches the procedure that fits it. Every
   question to the agent carries that list, and costs its tokens.
+
+### Fixed
+
+- **The request log carries `code` on a failed REST call**, as the
+  operating guide says it does. It was dropped on every one.
+
+## [0.35.3] - 2026-12-29
+
+### Added
+
+- **A Skill can be called with a slash on the agent's page.** Typing `/`
+  lists the base's `type: Skill` concepts, and `/ochakai-triage last week`
+  hands the agent that procedure instead of leaving it to find one by
+  search. Only a human-reviewed Skill can be called; the list names the
+  others and links to them. `POST /api/v1/agent` reads the same command
+  in a message's text, so any client can send one.
 
 ### Changed
 
