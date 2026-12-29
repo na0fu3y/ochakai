@@ -464,12 +464,12 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 	}
 
 	// Controls gated by the container they sit in: the entry's action bar
-	// and the review card's. Each marker must occur once, so a second copy
+	// and the block that says whether to trust it. Each marker must occur once, so a second copy
 	// added somewhere ungated fails here rather than shipping visible.
 	for _, aff := range []struct{ what, marker, open, close string }{
 		{"adding a file", `id="att-upload"`, `<div class="toolbar write-only files-only"`, "</div>"},
 		{"Edit", `href="#/edit/`, `<span class="actions write-only">`, "</span>"},
-		{"Verify", `id="act-verify"`, `<span class="actions write-only">`, "</span>"},
+		{"Verify", `id="act-verify"`, `<div class="trust-acts write-only">`, "</div>"},
 		{"Move…", `id="act-move"`, `<span class="actions write-only">`, "</span>"},
 		{"Delete…", `id="act-delete"`, `<span class="actions write-only">`, "</span>"},
 	} {
@@ -482,18 +482,23 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		}
 	}
 
-	// Reject… is drawn by one helper and placed by the action bar: beside
-	// 検証する on a draft, in the ⋯ menu otherwise. The button is written
-	// once, in the helper, and every call to the helper must sit inside the
-	// bar that hides on a read-only deployment.
+	// Reject… is drawn by one helper and placed in one of two: beside
+	// 検証… on a draft, in the ⋯ menu otherwise. The button is written
+	// once, in the helper, and every call to the helper must sit inside a
+	// container that hides on a read-only deployment.
 	if n := strings.Count(page, `id="act-reject"`); n != 1 {
 		t.Errorf("Reject… is written %d times; every copy needs gating, so this guard needs updating", n)
 	}
-	if bar := section(t, page, `<span class="actions write-only">`, "</details>"); strings.Count(bar, "rejectButton(") != 2 {
-		t.Errorf("Reject… is not placed only from inside the action bar that hides on a read-only deployment:\n%s", bar)
+	for _, in := range []struct{ open, close string }{
+		{`<div class="trust-acts write-only">`, "</div>"},
+		{`<span class="actions write-only">`, "</details>"},
+	} {
+		if box := section(t, page, in.open, in.close); strings.Count(box, "rejectButton(") != 1 {
+			t.Errorf("Reject… is not placed once inside a container that hides on a read-only deployment:\n%s", box)
+		}
 	}
 	if n := strings.Count(page, "rejectButton("); n != 3 {
-		t.Errorf("rejectButton( appears %d times, not its definition and the action bar's two calls; a call outside the bar would not be hidden", n)
+		t.Errorf("rejectButton( appears %d times, not its definition and the two calls above; a call anywhere else would not be hidden", n)
 	}
 	// The review queue's cards carry no ruling at all: a ruling is made on
 	// the page where the body is read.

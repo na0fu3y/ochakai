@@ -67,7 +67,7 @@ export function stampDate(at) {
 
 // stampName fits a name into the stamp: an address gives its part before
 // the @, a long name is set smaller, and one that would be too small to
-// read is cut. The whole name is in the line under the title.
+// read is cut. The whole name is in the words beside it.
 export function stampName(name, room) {
   const chars = [...String(name || '').replace(/@.*$/, '')];
   // A bold face runs about .62 of its size for a Latin letter, and all of

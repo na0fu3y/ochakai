@@ -187,3 +187,49 @@ test('deleting a redundant row changes nothing, and the diff says so', () => {
   const before = [{ prefix: '', principal: '*', may_write: true }, { prefix: 'teams', principal: 'human:a' }];
   assert.deepEqual(diffEffective(before, [before[0]]), []);
 });
+
+// ---- One directory's rules (its own page) ----
+
+import { aroundDir, mayAdminister, replaceAt } from '../static/js/policy.js';
+
+test('a directory sees its own rules, what reaches it, and what is beneath', () => {
+  const rules = [
+    { prefix: 'sales/orders', principal: '*' },
+    { prefix: 'sales', principal: 'human:a@example.co.jp', may_write: true },
+    { prefix: '', principal: '*' },
+    { prefix: 'sales-legacy', principal: '*' },
+  ];
+  const { here, above, below } = aroundDir(rules, 'sales');
+  assert.deepEqual(here.map(r => r.prefix), ['sales']);
+  assert.deepEqual(above.map(r => r.prefix), ['']);
+  assert.deepEqual(below.map(r => r.prefix), ['sales/orders']);
+});
+
+// A prefix administrator is handed their subtree's rules only, and the
+// ones above it that reach them arrive in `mine`.
+test('a bounded caller sees the rules above them that name them, once', () => {
+  const own = { prefix: 'sales', principal: 'human:a@example.co.jp', may_write: true, may_admin: true };
+  const { here, above } = aroundDir([own], 'sales', [{ prefix: '', principal: '*' }, { ...own }]);
+  assert.equal(here.length, 1);
+  assert.deepEqual(above.map(r => r.principal), ['*']);
+});
+
+test('saving one directory leaves every other rule as it was, in its place', () => {
+  const rules = [
+    { prefix: 'a', principal: '*', may_write: false },
+    { prefix: 'b', principal: '*', may_write: false },
+    { prefix: 'c', principal: '*', may_write: false },
+  ];
+  const next = replaceAt(rules, 'b/', [{ prefix: 'b', principal: 'human:x@example.co.jp', may_write: true }]);
+  assert.deepEqual(next.map(r => `${r.prefix} ${r.principal}`), ['a *', 'b human:x@example.co.jp', 'c *']);
+  assert.deepEqual(replaceAt(rules, 'b', []).map(r => r.prefix), ['a', 'c']);
+  assert.deepEqual(replaceAt(rules, 'b/d', [{ prefix: 'b/d', principal: '*' }]).map(r => r.prefix), ['a', 'b', 'c', 'b/d']);
+});
+
+test('a directory is administered by the unbounded and by whoever was handed it', () => {
+  const mine = [{ prefix: 'sales', principal: 'human:a@example.co.jp', may_write: true, may_admin: true }];
+  assert.equal(mayAdminister(undefined, 'hr'), true);
+  assert.equal(mayAdminister(mine, 'sales/orders'), true);
+  assert.equal(mayAdminister(mine, 'sales-legacy'), false);
+  assert.equal(mayAdminister([{ prefix: 'sales', principal: '*', may_write: true }], 'sales'), false);
+});

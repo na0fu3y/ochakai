@@ -34,9 +34,9 @@ test('type is on the scale', () => {
   }
 });
 
-test('a corner is square, or a turn of the conversation', () => {
+test('a corner is on the scale', () => {
   for (const [, value] of rules.matchAll(/border(?:-[a-z]+)*-radius:\s*([^;}]+)/g)) {
-    for (const v of value.trim().split(/\s+/)) assert.match(v, /^(var\(--(?:bubble|s4)\)|50%|0|inherit)$/, value);
+    for (const v of value.trim().split(/\s+/)) assert.match(v, /^(var\(--r\d+\)|50%|0|inherit)$/, value);
   }
 });
 

@@ -16,7 +16,8 @@ import { explore, viewExplore } from './views/explore.js';
 import { viewReview } from './views/review.js';
 import { viewSeed } from './views/seed.js';
 
-// Set by the editor while it holds unsaved changes: route() asks before
+// Set by a page while it holds unsaved changes (the editor, the access
+// rules): route() asks before
 // discarding them on hash navigation, beforeunload warns on real navigation.
 // It is set through setUnsaved because another module cannot assign an
 // imported binding. Until this setter nothing ever set it, so leaving the
@@ -115,11 +116,15 @@ export function route() {
     // Reachable by typing it even where the tab is hidden, which is what
     // a route is: the view says who may read the policy, and the server
     // says it again on every call.
-    mark('access');
-    // #/access/in/<directory> opens the same page narrowed to one
-    // directory — where the browse page's link lands, so an
-    // administrator of one subtree reaches their own rules from it.
-    viewAccess(rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '');
+    // #/access/in/<directory> is that directory's own page, open on its
+    // アクセス tab: the rules on a directory are kept where it is read.
+    const dir = rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '';
+    if (dir) {
+      viewDir(dir, 'access');
+    } else {
+      mark('access');
+      viewAccess(rest[0]);
+    }
   } else if (head === 'search') {
     // A feed is a review queue drawn by the search view: the レビュー
     // badge counts it and the review page's strip links to it, so the

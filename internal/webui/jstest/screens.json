@@ -13,11 +13,13 @@
     { "go": "#/edit/metrics/revenue" }, { "shot": "editor" },
     { "go": "#/new" }, { "shot": "editor-new" },
     { "go": "#/seed" }, { "shot": "seed" },
-    { "go": "#/ask" }, { "type": "/", "into": "エージェントへの質問" }, { "shot": "ask-skills" },
+    { "go": "#/ask" }, { "shot": "ask" },
+    { "type": "/", "into": "エージェントへの質問" }, { "shot": "ask-skills" },
     { "type": "売上は @", "into": "エージェントへの質問" }, { "shot": "ask-mention" },
+    { "go": "#/access/in/metrics" }, { "shot": "directory-access" },
+    { "go": "#/access/rules" }, { "shot": "access-rules" },
     { "go": "#/access" }, { "shot": "access" },
-    { "click": "ルール" }, { "shot": "access-rules" },
-    { "click": "権限の確認" }, { "type": "human:sato@example.co.jp", "into": "確認するユーザー" }, { "shot": "access-check" },
+    { "type": "human:sato@example.co.jp", "into": "確認するユーザー" }, { "shot": "access-check" },
     { "go": "#/review" }, { "click": "検証…" }, { "click": "検証する" }, { "shot": "review-verified" }
   ]
 }

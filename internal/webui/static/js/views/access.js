@@ -1,16 +1,20 @@
 // Who may read and write under which directory (design doc 0109), on
 // the surface the person who decides it already uses.
 //
-// Three ways of reading one document, and one table to edit it. The
-// policy is read as a set, because that is how the question arrives —
-// "who can see personnel/" — and the set is answered three ways: what
-// the rules add up to at each directory (有効な権限), the rules
-// themselves (ルール), and what one principal may do (権限の確認). All three are
-// computed from the document in policy.js; the server holds no
-// explanation of its own (decision 0170). It is sent as a set too: the
-// save replaces the whole policy the way `ochakai access -f` does,
-// which is what §5 decided and what keeps the wire at one verb instead
-// of three, and it says first what the replacement changes for whom.
+// The question arrives in two shapes, and each has its page. "Who can
+// see personnel/" is about a directory, and is answered and changed on
+// that directory's own page (loadDirAccess): the rules set there, what
+// reaches it from above, and what is set beneath. "What does all of it
+// add up to" is about the base, and is アクセス: every directory against
+// every principal, one principal on their own, and the whole list of
+// rules, which is where the ones on no directory are edited.
+//
+// Everything shown is computed from the one document in policy.js; the
+// server holds no explanation of its own (decision 0170). It is sent
+// whole too: a save from either page replaces the policy the way
+// `ochakai access -f` does, which is what §5 decided and what keeps the
+// wire at one verb instead of three, and it says first what the
+// replacement changes for whom.
 //
 // The rows are the whole editor. Spelling `human:` and a pair of
 // booleans into JSON by hand is not what deciding a boundary is, and a
@@ -28,9 +32,10 @@ import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { failed, fmtDate, idPath } from '../format.js';
 import {
-  ACTOR_KINDS, ANY_PRINCIPAL, LEVEL_LABELS, diffEffective, dirsOf, effectiveAt,
-  joinPrincipal, levelOf, principalsOf, redundant, splitPrincipal, validateRules,
+  ACTOR_KINDS, ANY_PRINCIPAL, LEVEL_LABELS, aroundDir, diffEffective, dirsOf, effectiveAt, joinPrincipal,
+  levelOf, mayAdminister, principalsOf, redundant, replaceAt, splitPrincipal, validateRules,
 } from '../policy.js';
+import { setUnsaved } from '../router.js';
 import { knownDirs } from '../tree.js';
 
 // The tab is absent until the deployment answers for it. The policy
@@ -57,20 +62,29 @@ export async function markAccessTab() {
   } catch (e) { /* the server did not answer for this caller: the tab stays away */ }
 }
 
-// viewAccess opens the page; focus narrows the effective view and the
-// check to one directory, which is where the browse page's link lands.
-export async function viewAccess(focus = '') {
-  view.innerHTML = `<h1 class="section-title">アクセス</h1>${LOADING}`;
-  let got;
+// readPolicy fetches the policy into { rules, version, mine }, or says in
+// box why it could not and returns null.
+async function readPolicy(box) {
   try {
-    got = await api('/api/v1/access');
+    const got = await api('/api/v1/access');
+    return { rules: got.rules || [], version: got.version, mine: got.mine };
   } catch (e) {
-    view.innerHTML = `<h1 class="section-title">アクセス</h1>` + (e.code === 'forbidden'
-      ? `<div class="empty">アクセスのルールを閲覧できるのは、<code>OCHAKAI_ADMINS</code> に登録された管理者だけです。</div>`
-      : `<div class="error-banner" role="alert">${esc(failed('ルールを読み込めませんでした', e))}</div>`);
-    return;
+    if (box.isConnected) {
+      box.innerHTML = e.code === 'forbidden'
+        ? `<div class="empty">アクセスのルールを閲覧できるのは、<code>OCHAKAI_ADMINS</code> に登録された管理者だけです。</div>`
+        : `<div class="error-banner" role="alert">${esc(failed('ルールを読み込めませんでした', e))}</div>`;
+    }
+    return null;
   }
-  renderAccess(got.rules || [], got.version, got.mine, focus);
+}
+
+// viewAccess opens the page of the whole base: what the rules add up to,
+// or with mode 'rules' the list of them.
+export async function viewAccess(mode = '') {
+  view.innerHTML = `<h1 class="section-title">アクセス</h1><div id="access">${LOADING}</div>`;
+  const box = $('#access');
+  const policy = await readPolicy(box);
+  if (policy && box.isConnected) renderAccess(box, policy, mode);
 }
 
 const KIND_LABELS = { human: 'ユーザー', process: 'プロセス' };
@@ -100,6 +114,13 @@ function whereHTML(prefix) {
     : 'ナレッジベース全体';
 }
 
+// The same, leading to where the rules set there are edited: the
+// directory's own page, or the list for the ones on no directory.
+function whereLink(prefix, name = whereHTML(prefix)) {
+  return `<a href="${prefix ? accessHash(prefix) : RULES_HASH}">${name}</a>`;
+}
+const RULES_HASH = '#/access/rules';
+
 // ---- 自分の権限: the rows that name this caller ----
 
 function mineHTML(mine) {
@@ -121,7 +142,7 @@ function mineHTML(mine) {
 
 function cellHTML(rules, principal, dir, redundantRows) {
   const e = effectiveAt(rules, principal, dir);
-  if (e.level === null) return `<td class="eff none" data-dir="${esc(dir)}" data-principal="${esc(principal)}"><span class="muted">·</span></td>`;
+  if (e.level === null) return '<td><span class="muted">·</span></td>';
   const via = e.via.map(i => `ルール ${i + 1}`).join('、');
   const where = e.via.map(i => rules[i].prefix || 'ナレッジベース全体');
   const title = e.direct
@@ -129,27 +150,26 @@ function cellHTML(rules, principal, dir, redundantRows) {
     : `${via}(${where.join('、')})から継承しています`;
   const dup = e.direct && e.via.some(i => redundantRows.some(o => o.rule === i));
   const dupNote = dup ? ' <span class="eff-dup" title="上位のディレクトリで同じ権限が付与済みのため、このルールは不要です">重複</span>' : '';
-  return `<td class="eff ${e.direct ? 'direct' : 'inherited'}" data-dir="${esc(dir)}" data-principal="${esc(principal)}" title="${esc(title)}">${esc(LEVEL_LABELS[e.level])}${e.direct ? '' : '<span class="eff-up" aria-hidden="true">↑</span>'}${dupNote}</td>`;
+  return `<td class="${e.direct ? 'direct' : 'inherited'}" title="${esc(title)}">${esc(LEVEL_LABELS[e.level])}${e.direct ? '' : '<span class="eff-up" aria-hidden="true">↑</span>'}${dupNote}</td>`;
 }
 
-function gridHTML(rules, focus) {
-  const dirs = dirsOf(rules, knownDirs()).filter(d => !focus || d === '' || d === focus
-    || d.startsWith(focus + '/') || focus.startsWith(d + '/'));
+function gridHTML(rules) {
+  const dirs = dirsOf(rules, knownDirs());
   const principals = principalsOf(rules);
   const dup = redundant(rules);
   const head = principals.map(p => `<th>${whoHTML(p)}</th>`).join('');
   const body = dirs.map(d => {
     const depth = Math.min(d ? d.split('/').length : 0, 6);
     const name = d ? `<code class="mono">${esc(d.split('/').at(-1))}/</code>` : 'ナレッジベース全体';
-    return `<tr><th class="eff-dir depth-${depth}">${name}</th>${
+    return `<tr><th class="depth-${depth}">${whereLink(d, name)}</th>${
       principals.map(p => cellHTML(rules, p, d, dup)).join('')}</tr>`;
   }).join('');
   return `<div class="scroll-x"><table class="rules eff-grid">
       <thead><tr><th>ディレクトリ</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="access-note">↑ は上位のディレクトリから継承した権限です。権限を選択すると、設定元のルールを編集できます。</p>`;
+    <p class="access-note">↑ は上位のディレクトリから継承した権限です。ディレクトリを開くと、そのディレクトリのルールを変更できます。</p>`;
 }
 
-// ---- 権限の確認: one principal across the tree ----
+// ---- One principal across the tree ----
 
 // An address typed on its own is a person's. Read as written it would
 // match nothing but the rule for everybody, and the page would answer
@@ -159,36 +179,33 @@ function typedPrincipal(text) {
   return !t || t === ANY_PRINCIPAL || ACTOR_KINDS.some(k => t.startsWith(k + ':')) ? t : joinPrincipal('human', t);
 }
 
-function checkHTML(rules, typed, focus) {
-  const p = typedPrincipal(typed || '');
-  const candidates = principalsOf(rules).filter(x => x !== ANY_PRINCIPAL);
-  const options = candidates.map(c => `<option value="${esc(c.replace(/^human:/, ''))}">`).join('');
-  let result = '';
-  if (p) {
-    const dirs = dirsOf(rules, knownDirs()).filter(d => !focus || d === '' || d === focus
-      || d.startsWith(focus + '/') || focus.startsWith(d + '/'));
-    const rows = dirs.map(d => {
-      const e = effectiveAt(rules, p, d);
-      const name = whereHTML(d);
-      if (e.level === null) {
-        return `<tr><td>${name}</td><td class="muted">なし</td>
-          <td class="muted">該当するルールがないため、表示されません</td></tr>`;
-      }
-      const why = e.via.map(i => `ルール ${i + 1}(${rules[i].prefix || 'ナレッジベース全体'}、${
-        rules[i].principal === ANY_PRINCIPAL ? '全員' : p.startsWith('human:') ? 'このユーザー' : 'このプロセス'}、${LEVEL_LABELS[levelOf(rules[i])]})`).join('、');
-      return `<tr><td>${name}</td><td>${esc(LEVEL_LABELS[e.level])}</td><td>${esc(why)}</td></tr>`;
-    }).join('');
-    result = `<div class="scroll-x"><table class="rules">
-        <thead><tr><th>ディレクトリ</th><th>権限</th><th>設定元</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-  }
+function personHTML(rules, p) {
+  const rows = dirsOf(rules, knownDirs()).map(d => {
+    const e = effectiveAt(rules, p, d);
+    if (e.level === null) {
+      return `<tr><td>${whereLink(d)}</td><td class="muted">なし</td>
+        <td class="muted">該当するルールがないため、表示されません</td></tr>`;
+    }
+    const why = e.via.map(i => `${rules[i].prefix || 'ナレッジベース全体'}(${
+      rules[i].principal === ANY_PRINCIPAL ? '全員' : p.startsWith('human:') ? 'このユーザー' : 'このプロセス'})`).join('、');
+    return `<tr><td>${whereLink(d)}</td><td>${esc(LEVEL_LABELS[e.level])}</td><td>${esc(why)}</td></tr>`;
+  }).join('');
+  return `<div class="scroll-x"><table class="rules">
+      <thead><tr><th>ディレクトリ</th><th>権限</th><th>設定元</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+// What the rules add up to, for everybody they name or — with a name in
+// the box — for one principal, whom the rules need not name at all.
+function effectiveHTML(rules) {
+  const options = principalsOf(rules).filter(p => p !== ANY_PRINCIPAL)
+    .map(p => `<option value="${esc(p.replace(/^human:/, ''))}">`).join('');
   return `<div class="check-form">
       <label for="access-check-who">確認するユーザー</label>
-      <input type="text" id="access-check-who" class="mono" list="access-principals" value="${esc((typed || '').trim())}"
-        placeholder="sato@example.co.jp" autocomplete="off">
+      <input type="text" id="access-check-who" class="mono" list="access-principals"
+        placeholder="例: sato@example.co.jp" autocomplete="off">
       <datalist id="access-principals">${options}</datalist>
     </div>
-    <p class="access-note">保存していない変更は反映されません。</p>
-    ${result}`;
+    <div id="access-effective">${gridHTML(rules)}</div>`;
 }
 
 // ---- ルール: the editor ----
@@ -205,15 +222,14 @@ function ruleRow(r) {
   </tr>`;
 }
 
-function permOf(r) { return levelOf(r); }
-
 // One grant as a row of controls. Every cell is the thing the wire
 // carries, spelled the way the person deciding it says it out loud: a
-// directory, somebody, and what they may do there.
-function editRow(r) {
-  const prefix = r.prefix || '';
+// directory, somebody, and what they may do there. On a directory's own
+// page (here) the directory is the page, so the row does not ask for it.
+function editRow(r, here = '') {
+  const prefix = here || r.prefix || '';
   const { kind, name } = splitPrincipal(r.principal);
-  const perm = permOf(r);
+  const perm = levelOf(r);
   const kinds = ACTOR_KINDS
     .map(k => `<option value="${esc(k)}"${k === kind ? ' selected' : ''}>${esc(KIND_LABELS[k] || k + ':')}</option>`)
     .join('');
@@ -222,9 +238,9 @@ function editRow(r) {
       + `${v === 'admin' && !prefix.trim() ? ' disabled' : ''}>${label}</option>`)
     .join('');
   return `<tr>
-    <td class="rule-n"></td>
+    ${here ? '' : `<td class="rule-n"></td>
     <td><input type="text" class="mono" data-f="prefix" list="access-dirs" value="${esc(prefix)}"
-          placeholder="ナレッジベース全体" aria-label="ディレクトリ"></td>
+          placeholder="ナレッジベース全体" aria-label="ディレクトリ"></td>`}
     <td class="who">
       <select data-f="kind" aria-label="対象の種類">${kinds}<option value="${ANY_PRINCIPAL}"${kind === ANY_PRINCIPAL ? ' selected' : ''}>全員</option></select>
       <input type="text" class="mono" data-f="name" value="${esc(name)}" placeholder="tanaka@example.co.jp"
@@ -259,106 +275,43 @@ const RULES_HELP = `<details class="access-help">
       </ul>
     </details>`;
 
-// ---- The page ----
+// ---- The rows, on either page ----
 
-// version is what the editor sends back as If-Match: the page saves the
-// policy it read, and refuses rather than dropping the rules somebody
-// else added in between (design doc 0120). mine is the rows naming this
-// caller, undefined when nothing bounds them.
-export function renderAccess(rules, version = '', mine, focus = '') {
-  const bounded = mine !== undefined;
-  // A bounded caller with nothing to edit reads where they stand, and
-  // the page ends there: the editor would be a control that can only
-  // ever 403.
-  const mineBlock = bounded ? `<h2 class="access-h">自分の権限</h2>${mineHTML(mine)}` : '';
-  if (bounded && !rules.length) {
-    view.innerHTML = `<h1 class="section-title">アクセス</h1>${mineBlock}`;
-    return;
-  }
-  // The editor opens on the rules when there are none to add up —
-  // the first grant is written there — and on what they add up to
-  // otherwise, which is the question an operator comes with.
-  let mode = rules.length ? 'effective' : 'rules';
-  let checkWho = '';
-  const focusNote = focus
-    ? `<div class="walked-from"><code class="mono">${esc(focus)}/</code> の権限を表示しています。<a href="#/access">全体を表示</a></div>`
-    : '';
-
-  view.innerHTML = `
-    <h1 class="section-title">アクセス</h1>
-    ${mineBlock}
-    ${bounded ? '<h2 class="access-h">管理しているルール</h2>' : ''}
-    ${focusNote}
-    <div class="tabs" id="access-modes" role="tablist"${rules.length ? '' : ' hidden'}>
-      <button type="button" data-mode="effective" role="tab">有効な権限</button>
-      <button type="button" data-mode="rules" role="tab">ルール</button>
-      <button type="button" data-mode="check" role="tab">権限の確認</button>
-    </div>
-    <div id="access-effective"></div>
-    <div id="access-check"></div>
-    <div id="access-rules">
-      ${rulesHTML(rules)}
-      <div class="read-only-note">読み取り専用のため、ルールは変更できません。</div>
-      <div class="write-only" id="access-edit">
-        <div class="scroll-x" id="access-table">
-          <table class="rules edit" id="access-rows">
-            <thead><tr><th>#</th><th>ディレクトリ</th><th>対象</th><th>権限</th><th>設定者</th><th></th></tr></thead>
-            <tbody>${rules.map(editRow).join('')}</tbody>
-          </table>
-        </div>
-        <datalist id="access-dirs">${knownDirs().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
-        <p id="access-empty">ルールが 1 件もないため、接続できる全員がすべてのナレッジを閲覧、編集できます。ルールを保存すると、許可したユーザーと管理者以外は閲覧できなくなります。</p>
-        <div id="access-error"></div>
-        <div class="toolbar access-actions">
-          <button class="btn" id="access-add" type="button">ルールを追加</button>
-          <button class="btn primary" id="access-save" type="button">保存</button>
-        </div>
+// The table of controls and what goes under it. here is the directory
+// whose page this is, '' for the list of every rule.
+function editorHTML(rules, here = '') {
+  return `<div class="write-only" id="access-edit">
+      <div class="scroll-x" id="access-table">
+        <table class="rules edit${here ? ' placed' : ''}" id="access-rows">
+          <thead><tr>${here ? '' : '<th>#</th><th>ディレクトリ</th>'}<th>対象</th><th>権限</th><th>設定者</th><th></th></tr></thead>
+          <tbody>${rules.map(r => editRow(r, here)).join('')}</tbody>
+        </table>
       </div>
-      ${RULES_HELP}
+      ${here ? '' : `<datalist id="access-dirs">${knownDirs().map(p => `<option value="${esc(p)}">`).join('')}</datalist>`}
+      <div id="access-error"></div>
+      <div class="toolbar access-actions">
+        <button class="btn" id="access-add" type="button">ルールを追加</button>
+        <button class="btn primary" id="access-save" type="button" hidden>保存</button>
+      </div>
     </div>`;
+}
 
-  const show = m => {
-    mode = m;
-    document.querySelectorAll('#access-modes button').forEach(b => {
-      b.classList.toggle('active', b.dataset.mode === m);
-      b.setAttribute('aria-selected', b.dataset.mode === m ? 'true' : 'false');
-    });
-    $('#access-effective').hidden = m !== 'effective';
-    $('#access-check').hidden = m !== 'check';
-    $('#access-rules').hidden = m !== 'rules';
-    if (m === 'effective') $('#access-effective').innerHTML = gridHTML(rules, focus);
-    if (m === 'check') {
-      $('#access-check').innerHTML = checkHTML(rules, checkWho, focus);
-      const who = $('#access-check-who');
-      who.addEventListener('change', () => { checkWho = who.value; show('check'); });
-      who.focus();
-    }
-  };
-  document.querySelectorAll('#access-modes button').forEach(b => b.addEventListener('click', () => show(b.dataset.mode)));
-  // A cell is the row it came from: pressing it opens the editor on
-  // that row, or on a new one for the cell, prefilled.
-  $('#access-effective').addEventListener('click', e => {
-    const td = e.target.closest('td.eff');
-    if (!td || !$('#access-rows')) return;
-    const { dir, principal } = td.dataset;
-    const rowsBody = $('#access-rows tbody');
-    if (!rowsBody) return;
-    show('rules');
-    let tr = [...rowsBody.children].find(t => t.querySelector('[data-f="prefix"]').value.replace(/^\/+|\/+$/g, '') === dir
-      && joinPrincipal(t.querySelector('[data-f="kind"]').value, t.querySelector('[data-f="name"]').value) === principal);
-    if (!tr) {
-      rowsBody.insertAdjacentHTML('beforeend', editRow({ prefix: dir, principal, may_write: false }));
-      tr = rowsBody.lastElementChild;
-      afterRowsChanged(rules);
-    }
-    tr.scrollIntoView({ block: 'nearest' });
-    tr.querySelector('[data-f="perm"]').focus();
-  });
-  show(mode);
-
+// wireEditor makes the rows work: blank() is the rule an added row
+// starts from, changed(n) hears how many rows there are, and save(rows)
+// takes them as they stand.
+function wireEditor({ here = '', blank, changed = () => {}, save }) {
   const rowsBody = $('#access-rows tbody');
-  if (!rowsBody) return; // read-only: the editor is not on the page
-  afterRowsChanged(rules);
+  let dirty = false;
+  setUnsaved(() => dirty);
+  // The save is there once there is something to save, and the table once
+  // it has a row.
+  const redraw = touched => {
+    dirty ||= touched;
+    $('#access-table').hidden = !rowsBody.children.length;
+    $('#access-save').hidden = !dirty;
+    changed(rowsBody.children.length);
+  };
+  redraw(false);
 
   // The row's own controls, delegated so that a row added after this
   // render behaves like one that came from the server.
@@ -366,9 +319,10 @@ export function renderAccess(rules, version = '', mine, focus = '') {
     const del = e.target.closest('[data-del]');
     if (!del) return;
     del.closest('tr').remove();
-    afterRowsChanged(rules);
+    redraw(true);
   });
   rowsBody.addEventListener('change', e => {
+    redraw(true);
     const kind = e.target.closest('[data-f="kind"]');
     if (!kind) return;
     // "everybody" has no name to type, so the box goes away rather than
@@ -376,6 +330,7 @@ export function renderAccess(rules, version = '', mine, focus = '') {
     kind.closest('tr').querySelector('[data-f="name"]').hidden = kind.value === ANY_PRINCIPAL;
   });
   rowsBody.addEventListener('input', e => {
+    redraw(true);
     const prefix = e.target.closest('[data-f="prefix"]');
     if (!prefix) return;
     // Who may edit the whole policy is the one answer the policy cannot
@@ -387,49 +342,155 @@ export function renderAccess(rules, version = '', mine, focus = '') {
     admin.disabled = !prefix.value.trim();
     admin.title = admin.disabled ? 'ナレッジベース全体の「管理」は OCHAKAI_ADMINS で設定します' : '';
   });
-
-  // The first row on an empty policy is the one that says what holds
-  // now — everybody authenticated reads and writes the whole bundle — so
-  // saving it alone changes nothing, and the boundary starts from where
-  // the deployment stands instead of from a blank row that would shut
-  // everybody else out at once.
   $('#access-add').addEventListener('click', () => {
-    const first = !rowsBody.children.length && !rules.length;
-    rowsBody.insertAdjacentHTML('beforeend', editRow(first
-      ? { prefix: '', principal: ANY_PRINCIPAL, may_write: true }
-      : { prefix: '', principal: '', may_write: false }));
-    afterRowsChanged(rules);
-    rowsBody.lastElementChild.querySelector('[data-f="prefix"]').focus();
+    rowsBody.insertAdjacentHTML('beforeend', editRow(blank(rowsBody.children.length), here));
+    redraw(true);
+    rowsBody.lastElementChild.querySelector(here ? '[data-f="name"]' : '[data-f="prefix"]').focus();
   });
-  $('#access-save').addEventListener('click', () => saveAccess(rules, version, mine, focus));
-}
-
-// afterRowsChanged keeps the page to what there is: with no rule saved
-// and none being written, a sentence and one button, not a table of
-// headings with a save under it. A saved policy whose rows have all been
-// removed keeps the save, which is how the removal is made.
-function afterRowsChanged(rules) {
-  const rows = $('#access-rows tbody').children.length;
-  $('#access-empty').hidden = !!(rows || rules.length);
-  $('#access-table').hidden = !rows;
-  $('#access-save').hidden = !rows && !rules.length;
+  $('#access-save').addEventListener('click', () => {
+    $('#access-error').innerHTML = '';
+    [...rowsBody.children].forEach(tr => tr.classList.remove('invalid'));
+    let rows;
+    try {
+      rows = validateRules(currentRules(here));
+    } catch (e) {
+      // Which row is wrong is the whole reason this check is in the page:
+      // the server validates it again and stays the judge, but only what
+      // is in front of the operator can point at the row.
+      const tr = e.row ? rowsBody.children[e.row - 1] : null;
+      if (tr) {
+        tr.classList.add('invalid');
+        tr.scrollIntoView({ block: 'nearest' });
+      }
+      $('#access-error').innerHTML = `<div class="error-banner" role="alert">${esc(e.message)}</div>`;
+      return;
+    }
+    save(rows);
+  });
 }
 
 // currentRules reads the rows as they stand, without judging them: the
-// document view renders half-typed rows too, and the save is where a bad
-// one is refused.
-function currentRules() {
+// save is where a bad one is refused.
+function currentRules(here) {
   return [...$('#access-rows tbody').children].map(tr => {
     const val = f => tr.querySelector(`[data-f="${f}"]`).value;
     const perm = val('perm');
     return {
-      prefix: val('prefix'),
+      prefix: here || val('prefix'),
       principal: joinPrincipal(val('kind'), val('name')),
       may_write: perm !== 'read',
       ...(perm === 'admin' ? { may_admin: true } : {}),
     };
   });
 }
+
+// ---- アクセス: the whole base ----
+
+// policy.version is what the editor sends back as If-Match: the page
+// saves the policy it read, and refuses rather than dropping the rules
+// somebody else added in between (design doc 0120). policy.mine is the
+// rows naming this caller, undefined when nothing bounds them.
+function renderAccess(box, policy, mode) {
+  const { rules, mine } = policy;
+  const bounded = mine !== undefined;
+  // A bounded caller with nothing to edit reads where they stand, and
+  // the page ends there: the editor would be a control that can only
+  // ever 403.
+  const mineBlock = bounded ? `<h2 class="access-h">自分の権限</h2>${mineHTML(mine)}` : '';
+  if (bounded && !rules.length) {
+    box.innerHTML = mineBlock;
+    return;
+  }
+  // With no rules there is nothing to add up, and the first one is
+  // written on the list — so that is the page, without the tabs.
+  const listing = mode === 'rules' || !rules.length;
+  const tab = (href, label, on) => `<a class="qtab${on ? ' active' : ''}" href="${href}"${on ? ' aria-current="page"' : ''}>${label}</a>`;
+  box.innerHTML = `
+    ${mineBlock}
+    ${bounded ? '<h2 class="access-h">管理しているルール</h2>' : ''}
+    ${rules.length ? `<nav class="queue-tabs page-tabs" aria-label="アクセスの表示">${
+      tab('#/access', '有効な権限', !listing)}${tab(RULES_HASH, 'ルール', listing)}</nav>` : ''}
+    ${listing ? `${rulesHTML(rules)}
+      <div class="read-only-note">読み取り専用のため、ルールは変更できません。</div>
+      <p id="access-empty"${rules.length ? ' hidden' : ''}>ルールが 1 件もないため、接続できる全員がすべてのナレッジを閲覧、編集できます。ルールを保存すると、許可したユーザーと管理者以外は閲覧できなくなります。</p>
+      ${editorHTML(rules)}` : effectiveHTML(rules)}
+    ${RULES_HELP}`;
+
+  if (!listing) {
+    const who = $('#access-check-who');
+    const draw = () => {
+      const p = typedPrincipal(who.value);
+      $('#access-effective').innerHTML = p ? personHTML(rules, p) : gridHTML(rules);
+    };
+    who.addEventListener('change', draw);
+    // Emptying the box is asking for everybody again.
+    who.addEventListener('input', () => { if (!who.value) draw(); });
+    return;
+  }
+  wireEditor({
+    // The first row on an empty policy is the one that says what holds
+    // now — everybody authenticated reads and writes the whole bundle — so
+    // saving it alone changes nothing, and the boundary starts from where
+    // the deployment stands instead of from a blank row that would shut
+    // everybody else out at once.
+    blank: n => (!n && !rules.length
+      ? { prefix: '', principal: ANY_PRINCIPAL, may_write: true }
+      : { prefix: '', principal: '', may_write: false }),
+    changed: n => { $('#access-empty').hidden = !!(n || rules.length); },
+    save: rows => savePolicy(policy, rows, () => viewAccess(mode)),
+  });
+}
+
+// ---- A directory's own page ----
+
+function placedTable(rules) {
+  return `<div class="scroll-x"><table class="rules">
+      <thead><tr><th>ディレクトリ</th><th>対象</th><th>権限</th></tr></thead>
+      <tbody>${rules.map(r => `<tr><td>${whereLink(r.prefix)}</td><td>${whoHTML(r.principal)}</td><td>${
+        esc(LEVEL_LABELS[levelOf(r)])}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+// loadDirAccess fills a directory's アクセス tab: the rules set on it, to
+// edit, between what reaches it from above and what is set beneath it.
+export async function loadDirAccess(box, dir) {
+  const policy = await readPolicy(box);
+  if (!policy || !box.isConnected) return;
+  const { rules, mine } = policy;
+  if (!rules.length && mine === undefined) {
+    // The first rule closes every directory without one, so it is not
+    // offered from the page of one of them.
+    box.innerHTML = `<div class="empty">アクセスは制限されていません。接続できる全員が、すべてのナレッジを閲覧、編集できます。
+      <br>制限を始めるには、<a href="${RULES_HASH}">アクセス</a>で最初のルールを追加してください。</div>`;
+    return;
+  }
+  const { here, above, below } = aroundDir(rules, dir, mine);
+  if (!mayAdminister(mine, dir)) {
+    const reach = [...above, ...here];
+    box.innerHTML = `<h2 class="access-h">自分の権限</h2>${reach.length ? placedTable(reach)
+      : '<div class="empty">このディレクトリを閲覧する権限がありません。管理者に権限の付与を依頼してください。</div>'}
+      <p class="access-note">ほかのユーザーの権限を表示できるのは、このディレクトリの管理者だけです。</p>`;
+    return;
+  }
+  box.innerHTML = `
+    <h2 class="access-h">このディレクトリのルール</h2>
+    <p class="access-note" id="access-none">このディレクトリに設定したルールはありません。</p>
+    ${here.length ? `<div class="read-only-only">${placedTable(here)}</div>` : ''}
+    <div class="read-only-note">読み取り専用のため、ルールは変更できません。</div>
+    ${editorHTML(here, dir)}
+    <h2 class="access-h">上位のディレクトリから継承した権限</h2>
+    ${above.length ? placedTable(above) : '<p class="access-note">継承した権限はありません。</p>'}
+    ${mine === undefined ? '' : '<p class="access-note">上位のルールのうち、表示されるのは自分と全員に付与されたものだけです。</p>'}
+    ${below.length ? `<h2 class="access-h">下位のディレクトリのルール</h2>${placedTable(below)}` : ''}
+    ${RULES_HELP}`;
+  wireEditor({
+    here: dir,
+    blank: () => ({ principal: '', may_write: false }),
+    changed: n => { $('#access-none').hidden = !!n; },
+    save: rows => savePolicy(policy, replaceAt(rules, dir, rows), () => loadDirAccess(box, dir)),
+  });
+}
+
+// ---- The save ----
 
 // changeLines says what a save changes, one line per principal and
 // directory where it starts, in the words the people it changes it for
@@ -447,25 +508,10 @@ export function changeLines(before, after, known = []) {
   });
 }
 
-async function saveAccess(rules, version, mine, focus) {
-  const errBox = $('#access-error');
-  errBox.innerHTML = '';
-  [...$('#access-rows tbody').children].forEach(tr => tr.classList.remove('invalid'));
-  let next;
-  try {
-    next = validateRules(currentRules());
-  } catch (e) {
-    // Which row is wrong is the whole reason this check is in the page:
-    // the server validates it again and stays the judge, but only what
-    // is in front of the operator can point at the row.
-    const tr = e.row ? $('#access-rows tbody').children[e.row - 1] : null;
-    if (tr) {
-      tr.classList.add('invalid');
-      tr.scrollIntoView({ block: 'nearest' });
-    }
-    errBox.innerHTML = `<div class="error-banner" role="alert">${esc(e.message)}</div>`;
-    return;
-  }
+// savePolicy puts the whole policy back with next in place of the rules
+// that were read, after saying what that changes, and calls done once it
+// is stored.
+async function savePolicy({ rules, version }, next, done) {
   // The two crossings that change what the deployment *is*, rather than
   // which side of an existing boundary somebody stands on. Both are one
   // click away, and neither is undoable by reading the page again.
@@ -483,16 +529,17 @@ async function saveAccess(rules, version, mine, focus) {
     } else if (!await askConfirm('ルールを保存しますか？', lines.join('\n'), '保存する')) return;
   }
   try {
-    const saved = await api('/api/v1/access',
+    await api('/api/v1/access',
       { method: 'PUT', body: { rules: next }, ifMatch: version ? `"${version}"` : undefined });
     toast('ルールを保存しました。');
-    renderAccess(saved.rules || [], saved.version, saved.mine, focus);
+    setUnsaved(null);
+    done();
   } catch (e) {
     // The precondition failed: somebody replaced the policy while this
     // page held it. Saying so is the whole point — the alternative was
     // this save quietly removing their rules.
     //
-    // The forbidden branch shows only on a deployment with no grants:
+    // The first forbidden sentence is for a deployment with no grants:
     // reading the policy is open while there are no rules, so this page
     // is here for everybody, and only the save learns that placing the
     // first rule is an administrator's operation (design doc 0122).
@@ -501,17 +548,16 @@ async function saveAccess(rules, version, mine, focus) {
     let message;
     if (e.code === 'precondition_failed') {
       message = '他のユーザーがルールを更新したため、保存できませんでした。入力した内容を控えてからページを再読み込みし、もう一度編集してください。';
-    } else if (e.code === 'forbidden') {
+    } else if (e.code === 'forbidden' && !rules.length) {
       message = '最初のルールを追加できるのは <code>OCHAKAI_ADMINS</code> に登録された管理者だけのため、保存できませんでした。管理者に依頼してください。';
     } else {
       message = esc(failed('保存できませんでした', e));
     }
-    errBox.innerHTML = `<div class="error-banner" role="alert">${message}</div>`;
+    $('#access-error').innerHTML = `<div class="error-banner" role="alert">${message}</div>`;
   }
 }
 
-// accessHash is the page narrowed to one directory, for the link the
-// browse page carries.
+// accessHash is a directory's アクセス tab, or the page of the whole base.
 export function accessHash(prefix) {
   const p = (prefix || '').replace(/^\/+|\/+$/g, '');
   return p ? `#/access/in/${idPath(p)}` : '#/access';

@@ -58,28 +58,16 @@ export async function movePrefixEntry(from, to) {
   }
 }
 
-// Tree interactions beyond navigation: the per-directory ＋ (which must
-// not toggle its node — preventDefault stops both the summary toggle and
-// native link navigation, so route via the hash), and drag & drop moves:
-// drop an entry on a directory (or the tree background = the root) to
-// move it there, keeping its last segment.
+// Drag & drop moves in the tree: drop an entry on a directory (or the
+// tree background = the root) to move it there, keeping its last
+// segment.
 {
   const tree = $('#tree');
-  // Links inside a directory row (the per-directory ＋ and the name's
-  // index-page link) must not toggle the node — preventDefault stops
-  // both the summary toggle and native link navigation, so route via
-  // the hash. The directory view then reveals (and expands) its node.
-  tree.addEventListener('click', e => {
-    const a = e.target.closest('.node-new, a.dir-name');
-    if (!a) return;
-    e.preventDefault();
-    location.hash = a.getAttribute('href');
-  });
   let dragId = null;
   let dragPrefix = null;
   const clearDrop = () => {
     tree.classList.remove('drop-hover');
-    tree.querySelectorAll('summary.drop-hover').forEach(s => s.classList.remove('drop-hover'));
+    tree.querySelectorAll('.node-row.drop-hover').forEach(s => s.classList.remove('drop-hover'));
   };
   tree.addEventListener('dragstart', e => {
     // No drag ever starts on a read-only deployment, so dragId stays null
@@ -96,10 +84,10 @@ export async function movePrefixEntry(from, to) {
       e.dataTransfer.setData('text/plain', dragId);
       return;
     }
-    // A directory is dragged by its own summary row. data-prefix carries
+    // A directory is dragged by its own row. data-prefix carries
     // a trailing slash; the wire wants a path, so it is trimmed at the
     // point the request is built rather than stored two ways.
-    const dir = e.target.closest('details.node > summary');
+    const dir = e.target.closest('.node-row');
     if (!dir) return;
     dragPrefix = dir.parentElement.dataset.prefix.replace(/\/$/, '');
     if (!dragPrefix) return; // the root is not a directory that moves
@@ -112,16 +100,16 @@ export async function movePrefixEntry(from, to) {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
     clearDrop();
-    const sum = e.target.closest('details.node > summary');
-    if (sum) sum.classList.add('drop-hover');
+    const row = e.target.closest('.node-row');
+    if (row) row.classList.add('drop-hover');
     else tree.classList.add('drop-hover');
   });
   tree.addEventListener('dragleave', e => { if (e.target === tree) clearDrop(); });
   tree.addEventListener('drop', async e => {
     if (!dragId && !dragPrefix) return;
     e.preventDefault();
-    const sum = e.target.closest('details.node > summary');
-    const prefix = sum ? sum.parentElement.dataset.prefix : '';
+    const row = e.target.closest('.node-row');
+    const prefix = row ? row.parentElement.dataset.prefix : '';
     const from = dragId || dragPrefix;
     const wasDir = !dragId;
     clearDrop();

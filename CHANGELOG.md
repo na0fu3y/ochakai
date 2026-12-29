@@ -45,8 +45,32 @@ last entry.
   caller whose `Accept` names `text/event-stream`; every other caller
   gets the same JSON as before.
 
+- **Who may do what in a directory is set on the directory's own page.**
+  Its アクセス tab edits the rules placed on that directory, and lists
+  what is inherited from above and set beneath it. The first rule of a
+  base is still added on the access page, because it closes every
+  directory without one.
+
 ### Changed
 
+- **The agent's page works like the chats people already use.** The
+  conversation is centred, the answer is plain text rather than a box,
+  and the message box grows with what is typed. **Enter now sends** and
+  Shift+Enter starts a line; Ctrl+Enter and ⌘+Enter still send, and on a
+  touch screen Enter starts a line as before. An empty conversation offers
+  questions about the most-used metrics and terms, buttons open the `@`
+  and `/` lists, and an answer can be copied.
+- **A concept's page says whether to trust it in one place.** The stamp,
+  the tier, who confirmed it and when, any change since, and the verify
+  and reject buttons are one block above the text; the tier is no longer
+  repeated beside the title and in the record.
+- **The web UI's corners are rounded**, more on larger surfaces.
+- **A click anywhere on a folder's row in the sidebar opens its page.**
+  Only the triangle folds and unfolds it.
+- **The access page has two tabs instead of three.** Looking one person
+  up moved from its own tab into 有効な権限, and `#/access/in/<directory>`
+  now opens that directory's アクセス tab instead of a filtered access
+  page. Leaving either with rules that are not saved asks first.
 - **The agent knows the base's human-reviewed Skills from the start.** Their
   ids, titles and descriptions are in its instructions, up to 50, so a
   request in plain words reaches the procedure that fits it. Every

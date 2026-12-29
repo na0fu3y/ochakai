@@ -183,6 +183,41 @@ export function effectiveAt(rules, principal, dir) {
   return { level, via, direct };
 }
 
+// aroundDir sorts the rules by where they sit as seen from one
+// directory: on it, above it and so reaching it, and beneath it. A
+// bounded caller's rules leave out the ones above their subtree, so the
+// rows that name them (mine) stand in for those.
+export function aroundDir(rules, dir, mine = []) {
+  const d = trimPrefix(dir);
+  const at = r => trimPrefix(r.prefix || '');
+  const all = [...(rules || [])];
+  for (const m of mine) {
+    if (!all.some(r => at(r) === at(m) && r.principal === m.principal)) all.push(m);
+  }
+  return {
+    here: all.filter(r => at(r) === d),
+    above: all.filter(r => at(r) !== d && covers(at(r), d)).sort((a, b) => at(a).length - at(b).length),
+    below: all.filter(r => at(r) !== d && covers(d, at(r))).sort((a, b) => at(a).localeCompare(at(b))),
+  };
+}
+
+// replaceAt is the whole policy with one directory's rules exchanged for
+// rows, everything else as it was and in its place.
+export function replaceAt(rules, dir, rows) {
+  const d = trimPrefix(dir);
+  const at = (rules || []).findIndex(r => trimPrefix(r.prefix || '') === d);
+  const rest = (rules || []).filter(r => trimPrefix(r.prefix || '') !== d);
+  const i = at < 0 ? rest.length : at;
+  return validateRules([...rest.slice(0, i), ...rows, ...rest.slice(i)]);
+}
+
+// mayAdminister says whether this caller may replace the rules on a
+// directory: nothing bounds them (mine is absent), or a rule that names
+// them hands them the subtree it is in (design doc 0124).
+export function mayAdminister(mine, dir) {
+  return mine === undefined || mine.some(r => r.may_admin === true && covers(r.prefix || '', dir));
+}
+
 // redundant finds the rules that add nothing: a rule whose principal is
 // already given at least as much by a shallower rule that reaches it —
 // the `*` row above a team's row being the usual case, and the foot-gun
