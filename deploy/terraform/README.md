@@ -176,6 +176,25 @@ ochakai whoami                     # health: ok と、自分の名前
 [README](../../README.md#connect-an-agent) と
 [最初のひと月](../../docs/guides/onboarding.md) にある。
 
+### 更新が一度断られたら
+
+`embedding_model` か `agent_model` を指定していると、ochakai は起動時に
+そのモデルを試し、Vertex AI に断られると起動しない。`roles/aiplatform.user` は
+付与してから効くまで数分かかることがあるので、ロールの付与とサービスの更新が
+同じ `apply` に入ると、更新が `403` で失敗することがある。そのあいだも、前の
+リビジョンが応答を続ける。
+
+数分待って `terraform apply` をやり直しても `No changes` で終わり、新しい
+リビジョンはできない。設定はもう書き込まれていて、Terraform から見ると差分が
+無いからである。次のコマンドで、同じ設定のリビジョンを作り直す。
+
+```sh
+gcloud run services update $NAME --project=$PROJECT_ID --region=$REGION --update-labels=retry=1
+```
+
+ラベルは次の `apply` の差分に出ることがあるが、そのまま適用してよい。サービスを
+初めて作るときに断られた場合は、`terraform apply` をもう一度実行すれば作り直される。
+
 ### 公開 IP を禁じた組織では
 
 0 の `sql.restrictPublicIp` が `True` なら、既定の構成の Cloud SQL は作れない。
@@ -286,6 +305,14 @@ terraform destroy
 files が有効なら、オブジェクトの入ったバケットは destroy できない。利用者が
 追加したファイルは、ここにしか無い。それでも消すときは、同じ `apply` に
 `-var gcs_force_destroy=true` を足す。
+
+`enable_private_ip` を使っていると、`destroy` はピアリングの削除で
+`Producer services ... are still using this connection` と出て止まることがある。
+Cloud SQL を消しても、Google の側ではしばらく使用中として扱われるためである。
+Cloud Run が VPC に確保したアドレスも遅れて消えるので、専用に作った VPC と
+サブネットもすぐには消せない。課金の中心だった Cloud SQL と Cloud Run は、この
+時点で消えている。時間を置いて `terraform destroy` をもう一度実行し、そのあとで
+サブネットと VPC を消す。数日かかることもある。
 
 有効にした API は、有効なまま残る。ほかのものが使っているかもしれず、無効に
 するとプロジェクト全体に影響する。
