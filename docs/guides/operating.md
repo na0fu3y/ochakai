@@ -293,6 +293,8 @@ name: ochakai-review-queue
 on:
   schedule:
     - cron: "0 0 * * 1" # 月曜、09:00 JST
+env:
+  OCHAKAI_URL: ${{ vars.OCHAKAI_URL }}
 jobs:
   queues:
     runs-on: ubuntu-latest

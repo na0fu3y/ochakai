@@ -130,6 +130,8 @@ name: golden-query-canary
 on:
   schedule:
     - cron: "0 21 * * 0" # 月曜 06:00 JST(日曜 21:00 UTC)
+env:
+  OCHAKAI_URL: ${{ vars.OCHAKAI_URL }}
 jobs:
   canary:
     runs-on: ubuntu-latest
@@ -142,16 +144,17 @@ jobs:
           service_account: ${{ vars.CANARY_SA }}
       - name: run canaries
         run: |
+          set -o pipefail
           TOKEN=$(gcloud auth print-identity-token --audiences="$OCHAKAI_URL")
-          curl -s -H "Authorization: Bearer $TOKEN" \
+          curl -sSf -H "Authorization: Bearer $TOKEN" \
             "$OCHAKAI_URL/api/v1/search?type=Attested%20Computation&trust=human-reviewed&sort=verified_at&limit=1000" \
           | jq -r '.hits[].id' | while read -r id; do
-              doc=$(curl -s -H "Authorization: Bearer $TOKEN" \
+              doc=$(curl -sSf -H "Authorization: Bearer $TOKEN" \
                 -H 'Accept: text/markdown' "$OCHAKAI_URL/api/v1/bundle/$id.md")
               sql=$(printf '%s' "$doc" | sed -n '/^```sql$/,/^```$/p' | sed '1d;$d')
               if ! bq query --nouse_legacy_sql --dry_run "$sql" >/dev/null 2>&1; then
                 echo "::error::computation $id no longer compiles against the warehouse"
-                curl -s -X POST -H "Authorization: Bearer $TOKEN" \
+                curl -sSf -X POST -H "Authorization: Bearer $TOKEN" \
                   -H 'Content-Type: application/json' \
                   -d '{"outcome":"failed","note":"canary: dry-run failed"}' \
                   "$OCHAKAI_URL/api/v1/usage/$id" >/dev/null
@@ -163,6 +166,10 @@ jobs:
 できることだけなので、通っても `verify` は呼ばない。クエリを実行して結果まで
 比べるカナリアなら、一致したときにステップ 4 の `POST /api/v1/review/{id}` を
 足す。
+
+一覧か本文を取得できないときは、`set -o pipefail` と `curl` の `-f` がジョブを
+失敗させる。この 2 つを外すと、URL や権限の設定を間違えて 1 件も確かめていなくても
+成功で終わり、本文を取得できなかった concept は壊れたと報告される。
 
 verify しなければ `sort=verified_at` の並びは変わらず、`limit` が小さいと毎回
 同じ先頭だけを見ることになる。そのため、この例は 1 ページの上限の 1000 件を
