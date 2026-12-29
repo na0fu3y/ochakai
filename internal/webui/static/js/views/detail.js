@@ -14,6 +14,7 @@ import { descHTML, md } from '../markdown.js';
 import { headingAnchors, permalinks, spyOutline, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
+import { wholeStamp } from '../stamp.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
 import { STATUSES, foldType, groupByType, statusClass, typeLabel } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
@@ -165,7 +166,9 @@ function rejectButton(cls) {
   return `<button class="${cls}" id="act-reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>`;
 }
 
-export async function viewDetail(id, heading = '') {
+// pressed is the draw that follows a verification: the stamp lands rather
+// than being there already.
+export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   revealInTree(id); // in parallel with the entry fetch; harmless on 404
   view.innerHTML = LOADING;
   let entry, observed, document_, version;
@@ -312,6 +315,7 @@ export async function viewDetail(id, heading = '') {
       <div id="toc-slot"></div>
       <div id="tab-body"></div>
       <aside class="record" aria-label="ナレッジの記録">
+        ${entry.trust ? wholeStamp(entry.trust, observed, { pressed }) : ''}
         <dl id="prov-line">
           <dt>型</dt><dd title="${esc(entry.type)}">${esc(typeLabel(entry.type))}</dd>
           ${tags ? `<dt>タグ</dt><dd>${tags}</dd>` : ''}
@@ -899,7 +903,7 @@ export async function viewDetail(id, heading = '') {
       // person read and not on an edit that landed while it was open.
       await verifyEntry(entry.id, version);
       toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、ステータスを stable に変更しました。' : '検証しました。');
-      viewDetail(entry.id);
+      viewDetail(entry.id, '', { pressed: true });
     } catch (e) {
       if (e.code === 'precondition_failed') {
         toast('この画面を開いた後に内容が更新されたため、検証できませんでした。最新の内容を表示したので、確認してからもう一度検証してください。');
