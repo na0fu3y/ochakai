@@ -9,18 +9,40 @@ import { route } from './router.js';
 import { refreshTree } from './tree.js';
 import { markAccessTab } from './views/access.js';
 
-// The sidebar disclosure mirrors the filter bar: forced open on wide
-// screens (its summary is hidden there), collapsed by default on mobile.
+// The tree is a column where there is room for one, and a drawer over the
+// page where there is not. Either way the button in the top bar opens
+// and closes it, and following a link in the drawer closes it (router.js).
 export const sideDetails = $('#side-details');
-sideDetails.open = matchMedia('(min-width: 52.5em)').matches;
-matchMedia('(min-width: 52.5em)').addEventListener('change', e => { if (e.matches) sideDetails.open = true; });
+const wide = matchMedia('(min-width: 52.5em)');
+const sideToggle = $('#side-toggle');
+sideDetails.open = wide.matches;
+wide.addEventListener('change', e => { sideDetails.open = e.matches; });
 
-// Desktop sidebar toggle — the collapsed choice persists per browser.
+// As a column, the collapsed choice persists per browser. A drawer is
+// closed on every page.
 export const shell = $('#shell');
 if (localStorage.getItem('ochakai.sidebar') === 'collapsed') shell.classList.add('side-collapsed');
-$('#side-toggle').addEventListener('click', () => {
+const sayExpanded = () => sideToggle.setAttribute('aria-expanded',
+  String(wide.matches ? !shell.classList.contains('side-collapsed') : sideDetails.open));
+sideDetails.addEventListener('toggle', sayExpanded);
+sayExpanded();
+const closeDrawer = () => {
+  if (wide.matches || !sideDetails.open) return;
+  sideDetails.open = false;
+  sideToggle.focus();
+};
+shell.addEventListener('click', e => { if (e.target === shell) closeDrawer(); }); // the shade
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+sideToggle.addEventListener('click', () => {
+  if (!wide.matches) {
+    sideDetails.open = !sideDetails.open;
+    // A drawer lies over the page, so the keyboard goes into it.
+    if (sideDetails.open) $('#side-details a')?.focus();
+    return;
+  }
   const collapsed = shell.classList.toggle('side-collapsed');
   localStorage.setItem('ochakai.sidebar', collapsed ? 'collapsed' : 'open');
+  sayExpanded();
 });
 
 // The divider drags: the raw pointer x is the width, and app.css clamps

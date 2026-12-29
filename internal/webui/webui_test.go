@@ -463,42 +463,53 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		}
 	}
 
-	// Controls gated by the container they sit in: the entry's action bar
-	// and the block that says whether to trust it. Each marker must occur once, so a second copy
-	// added somewhere ungated fails here rather than shipping visible.
+	// Controls gated by the container they sit in. Each marker must occur
+	// once, so a second copy added somewhere ungated fails here rather
+	// than shipping visible.
+	const menu = `<div class="menu-acts write-only">`
 	for _, aff := range []struct{ what, marker, open, close string }{
 		{"adding a file", `id="att-upload"`, `<div class="toolbar write-only files-only"`, "</div>"},
-		{"Edit", `href="#/edit/`, `<span class="actions write-only">`, "</span>"},
-		{"Verify", `id="act-verify"`, `<div class="trust-acts write-only">`, "</div>"},
-		{"Move…", `id="act-move"`, `<span class="actions write-only">`, "</span>"},
-		{"Delete…", `id="act-delete"`, `<span class="actions write-only">`, "</span>"},
+		{"Verify…", `data-do="verify"`, menu, "</div>"},
+		{"Reject…", `data-do="reject"`, menu, "</div>"},
+		{"Move…", `data-do="move"`, menu, "</div>"},
+		{"Delete…", `data-do="delete"`, menu, "</div>"},
 	} {
 		if n := strings.Count(page, aff.marker); n != 1 {
 			t.Errorf("%s appears %d times; every copy needs gating, so this guard needs updating", aff.what, n)
 			continue
 		}
 		if !strings.Contains(section(t, page, aff.open, aff.close), aff.marker) {
-			t.Errorf("%s is no longer inside an action bar that hides it on a read-only deployment", aff.what)
+			t.Errorf("%s is no longer inside a container that hides it on a read-only deployment", aff.what)
 		}
 	}
 
-	// Reject… is drawn by one helper and placed in one of two: beside
-	// 検証… on a draft, in the ⋯ menu otherwise. The button is written
-	// once, in the helper, and every call to the helper must sit inside a
-	// container that hides on a read-only deployment.
-	if n := strings.Count(page, `id="act-reject"`); n != 1 {
-		t.Errorf("Reject… is written %d times; every copy needs gating, so this guard needs updating", n)
-	}
-	for _, in := range []struct{ open, close string }{
-		{`<div class="trust-acts write-only">`, "</div>"},
-		{`<span class="actions write-only">`, "</details>"},
+	// The link to the editor and the rulings the standing line offers are
+	// written by one helper each, and every call to a helper must sit
+	// inside a container that hides on a read-only deployment.
+	for _, h := range []struct {
+		what, marker string
+		written      int
+		call         string
+		calls        []string
+	}{
+		{"Edit", `href="#/edit/`, 1, "editLink(", []string{
+			`<span class="write-only">${editLink(`, "if (act === 'edit') return editLink(",
+		}},
+		{"the standing line's acts", "data-do=\"${act}\"", 1, "writeActs(", []string{
+			`<span class="standing-acts write-only">${writeActs(`,
+		}},
 	} {
-		if box := section(t, page, in.open, in.close); strings.Count(box, "rejectButton(") != 1 {
-			t.Errorf("Reject… is not placed once inside a container that hides on a read-only deployment:\n%s", box)
+		if n := strings.Count(page, h.marker); n != h.written {
+			t.Errorf("%s is written %d times; every copy needs gating, so this guard needs updating", h.what, n)
 		}
-	}
-	if n := strings.Count(page, "rejectButton("); n != 3 {
-		t.Errorf("rejectButton( appears %d times, not its definition and the two calls above; a call anywhere else would not be hidden", n)
+		for _, c := range h.calls {
+			if strings.Count(page, c) != 1 {
+				t.Errorf("%s is not drawn once by %q", h.what, c)
+			}
+		}
+		if n := strings.Count(page, h.call); n != len(h.calls)+1 {
+			t.Errorf("%s appears %d times, not its definition and the calls above; a call anywhere else would not be hidden", h.call, n)
+		}
 	}
 	// The review queue's cards carry no ruling at all: a ruling is made on
 	// the page where the body is read.

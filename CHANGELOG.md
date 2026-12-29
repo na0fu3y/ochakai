@@ -21,6 +21,26 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **A concept's page is one to read.** Its name, one line that says
+  whether it is safe to use and what to do about it, then the text, with
+  each cited source beside the paragraph that cites it and what links
+  here underneath. The tabs are gone: history, files, sources and links,
+  usage and reports, the record and the OKF document are under その他 at
+  the foot of the page, with verify, reject, move, delete and the status.
+  The line puts first what a reader has to act on: deprecated, reported
+  wrong, past its `stale_after`, edited since it was verified. The mark
+  beside it is always the tier.
+- **An Attested Computation shows what is run and what it takes**: the
+  text under its `# Computation` heading in a panel of its own with the
+  declared parameters marked, then the values, the runtime, the executor,
+  the receipt and the attester. ochakai still runs none of it.
+- **The tree and the path say where a page is.** The tree starts with the
+  whole base and marks what nobody has verified; a concept and a
+  directory open with the path to them. On a narrow screen the tree opens
+  over the page from the ☰ in the top bar.
+
 ## [0.35.4] - 2026-12-30
 
 ### Added
