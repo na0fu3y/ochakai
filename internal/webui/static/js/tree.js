@@ -30,7 +30,7 @@ export const browse = {
 // root — the completions offered where a destination path is typed.
 export function knownDirs() {
   const dirs = new Set(['']);
-  document.querySelectorAll('#tree details.node').forEach(d => dirs.add(d.dataset.prefix));
+  document.querySelectorAll('#tree .node').forEach(d => dirs.add(d.dataset.prefix));
   return [...dirs].sort();
 }
 
@@ -81,31 +81,47 @@ function walkedFromHTML(prefix) {
     esc(prefix.replace(/\/$/, ''))} 以下を表示しています</div>`;
 }
 
-export function nodeHTML(prefix, label, count) {
+// A directory's row is a link to its page from the marker to the far
+// edge, and the marker alone opens and closes it — two controls side by
+// side rather than one inside the other, so each is a thing a keyboard
+// and a screen reader can reach and name.
+function nodeHTML(prefix, dir) {
+  const open = browse.open.has(prefix);
   // The ＋ prefills the editor's ID with this directory — no retyping the
   // full path to create knowledge next to its neighbors.
-  return `<details class="node" data-prefix="${esc(prefix)}" ${browse.open.has(prefix) ? 'open' : ''}>
-    <summary draggable="${READ_ONLY ? 'false' : 'true'}">${label}<span class="count">${count}</span><a class="node-new write-only"
-      href="#/new/${prefix.split('/').filter(Boolean).map(encodeURIComponent).join('/')}/"
-      title="${esc(prefix)} にナレッジを作成します">＋</a></summary>
-    <div class="children">${LOADING}</div>
-  </details>`;
+  return `<div class="node" data-prefix="${esc(prefix)}">
+    <div class="node-row">
+      <button type="button" class="twist" aria-expanded="${open}" aria-label="${esc(dir.name)} を展開">${CHEVRON}</button>
+      <a class="dir-name" href="${dirHash(prefix)}" draggable="${READ_ONLY ? 'false' : 'true'}"
+        title="${esc(prefix)} を開きます">${esc(dir.name)}<span class="count">${dir.count}</span></a>
+      <a class="node-new write-only" href="#/new/${idPath(prefix)}"
+        title="${esc(prefix)} にナレッジを作成します">＋</a>
+    </div>
+    <div class="children" ${open ? '' : 'hidden'}>${LOADING}</div>
+  </div>`;
+}
+
+const CHEVRON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>';
+
+const isOpen = d => browse.open.has(d.dataset.prefix);
+
+function setOpen(d, on) {
+  on ? browse.open.add(d.dataset.prefix) : browse.open.delete(d.dataset.prefix);
+  d.querySelector(':scope > .node-row > .twist').setAttribute('aria-expanded', String(on));
+  d.querySelector(':scope > .children').hidden = !on;
+  if (on) loadNode(d);
 }
 
 // levelHTML renders one browse response: subdirectories, then the
 // concepts at this level — title-first with a short status hint; the id
-// and full status ride in the tooltip. A directory's name is a link to
-// its index page (the ▸ marker and the rest of the row still toggle
-// expansion). Concepts and directories are both draggable: dropping one
+// and full status ride in the tooltip. Concepts and directories are both draggable: dropping one
 // on a directory moves it there, and a directory takes everything under
 // it in one server-side transaction (references rewritten either way) — except on a read-only
 // deployment, where the move would only 403 (design doc 0040 §2.3). A
 // level is rendered from a browse response, so READ_ONLY is known by
 // the time this runs; the drag handlers check it again at drag time.
 export function levelHTML(res, prefix) {
-  const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/',
-    `<a class="dir-name" href="${dirHash(prefix + dir.name)}"
-       title="${esc(prefix + dir.name)}/ を開きます">${esc(dir.name)}</a>`, dir.count)).join('');
+  const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/', dir)).join('');
   const concepts = (res.concepts || []).map(e => `
     <a class="tree-entry" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
        title="${esc(e.id)}(${esc(e.status)})">
@@ -118,14 +134,10 @@ export function levelHTML(res, prefix) {
 // wireNodes attaches lazy loading to every not-yet-wired node under
 // root, and immediately loads the ones restored as open.
 export function wireNodes(root) {
-  root.querySelectorAll('details.node:not([data-wired])').forEach(d => {
+  root.querySelectorAll('.node:not([data-wired])').forEach(d => {
     d.dataset.wired = '1';
-    const key = d.dataset.prefix;
-    d.addEventListener('toggle', () => {
-      d.open ? browse.open.add(key) : browse.open.delete(key);
-      if (d.open) loadNode(d);
-    });
-    if (d.open) loadNode(d);
+    d.querySelector('.twist').addEventListener('click', () => setOpen(d, !isOpen(d)));
+    if (isOpen(d)) loadNode(d);
   });
 }
 
@@ -162,9 +174,9 @@ export async function revealInTree(id) {
   for (let i = 0; i < segs.length - 1; i++) {
     prefix += segs[i] + '/';
     const p = prefix;
-    const d = [...document.querySelectorAll('#tree details.node')].find(n => n.dataset.prefix === p);
+    const d = [...document.querySelectorAll('#tree .node')].find(n => n.dataset.prefix === p);
     if (!d) return; // parent level not present (yet) — nothing to reveal
-    if (!d.open) d.open = true; // its toggle listener records the state
+    if (!isOpen(d)) setOpen(d, true);
     await loadNode(d);
   }
   markTreeSelection();
@@ -184,11 +196,11 @@ export function markTreeSelection() {
   });
   const dm = location.hash.match(/^#\/dir\/(.+)$/);
   const dirPrefix = dm ? dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/') : null;
-  document.querySelectorAll('#tree details.node').forEach(d => {
+  document.querySelectorAll('#tree .node').forEach(d => {
     const on = d.dataset.prefix === dirPrefix;
-    const sum = d.querySelector(':scope > summary');
-    sum.classList.toggle('active', on);
-    if (on) active = sum;
+    const row = d.querySelector(':scope > .node-row');
+    row.classList.toggle('active', on);
+    if (on) active = row;
   });
   active?.scrollIntoView({ block: 'nearest' });
 }
