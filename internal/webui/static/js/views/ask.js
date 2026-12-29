@@ -24,6 +24,7 @@
 // the proposal's controls, the verdict — sit under a rule beneath it.
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
+import { citedRow } from '../cards.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { conceptURL, entryHash, failed } from '../format.js';
@@ -47,6 +48,13 @@ const MAX_AUTO_RUNS = 6;
 
 let turns = load();
 let auto = loadAuto();
+// The concepts the answers cite, by id: a listing's row, or null where
+// there is none. Asked again each time the page is opened, because a
+// person may have confirmed one in between.
+const known = new Map();
+// How many ids one listing asks about. A prefix also matches what is
+// under it, so this stays well below the listing's own limit.
+const PER_LIST = 20;
 let ticking = 0; // the interval counting a pending answer's seconds
 
 function load() {
@@ -98,6 +106,7 @@ export function viewAsk() {
     const pre = sessionStorage.getItem('ochakai.ask.prefill');
     if (pre) { $('#ask-text').value = pre; sessionStorage.removeItem('ochakai.ask.prefill'); }
   } catch { /* nothing to place */ }
+  known.clear();
   draw();
 }
 
@@ -134,6 +143,7 @@ function draw(pending) {
   document.querySelectorAll('[data-diagnose]').forEach(b => b.addEventListener('click', diagnose));
   document.querySelectorAll('[data-rev-diff]').forEach(d => d.addEventListener('toggle', showRevisionDiff));
   document.querySelectorAll('[data-apply]').forEach(b => b.addEventListener('click', applyRevision));
+  learn();
 }
 
 // tick says how long a pending answer has taken. The server answers in
@@ -346,10 +356,37 @@ async function runProposal() {
   }
 }
 
+// What the answer was written from, each with its tier (P1). The answer
+// carries ids alone; until the rest is here, and for an id that no longer
+// resolves, the row is the id.
 function readLine(ids) {
   if (!ids || !ids.length) return '';
-  const links = ids.map(id => `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
-  return `<div class="hint">参照したナレッジ: ${links}</div>`;
+  return `<div class="ask-read" data-ids="${esc(JSON.stringify(ids))}">${readHTML(ids)}</div>`;
+}
+
+function readHTML(ids) {
+  const rows = ids.map(id => (known.get(id) ? citedRow(known.get(id))
+    : `<li><span></span><a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a></li>`));
+  return `<div class="hint">参照したナレッジ</div><ul class="cited">${rows.join('')}</ul>`;
+}
+
+// learn fills in the rows drawn as ids. It lists rather than reads: a
+// read of a concept counts as somebody using it, and drawing this page is
+// not that. Only the rows are redrawn, so nothing being typed is lost.
+async function learn() {
+  const missing = [...new Set(turns.flatMap(t => t.read || []))].filter(id => !known.has(id));
+  if (!missing.length) return;
+  // Asked once: an id that is gone, or a listing that failed, stays an id.
+  for (const id of missing) known.set(id, null);
+  const batches = [];
+  for (let i = 0; i < missing.length; i += PER_LIST) batches.push(missing.slice(i, i + PER_LIST));
+  await Promise.all(batches.map(async ids => {
+    const q = new URLSearchParams([...ids.map(id => ['prefix', id]), ['limit', '100']]);
+    try {
+      for (const h of (await api(`/api/v1/search?${q}`)).hits || []) if (known.has(h.id)) known.set(h.id, h);
+    } catch { /* the ids are links already */ }
+  }));
+  document.querySelectorAll('.ask-read').forEach(el => { el.innerHTML = readHTML(JSON.parse(el.dataset.ids)); });
 }
 
 // revisionsHTML lists the changes the agent proposed to drafts nobody

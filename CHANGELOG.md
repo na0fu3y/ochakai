@@ -21,6 +21,20 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The web UI shows a confirmation as a stamp.** Wherever a concept is
+  named, a person's confirmation is a round vermilion 済, a job's a square
+  check in the text's own colour, and an unverified concept an empty
+  dashed ring; the tier's word stays beside each. A concept's page carries
+  the whole stamp, with the day and the name of whoever confirmed it.
+- **The agent's answer lists what it read as concepts, not ids.** Each row
+  has the title, the stamp, the tier, the day it was confirmed and the
+  description. Showing them does not count as a use of the concept.
+- **The web UI has new colours.** The top bar is matcha green, links are
+  green instead of blue, and corners are square. Routes, labels and the
+  REST API are unchanged.
+
 ### Fixed
 
 - **The canary example fails when it could not check.** The GitHub

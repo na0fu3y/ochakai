@@ -4,8 +4,9 @@
 
 import { BASE } from './api.js';
 import { esc } from './escape.js';
-import { daysSince, dirHash, displayTitle, entryHash, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
+import { daysSince, dirHash, displayTitle, entryHash, fmtDate, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
+import { smallStamp } from './stamp.js';
 import { statusClass, typeLabel } from './vocab.js';
 
 // Image files as small previews on a result card. The metadata
@@ -27,32 +28,23 @@ export function cardThumbs(h) {
 // one somebody had, beside a bundle's own line saying "検証". Absence
 // is not a statement a reader can see.
 //
-// Three marks, unequal on purpose: a person's confirmation is a filled
-// check in green, a delegated job's is an outline one in the text's own
-// colour (it is read as machine-confirmed and never as human-reviewed,
-// 0160), and unverified is plain muted words — the default, so it is the
-// quietest.
 // The words are the tier's own, which a reader also meets in the API and
-// the CLI; the shape and colour only repeat them.
+// the CLI; the stamp beside them (stamp.js) only repeats them.
 const TIER_TITLES = {
   'human-reviewed': '人が内容を確認し、検証したナレッジです',
   'machine-confirmed': '確認ジョブが検証したナレッジです。人はまだ確認していません',
   unverified: 'まだ誰も検証していないナレッジです',
 };
-const CHECK_FILLED = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.6 8.3l2.2 2.2 4.6-4.8" fill="none" stroke="var(--bg)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const CHECK_OUTLINE = '<svg class="tier-ico" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.8" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M4.9 8.3l2 2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-//
 // If the response has no trust field (an older server's directory
 // listing), show nothing rather than defaulting to "unverified".
 export function tierMark(h) {
   if (!h.trust) return '';
   const t = trustOf(h);
   const known = t === 'human-reviewed' || t === 'machine-confirmed';
-  const ico = t === 'human-reviewed' ? CHECK_FILLED : t === 'machine-confirmed' ? CHECK_OUTLINE : '';
   // verified-mark names every confirmed tier, whatever its kind: it is
   // what a check reads to ask "does this page claim a confirmation".
   const cls = isVerified(h) ? `tier ${known ? t : 'other'} verified-mark` : 'tier unverified';
-  return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${ico}${esc(t)}</span>`;
+  return `<span class="${cls}" title="${esc(TIER_TITLES[t] || '検証の記録があるナレッジです')}">${smallStamp(t)}${esc(t)}</span>`;
 }
 
 // A row: what it is called, what it says, and its tier, in that order for
@@ -99,6 +91,19 @@ export function linkCard(h) {
     ${rowMeta(h)}
     ${h.description ? `<div class="desc line">${esc(plainSnippet(h.description))}</div>` : ''}
   </article>`;
+}
+
+// What an answer was written from: the stamp first, because whether
+// somebody stands behind it is what the reader is asking there, then the
+// name, the tier in words and the description cut to one line.
+export function citedRow(h) {
+  const when = isVerified(h) && h.verified_at ? `、${fmtDate(h.verified_at)}` : '';
+  return `<li>${smallStamp(trustOf(h)) || '<span></span>'}<div>
+      <a class="title" href="${entryHash(h)}" title="ochakai://${esc(h.id)}">${esc(displayTitle(h))}</a>
+      ${statusWord(h.status)}
+      ${staleWord(h)}
+      <span class="meta" title="${esc(TIER_TITLES[trustOf(h)] || '')}">${esc(trustOf(h) + when)}</span>
+    </div>${h.description ? `<div class="desc line">${esc(plainSnippet(h.description))}</div>` : ''}</li>`;
 }
 
 // The lifecycle beside a title, only when it is not the norm. Words in

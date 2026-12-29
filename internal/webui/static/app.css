@@ -3,23 +3,26 @@
    internal/webui/jstest/style.test.js fails on a value that is not. */
 :root {
   color-scheme: light dark; /* the controls the UA draws itself follow the theme too */
-  /* One white page. --panel is code and what the pointer is on, --pick is
-     what is chosen, --raised is what floats. None of them has a hue, so a
-     colour on this page always means something. */
+  /* A white page under one bar of matcha. --panel is code and what the
+     pointer is on, --pick is what is chosen and what the agent said,
+     --raised is what floats. Vermilion is the stamp's and nobody else's,
+     so a red ring on this page is always a person's confirmation. */
   --bg: #ffffff;
-  --panel: #f5f5f5;
+  --panel: #f5f8f1;
   --raised: #ffffff;
-  --pick: #ebebeb;
-  --ink: #1f1f1f;
-  --sub: #505050;
-  --line: #dcdcdc;                       /* between things */
-  --edge: #8a8a8a;                       /* around a field or a button */
-  --link: #0b4f9c;                       /* what goes somewhere, and the focus ring */
-  --brand: #35591a;                      /* the bowl */
-  --fill: #35591a; --on-fill: #ffffff;   /* the one filled button */
+  --pick: #edf5e4;
+  --head: #a6d17f;                       /* the top bar */
+  --ink: #1b211b;
+  --sub: #4a5347;
+  --line: #b3c6a8;                       /* between things */
+  --edge: #646e61;                       /* around a field or a button */
+  --link: #25562d;                       /* what goes somewhere, and the focus ring */
+  --brand: #25562d;                      /* the bowl */
+  --fill: #25562d; --on-fill: #ffffff;   /* the one filled button */
+  --seal: #c8321e;                       /* a person confirmed this */
   --mark: #fbeea0;                       /* the words a reader searched for */
   --miss: #971a14;                       /* a failure, a rejection, a dead link */
-  --ok: #0a5731;                         /* a person confirmed this */
+  --ok: #0a5731;                         /* it worked: a report of success */
   --draft: #654703;
   --old: #85310e;                        /* deprecated */
   --add: #e2f3e3; --del: #fbe9e6;        /* a diff's lines; --del is a failure's ground too */
@@ -35,7 +38,8 @@
   --t13: .8125rem; --t14: .875rem; --t16: 1rem; --t20: 1.25rem; --t24: 1.5rem;
   --lh-title: 1.4; --lh-ui: 1.6; --lh-text: 1.85;
   --hair: 1px; --rule: 2px;
-  --r4: .25rem; --r8: .5rem;
+  --bubble: 1.5rem;                      /* the one round corner: a turn of the conversation */
+  --stamp: 1.75rem; --stamp-lg: 10rem;   /* the mark on a row, and on the concept itself */
   --quick: .12s ease-out;
   /* Widths a control or a column stops at. */
   --w96: 6rem; --w128: 8rem; --w152: 9.5rem; --w192: 12rem; --w256: 16rem; --w336: 21rem; --w384: 24rem; --w544: 34rem;
@@ -45,7 +49,7 @@
   --margin: var(--s16);
   --tap: 2rem;                           /* a button, a field */
   --row: 1.75rem;                        /* a row of the tree */
-  --top: 3rem;                           /* the top bar, for what sticks under it */
+  --top: 3.5rem;                         /* the top bar, for what sticks under it */
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Hiragino Sans", "Noto Sans JP", monospace;
@@ -59,22 +63,24 @@
 @media (pointer: coarse), (max-width: 52.49em) { :root { --tap: 2.75rem; --row: 2.75rem; } }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1b1b1b;
-    --panel: #252525;
-    --raised: #2a2a2a;
-    --pick: #383838;
-    --ink: #ececec;
-    --sub: #bdbdbd;
-    --line: #3a3a3a;
-    --edge: #8a8a8a;
-    --link: #9cc5f7;
-    --brand: #a9c95a;
-    --fill: #3a611d; --on-fill: #ffffff;
+    --bg: #181b17;
+    --panel: #20251f;
+    --raised: #262b24;
+    --pick: #2a3526;
+    --head: #2b4a2e;
+    --ink: #e8ede4;
+    --sub: #c3ccbe;
+    --line: #3b4737;
+    --edge: #8a9585;
+    --link: #a6d17f;
+    --brand: #a6d17f;
+    --fill: #2f5e34; --on-fill: #ffffff;
+    --seal: #ff8a73;
     --mark: #4d4512;
-    --miss: #ffa196;
-    --ok: #55d093;
-    --draft: #ecb02a;
-    --old: #f5a786;
+    --miss: #ffaea4;
+    --ok: #63d99e;
+    --draft: #f0b83c;
+    --old: #f7b296;
     --add: #1c3324; --del: #43211d;
     --shade: rgb(0 0 0 / .6);
     --float: 0 1px 2px rgb(0 0 0 / .4), 0 8px 24px rgb(0 0 0 / .5);
@@ -82,10 +88,10 @@
   }
 }
 @media (prefers-contrast: more) {
-  :root { --sub: var(--ink); --line: var(--ink); --edge: var(--ink); --link: #08386f; }
+  :root { --sub: var(--ink); --line: var(--ink); --edge: var(--ink); --link: #173a1d; }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root { --link: #cfe3fb; }
+  :root { --link: #d3efb9; }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -112,7 +118,7 @@ h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: au
 .count, .waiting, .qn { font-variant-numeric: tabular-nums; }
 .sr-only { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* A link in text is blue and underlined. Where a whole list is links the
+/* A link in text is green and underlined. Where a whole list is links the
    colour says it alone, and in the frame the place does. */
 a { color: var(--link); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
 a:hover { text-decoration-thickness: var(--rule); }
@@ -123,13 +129,12 @@ a:hover { text-decoration-thickness: var(--rule); }
 :focus-visible { outline: var(--rule) solid var(--link); outline-offset: var(--rule); }
 /* A field already has an edge: the ring takes its place. */
 :is(input, textarea, select):focus-visible { outline-offset: calc(-1 * var(--hair)); }
-:is(a, summary):focus-visible { border-radius: var(--r4); }
 
 code, pre, .mono { font-family: var(--mono); }
 code, pre { font-size: var(--t14); }
-code { background: var(--panel); padding: 0 var(--s4); border-radius: var(--r4); }
+code { background: var(--panel); padding: 0 var(--s4); }
 :is(h1, h2, h3, h4, table, .hint, .row-meta, .meta, .provenance, .record, .sidebar) code { font-size: inherit; }
-pre { position: relative; background: var(--panel); border-radius: var(--r4); padding: var(--s12) var(--s16); overflow-x: auto; margin: var(--s16) 0; }
+pre { position: relative; background: var(--panel); padding: var(--s12) var(--s16); overflow-x: auto; margin: var(--s16) 0; }
 pre code { background: none; padding: 0; }
 /* Half of what the line leaves of a control's height, above and below. */
 summary { cursor: pointer; padding-block: calc((var(--tap) - 1lh) / 2); }
@@ -143,7 +148,7 @@ summary::marker { color: var(--sub); }
 pre[data-copy-wired] { padding-right: var(--s64); }
 .copy-btn {
   position: absolute; top: var(--s4); right: var(--s4); min-height: var(--tap); min-width: var(--tap);
-  background: var(--raised); color: var(--ink); border: var(--hair) solid var(--line); border-radius: var(--r4);
+  background: var(--raised); color: var(--ink); border: var(--hair) solid var(--line);
   padding: 0 var(--s8); font: inherit; font-size: var(--t13); cursor: pointer; opacity: 0; transition: opacity var(--quick);
 }
 pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
@@ -162,27 +167,29 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 
 /* ---- top bar ---- */
 .topbar {
-  display: flex; align-items: center; gap: var(--s24); background: var(--bg);
-  border-bottom: var(--hair) solid var(--line); padding: 0 var(--s16); height: var(--top);
+  display: flex; align-items: center; gap: var(--s24); background: var(--head);
+  padding: 0 var(--s16); height: var(--top);
   position: sticky; top: 0; z-index: 10;
 }
 .brand { display: flex; align-items: center; gap: var(--s8); min-height: var(--tap); font-weight: 600; font-size: var(--t16); white-space: nowrap; }
 .bowl { height: var(--s24); width: auto; fill: var(--brand); flex-shrink: 0; }
-.bowl-line { stroke: var(--bg); stroke-width: 2.5; }
+.bowl-line { stroke: var(--head); stroke-width: 2.5; }
 .brandline { display: flex; align-items: center; gap: var(--s8); }
 /* Which build is answering, beside the name it is answering as. */
-.ver { color: var(--sub); font-size: var(--t13); white-space: nowrap; }
-/* The page's build and the API's disagreeing. Muted is wrong for this
-   one: it is why a page may behave unlike its server. */
-.ver.differs { color: var(--draft); font-weight: 600; }
-.topnav { display: flex; gap: var(--s24); }
-.topnav a { display: flex; align-items: center; height: var(--top); white-space: nowrap; border-block: var(--rule) solid transparent; }
-.topnav a:hover { border-bottom-color: var(--line); }
-.topnav a.active { border-bottom-color: currentColor; font-weight: 600; }
+.ver { font-size: var(--t13); white-space: nowrap; }
+/* The page's build and the API's disagreeing. Heavier than the version
+   alone: it is why a page may behave unlike its server. */
+.ver.differs { font-weight: 600; }
+/* Only --ink is written on the bar. The page it is on is a tab of the
+   page's own white, open at the bottom onto what it leads to. */
+.topnav { display: flex; }
+.topnav a { display: flex; align-items: center; height: var(--top); padding: 0 var(--s16); white-space: nowrap; }
+.topnav a:hover { background: var(--pick); }
+.topnav a.active { background: var(--bg); font-weight: 600; }
 /* How much is waiting, on the tab that leads to it (design doc 0049).
    Absent rather than zero when there is nothing: a number that is always
    there stops being read. */
-.topnav .waiting { margin-left: var(--s4); color: var(--sub); font-size: var(--t13); font-weight: 400; }
+.topnav .waiting { margin-left: var(--s4); font-size: var(--t13); font-weight: 400; }
 .topbar .spacer { flex: 1; }
 /* Narrow screens: brand + actions on the first row, nav tabs on their own row. */
 @media (max-width: 52.49em) {
@@ -197,17 +204,17 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 .palette-btn {
   font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s8);
   min-height: var(--tap); min-width: var(--w256); background: var(--bg); border: var(--hair) solid var(--edge);
-  border-radius: var(--r4); color: var(--sub); padding: 0 var(--s8); white-space: nowrap;
+  color: var(--sub); padding: 0 var(--s8); white-space: nowrap;
 }
 .palette-btn:hover { border-color: var(--ink); }
 .palette-btn kbd { font-family: inherit; font-size: var(--t13); margin-left: auto; }
 /* On a phone the shortcut is not real; the button shrinks to its icon. */
 @media (max-width: 52.49em) {
-  .palette-btn { min-width: var(--tap); justify-content: center; border-color: transparent; }
+  .palette-btn { min-width: var(--tap); justify-content: center; border-color: transparent; background: none; color: var(--ink); }
   .palette-btn :is(span, kbd) { display: none; }
 }
 dialog {
-  border: var(--hair) solid var(--line); border-radius: var(--r8); box-shadow: var(--float);
+  border: var(--hair) solid var(--line); box-shadow: var(--float);
   background: var(--raised); color: var(--ink); width: min(var(--w544), 92vw);
 }
 dialog::backdrop { background: var(--shade); }
@@ -261,8 +268,8 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 /* The second cell holds the view and whatever banner sits above it, so
    a banner never becomes a grid row of its own. */
 .content { min-width: 0; }
-#side-toggle { font: inherit; font-size: var(--t16); background: none; border: 0; cursor: pointer; color: var(--ink); min-width: var(--tap); min-height: var(--tap); padding: 0; border-radius: var(--r4); margin-right: calc(-1 * var(--s16)); }
-#side-toggle:hover { background: var(--panel); }
+#side-toggle { font: inherit; font-size: var(--t16); background: none; border: 0; cursor: pointer; color: var(--ink); min-width: var(--tap); min-height: var(--tap); padding: 0; margin-right: calc(-1 * var(--s16)); }
+#side-toggle:hover { background: var(--pick); }
 .sidebar {
   position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto;
   padding: var(--s8) var(--s8) var(--s32); border-right: var(--hair) solid var(--line); font-size: var(--t13);
@@ -315,10 +322,12 @@ input[type=checkbox] { accent-color: var(--fill); width: var(--s16); height: var
 .count { color: var(--sub); font-size: var(--t13); }
 
 /* ---- inputs & buttons ---- */
+/* Square, where a browser would round its own controls. */
+:is(button, input, select, textarea) { border-radius: 0; }
 /* type=date belongs in this list like any other field: left out, it
    keeps the UA's font and height beside the ones that do not. */
 input[type=text], input[type=number], input[type=date], select, textarea {
-  font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: var(--hair) solid var(--edge); border-radius: var(--r4);
+  font: inherit; font-weight: 400; color: inherit; background: var(--bg); border: var(--hair) solid var(--edge);
   min-height: var(--tap); padding: var(--s4) var(--s8); width: 100%; max-width: 100%;
 }
 :is(input[type=text], input[type=number], input[type=date], select, textarea):hover { border-color: var(--ink); }
@@ -334,7 +343,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 }
 /* A plain button with an edge, and one filled button to a screen at most. */
 .btn {
-  font: inherit; cursor: pointer; border: var(--hair) solid var(--edge); border-radius: var(--r4); background: var(--bg); color: var(--ink);
+  font: inherit; cursor: pointer; border: var(--hair) solid var(--edge); background: var(--bg); color: var(--ink);
   min-height: var(--tap); padding: 0 var(--s12); white-space: nowrap;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s8);
 }
@@ -367,6 +376,8 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .card .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s8); }
 .card .head .title { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .row-tier { display: flex; font-size: var(--t13); }
+/* What follows the tier in its column starts clear of the stamp. */
+.row-side > .row-tier { margin-bottom: var(--s4); }
 .head > .row-tier { margin-left: auto; }
 /* What a list is ranked by, in figures under the tier. */
 .row-side { font-size: var(--t13); }
@@ -378,7 +389,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .card.hit > .failed-note { grid-area: note; }
 @container (min-width: 48rem) {
   .card.hit {
-    grid-template-columns: minmax(var(--w192), var(--w336)) minmax(0, 1fr) var(--w128); column-gap: var(--s24);
+    grid-template-columns: minmax(var(--w192), var(--w336)) minmax(0, 1fr) var(--w152); column-gap: var(--s24);
     grid-template-areas: "name text tier" "name note tier";
   }
   .card.hit .hit-text > :first-child { margin-top: 0; }
@@ -420,13 +431,20 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
    on an edit (SPEC §5.2): what the reader needs is both facts at once,
    and the draft's colour is the one that already means "unsettled". */
 .badge.draft, .badge.edited-mark { color: var(--draft); }
-/* The trust tier (cards.js, tierMark): words first, the shape and hue
-   only repeating them. Green is a person's confirmation and nothing
-   else, so a machine's has the outline and the text's own colour. */
-.tier { display: inline-flex; align-items: center; gap: var(--s4); white-space: nowrap; color: var(--ok); }
-.tier.machine-confirmed { color: var(--ink); }
+/* The trust tier (cards.js, tierMark): the word says it, and the stamp
+   beside it (stamp.js) repeats it. The stamp is taller than its line and
+   gives the difference back, so a row is as tall with one as without. */
+.tier { display: inline-flex; align-items: center; gap: var(--s4); white-space: nowrap; }
 .tier.unverified { color: var(--sub); }
-.tier-ico { width: 1em; height: 1em; flex-shrink: 0; }
+.stamp { width: var(--stamp); height: var(--stamp); flex-shrink: 0; margin-block: calc(-1 * var(--s4)); fill: currentColor; }
+.stamp.human-reviewed { color: var(--seal); }
+.stamp.machine-confirmed { color: var(--ink); }
+.stamp.unverified { color: var(--sub); }
+/* The whole stamp, with who and when: once on a page, where the concept
+   itself is. */
+.stamp.whole { display: block; width: var(--stamp-lg); height: var(--stamp-lg); margin: 0 0 var(--s16); }
+.stamp.pressed { animation: stamp-press .28s ease-in both; }
+@keyframes stamp-press { from { opacity: 0; transform: scale(1.5); } 70% { opacity: 1; transform: scale(.96); } to { transform: none; } }
 @media (max-width: 37.49em) { .tier { white-space: normal; } }
 /* A status or a type OKF does not define is the producer's string as
    written (decisions 0166, 0167): it may be long or span lines. Its
@@ -441,7 +459,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
    hugs the current status instead of the widest option. */
 .badge.status-pick {
   position: relative; display: inline-flex; align-items: center; gap: var(--s4); cursor: pointer; min-height: var(--row);
-  border-radius: var(--r4); font-size: inherit;
+  font-size: inherit;
 }
 .badge.status-pick.stable { color: var(--ink); }
 .badge.status-pick:hover { background: var(--panel); }
@@ -461,7 +479,7 @@ body.read-only .badge.status-pick::after { content: none; }
    rows that replace them. Shown after 300ms so fast responses don't
    flash it; the pulse is off under prefers-reduced-motion. */
 .loading { padding: var(--s12) 0; animation: loading-in .2s ease-out .3s both; }
-.loading span { display: block; height: var(--s12); background: var(--pick); border-radius: var(--r4); margin-bottom: var(--s16); animation: loading-breathe 1.6s ease-in-out .5s infinite; }
+.loading span { display: block; height: var(--s12); background: var(--pick); margin-bottom: var(--s16); animation: loading-breathe 1.6s ease-in-out .5s infinite; }
 .loading span:nth-child(1) { width: 38%; }
 .loading span:nth-child(2) { width: 82%; }
 .loading span:nth-child(3) { width: 64%; }
@@ -469,7 +487,7 @@ body.read-only .badge.status-pick::after { content: none; }
 @keyframes loading-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes loading-breathe { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) {
-  .loading, .loading span { animation: none; }
+  .loading, .loading span, .stamp.pressed { animation: none; }
 }
 .weak-matches > summary { color: var(--sub); }
 .truncation-note { color: var(--sub); font-size: var(--t13); padding: var(--s8) 0; }
@@ -482,7 +500,7 @@ body.read-only .badge.status-pick::after { content: none; }
 /* ---- notes ----
    A thin box. The red ground is for a failure and for what somebody
    loses by not reading. */
-.feed-banner, .error-banner, .status-note, .read-only-note { border: var(--hair) solid var(--line); border-radius: var(--r4); padding: var(--s8) var(--s12); }
+.feed-banner, .error-banner, .status-note, .read-only-note { border: var(--hair) solid var(--line); padding: var(--s8) var(--s12); }
 .feed-banner { margin-bottom: var(--s16); }
 /* Code in a note takes the note's ground. */
 :is(.error-banner, .status-note, .dev-note, .sandbox-note, .read-only-note) code { background: none; padding: 0; }
@@ -519,6 +537,9 @@ body.read-only .badge.status-pick::after { content: none; }
 @container (min-width: 56rem) {
   .concept-cols { grid-template-columns: minmax(0, 1fr) var(--rail); column-gap: var(--s48); grid-template-areas: "body rec" "body toc"; grid-template-rows: auto 1fr; }
   .record { border-top: 0; margin-top: 0; padding-top: 0; }
+  /* The whole stamp is in view beside the text: the title's line keeps
+     the word and leaves the mark to it. */
+  .standing .tier .stamp { display: none; }
 }
 /* Moving and deleting are rarer than editing, so they are behind ⋯. */
 .menu { position: relative; }
@@ -527,7 +548,7 @@ body.read-only .badge.status-pick::after { content: none; }
 .menu-body {
   position: absolute; right: 0; top: calc(100% + var(--s4)); z-index: 30; min-width: var(--w128);
   display: flex; flex-direction: column; padding: var(--s4) 0;
-  background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r4); box-shadow: var(--float);
+  background: var(--raised); border: var(--hair) solid var(--line); box-shadow: var(--float);
 }
 @media (max-width: 37.49em) { .menu-body { right: auto; left: 0; } }
 .menu-body button { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; min-height: var(--tap); padding: 0 var(--s16); color: var(--ink); white-space: nowrap; }
@@ -716,7 +737,7 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 .spark figcaption { color: var(--sub); font-size: var(--t13); margin-top: var(--s4); }
 
 /* ---- browse tree ---- */
-.browse details.node > summary, .browse .tree-entry { display: flex; gap: var(--s8); align-items: center; min-height: var(--row); padding: 0 var(--s8); border-radius: var(--r4); }
+.browse details.node > summary, .browse .tree-entry { display: flex; gap: var(--s8); align-items: center; min-height: var(--row); padding: 0 var(--s8); }
 .browse details.node > summary:hover, .browse .tree-entry:hover { background: var(--panel); }
 .browse details.node > summary::before { content: '▸'; color: var(--sub); flex: 0 0 var(--s8); }
 .browse details.node[open] > summary::before { content: '▾'; }
@@ -731,7 +752,7 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 /* “New entry here” on a directory row — revealed on hover so the tree
    stays quiet; the router prefills the editor's ID with the prefix. */
 .browse details.node > summary { position: relative; }
-.browse .node-new { opacity: 0; position: absolute; right: var(--s4); padding: 0 var(--s8); border-radius: var(--r4); }
+.browse .node-new { opacity: 0; position: absolute; right: var(--s4); padding: 0 var(--s8); }
 .browse details.node > summary:hover .node-new, .browse .node-new:focus-visible { opacity: 1; }
 body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .count { opacity: 0; }
 .browse .node-new:hover { background: var(--pick); }
@@ -744,7 +765,7 @@ body:not(.read-only) .browse summary:is(:hover, :has(.node-new:focus-visible)) .
 /* A status OKF does not define, shown as written: not stable (SPEC §5.4). */
 .status-dot.other { border: var(--rule) solid var(--sub); }
 /* Drag-and-drop move targets (directories and the root). */
-.browse details.node > summary.drop-hover, #tree.drop-hover { outline: var(--rule) solid var(--link); border-radius: var(--r4); }
+.browse details.node > summary.drop-hover, #tree.drop-hover { outline: var(--rule) solid var(--link); }
 
 /* ---- files ---- */
 .att-card { display: flex; gap: var(--s16); align-items: flex-start; }
@@ -840,7 +861,7 @@ h1.section-title { font-size: var(--t24); }
 
 #toast {
   position: fixed; bottom: var(--s24); left: 50%; transform: translateX(-50%); max-width: 92vw;
-  background: var(--ink); color: var(--bg); border-radius: var(--r4); box-shadow: var(--float); padding: var(--s8) var(--s16);
+  background: var(--ink); color: var(--bg); box-shadow: var(--float); padding: var(--s8) var(--s16);
   opacity: 0; transition: opacity var(--quick); pointer-events: none; z-index: 100;
 }
 #toast.show { opacity: 1; }
@@ -891,11 +912,23 @@ body:not(.bounded) .bounded-only { display: none !important; }
 p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
 #ask-turns { max-width: var(--measure); }
 .ask-turn { margin: var(--s24) 0; }
-.ask-user { margin-left: auto; max-width: 80%; width: fit-content; font-size: var(--t16); padding: var(--s8) var(--s16); background: var(--panel); border-radius: var(--r8); white-space: normal; }
-.card.ask-agent { padding: 0 0 var(--s24); }
+/* Two voices, told apart by side, ground and tail: the person's in an
+   outline on the right, the agent's on a ground of its own. */
+.ask-user { margin-left: auto; max-width: 80%; width: fit-content; font-size: var(--t16); padding: var(--s8) var(--s16); border: var(--hair) solid var(--ink); border-radius: var(--bubble) var(--bubble) var(--s4) var(--bubble); white-space: normal; }
+.card.ask-agent { background: var(--pick); border: 0; border-radius: var(--s4) var(--bubble) var(--bubble) var(--bubble); padding: var(--s16) var(--s24); }
+/* Code keeps a ground that is not the one it stands on. */
+.ask-agent :is(pre, code) { background: var(--bg); }
+.ask-agent pre code { background: none; }
 .ask-said, .triage-answer { max-width: var(--measure); }
 /* The page's own lines under the agent's words, never mixed into them. */
-.ask-meta:not(:empty) { margin-top: var(--s16); }
+.ask-meta:not(:empty) { margin-top: var(--s16); padding-top: var(--s16); border-top: var(--hair) solid var(--line); }
+/* What the answer was written from, each with its own stamp. */
+.cited { list-style: none; margin: var(--s8) 0 0; padding: 0; }
+.cited li { display: grid; grid-template-columns: var(--stamp) minmax(0, 1fr); gap: 0 var(--s12); padding: var(--s8) 0; }
+.cited .stamp { margin-block: 0; }
+.cited .title { color: inherit; font-weight: 600; margin-right: var(--s8); }
+.cited .meta { display: inline-block; color: var(--sub); font-size: var(--t13); }
+.cited .desc { grid-column: 2; }
 .ask-agent pre + .hint { margin: var(--s12) 0 var(--s24); }
 .ask-proposal, .ask-revision { margin: var(--s16) 0; }
 .ask-proposal textarea { font-family: var(--mono); margin: var(--s8) 0; }

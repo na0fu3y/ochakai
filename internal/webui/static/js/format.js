@@ -94,9 +94,9 @@ export function receivedRows(received) {
 }
 // The ledgers a read carries beside the document (design doc 0043
 // §§3.2-3.3). Verification is plural and stored oldest-first, so the
-// newest is the last one.
-export function lastVerification(observed) {
-  const vs = (observed || {}).verified || [];
+// newest is the last one — of one kind of actor, where kind names it.
+export function lastVerification(observed, kind = '') {
+  const vs = ((observed || {}).verified || []).filter(v => !kind || (v.by || {}).kind === kind);
   return vs.length ? vs[vs.length - 1] : null;
 }
 // A summary answers "who confirmed this" with OKF's tier (SPEC §5.3);
