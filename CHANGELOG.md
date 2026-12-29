@@ -62,6 +62,12 @@ last entry.
 - **The web UI has new colours.** The top bar is matcha green, links are
   green instead of blue, and corners are square. Routes, labels and the
   REST API are unchanged.
+- **The sandbox reset job copies a seed database instead of importing a
+  bundle**, so concepts a person confirmed on the seed are confirmed in
+  the sandbox too. If you build `deploy/sandbox-reset` yourself, it now
+  takes `PGHOST`, `PGUSER`, `SEED_DB` and `SANDBOX_DB` in place of
+  `OCHAKAI_URL`, and needs the second database
+  ([operating.md](docs/guides/operating.md#sandbox)).
 
 ### Fixed
 

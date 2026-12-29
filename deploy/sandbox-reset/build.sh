@@ -10,8 +10,11 @@
 # release's tag, so the demo a release describes is the demo it serves.
 # SEED=path overrides it with another bundle.
 #
-# Then point the job at the tag and run it once:
+# Then point both jobs at the tag and run them in this order, with a
+# person reading what changed in between (verify.sh):
 #
+#   gcloud run jobs update demo-seed --image IMAGE:VERSION
+#   gcloud run jobs execute demo-seed --wait
 #   gcloud run jobs update demo-reset --image IMAGE:VERSION
 #   gcloud run jobs execute demo-reset --wait
 set -eu
@@ -48,5 +51,5 @@ else
 fi
 echo "seed: $(find "$ctx/seed" -name '*.md' | wc -l | tr -d ' ') concept(s)"
 
-cp "$here/Dockerfile" "$here/reset.sh" "$ctx/"
+cp "$here/Dockerfile" "$here/reset.sh" "$here/seed.sh" "$ctx/"
 docker buildx build --platform linux/amd64 -t "${image}:${version}" --push "$ctx"

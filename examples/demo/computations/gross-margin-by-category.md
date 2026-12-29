@@ -7,7 +7,7 @@ generated: { by: analysis_agent/claude-fable-5, at: 2026-08-22T04:30:00Z }
 verified:
   - { by: human:tanaka@example.co.jp, at: 2026-08-26T01:35:00Z }
 status: stable
-stale_after: "2026-12-31T00:00:00Z"
+stale_after: "2027-12-31T00:00:00Z"
 runtime: bigquery
 parameters:
   - { name: from_date, type: DATE, required: true }

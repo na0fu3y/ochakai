@@ -174,25 +174,50 @@ gh api "repos/na0fu3y/ochakai/attestations/$digest" --jq '.attestations | length
 
 ## 5. Update demo.ochak.ai
 
-The demo is two things, and a release moves neither by itself: the
-Cloud Run service `ochakai` and the `demo-reset` job that re-imports its
-seed every six hours. The seed is baked into the job's image, so a
-release that changed `examples/demo` keeps serving the old demo until
-the image is rebuilt.
+A release moves none of the demo by itself. It is two Cloud Run services
+and two jobs: `ochakai` is the sandbox people see, `ochakai-seed` is the
+private original it is restored from, `demo-seed` imports the release's
+`examples/demo` into the original, and `demo-reset` copies the original
+over the sandbox every six hours. The bundle is baked into the jobs'
+image, so a release that changed `examples/demo` keeps serving the old
+demo until the image is rebuilt. Both services move together: the reset
+refuses to copy between two schema versions.
 
 ```bash
-gcloud run services update ochakai --project ochakai-demo --region asia-northeast1 \
-  --image asia-northeast1-docker.pkg.dev/ochakai-demo/ghcr/na0fu3y/ochakai:X.Y.Z
+for s in ochakai-seed ochakai; do
+  gcloud run services update $s --project ochakai-demo --region asia-northeast1 \
+    --image asia-northeast1-docker.pkg.dev/ochakai-demo/ghcr/na0fu3y/ochakai:X.Y.Z
+done
 deploy/sandbox-reset/build.sh X.Y.Z asia-northeast1-docker.pkg.dev/ochakai-demo/demo-ops/demo-reset
-gcloud run jobs update demo-reset --project ochakai-demo --region asia-northeast1 \
-  --image asia-northeast1-docker.pkg.dev/ochakai-demo/demo-ops/demo-reset:X.Y.Z
+for j in demo-seed demo-reset; do
+  gcloud run jobs update $j --project ochakai-demo --region asia-northeast1 \
+    --image asia-northeast1-docker.pkg.dev/ochakai-demo/demo-ops/demo-reset:X.Y.Z
+done
+gcloud run jobs execute demo-seed --project ochakai-demo --region asia-northeast1 --wait
+```
+
+A concept the release changed has lost its confirmation. **Confirming it
+again is the person's, not yours**: ask them to run this in their own
+terminal. It shows each text and asks.
+
+```bash
+REVIEWER=human:demo-reviewer@example.jp \
+CALLER=demo-curator@ochakai-demo.iam.gserviceaccount.com \
+  deploy/sandbox-reset/verify.sh "$(gcloud run services describe ochakai-seed \
+    --project ochakai-demo --region asia-northeast1 --format='value(status.url)')"
+```
+
+Then publish it:
+
+```bash
 gcloud run jobs execute demo-reset --project ochakai-demo --region asia-northeast1 --wait
-curl -s https://demo.ochak.ai/api/v1/stats | jq '{version, concepts: .concepts.total}'
+curl -s https://demo.ochak.ai/api/v1/stats | jq '{version, concepts: .concepts.total, trust: .concepts.trust}'
 ```
 
 `build.sh` pushes, so docker needs to be signed in to Artifact Registry
 first (`gcloud auth configure-docker asia-northeast1-docker.pkg.dev`).
-Expect the new version and the bundle's concept count.
+Expect the new version, the bundle's concept count, and five
+human-reviewed.
 
 ## Why the ceremony
 

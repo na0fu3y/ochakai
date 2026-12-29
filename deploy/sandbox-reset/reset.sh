@@ -1,7 +1,7 @@
 #!/bin/sh
-# Restore a sandbox deployment to the bundle it ships with. This is the
-# entrypoint of the image build.sh makes, run by a Cloud Run job on a
-# Cloud Scheduler trigger; demo.ochak.ai runs it every six hours.
+# Restore a sandbox deployment to its seed. This is the entrypoint of the
+# image build.sh makes, run by a Cloud Run job on a Cloud Scheduler
+# trigger; demo.ochak.ai runs it every six hours.
 #
 # A sandbox is anonymous and writable (design doc 0087), so anyone can
 # write, rule on, and destroy what is in it. Putting it back is the
@@ -9,59 +9,83 @@
 # endpoint and is not getting one, because a knowledge store that can
 # erase itself on request is a different product.
 #
-# Two passes, in this order:
+# The seed is a second database on the same instance, behind a private
+# ochakai that checks who is calling, and this copies it over the
+# sandbox's. Importing the bundle into the sandbox instead would lose the
+# confirmations: an import never restores one, and a job that verified
+# there would be recorded as human:anonymous — a machine's ruling shown
+# as a person's. A row a person made on the seed is still that person's
+# after the copy.
 #
-#   1. Purge every concept the base currently holds — chiefly the ones a
-#      visitor added that the seed does not contain, since those are what
-#      an import would leave behind. Delete is reversible and purge is
-#      not (0031), so both are needed to free an id completely.
+# The copy is one transaction. A visitor sees the old base or the new one,
+# and a run that fails leaves the old one.
 #
-#      **The second enumeration is gone, and so is the bug it worked
-#      around.** Until 0.28.0 a rejection was a human ruling against a
-#      live concept: the id was absent from every ordinary listing and
-#      import refused to land on it, so a visitor who tried the reject
-#      half of the loop on a seed concept removed it from the demo
-#      permanently — which is what happened to
-#      metrics/repeat-purchase-rate on 2026-08-27, and `ochakai list
-#      --rejected` was the listing that saw them. Design doc 0135 made a
-#      rejection a deletion whose reason is a log entry rather than a
-#      wall: there is no rejected category left to enumerate, the flag is
-#      gone from the CLI, and the tombstone a visitor leaves is revived
-#      in place by the import below. The seed comes back on its own.
-#   2. Import the seed, which is the bundle build.sh copied into the image
-#      (examples/demo from the release the image was built from, unless
-#      told otherwise).
-#
-# Neither pass is allowed to fail the run on a single id: a visitor
-# racing the job is expected, not exceptional, and the next run fixes
-# whatever this one could not. What must not happen is the job dying
-# half way and leaving the base empty, which is why the import is last
-# and unconditional.
+# Both databases have to be at the same schema version, so the seed's
+# ochakai and the sandbox's run the same release.
 set -eu
 
-: "${OCHAKAI_URL:?OCHAKAI_URL must name the sandbox to reset}"
+: "${PGHOST:?PGHOST must name the instance (/cloudsql/PROJECT:REGION:INSTANCE)}"
+: "${PGUSER:?PGUSER must own the tables in both databases}"
+: "${SEED_DB:?SEED_DB must name the database to copy from}"
+: "${SANDBOX_DB:?SANDBOX_DB must name the database to overwrite}"
 
-echo "reset: target ${OCHAKAI_URL}"
-
-# A listing pages; 1000 is the server's own maximum and far past what a
-# demo should ever hold. If a page is full, say so — that is the signal
-# that this loop needs a --cursor and nobody noticed.
-ids=$(ochakai list usage --json --limit 1000 | jq -r '.hits[].id')
-n=$(printf '%s' "$ids" | grep -c . || true)
-if [ "$n" -ge 1000 ]; then
-	echo "reset: WARNING page is full at 1000 — this loop does not follow cursors" >&2
+if [ "$SEED_DB" = "$SANDBOX_DB" ]; then
+	echo "reset: SEED_DB and SANDBOX_DB are both ${SEED_DB}" >&2
+	exit 1
 fi
 
-echo "reset: purging ${n} concept(s)"
+# Cloud SQL IAM authentication takes an access token as the password, so
+# there is none to store.
+if [ -z "${PGPASSWORD:-}" ]; then
+	PGPASSWORD=$(wget -qO- --header 'Metadata-Flavor: Google' \
+		http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token |
+		jq -er .access_token)
+fi
+export PGPASSWORD
 
-for id in $ids; do
-	# Already-deleted and already-gone are both fine: the goal is the
-	# absence of the id, not the success of the call.
-	ochakai delete "$id" >/dev/null 2>&1 || true
-	ochakai purge "$id" >/dev/null 2>&1 || true
-done
+query() { psql -X -v ON_ERROR_STOP=1 -Atc "$2" "$1"; }
 
-echo "reset: importing the seed"
-ochakai import /seed
+versions="SELECT string_agg(version, ' ' ORDER BY version) FROM public.schema_migrations"
+seed_versions=$(query "$SEED_DB" "$versions")
+if [ "$seed_versions" != "$(query "$SANDBOX_DB" "$versions")" ]; then
+	echo "reset: the two databases are at different schema versions; run the same release on both" >&2
+	exit 1
+fi
 
-echo "reset: done"
+n=$(query "$SEED_DB" "SELECT count(*) FROM public.object WHERE id IS NOT NULL AND deleted_at IS NULL")
+if [ "$n" -eq 0 ]; then
+	echo "reset: the seed holds no concept; refusing to empty the sandbox" >&2
+	exit 1
+fi
+
+# What a database records about its own migrations stays its own.
+own="tablename IN ('schema_migrations', 'base_birth') OR tablename LIKE '%\_backfill'"
+each() {
+	query "$SANDBOX_DB" "SELECT format('$1', tablename) FROM pg_tables WHERE schemaname = 'public' AND NOT ($own)"
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+# Written out before it is loaded: down a pipe, a dump that died half way
+# would look like the end of the input, and be committed.
+pg_dump --data-only --schema=public \
+	--exclude-table='public.schema_migrations' \
+	--exclude-table='public.base_birth' \
+	--exclude-table='public.*_backfill' \
+	--file="$work/seed.sql" "$SEED_DB"
+
+{
+	echo "SET lock_timeout = '60s';"
+	echo "TRUNCATE $(each 'public.%I' | paste -sd, -);"
+	# The triggers derive rows the dump already carries. pg_dump's own
+	# --disable-triggers turns off the foreign keys' too, which only a
+	# superuser may do.
+	each 'ALTER TABLE public.%I DISABLE TRIGGER USER;'
+	cat "$work/seed.sql"
+	each 'ALTER TABLE public.%I ENABLE TRIGGER USER;'
+} >"$work/reset.sql"
+
+psql -X -q -v ON_ERROR_STOP=1 --single-transaction -f "$work/reset.sql" "$SANDBOX_DB" >/dev/null
+
+echo "reset: ${SANDBOX_DB} is ${SEED_DB} again, ${n} concept(s)"

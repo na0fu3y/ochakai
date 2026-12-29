@@ -14,7 +14,7 @@ generated: { by: analysis_agent/claude-fable-5, at: 2026-07-26T06:10:00Z }
 verified:
   - { by: human:tanaka@example.co.jp, at: 2026-07-30T02:30:00Z }
 status: stable
-stale_after: "2026-12-31T00:00:00Z"
+stale_after: "2027-12-31T00:00:00Z"
 runtime: bigquery
 executor:
   resource: /skills/run-bigquery-query.md
