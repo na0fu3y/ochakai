@@ -21,6 +21,17 @@ last entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The canary example fails when it could not check.** The GitHub
+  Actions workflow in `docs/guides/golden-query-canary.md` never set
+  `OCHAKAI_URL`, and ended green without checking anything when the list
+  of concepts could not be fetched; a concept whose text could not be
+  fetched was reported as `failed` although its SQL was fine. If you
+  copied it, add the `env:` block, `set -o pipefail` and `curl -sSf` from
+  the guide. The weekly queue example in `docs/guides/operating.md` sets
+  `OCHAKAI_URL` too.
+
 ## [0.35.2] - 2026-12-29
 
 ### Fixed
