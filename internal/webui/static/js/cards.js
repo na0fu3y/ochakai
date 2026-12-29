@@ -110,7 +110,7 @@ export function citedRow(h) {
       ${statusWord(h.status)}
       ${staleWord(h)}
       <span class="meta" title="${esc(TIER_TITLES[trustOf(h)] || '')}">${esc(trustOf(h) + confirmedBy(h))}</span>
-    </div>${h.description ? `<div class="desc line">${esc(plainSnippet(h.description))}</div>` : ''}</li>`;
+    </div></li>`;
 }
 
 // confirmedBy is the rest of the tier's line: 、sato が 2026-12-01に検証.

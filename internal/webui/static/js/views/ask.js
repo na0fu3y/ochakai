@@ -19,12 +19,15 @@
 // only who clicks. A query that fails goes back to the agent as the
 // person's next message, so it can correct itself instead of stopping.
 //
-// What the agent said and what the page says are drawn apart: the
-// answer is the card's body, and the page's own lines — what was read,
-// the proposal's controls, the verdict — sit under a rule beneath it.
+// It is laid out as a person already knows a chat to be: their words in a
+// bubble on the right, the answer as plain text on the page, one box at
+// the foot that Enter sends from. What the page says itself — what was
+// read, the proposal's controls, the verdict — comes after the answer in
+// frames and smaller type, never as more of its text.
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { citedRow, confirmedBy, tierMark } from '../cards.js';
+import { COPY_ICON } from '../clipboard.js';
 import { ASK, digestAt, outbound } from '../digest.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
@@ -50,6 +53,15 @@ const MAX_AUTO_RUNS = 6;
 // How many concepts an @ offers at once: more typing narrows it faster
 // than scrolling does.
 const MAX_OFFERED = 8;
+// How many questions an empty conversation offers to start from.
+const EXAMPLES = 3;
+
+const icon = body => `<svg class="ask-ico" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
+const UP = icon('<path d="M8 13V3.5M4 7.5l4-4 4 4"/>');
+const SQUARE = icon('<rect class="solid" x="4" y="4" width="8" height="8" rx="1.5"/>');
+const THUMB = '<path d="M5 7v6.2H2.6V7zM5 7l2.7-4.6c.9 0 1.6.7 1.6 1.6v2.3h2.9c.8 0 1.4.7 1.3 1.5l-.7 4.2c-.1.7-.7 1.2-1.4 1.2H5"';
+const GOOD = icon(THUMB + '/>');
+const BAD = icon(THUMB + ' transform="rotate(180 8 8)"/>');
 
 let turns = load();
 let auto = loadAuto();
@@ -98,43 +110,55 @@ function save() {
 
 export function viewAsk() {
   view.innerHTML = `
-    <h1 class="section-title">エージェント</h1>
+    <h1 class="sr-only">エージェント</h1>
     <div class="ask-cols">
-      <div>
+      <div class="ask-chat">
         <div id="ask-turns"></div>
         <div class="ask-form">
           <div id="ask-menu" hidden></div>
-          <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信、/ で手順を呼び出し、@ でナレッジを添付)" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
-          <div class="toolbar">
-            <button type="button" id="ask-send" class="btn primary">送信</button>
-            <button type="button" id="ask-stop" class="btn" hidden>停止</button>
-            <button type="button" id="ask-new" class="btn">新しい会話</button>
-            <span class="grow"></span>
+          <div class="ask-box">
+            <textarea id="ask-text" rows="1" placeholder="質問を入力" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
+            <div class="ask-tools">
+              <button type="button" id="ask-at" class="btn quiet" aria-label="ナレッジを添付" title="ナレッジを質問に添付します"><span class="mono" aria-hidden="true">@</span> ナレッジ</button>
+              <button type="button" id="ask-slash" class="btn quiet" aria-label="手順を呼び出す" title="検証済みの手順(Skill)を呼び出します"><span class="mono" aria-hidden="true">/</span> 手順</button>
+              <span class="grow"></span>
+              <button type="button" id="ask-stop" class="btn round" aria-label="停止" title="停止(Esc)" hidden>${SQUARE}</button>
+              <button type="button" id="ask-send" class="btn primary round" aria-label="送信" title="送信(Enter)">${UP}</button>
+            </div>
+          </div>
+          <div class="ask-foot">
+            <span class="ask-keys">Enter で送信、Shift + Enter で改行</span>
             <span id="ask-auto-state"></span>
+            <span class="grow"></span>
+            <button type="button" id="ask-new" class="btn quiet">新しい会話</button>
           </div>
         </div>
+        <div id="ask-examples"></div>
       </div>
       <aside id="ask-panel" class="reading" tabindex="-1" aria-label="参照したナレッジ"></aside>
     </div>`;
   // Not a form submit: asking writes nothing, so it stays available on a
   // read-only deployment, and the page's submit buttons are the ones the
   // read-only rule hides.
+  const box = $('#ask-text');
   $('#ask-send').addEventListener('click', send);
-  $('#ask-text').addEventListener('input', offer);
-  $('#ask-text').addEventListener('blur', closeMenu);
-  $('#ask-text').addEventListener('keydown', e => {
+  box.addEventListener('input', () => { typed(); offer(); });
+  box.addEventListener('blur', closeMenu);
+  box.addEventListener('keydown', e => {
     if (menuKey(e)) return;
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
+    if (sends(e)) { e.preventDefault(); send(); }
     if (e.key === 'Escape' && work && !e.isComposing) { e.preventDefault(); stop(); }
   });
   $('#ask-stop').addEventListener('click', stop);
+  $('#ask-at').addEventListener('click', () => start('@'));
+  $('#ask-slash').addEventListener('click', () => start('/'));
   $('#ask-new').addEventListener('click', () => { stop(); work = null; turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
   // A request another view wrote for the person (the import's "fill the
   // descriptions with the agent"), placed in the box rather than sent:
   // the person reads it, changes it, and sends it.
   try {
     const pre = sessionStorage.getItem('ochakai.ask.prefill');
-    if (pre) { $('#ask-text').value = pre; sessionStorage.removeItem('ochakai.ask.prefill'); }
+    if (pre) { box.value = pre; sessionStorage.removeItem('ochakai.ask.prefill'); }
   } catch { /* nothing to place */ }
   $('#ask-turns').addEventListener('click', pick);
   known.clear();
@@ -143,6 +167,73 @@ export function viewAsk() {
   concepts = null;
   rows = [];
   draw();
+  offerExamples();
+  toNewest();
+  // The box is what the page is for, so it takes the focus the router is
+  // about to give the view. A finger would get a keyboard over the answer.
+  if (matchMedia('(pointer: fine)').matches) queueMicrotask(() => $('#ask-text')?.focus({ preventScroll: true }));
+}
+
+// sends is whether a key sends the message: Enter, as in the chats people
+// already use, and still with ⌘ or Ctrl. An Enter that ends a conversion
+// is the input method's — Safari says so only by the code 229 — and on a
+// touch keyboard, which has no Shift + Enter, a plain one starts a line.
+function sends(e) {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return false;
+  return e.metaKey || e.ctrlKey || (!e.shiftKey && !matchMedia('(pointer: coarse)').matches);
+}
+
+// typed follows what is in the box: its height, to where app.css stops it,
+// and whether there is anything to send.
+function typed() {
+  const box = $('#ask-text');
+  box.style.height = 'auto';
+  box.style.height = `${box.scrollHeight}px`;
+  $('#ask-send').disabled = !box.value.trim();
+}
+
+// start opens the list an @ or a slash opens, for somebody who did not
+// know to type one. A slash calls a procedure only at the head of the
+// message; what is in the box already comes after it.
+function start(sign) {
+  const box = $('#ask-text');
+  if (sign === '/') {
+    if (!/^[/／]/.test(box.value)) box.value = box.value.trim() ? `/ ${box.value}` : '/';
+    box.setSelectionRange(1, 1);
+  } else {
+    const at = box.selectionStart, before = box.value.slice(0, at);
+    const placed = before + (/\S$/.test(before) ? ' @' : '@');
+    box.value = placed + box.value.slice(box.selectionEnd);
+    box.setSelectionRange(placed.length, placed.length);
+  }
+  box.focus();
+  typed();
+  offer();
+}
+
+// offerExamples puts questions this base can answer under an empty
+// conversation: about the metrics and terms used most. One is placed in
+// the box, not sent, so it can be made the person's own first.
+async function offerExamples() {
+  const out = $('#ask-examples');
+  let hits;
+  try {
+    hits = (await api(`/api/v1/search?sort=usage&type=Metric&type=${encodeURIComponent('Glossary Term')}&limit=${EXAMPLES}`)).hits || [];
+  } catch { return; } // the page is whole without them
+  out.innerHTML = hits.map(h => `<button type="button" class="btn">${
+    esc(h.type === 'Metric' ? `${displayTitle(h)}の定義と集計条件は？` : `${displayTitle(h)}とは？`)}</button>`).join('');
+  out.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    $('#ask-text').value = b.textContent;
+    typed();
+    $('#ask-text').focus();
+  }));
+}
+
+// toNewest brings the newest exchange to the top of the page, the
+// question first, so an answer is read from its start.
+function toNewest() {
+  const now = $('.ask-now');
+  if (now?.previousElementSibling) now.scrollIntoView({ block: 'start' });
 }
 
 // offer opens the list beside the box while a slash command or an @ is
@@ -177,7 +268,7 @@ async function offer() {
 function naming() {
   const box = $('#ask-text');
   if (!box) return null;
-  const word = typedCommand(box.value);
+  const word = typedCommand(box.value.slice(0, box.selectionStart));
   if (word !== null) return { word };
   const at = mentionAt(box.value, box.selectionStart);
   return at && { at: true, ...at };
@@ -259,8 +350,11 @@ function choose(i) {
     box.value = placed.text;
     box.setSelectionRange(placed.caret, placed.caret);
   } else {
-    box.value = row.text;
+    const rest = box.value.slice(box.selectionStart).replace(/^\S*\s?/, '');
+    box.value = row.text + rest;
+    box.setSelectionRange(row.text.length, row.text.length);
   }
+  typed();
   closeMenu();
   box.focus();
 }
@@ -342,24 +436,35 @@ function draw() {
   const out = turns.map((t, i) => t.role === 'user'
     ? (t.res || t.sqlFailed ? resultHTML(t, i)
       : `<div class="ask-turn ask-user">${t.sqlResult ? md(t.text) : esc(t.text).replace(/\n/g, '<br>')}</div>`)
-    : `<div class="card ask-turn ask-agent"><div class="ask-said md">${md(t.text)}</div>`
-      + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>${i === digested ? digestHTML(t) : ''}`).join('');
+    : `<div class="ask-turn ask-agent"><div class="ask-said md">${md(t.text)}</div>`
+      + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>${i === digested ? digestHTML(t) : ''}`);
   // A conversation that ends with a result and no answer is one whose
   // answer failed: offer to ask for it again rather than to type.
   const tail = turns.at(-1);
-  const retry = !pending && tail && tail.role === 'user' && (tail.sqlResult || tail.sqlFailed)
-    ? '<div class="ask-retry"><button type="button" id="ask-retry" class="btn">再試行</button></div>' : '';
-  $('#ask-turns').innerHTML = out + retry + (pending
-    ? `<div class="empty" id="ask-pending">${PENDING[pending]}</div><div id="ask-steps">${stepsHTML()}</div>`
-    : (turns.length ? '' : '<div class="empty">売上などの指標の定義や集計条件を質問できます。</div>'));
+  if (!pending && tail && tail.role === 'user' && (tail.sqlResult || tail.sqlFailed)) {
+    out.push('<div class="ask-retry"><button type="button" id="ask-retry" class="btn">再試行</button></div>');
+  }
+  if (pending) {
+    out.push(`<div id="ask-pending"><span class="ask-dot" aria-hidden="true"></span><span id="ask-wait">${PENDING[pending]}</span></div><div id="ask-steps">${stepsHTML()}</div>`);
+  }
+  // The newest exchange, from the person's own last words on, is as tall
+  // as the window: what comes while they wait has room to appear in.
+  const now = Math.max(0, turns.findLastIndex(t => t.role === 'user' && !t.sqlResult && !t.sqlFailed));
+  $('#ask-turns').innerHTML = out.length
+    ? `${out.slice(0, now).join('')}<div class="ask-now">${out.slice(now).join('')}</div>`
+    : '<p class="ask-hello">何を調べますか？</p><p class="hint">売上などの指標の定義や集計条件を質問できます。</p>';
+  $('.ask-chat').classList.toggle('empty-chat', !out.length);
+  $('#ask-examples').hidden = !!out.length;
+  $('#ask-new').hidden = !out.length;
   clearInterval(ticking);
   if (pending) tick(work);
   $('#ask-auto-state').innerHTML = auto
-    ? '<span class="hint">SQL の自動実行: オン</span> <button type="button" id="ask-auto-off" class="btn">自動実行を停止</button>'
+    ? 'SQL の自動実行: オン <button type="button" id="ask-auto-off" class="btn quiet">自動実行を停止</button>'
     : '';
   $('#ask-auto-off')?.addEventListener('click', () => { setAuto(false); draw(); });
-  $('#ask-send').disabled = !!pending;
+  $('#ask-send').hidden = !!pending;
   $('#ask-stop').hidden = !pending;
+  typed();
   $('#ask-run')?.addEventListener('click', runProposal);
   $('#ask-retry')?.addEventListener('click', () => answer());
   document.querySelectorAll('[data-verdict]').forEach(b => b.addEventListener('click', openVerdict));
@@ -375,7 +480,7 @@ function draw() {
 // reads as a page that has stopped.
 function tick({ kind, start }) {
   ticking = setInterval(() => {
-    const el = $('#ask-pending');
+    const el = $('#ask-wait');
     if (!el) { clearInterval(ticking); return; }
     const s = Math.round((Date.now() - start) / 1000);
     el.textContent = `${PENDING[kind]}(${s} 秒)`
@@ -399,14 +504,15 @@ function digestHTML(t) {
 // this page (ROADMAP, stage 2). Hidden on a read-only deployment, which
 // refuses reports.
 function verdictHTML(t, i) {
-  if (!t.turn) return '';
-  if (t.verdict === 'good') return `<div class="hint">👍 記録済み${t.kept ? '(比較用の質問に追加しました)' : ''}</div>`;
+  const copy = `<button type="button" class="copy-btn inline" data-copy="${esc(t.text)}" data-copy-done="回答をコピーしました。" title="回答をコピー" aria-label="回答をコピー">${COPY_ICON}</button>`;
+  if (!t.turn) return `<div class="ask-verdict">${copy}</div>`;
+  if (t.verdict === 'good') return `<div class="ask-verdict">${copy}<span class="ask-judged">${GOOD}「正しい回答」と記録済み${t.kept ? '(比較用の質問に追加しました)' : ''}</span></div>`;
   if (t.verdict) {
-    return `<div class="hint">👎 記録済み</div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${work ? ' disabled' : ''}>修正案を作成</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`}`;
+    return `<div class="ask-verdict">${copy}<span class="ask-judged">${BAD}「誤った回答」と記録済み</span></div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${work ? ' disabled' : ''}>修正案を作成</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`}`;
   }
-  return `<div class="ask-verdict write-only">
-      <button type="button" class="btn" data-verdict="good" data-i="${i}" title="正しい回答として記録します" aria-label="正しい回答">👍</button>
-      <button type="button" class="btn" data-verdict="bad" data-i="${i}" title="誤った回答として記録します" aria-label="誤った回答">👎</button>
+  return `<div class="ask-verdict">${copy}
+      <button type="button" class="btn quiet write-only" data-verdict="good" data-i="${i}" title="正しい回答として記録します" aria-label="正しい回答" aria-expanded="false">${GOOD}</button>
+      <button type="button" class="btn quiet write-only" data-verdict="bad" data-i="${i}" title="誤った回答として記録します" aria-label="誤った回答" aria-expanded="false">${BAD}</button>
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
         <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> 比較用の質問に追加する</label>
@@ -420,6 +526,7 @@ function openVerdict(e) {
   const verdict = e.currentTarget.dataset.verdict;
   box.hidden = box.dataset.verdict === verdict ? !box.hidden : false;
   box.dataset.verdict = verdict;
+  box.parentElement.querySelectorAll('[data-verdict].btn').forEach(b => b.setAttribute('aria-expanded', String(!box.hidden && b.dataset.verdict === verdict)));
   if (box.hidden) return;
   $('#note-' + i).placeholder = verdict === 'good' ? '良かった点(任意)' : '誤っていた点';
   $('#keep-box-' + i).hidden = verdict !== 'good';
@@ -461,7 +568,9 @@ async function diagnose(e) {
     text: `この回答は誤っています${t.note ? `: ${t.note}` : '。'}\n原因を調べて、修正案の draft を作成してください。`,
   });
   save();
-  if (!await answer()) { t.diagnosed = false; save(); draw(); }
+  const answered = answer();
+  toNewest();
+  if (!await answered) { t.diagnosed = false; save(); draw(); }
 }
 
 // A proposal is the agent asking the person to run something. Only the
@@ -608,7 +717,7 @@ function readLine(ids) {
 
 function readHTML(ids) {
   const rows = ids.map(id => (known.get(id) ? citedRow(known.get(id))
-    : `<li><span></span><a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a></li>`));
+    : `<li><a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a></li>`));
   return `<div class="hint">参照したナレッジ</div><ul class="cited">${rows.join('')}</ul>`;
 }
 
@@ -743,11 +852,13 @@ function draftLine(ids) {
 async function send() {
   const box = $('#ask-text');
   const text = box.value.trim();
-  if (!text || $('#ask-send').disabled) return;
+  if (!text || work) return;
   turns.push({ role: 'user', text });
   box.value = '';
   closeMenu();
-  if (!await answer()) giveBack(text);
+  const answered = answer();
+  toNewest();
+  if (!await answered) giveBack(text);
 }
 
 // giveBack returns a message that got no answer to the box, before
@@ -755,7 +866,7 @@ async function send() {
 // visit.
 function giveBack(text) {
   const box = $('#ask-text');
-  if (box) { box.value = box.value.trim() ? `${text}\n${box.value}` : text; return; }
+  if (box) { box.value = box.value.trim() ? `${text}\n${box.value}` : text; typed(); return; }
   try { sessionStorage.setItem('ochakai.ask.prefill', text); } catch { /* the words are lost with the view */ }
 }
 
