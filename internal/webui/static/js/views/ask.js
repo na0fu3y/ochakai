@@ -30,10 +30,12 @@ import { esc } from '../escape.js';
 import { conceptURL, displayTitle, entryHash, failed, trustOf } from '../format.js';
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
+import { mentionAt, placeMention } from '../mention.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
+import { statusClass } from '../vocab.js';
 import { asFailure, asMessage, fmtBytes, fold, hasToken, MAX_BYTES_BILLED, PROJECT_KEY, run, signIn } from '../sql.js';
 
 // The server refuses a conversation longer than this (internal/agent).
@@ -48,6 +50,9 @@ const AUTO_KEY = 'ochakai.ask.auto';
 // anything again. A proposal past this waits for a click: an agent that
 // needs more rounds than this is more likely looping than converging.
 const MAX_AUTO_RUNS = 6;
+// How many concepts an @ offers at once: more typing narrows it faster
+// than scrolling does.
+const MAX_OFFERED = 8;
 
 let turns = load();
 let auto = loadAuto();
@@ -59,9 +64,10 @@ const known = new Map();
 // under it, so this stays well below the listing's own limit.
 const PER_LIST = 20;
 let open = ''; // the cited concept in the panel beside the conversation
-// The Skills a slash lists: null until one is typed on this visit, then
-// the listing or the promise of it. rows is what the list shows now.
+// What a slash and an @ list: null until one is typed on this visit, then
+// the promise of the listing. rows is what the list shows now.
 let skills = null;
+let concepts = null;
 let rows = [];
 let active = 0;
 let ticking = 0; // the interval counting a pending answer's seconds
@@ -93,8 +99,8 @@ export function viewAsk() {
       <div>
         <div id="ask-turns"></div>
         <div class="ask-form">
-          <div id="ask-skills" hidden></div>
-          <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信、/ で手順を呼び出し)" aria-label="エージェントへの質問" aria-controls="ask-skills" aria-autocomplete="list"></textarea>
+          <div id="ask-menu" hidden></div>
+          <textarea id="ask-text" rows="3" placeholder="例: 先月の売上の集計条件は？(⌘/Ctrl + Enter で送信、/ で手順を呼び出し、@ でナレッジを添付)" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
           <div class="toolbar">
             <button type="button" id="ask-send" class="btn primary">送信</button>
             <button type="button" id="ask-new" class="btn">新しい会話</button>
@@ -110,10 +116,10 @@ export function viewAsk() {
   // read-only deployment, and the page's submit buttons are the ones the
   // read-only rule hides.
   $('#ask-send').addEventListener('click', send);
-  $('#ask-text').addEventListener('input', offerSkills);
-  $('#ask-text').addEventListener('blur', closeSkills);
+  $('#ask-text').addEventListener('input', offer);
+  $('#ask-text').addEventListener('blur', closeMenu);
   $('#ask-text').addEventListener('keydown', e => {
-    if (skillKey(e)) return;
+    if (menuKey(e)) return;
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
   });
   $('#ask-new').addEventListener('click', () => { turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
@@ -128,100 +134,147 @@ export function viewAsk() {
   known.clear();
   open = '';
   skills = null;
+  concepts = null;
   rows = [];
   draw();
 }
 
-// offerSkills lists the base's Skills beside the box while a slash command
-// is being named, the way a terminal agent does. It lists rather than
-// searches, which records no use of any of them; the server records one
-// when the command is sent.
-async function offerSkills() {
-  const word = typedCommand($('#ask-text').value);
-  if (word === null) { closeSkills(); return; }
+// offer opens the list beside the box while a slash command or an @ is
+// being named, the way a terminal agent does. Both filter a listing here
+// rather than searching at each key: a search records a use of what it
+// found and a miss where it found nothing, and half a word is neither.
+// The server records the one use when the message is sent.
+async function offer() {
+  const now = naming();
+  if (!now) { closeMenu(); return; }
+  const what = now.at ? 'ナレッジ' : '手順';
   try {
-    skills ||= api('/api/v1/search?type=Skill&limit=1000').then(r => commandsOf(r.hits || []));
-    await skills;
+    if (now.at) {
+      concepts ||= api('/api/v1/search?sort=usage&limit=1000');
+      await concepts;
+    } else {
+      skills ||= api('/api/v1/search?type=Skill&limit=1000').then(r => commandsOf(r.hits || []));
+      await skills;
+    }
   } catch (e) {
-    skills = null; // asked again at the next key
-    toast(failed('手順の一覧を取得できませんでした', e), 6000);
+    if (now.at) concepts = null; else skills = null; // asked again at the next key
+    toast(failed(`${what}の一覧を取得できませんでした`, e), 6000);
     return;
   }
-  const box = $('#ask-text');
   // The listing may land after the person typed on, or left.
-  if (!box || document.activeElement !== box || typedCommand(box.value) !== word) return;
-  const { ready, waiting } = await skills;
-  rows = matching(ready, word);
-  active = 0;
-  drawSkills(matching(waiting, word), ready.length + waiting.length);
+  if (!$('#ask-text') || document.activeElement !== $('#ask-text') || JSON.stringify(naming()) !== JSON.stringify(now)) return;
+  if (now.at) offerConcepts(now, await concepts); else offerSkills(now, await skills);
+}
+
+// naming is what is being typed at the caret: {word}, with where it
+// starts when it is an @, or null.
+function naming() {
+  const box = $('#ask-text');
+  if (!box) return null;
+  const word = typedCommand(box.value);
+  if (word !== null) return { word };
+  const at = mentionAt(box.value, box.selectionStart);
+  return at && { at: true, ...at };
 }
 
 // The unconfirmed ones are named under the list instead of left out: the
 // person looking for one learns why it is not there, and where to go.
-function drawSkills(waiting, total) {
-  const options = rows.map((h, i) => `<div class="palette-row" id="ask-skill-${i}" role="option" data-i="${i}">
-      <span class="palette-title"><code>/${esc(h.command)}</code> ${esc(displayTitle(h))}</span>
-      <span class="palette-id">${esc(h.description || '')}</span>${tierMark(h)}
-    </div>`).join('');
-  const none = total ? '一致する手順はありません。' : '呼び出せる手順はありません。type が Skill のナレッジを作成し、検証すると、ここから呼び出せます。';
+function offerSkills({ word }, all) {
+  const waiting = matching(all.waiting, word);
+  rows = matching(all.ready, word).map(h => ({
+    text: `/${h.command} `,
+    html: `<span class="palette-title"><code>/${esc(h.command)}</code> ${esc(displayTitle(h))}</span>
+      <span class="palette-id">${esc(h.description || '')}</span>${tierMark(h)}`,
+  }));
+  const none = all.ready.length + all.waiting.length ? '一致する手順はありません。' : '呼び出せる手順はありません。type が Skill のナレッジを作成し、検証すると、ここから呼び出せます。';
   const links = waiting.slice(0, 3).map(h => `<a href="${esc(entryHash(h))}">${esc(displayTitle(h))}</a>`).join('、');
-  $('#ask-skills').innerHTML = (options ? `<div role="listbox" aria-label="手順">${options}</div>` : waiting.length ? '' : `<div class="empty">${none}</div>`)
-    + (waiting.length ? `<div class="hint">人が検証していないため、呼び出せない手順: ${links}${waiting.length > 3 ? ` ほか ${waiting.length - 3} 件` : ''}</div>` : '');
+  drawMenu('手順', (rows.length || waiting.length ? '' : `<div class="empty">${none}</div>`)
+    + (waiting.length ? `<div class="hint">人が検証していないため、呼び出せない手順: ${links}${waiting.length > 3 ? ` ほか ${waiting.length - 3} 件` : ''}</div>` : ''));
+}
+
+// Any concept may be attached, confirmed or not: its tier is on the row
+// here and in the answer that cites it.
+function offerConcepts({ word, start }, page) {
+  const hits = (page.hits || []).map(h => ({ ...h, command: h.id.split('/').pop() }));
+  rows = matching(hits, word).slice(0, MAX_OFFERED).map(h => ({
+    id: h.id, start,
+    html: `<span class="palette-title">${esc(displayTitle(h))}</span>
+      <span class="palette-id mono">${esc(h.id)}</span>${h.status === 'stable' ? '' : `<span class="badge ${statusClass(h.status)}">${esc(h.status)}</span>`}${tierMark(h)}`,
+  }));
+  // Nothing matches once the sentence goes on after a whole id, so the
+  // list closes rather than saying that there is no such concept.
+  if (!rows.length && !page.cursor) { closeMenu(); return; }
+  drawMenu('ナレッジ', rows.length ? '' : '<div class="hint">利用の多い 1000 件には、一致するナレッジがありません。id をすべて入力すると添付できます。</div>');
+}
+
+function drawMenu(label, foot) {
+  const options = rows.map((r, i) => `<div class="palette-row" id="ask-option-${i}" role="option" data-i="${i}">${r.html}</div>`).join('');
+  const menu = $('#ask-menu');
+  menu.innerHTML = (options ? `<div role="listbox" aria-label="${label}">${options}</div>` : '') + foot;
   // The box is at the top of an empty conversation and at the window's
   // foot in a long one; the list takes the side with more room.
   const form = document.querySelector('.ask-form').getBoundingClientRect();
-  $('#ask-skills').classList.toggle('below', form.top < window.innerHeight - form.bottom);
-  $('#ask-skills').hidden = false;
+  menu.classList.toggle('below', form.top < window.innerHeight - form.bottom);
+  menu.hidden = false;
   // Pressing in the list must not take the focus from the box, which
   // would close the list before the click lands.
-  $('#ask-skills').onmousedown = e => e.preventDefault();
-  document.querySelectorAll('#ask-skills [role="option"]').forEach(el => {
-    el.addEventListener('click', () => pickSkill(Number(el.dataset.i)));
-    el.addEventListener('mousemove', () => markSkill(Number(el.dataset.i)));
+  menu.onmousedown = e => e.preventDefault();
+  menu.querySelectorAll('[role="option"]').forEach(el => {
+    el.addEventListener('click', () => choose(Number(el.dataset.i)));
+    el.addEventListener('mousemove', () => mark(Number(el.dataset.i)));
   });
-  markSkill(0);
+  mark(0);
 }
 
-function markSkill(i) {
+function mark(i) {
   active = i;
-  document.querySelectorAll('#ask-skills [role="option"]').forEach((el, k) => {
+  document.querySelectorAll('#ask-menu [role="option"]').forEach((el, k) => {
     el.classList.toggle('active', k === i);
     el.setAttribute('aria-selected', String(k === i));
     if (k === i) el.scrollIntoView({ block: 'nearest' });
   });
-  $('#ask-text').setAttribute('aria-activedescendant', rows.length ? `ask-skill-${i}` : '');
+  $('#ask-text').setAttribute('aria-activedescendant', rows.length ? `ask-option-${i}` : '');
 }
 
-function closeSkills() {
+function closeMenu() {
   rows = [];
-  const list = $('#ask-skills');
-  if (!list) return;
-  list.hidden = true;
+  const menu = $('#ask-menu');
+  if (!menu) return;
+  menu.hidden = true;
   $('#ask-text').removeAttribute('aria-activedescendant');
 }
 
-// pickSkill puts the command in the box and leaves it there: what follows
-// the name is the person's to add, and sending is a separate key.
-function pickSkill(i) {
-  const box = $('#ask-text');
-  box.value = `/${rows[i].command} `;
-  closeSkills();
+// choose writes the row's name in the box and leaves it there: what goes
+// around it is the person's to add, and sending is a separate key.
+function choose(i) {
+  const box = $('#ask-text'), row = rows[i];
+  if (row.id) {
+    const placed = placeMention(box.value, box.selectionStart, row.start, row.id);
+    box.value = placed.text;
+    box.setSelectionRange(placed.caret, placed.caret);
+  } else {
+    box.value = row.text;
+  }
+  closeMenu();
   box.focus();
 }
 
-// skillKey takes the keys that move through an open list, and says
+// menuKey takes the keys that move through an open list, and says
 // whether it took this one. An Enter that ends a conversion is the input
 // method's.
-function skillKey(e) {
-  if ($('#ask-skills').hidden || e.isComposing) return false;
+function menuKey(e) {
+  if ($('#ask-menu').hidden || e.isComposing) return false;
   if (e.key === 'Escape') {
-    closeSkills();
+    closeMenu();
   } else if (!rows.length || e.metaKey || e.ctrlKey) {
     return false;
   } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-    markSkill((active + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length);
+    mark((active + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length);
   } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) {
-    pickSkill(active);
+    choose(active);
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Home' || e.key === 'End') {
+    closeMenu(); // the caret leaves the word the list is for
+    return false;
   } else {
     return false;
   }
@@ -624,7 +677,7 @@ async function send() {
   if (!text || $('#ask-send').disabled) return;
   turns.push({ role: 'user', text });
   box.value = '';
-  closeSkills();
+  closeMenu();
   if (!await answer()) box.value = text;
 }
 

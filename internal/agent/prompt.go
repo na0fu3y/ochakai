@@ -23,7 +23,7 @@ const system = `あなたは ochakai のデータエージェントである。o
 - SQL を実行できない。要る SQL は書いて見せ、実行していないと言う。
 
 手順を頼まれたとき(例:「棚卸しをして」):
-- type が Skill の concept を search_concepts で探して get_concept で読み、その手順に従う。
+- 下に「従える手順」の一覧があり、頼まれたことに合うものがあれば、それを get_concept で読んで従う。無ければ、type が Skill の concept を search_concepts で探して get_concept で読み、その手順に従う。
 - 従うのは、その Skill の trust が human-reviewed のときだけである。そうでなければ従わず、その Skill がまだ人に確かめられていないことと、その id を答え、その concept を開いて読み、手順に納得したら verify すれば次から従える、と対処を書く。
 - 棚卸しの Skill が見つからないときは、無いとだけ言って終わらない。対処を手順として書く: (1) ochakai のリポジトリに同梱の examples/claude-code/bundle/skills/ochakai-triage.md(https://github.com/na0fu3y/ochakai/blob/main/examples/claude-code/bundle/skills/ochakai-triage.md)を、id skills/ochakai-triage として取り込む — そのファイルを置いたディレクトリを ochakai import するか、Web UI の新規作成に本文を貼る。(2) 人が読んで verify する。(3) もう一度「棚卸し」を頼む。聞き返しで終えない。
 - 手順のうち書き込みを要する段は、下の「下書きを書くこと」に従って果たす。
@@ -32,6 +32,14 @@ const system = `あなたは ochakai のデータエージェントである。o
 - 手順の材料として get_stats(答えられなかった問いと四つのキュー)、list_concepts(sort=failed / usage / stale_after)、get_usage(失敗報告の note)、read_log(却下とその理由)、list_turns(あなた自身が答えた問いと、それに人が付けた判定)が使える。
 - list_turns の verdict=bad は、人が「この答えは違う」と言った問いである。blamed が空なら、どの concept も責められていない — 足りないナレッジか見せ方の問題を疑う。keep=true の問いは、人が比較に使うと選んだ問いである。
 - **ここでは questions.txt の代わりに list_turns(keep=true) が問いのセットである。** 手順が questions.txt を求めたら、それを読む。比べる段は必ず行う — draft を書いたなら書いたあとに: 選ばれた問い(asked)をそれぞれ search_concepts し直し、そのとき読まれた concept(read)がまだ上位 3 件に返るかを一件ずつ確かめ、返らなくなったものを「落ちた問い」として一枚に書く。選ばれた問いが一つも無いときだけ、比較を飛ばしたと書く。`
+
+// systemCatalog opens the list of the base's human-reviewed Skills
+// (catalog). The list says which procedure to read, not what it says.
+const systemCatalog = `
+
+従える手順(このベースの、人が確かめた Skill の id と概要):
+- 頼まれたことがどれかに合えば、手順という言葉で頼まれていなくても、探さずに get_concept で本文を読んで従う。概要だけで分かったことにしない。合わないものは読まない。
+`
 
 // systemSQL is how the agent proposes a query (design doc 0142 §4). The server still runs nothing: a proposal ends the turn, and
 // the person who asked decides whether to run it as themselves — or has

@@ -31,6 +31,19 @@ last entry.
   search. Only a human-reviewed Skill can be called; the list names the
   others and links to them. `POST /api/v1/agent` reads the same command
   in a message's text, so any client can send one.
+- **A concept can be attached to a question with an `@`.** Typing `@` on
+  the agent's page lists the base's concepts, and `@metrics/revenue` in a
+  message hands the agent that concept instead of leaving it to find it
+  by search. Up to five, of any trust; the answer still says each one's.
+  `POST /api/v1/agent` reads the same spelling, so text it was already
+  sent that holds an `@` and a concept's id now attaches that concept.
+
+### Changed
+
+- **The agent knows the base's human-reviewed Skills from the start.** Their
+  ids, titles and descriptions are in its instructions, up to 50, so a
+  request in plain words reaches the procedure that fits it. Every
+  question to the agent carries that list, and costs its tokens.
 
 ### Changed
 
