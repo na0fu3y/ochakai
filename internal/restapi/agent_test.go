@@ -29,6 +29,32 @@ func postAgent(t *testing.T, svc *service.Service, body string) *httptest.Respon
 	return rec
 }
 
+// A person who stops an answer closes the connection. That is not a
+// failure of the server's, so it is not logged as one.
+func TestAgentStoppedByTheCallerIsNotAServerError(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	svc := &service.Service{Model: stopping{cancel}}
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/agent",
+		strings.NewReader(`{"messages":[{"role":"user","text":"q"}]}`))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	Handler(svc).ServeHTTP(rec, req)
+	if rec.Code != 499 || rec.Body.Len() != 0 {
+		t.Errorf("status %d, body %q; want 499 and none", rec.Code, rec.Body)
+	}
+}
+
+// stopping is a model whose caller leaves while it answers.
+type stopping struct{ leave func() }
+
+func (stopping) Name() string { return "stopping" }
+
+func (s stopping) Generate(ctx context.Context, _ llm.Request) (*llm.Turn, error) {
+	s.leave()
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
 func TestAgentAnswersTheLastQuestion(t *testing.T) {
 	rec := postAgent(t, &service.Service{Model: onlyText("答え")},
 		`{"messages":[{"role":"user","text":"売上は?"}]}`)

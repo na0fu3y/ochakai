@@ -37,6 +37,16 @@ last entry.
   by search. Up to five, of any trust; the answer still says each one's.
   `POST /api/v1/agent` reads the same spelling, so text it was already
   sent that holds an `@` and a concept's id now attaches that concept.
+- **A pending answer can be stopped on the agent's page**, with 停止 or
+  Esc. The server stops asking the model, and the message goes back to
+  the box. A stopped query leaves its proposal to run again; the page
+  only stops waiting, and BigQuery may still finish and bill the job.
+- **A long conversation carries on past 40 messages.** Before a
+  conversation outgrows what one call may carry, the page has the agent
+  summarise its older part and sends that summary with the newest
+  messages. The page still shows the whole conversation, and where the
+  summary ends and what it says. The limits of `POST /api/v1/agent` are
+  unchanged.
 
 ### Changed
 

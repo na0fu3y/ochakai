@@ -1585,7 +1585,13 @@ paths:
                   maxItems: 40
                   description: >
                     The conversation so far, oldest first, ending with the
-                    question to answer. At most 64 KiB of text in all.
+                    question to answer. At most 64 KiB of text in all. A
+                    client carries on past either limit by sending the
+                    first message, a summary of the older ones as an
+                    `agent` message, and the newest ones as they are: the
+                    server keeps no conversation, so it shortens none. The
+                    web UI does this, asking for the summary with
+                    `dry_run=true`.
                   items:
                     type: object
                     required: [role, text]

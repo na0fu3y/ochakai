@@ -71,9 +71,10 @@ export function hasToken() {
 // (up to about a minute) — jobs.query answers at once for a small query
 // and hands back a job to poll for a slow one. With no token it goes to
 // the same paths on this origin, where `ochakai ui` runs it as the person
-// and adds the credential itself.
-export async function run(tok, project, query) {
-  const { r } = await start(tok, project, query, MAX_ROWS);
+// and adds the credential itself. An aborted signal ends the wait, not the
+// job: cancelling one takes more than the read-only scope.
+export async function run(tok, project, query, signal) {
+  const { r } = await start(tok, project, query, MAX_ROWS, signal);
   const schema = r.schema?.fields || [];
   const fields = schema.map(f => f.name);
   const types = schema.map(f => (f.mode === 'REPEATED' ? 'REPEATED' : f.type));
@@ -106,13 +107,14 @@ export async function runAll(tok, project, query, limit) {
   return { rows: out, bytes: Number(first.totalBytesProcessed || 0) };
 }
 
-async function start(tok, project, query, maxResults) {
+async function start(tok, project, query, maxResults, signal) {
   const base = `${tok ? 'https://bigquery.googleapis.com' : ''}/bigquery/v2/projects/${encodeURIComponent(project)}`;
   const call = async (path, init) => {
     const headers = { 'Content-Type': 'application/json' };
     if (tok) headers.Authorization = 'Bearer ' + tok;
-    const res = await fetch(base + path, { ...init, headers });
+    const res = await fetch(base + path, { ...init, headers, signal });
     const body = await res.json().catch(() => ({}));
+    signal?.throwIfAborted();
     if (!res.ok) throw new Error(body.error?.message || `BigQuery ${res.status}`);
     return body;
   };

@@ -1314,6 +1314,13 @@ func Handler(svc *service.Service) http.Handler {
 			return
 		}
 		ans, err := agent.Run(r.Context(), svc, in.Messages, dry)
+		if r.Context().Err() != nil {
+			// The person stopped it: nobody reads this response, and it is
+			// not a failure an operator should find among the 500s. 499 is
+			// what nginx logs for the same thing.
+			w.WriteHeader(499)
+			return
+		}
 		if err != nil {
 			writeError(w, err)
 			return
