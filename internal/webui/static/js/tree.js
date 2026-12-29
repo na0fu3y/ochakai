@@ -60,8 +60,8 @@ async function loadTree() {
     // before this refresh; re-reveal the current entry or directory in
     // the new tree (a trailing slash makes revealInTree expand the
     // directory itself, not just its ancestors).
-    const m = location.hash.match(/^#\/(?:k|edit)\/(.+)$/);
-    const dm = location.hash.match(/^#\/(?:dir|access\/in)\/(.+)$/);
+    const m = location.hash.match(/^#\/(?:k|edit|log\/of)\/(.+)$/);
+    const dm = location.hash.match(/^#\/(?:dir|access\/in|log\/in)\/(.+)$/);
     if (m) revealInTree(m[1].split('/').map(decodeURIComponent).join('/'));
     else if (dm) revealInTree(dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/'));
     else markTreeSelection();
@@ -200,10 +200,10 @@ export async function revealInTree(id) {
 }
 
 // markTreeSelection highlights the tree row for the route currently
-// shown — an entry (detail or its editor) or a directory's index page —
+// shown — an entry (detail, editor or history) or a directory's page —
 // if that part of the tree is loaded.
 export function markTreeSelection() {
-  const m = location.hash.match(/^#\/(?:k|edit)\/(.+)$/);
+  const m = location.hash.match(/^#\/(?:k|edit|log\/of)\/(.+)$/);
   const id = m ? m[1].split('/').map(decodeURIComponent).join('/') : null;
   let active = null;
   document.querySelectorAll('#tree .tree-entry').forEach(a => {
@@ -211,7 +211,7 @@ export function markTreeSelection() {
     a.classList.toggle('active', on);
     if (on) active = a;
   });
-  const dm = location.hash.match(/^#\/(?:dir|access\/in)\/(.+)$/);
+  const dm = location.hash.match(/^#\/(?:dir|access\/in|log\/in)\/(.+)$/);
   const dirPrefix = dm ? dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/') : null;
   document.querySelectorAll('#tree .node').forEach(d => {
     const on = d.dataset.prefix === dirPrefix;
@@ -221,7 +221,7 @@ export function markTreeSelection() {
   });
   const whole = document.querySelector('#tree .tree-whole');
   if (whole) {
-    const on = ['', '#/', '#/dir/'].includes(location.hash);
+    const on = ['', '#/', '#/dir/', '#/log', '#/access'].includes(location.hash);
     whole.classList.toggle('active', on);
     if (on) active = whole;
   }

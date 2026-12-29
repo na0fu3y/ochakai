@@ -13,6 +13,7 @@ import { viewDetail } from './views/detail.js';
 import { viewDir, viewHome } from './views/dir.js';
 import { viewEditor } from './views/editor.js';
 import { explore, viewExplore } from './views/explore.js';
+import { viewConceptLog } from './views/history.js';
 import { viewReview } from './views/review.js';
 import { viewSeed } from './views/seed.js';
 
@@ -112,6 +113,12 @@ export function route() {
     // Seeding from BigQuery (design doc 0148). No tab: it is the first
     // thirty minutes of a base, reached from the home page.
     viewSeed();
+  } else if (head === 'log') {
+    // #/log is the whole base's history, #/log/in/<directory> that
+    // directory's, and #/log/of/<id> the same one narrowed to a concept.
+    const at = rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '');
+    if (rest[0] === 'of' && at) viewConceptLog(at);
+    else viewDir(rest[0] === 'in' ? at : '', 'log');
   } else if (head === 'access') {
     // Reachable by typing it even where the tab is hidden, which is what
     // a route is: the view says who may read the policy, and the server

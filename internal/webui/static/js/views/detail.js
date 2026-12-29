@@ -1,5 +1,5 @@
 // One concept, whole: the document, its provenance, its files, its
-// history, and the actions a reader can take on it.
+// sources, and the actions a reader can take on it.
 
 import { applyStatus, askVerify, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
@@ -8,7 +8,7 @@ import { COPY_ICON, copyText } from '../clipboard.js';
 import { computationHTML, computationText, placeComputation } from '../computation.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { PREVIEW_MAX_BYTES, actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows, trustOf } from '../format.js';
+import { PREVIEW_MAX_BYTES, actorStr, conceptLogHash, conceptURL, crumbTrail, displayTitle, failed, fmtDate, fmtSize, idPath, isVerified, lastVerification, parseKPath, previewHead, provenanceRows, receivedRows, trustOf } from '../format.js';
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets } from '../links.js';
 import { descHTML, md } from '../markdown.js';
@@ -41,10 +41,10 @@ export const windowText = w => w && (w.from || w.to) ? `${w.from || '…'} → $
 // What the page holds besides the text, in the order その他 lists it. One
 // at a time takes the text's place, under its own heading and with the
 // way back, so the page opens as something to read rather than as a row
-// of tabs to choose among.
+// of tabs to choose among. The history is not one of them: it is the
+// directory's, narrowed to this concept, and その他 links to it.
 const PANES = {
   overview: '本文',
-  history: '履歴',
   files: 'ファイル',
   sources: '出典とリンク先',
   usage: '利用状況と報告',
@@ -59,9 +59,12 @@ function editLink(id, cls) {
 }
 
 // What a standing line offers. A ruling and an edit go in a container a
-// read-only deployment hides; what only opens a pane does not.
+// read-only deployment hides; what only shows something does not.
 const RULINGS = { verify: '検証…', reject: '却下…' };
-const LOOKS = { history: ['history', '変更箇所を見る'], reports: ['usage', '報告を見る'] };
+const LOOKS = {
+  history: id => `<a class="btn" href="${conceptLogHash(id)}">変更箇所を見る</a>`,
+  reports: () => '<button type="button" class="btn" data-pane="usage">報告を見る</button>',
+};
 function writeActs(id, standing) {
   return standing.acts.map((act, i) => {
     const cls = `btn${standing.ask && i === 0 ? ' primary' : ''}`;
@@ -77,7 +80,7 @@ function standingHTML(id, standing, tier, pressed) {
   return `${mark ? `<span class="standing-mark" title="${esc(tier)}">${pressed ? mark.replace('class="stamp ', 'class="stamp pressed ') : mark}<span class="sr-only">${esc(tier)}</span></span>` : ''}
     <p><b>${esc(standing.lead)}</b> ${esc(standing.rest)}</p>
     <span class="standing-acts write-only">${writeActs(id, standing)}</span>
-    ${standing.acts.filter(a => LOOKS[a]).map(a => `<button type="button" class="btn" data-pane="${LOOKS[a][0]}">${LOOKS[a][1]}</button>`).join('')}`;
+    ${standing.acts.filter(a => LOOKS[a]).map(a => LOOKS[a](id)).join('')}`;
 }
 
 // A cited source, as the note beside the paragraph that cites it.
@@ -174,7 +177,7 @@ export async function viewMissing(id) {
   fetchRevisions(id).then(revs => {
     if (!past.isConnected || !revs.length) return;
     $('#standing').innerHTML = standingHTML(id, goneStanding(revs[0]), '', false);
-    past.innerHTML = '<h2 class="section-title">履歴</h2>' + historyHTML(id, revs, { live: false });
+    past.innerHTML = '<h2 class="section-title">履歴</h2>' + historyHTML(id, revs, 3);
   }).catch(() => { /* never written, or not this reader's to know */ });
   // Whatever the base does have under that name, in place. A search that
   // fails says nothing here: the page's answer is already given above,
@@ -299,6 +302,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
       <details class="menu up" id="more-menu">
         <summary class="btn">その他</summary>
         <div class="menu-body">
+          <a href="${conceptLogHash(entry.id)}">履歴</a>
           ${Object.keys(PANES).filter(name => name !== 'overview').map(paneButton).join('')}
           <div class="menu-acts write-only">
             <hr>
@@ -429,7 +433,6 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         <p class="provenance write-only files-only">画像は <code>![説明](${esc(lastSeg)}/ファイル名)</code> で本文に表示できます。ほかのファイルは <code>[名前](${esc(lastSeg)}/ファイル名)</code> でリンクします。</p>`;
     },
     usage: () => LOADING,
-    history: () => LOADING,
     record: () => LOADING,
   };
 
@@ -642,10 +645,6 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
           <h3>取り込み元の記録(未確認)</h3>
           <p class="provenance">取り込んだファイルに書かれていた記録です。ochakai での検証には含まれません。</p>
           <dl class="record">${recordRows(received)}</dl></section>` : ''}`;
-    },
-    history: async () => {
-      const revs = await fetchRevisions(entry.id);
-      return () => historyHTML(entry.id, revs, { live: true });
     },
   };
   // What the body links to: in hand, because links come from the body's

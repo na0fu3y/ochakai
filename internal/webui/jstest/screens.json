@@ -9,6 +9,8 @@
     { "click": "出典とリンク先" }, { "shot": "concept-sources" },
     { "click": "本文に戻る" }, { "click": "その他" }, { "click": "ファイル" }, { "shot": "concept-files" },
     { "click": "本文に戻る" }, { "click": "その他" }, { "click": "履歴" }, { "shot": "concept-history" },
+    { "go": "#/log/in/metrics" }, { "shot": "directory-log" },
+    { "go": "#/log" }, { "click": "検証と却下" }, { "shot": "log-rulings" },
     { "go": "#/k/computations/revenue-drivers" }, { "shot": "concept-computation" },
     { "go": "#/k/insights/reading-revenue" }, { "shot": "concept-unverified" },
     { "go": "#/k/computations/monthly-revenue" }, { "shot": "concept-reported-wrong" },
