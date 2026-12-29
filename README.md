@@ -36,9 +36,14 @@ for a team.
 
 ### Sixty seconds: the public demo
 
-The demo needs no account and no configuration, because it does not check
-who is calling ([design doc
-0066](docs/spec/deployment.md#姿勢-ochakai_mode)):
+Open **[demo.ochak.ai](https://demo.ochak.ai)** in a browser. It is the
+bundled web UI over a small knowledge base: look up 売上 (revenue), and
+see which concepts carry a person's confirmation and which are still
+waiting for one.
+
+The same address answers the CLI, REST and MCP. The demo needs no account
+and no configuration, because it does not check who is calling ([design
+doc 0066](docs/spec/deployment.md#姿勢-ochakai_mode)):
 
 ```sh
 go install github.com/na0fu3y/ochakai/cmd/ochakai@latest
