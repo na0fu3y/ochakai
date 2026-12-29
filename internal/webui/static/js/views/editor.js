@@ -5,7 +5,7 @@ import { api, toast } from '../api.js';
 import { templateDocument, TYPE_REQUIRED } from '../documents.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { actorStr, conceptURL, displayTitle, failed, fmtDate, idPath } from '../format.js';
+import { actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, idPath } from '../format.js';
 import {
   FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
@@ -89,7 +89,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         </div>`;
 
   view.innerHTML = `
-    ${editing ? `<nav class="crumbs" aria-label="パス"><a class="mono" href="#/k/${idPath(entryID)}">${esc(entryID)}</a></nav>` : ''}
+    ${editing ? `<nav class="crumbs" aria-label="場所">${crumbTrail(entryID.split('/').slice(0, -1))}<a href="#/k/${idPath(entryID)}">${esc(name)}</a></nav>` : ''}
     <h1 class="section-title">${editing ? `${esc(name)}の編集` : 'ナレッジの作成'}</h1>
     ${past ? `<div class="status-note" id="restoring">履歴 #${past.rev}(${esc(actorStr(past.changed_by))}、${esc(fmtDate(past.changed_at))})の内容を表示しています。保存すると${deleted ? 'ナレッジが復元され' : '現在の内容と置き換わり'}、未検証になります。</div>` : ''}
     <form class="form wide" id="editor">

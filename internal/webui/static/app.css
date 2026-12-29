@@ -398,11 +398,12 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .card.hit > :is(.row-tier, .row-side) { grid-area: tier; align-self: start; }
 .card.hit > .failed-note { grid-area: note; }
 @container (min-width: 48rem) {
-  .card.hit {
+  /* A sheet is a column to read, too narrow for three. */
+  .card.hit:not(.sheet *) {
     grid-template-columns: minmax(var(--w192), var(--w336)) minmax(0, 1fr) var(--w152); column-gap: var(--s24);
     grid-template-areas: "name text tier" "name note tier";
   }
-  .card.hit .hit-text > :first-child { margin-top: 0; }
+  .card.hit:not(.sheet *) .hit-text > :first-child { margin-top: 0; }
 }
 /* The state follows the title's last word rather than taking a line. */
 .hit-name .head { display: block; }
@@ -587,6 +588,8 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 #concept-foot { margin-top: var(--s48); }
 .tags { display: flex; flex-wrap: wrap; gap: 0 var(--s16); margin: 0; }
 .tags a { display: inline-flex; align-items: center; min-height: var(--tap); }
+/* A list under the text, or under another list, is a section of its own. */
+#linked-sec > .section-title, #tab-body .section-title:not(:first-child), #missing-near > .section-title { margin-top: var(--s32); }
 /* What a reader does with the page stays at the foot of the pane, in
    reach however far down the text they are. */
 .content:has(.dock) { display: flex; flex-direction: column; }

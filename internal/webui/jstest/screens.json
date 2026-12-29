@@ -4,6 +4,7 @@
     { "go": "#/search" }, { "type": "revenue", "into": "ことば、指標、テーブルを引く" }, { "shot": "search" },
     { "go": "#/search/reported-wrong" }, { "shot": "feed-reported-wrong" },
     { "go": "#/k/metrics/revenue" }, { "shot": "concept" },
+    { "click": "サイドバーを開閉" }, { "shot": "concept-tree" }, { "click": "サイドバーを開閉" },
     { "click": "その他" }, { "shot": "concept-menu" },
     { "click": "出典とリンク先" }, { "shot": "concept-sources" },
     { "click": "本文に戻る" }, { "click": "その他" }, { "click": "ファイル" }, { "shot": "concept-files" },
