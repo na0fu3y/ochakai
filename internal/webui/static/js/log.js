@@ -126,16 +126,16 @@ function actHTML({ row, items }, where) {
   return rowHTML(row, `<p>${said
     ? `<b>${esc(whoStr(row))}</b> が${spaced(what)}${said}`
     : `<b>${esc(whoStr(row))}</b>: ${what}(${esc(row.change)})`}</p>
-      ${reasonHTML(row)}
-      ${rest.length ? `<details><summary class="muted-summary small">ほか ${rest.length} 件を表示</summary><p>${rest.join('、')}</p></details>` : ''}`);
+      ${reasonHTML(row)}`, rest.length ? `<details><summary class="muted-summary small">ほか ${rest.length} 件を表示</summary><p>${rest.join('、')}</p></details>` : '');
 }
 
 export const reasonHTML = r => r.note ? `<p class="log-note"><span class="sr-only">理由: </span>${esc(r.note)}</p>` : '';
 
-// rowHTML is one line of any history: the mark, what happened, the time.
-export function rowHTML(row, what) {
+// rowHTML is one line of any history: the mark, what happened, the time,
+// and what can be opened under them.
+export function rowHTML(row, what, more = '') {
   return `<li><span class="log-mark">${changeMark(row)}</span><div class="log-what">${what}</div>
-      <time datetime="${esc(row.changed_at)}" title="${esc(fmtDateTime(row.changed_at))}">${esc(fmtTime(row.changed_at))}</time></li>`;
+      <time datetime="${esc(row.changed_at)}" title="${esc(fmtDateTime(row.changed_at))}">${esc(fmtTime(row.changed_at))}</time>${more ? `<div class="log-more">${more}</div>` : ''}</li>`;
 }
 
 export function dayHTML(day, rows, level = 2) {

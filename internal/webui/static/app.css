@@ -552,15 +552,18 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 .log-day li { display: grid; grid-template-columns: var(--stamp) minmax(0, 1fr); gap: 0 var(--s12); padding: var(--s8) 0; }
 .log-day li + li { border-top: var(--hair) solid var(--line); }
 .log-day time { grid-column: 2; color: var(--sub); font-size: var(--t13); font-variant-numeric: tabular-nums; }
-.log-what { overflow-wrap: anywhere; }
-.log-what p { margin: 0; }
+.log-what { grid-column: 2; }
+.log-more { grid-column: 2 / -1; }
+:is(.log-what, .log-more) { min-width: 0; overflow-wrap: anywhere; }
+:is(.log-what, .log-more) p { margin: 0; }
 .log-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4) var(--s12); }
 .log-what .log-note { margin: var(--s8) 0; padding-left: var(--s12); border-left: var(--rule) solid var(--link); max-width: var(--measure); white-space: pre-wrap; }
 @container (min-width: 40rem) {
-  .log-day { display: grid; grid-template-columns: var(--w128) minmax(0, 1fr); }
+  .log-day { display: grid; grid-template-columns: var(--w152) minmax(0, 1fr); }
   .log-day > :is(h2, h3) { margin: var(--s8) 0; }
   .log-day li { grid-template-columns: var(--stamp) minmax(0, 1fr) auto; }
   .log-day time { grid-column: auto; }
+  :is(.log-what, .log-day time) { align-self: baseline; }
 }
 
 /* ---- one concept ----

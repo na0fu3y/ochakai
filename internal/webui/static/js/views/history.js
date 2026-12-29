@@ -108,7 +108,7 @@ export function historyHTML(id, revs, level = 2) {
     return [r, rowHTML(r, `
         <div class="log-line"><p>${revisionSaid(r)} <span class="count">#${r.rev}</span>
           <span class="diffstat"><span class="add">+${stats.added}</span> <span class="del">−${stats.removed}</span></span></p>${back}</div>
-        ${reasonHTML(r)}
+        ${reasonHTML(r)}`, `
         ${diff
           ? `<details${i === 0 ? ' open' : ''}><summary class="muted-summary small">差分</summary>${diff}</details>`
           : '<p class="provenance">ドキュメントに変更はありません。</p>'}
