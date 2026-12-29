@@ -2,7 +2,7 @@
 # Read the seed's concepts and confirm them, one at a time. A person runs
 # this at a terminal; what they answer is recorded as their ruling.
 #
-#   REVIEWER=human:demo-reviewer@example.jp \
+#   REVIEWER=human:suzuki@example.jp \
 #   CALLER=demo-curator@PROJECT.iam.gserviceaccount.com \
 #     deploy/sandbox-reset/verify.sh https://SEED-URL [ID...]
 #
