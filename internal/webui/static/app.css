@@ -613,7 +613,7 @@ body.read-only .badge.status-pick::after { content: none; }
 
 /* ---- tabs ---- words on a line, and the current one underlined. */
 .tabs, .queue-tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s24); border-bottom: var(--hair) solid var(--line); }
-.tabs { margin: var(--s16) 0; }
+.tabs, .page-tabs { margin: var(--s16) 0; }
 /* On a phone the line scrolls, and the tab cut at the edge says so. */
 @media (max-width: 37.49em) {
   .tabs, .queue-tabs { flex-wrap: nowrap; gap: 0 var(--s16); overflow-x: auto; scrollbar-width: none; }
@@ -691,6 +691,16 @@ table.rules.edit td.who input[type=text] { width: var(--w256); }
 table.rules.edit select { width: auto; }
 table.rules.edit td.who input[type=text] { margin-left: var(--s8); }
 table.rules.edit tr.invalid > td { background: var(--del); }
+/* A directory's own rules leave the directory out, so on a phone a row
+   fits as two lines: who, and what they may do. */
+@media (max-width: 37.49em) {
+  table.rules.placed, table.rules.placed tbody { display: block; }
+  table.rules.placed thead, table.rules.placed td.granted-by { display: none; }
+  table.rules.placed tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s8); padding: var(--s12) 0; border-bottom: var(--hair) solid var(--line); }
+  table.rules.placed td { border: 0; padding: 0; }
+  table.rules.placed td.who { display: flex; gap: var(--s8); flex-basis: 100%; }
+  table.rules.placed td.who input[type=text] { flex: 1; min-width: 0; width: auto; margin: 0; }
+}
 
 /* Counts: a name and its number, no wider than the two need. */
 table.counts { width: auto; font-variant-numeric: tabular-nums; }
@@ -1042,7 +1052,7 @@ table.rules td.granted-by { color: var(--sub); }
 /* The effective grid: directories down, principals across, and each
    cell what they add up to. Inherited cells are quieter than direct
    ones so the row that put a power there stands out from the rows it
-   reaches. The cell is a button: it opens the editor on its row. */
+   reaches. */
 /* Depth as indentation, six steps deep and no further: the page's
    policy allows no inline style, and a seventh level reads as the
    sixth. */
@@ -1052,10 +1062,8 @@ table.eff-grid th.depth-3 { padding-left: calc(3 * var(--s16)); }
 table.eff-grid th.depth-4 { padding-left: calc(4 * var(--s16)); }
 table.eff-grid th.depth-5 { padding-left: calc(5 * var(--s16)); }
 table.eff-grid th.depth-6 { padding-left: calc(6 * var(--s16)); }
-table.eff-grid td.eff { cursor: pointer; border-radius: var(--r4); }
-table.eff-grid td.eff:hover { background: var(--panel); }
-table.eff-grid td.eff.direct { font-weight: 600; }
-table.eff-grid td.eff.inherited { color: var(--sub); }
+table.eff-grid td.direct { font-weight: 600; }
+table.eff-grid td.inherited { color: var(--sub); }
 .eff-up { margin-left: var(--s4); }
 .eff-dup { color: var(--draft); font-weight: 600; margin-left: var(--s4); }
 .check-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); margin: var(--s16) 0; }

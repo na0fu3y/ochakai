@@ -61,7 +61,7 @@ async function loadTree() {
     // the new tree (a trailing slash makes revealInTree expand the
     // directory itself, not just its ancestors).
     const m = location.hash.match(/^#\/(?:k|edit)\/(.+)$/);
-    const dm = location.hash.match(/^#\/dir\/(.+)$/);
+    const dm = location.hash.match(/^#\/(?:dir|access\/in)\/(.+)$/);
     if (m) revealInTree(m[1].split('/').map(decodeURIComponent).join('/'));
     else if (dm) revealInTree(dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/'));
     else markTreeSelection();
@@ -194,7 +194,7 @@ export function markTreeSelection() {
     a.classList.toggle('active', on);
     if (on) active = a;
   });
-  const dm = location.hash.match(/^#\/dir\/(.+)$/);
+  const dm = location.hash.match(/^#\/(?:dir|access\/in)\/(.+)$/);
   const dirPrefix = dm ? dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/') : null;
   document.querySelectorAll('#tree .node').forEach(d => {
     const on = d.dataset.prefix === dirPrefix;
