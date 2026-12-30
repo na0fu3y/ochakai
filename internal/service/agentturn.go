@@ -37,7 +37,7 @@ func (s *Service) RecordAgentTurn(ctx context.Context, asked, latest string, rea
 	actor := httpauth.Actor(ctx)
 	actor.Producer = s.agentProducer()
 	id, err := s.Store.RecordAgentTurn(ctx, actor,
-		cutText(asked, maxTurnText), cutText(latest, maxTurnText), read, sql, drafts, revisions)
+		cutText(asked, maxTurnText), cutText(withoutResult(latest), maxTurnText), read, sql, drafts, revisions)
 	if err != nil {
 		if s.Log != nil {
 			s.Log.Warn("agent turn not kept", "error", err)
@@ -45,6 +45,21 @@ func (s *Service) RecordAgentTurn(ctx context.Context, asked, latest string, rea
 		return ""
 	}
 	return id
+}
+
+// withoutResult is a message without the rows it carries. Where a person
+// ran a proposed query, their next message is the query and its result, in
+// the words of the web UI's asMessage; a turn keeps the query and never
+// the result (docs/spec/architecture.md).
+func withoutResult(text string) string {
+	const fence = "\n```"
+	if !strings.HasPrefix(text, "実行 SQL(") {
+		return text
+	}
+	if i := strings.Index(text, fence+"\n\n結果("); i >= 0 {
+		return text[:i+len(fence)]
+	}
+	return text
 }
 
 // AgentActor is who a draft the deployment's own agent writes is by
@@ -210,9 +225,9 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 	return res, nil
 }
 
-// AgentTurns lists turns for the agent's own reading: an administrator's
-// covers everybody, anyone else's only what they asked themselves
-// (design doc 0142 §6), on every deployment (see AgentTurnPage).
+// AgentTurns lists turns for the agent's own reading: what the caller
+// asked themselves, and for an administrator reading the comparison set,
+// everybody's part of it (see AgentTurnPage).
 func (s *Service) AgentTurns(ctx context.Context, verdict string, keep bool, limit int) ([]store.AgentTurn, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30
@@ -252,16 +267,19 @@ func (s *Service) AgentTurnPage(ctx context.Context, verdict string, keep bool, 
 		}
 		f.After = after
 	}
-	// A turn is the asker's and the administrators', and nobody else's,
-	// whether or not the deployment has an access policy. It holds what a
-	// person typed and the query they were proposed, and it has no
-	// concept to be scoped by, so the policy's default of no boundary is
-	// not an answer for it: on a deployment with no rules every caller
-	// holds the whole bundle (RequireAdmin passes), and that is a fact
-	// about the knowledge, not about who asked what. Administrators are
-	// the principals OCHAKAI_ADMINS names; neither a grant at the root
-	// nor may_admin under a directory makes anyone one here.
-	if principal := domain.PrincipalOf(httpauth.Actor(ctx)); !s.isAdmin(principal) {
+	// A turn is the asker's, whether or not the deployment has an access
+	// policy. It holds what a person typed and the query they were
+	// proposed, and it has no concept to be scoped by, so the policy's
+	// default of no boundary is not an answer for it: on a deployment with
+	// no rules every caller holds the whole bundle (RequireAdmin passes),
+	// and that is a fact about the knowledge, not about who asked what.
+	//
+	// The one part of it somebody else reads is what the asker put in the
+	// comparison set, and only an administrator, who replays it. They are
+	// the principals OCHAKAI_ADMINS names; neither a grant at the root nor
+	// may_admin under a directory makes anyone one here. Without keep an
+	// administrator reads their own, like everybody.
+	if principal := domain.PrincipalOf(httpauth.Actor(ctx)); !keep || !s.isAdmin(principal) {
 		f.Actor = principal
 	}
 	turns, err := s.Store.AgentTurns(ctx, f)

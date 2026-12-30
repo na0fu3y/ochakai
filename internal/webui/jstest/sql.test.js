@@ -57,3 +57,10 @@ test('the query is read back out of what the page wrote, and out of nothing else
   assert.deepEqual(queryIn(asFailure('SELECT yyy', new Error('x')).slice(0, 27)), { query: 'SELECT y', failed: true, whole: false });
   assert.equal(queryIn('実行できませんでした。なぜですか？'), null);
 });
+
+test('the server can tell where the rows begin, to leave them out of the turn it keeps', () => {
+  // internal/service, withoutResult
+  const text = asMessage('SELECT 1', { fields: ['x'], rows: [['1']], total: 1, bytes: 1024 });
+  assert.ok(text.startsWith('実行 SQL('));
+  assert.equal(text.split('\n```\n\n結果(').length, 2);
+});

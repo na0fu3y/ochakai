@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/httpauth"
@@ -267,15 +269,16 @@ func TestAProposedRevisionIsAppliedByWhoAskedIntegration(t *testing.T) {
 	}
 }
 
-// A turn is readable by the person who asked and by the principals
-// OCHAKAI_ADMINS names, and by nobody else — on a deployment with no
-// access policy too, where every caller otherwise reads the whole
-// bundle. Judging stays the asker's alone, administrator or not.
-func TestTurnsAreTheAskersAndTheAdministratorsIntegration(t *testing.T) {
+// A turn is readable by the person who asked and, once they keep it for
+// comparison, by the principals OCHAKAI_ADMINS names (decision 0172) — on
+// a deployment with no access policy too, where every caller otherwise
+// reads the whole bundle. Judging stays the asker's alone, administrator or not.
+func TestTurnsAreTheAskersUntilKeptIntegration(t *testing.T) {
 	ctx := context.Background()
 	// A database of its own, so that "everybody's" can be counted: in
-	// the shared one an administrator also reads every other test's.
-	s, err := store.New(ctx, testdb.Private(t, "turns"), false)
+	// the shared one an administrator also reads what other tests kept.
+	dsn := testdb.Private(t, "turns")
+	s, err := store.New(ctx, dsn, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,21 +318,20 @@ func TestTurnsAreTheAskersAndTheAdministratorsIntegration(t *testing.T) {
 			turns[k.by] = append(turns[k.by], kept.ID)
 		}
 	}
-	everybody := slices.Concat(turns["human:alice@example.co.jp"], turns["human:bob@example.co.jp"], turns["human:anonymous"])
 
 	sorted := func(ids []string) []string {
 		ids = slices.Clone(ids)
 		slices.Sort(ids)
 		return ids
 	}
-	read := func(svc *Service, who context.Context) []string {
+	read := func(svc *Service, who context.Context, keep bool) []string {
 		t.Helper()
-		page, err := svc.AgentTurnPage(who, "", false, 100, "")
+		page, err := svc.AgentTurnPage(who, "", keep, 100, "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		// The agent's own tool reads under the same rule.
-		listed, err := svc.AgentTurns(who, "", false, 100)
+		listed, err := svc.AgentTurns(who, "", keep, 100)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -349,20 +351,20 @@ func TestTurnsAreTheAskersAndTheAdministratorsIntegration(t *testing.T) {
 		who  context.Context
 		want []string
 	}{
-		{"a named administrator", withAdmins, ops, everybody},
+		{"a named administrator", withAdmins, ops, nil},
 		{"somebody else, beside an administrator", withAdmins, alice, turns["human:alice@example.co.jp"]},
 		{"somebody else who asked once", withAdmins, bob, turns["human:bob@example.co.jp"]},
 		{"the dev-mode human", withAdmins, anonymous, turns["human:anonymous"]},
 		{"the would-be administrator, with nobody named", noAdmins, ops, nil},
 		{"somebody, with nobody named", noAdmins, alice, turns["human:alice@example.co.jp"]},
 	} {
-		if got := read(c.svc, c.who); !slices.Equal(got, sorted(c.want)) {
+		if got := read(c.svc, c.who, false); !slices.Equal(got, sorted(c.want)) {
 			t.Errorf("%s reads %v, want %v", c.name, got, sorted(c.want))
 		}
 	}
 
 	// Somebody else's turn is not there to judge, for an administrator
-	// too: reading every turn is not answering for one.
+	// too.
 	theirs := turns["human:alice@example.co.jp"][0]
 	for name, who := range map[string]context.Context{"the administrator": ops, "another person": bob} {
 		if _, err := withAdmins.JudgeAgentTurn(who, theirs, Judgment{Verdict: "good", Keep: true}); !errors.Is(err, store.ErrNotFound) {
@@ -374,5 +376,45 @@ func TestTurnsAreTheAskersAndTheAdministratorsIntegration(t *testing.T) {
 	}
 	if _, err := withAdmins.JudgeAgentTurn(alice, theirs, Judgment{Verdict: "good", Keep: true}); err != nil {
 		t.Errorf("alice judging her own turn: %v", err)
+	}
+
+	// What alice kept for comparison, and the earlier turn that led to it,
+	// is what an administrator reads of hers, and only by asking for it.
+	followUp := withAdmins.RecordAgentTurn(alice, "在庫は?", "在庫は?", nil, "SELECT 1", nil, nil)
+	judged := withAdmins.RecordAgentTurn(alice, "在庫は?", "実行 SQL(1 KB 読み取り)", nil, "", nil, nil)
+	after := withAdmins.RecordAgentTurn(alice, "在庫は?", "倉庫ごとに", nil, "", nil, nil)
+	withAdmins.RecordAgentTurn(bob, "在庫は?", "在庫は?", nil, "SELECT 2", nil, nil)
+	long := withAdmins.RecordAgentTurn(alice, "在庫は?", "在庫は?", nil, "SELECT 3", nil, nil)
+	if followUp == "" || judged == "" || after == "" || long == "" {
+		t.Fatal("a turn was not kept")
+	}
+	db, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close(ctx) //nolint:errcheck // the test is over
+	if _, err := db.Exec(ctx, `UPDATE agent_turn SET at = at - interval '3 hours' WHERE id::text = $1`, long); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := withAdmins.JudgeAgentTurn(alice, judged, Judgment{Verdict: "good", Keep: true}); err != nil {
+		t.Fatal(err)
+	}
+	set := sorted([]string{theirs, followUp, judged})
+	for _, c := range []struct {
+		name string
+		svc  *Service
+		who  context.Context
+		keep bool
+		want []string
+	}{
+		{"the administrator", withAdmins, ops, false, nil},
+		{"the administrator, of the comparison set", withAdmins, ops, true, set},
+		{"alice, of the comparison set", withAdmins, alice, true, set},
+		{"bob, of the comparison set", withAdmins, bob, true, nil},
+		{"the would-be administrator, of the comparison set", noAdmins, ops, true, nil},
+	} {
+		if got := read(c.svc, c.who, c.keep); !slices.Equal(got, sorted(c.want)) {
+			t.Errorf("%s reads %v, want %v", c.name, got, sorted(c.want))
+		}
 	}
 }

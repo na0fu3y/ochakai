@@ -1112,8 +1112,6 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 #ask-past li button[aria-current] { background: var(--raised); border-color: var(--line); font-weight: 600; }
 /* A question can be a page long; the row is for telling it from others. */
 #ask-past .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
-#ask-past .w { display: block; color: var(--sub); font-size: var(--t13); font-weight: 400; }
-#ask-past select { width: 100%; margin-top: var(--s8); }
 #ask-past .hint { margin: 0; padding: var(--s16) var(--s12) 0; font-size: var(--t13); }
 #ask-past > .hint { margin-top: auto; padding-bottom: var(--s8); }
 .ask-bar { display: flex; flex-wrap: wrap; justify-content: space-between; padding: var(--s4); border-bottom: var(--hair) solid var(--line); }

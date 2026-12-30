@@ -238,8 +238,9 @@ concepts the kept answer read, and whether its query returned the same
 rows as the kept answer's query.
 
 The questions are the ones you kept, or everybody's when you are an
-administrator (OCHAKAI_ADMINS): a turn is read only by the person who
-asked and by the administrators, with or without an access policy.
+administrator (OCHAKAI_ADMINS). Keeping a question is what lets an
+administrator read it, with the turns that led to its answer; the rest
+of a conversation is read only by the person who asked.
 
 Nothing is written, and nothing is counted: the agent answers with
 ?dry_run=true, so a replay keeps no turn, writes no draft and adds no

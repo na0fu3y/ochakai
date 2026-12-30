@@ -39,7 +39,7 @@ import { conceptURL, displayTitle, entryHash, failed, trustOf } from '../format.
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
 import { mentionAt, placeMention } from '../mention.js';
-import { askerName, conversations, dayOf } from '../past.js';
+import { conversations, dayOf } from '../past.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
@@ -96,7 +96,6 @@ let work = null;
 let kept = null;
 let older = '';
 let lost = '';
-let who = ''; // whose conversations are listed, where there are several people's
 let past = null; // the earlier conversation being read, or null for the one going on
 let ticking = 0; // the interval counting a pending answer's seconds
 
@@ -130,7 +129,7 @@ export function viewAsk() {
           <button type="button" class="btn quiet ask-past-close" popovertarget="ask-past" popovertargetaction="hide" aria-label="これまでの会話を閉じる">閉じる</button>
         </div>
         <div id="ask-past-list"></div>
-        <p class="hint">会話は、本人と管理者が見られます。180 日で消えます。</p>
+        <p class="hint">会話は、ほかの人には表示されません。比較用に追加した質問は、管理者にも見えます。180 日で消えます。</p>
       </nav>
       <div class="ask-main">
         <div class="ask-bar">
@@ -182,7 +181,6 @@ export function viewAsk() {
     stop(); work = null; turns = []; save(); setAuto(false); turnTo(null); $('#ask-text').focus();
   }));
   $('#ask-past-list').addEventListener('click', pickPast);
-  $('#ask-past-list').addEventListener('change', e => { who = e.target.value; drawList(); });
   // A request another view wrote for the person (the import's "fill the
   // descriptions with the agent"), placed in the box rather than sent:
   // the person reads it, changes it, and sends it.
@@ -302,20 +300,12 @@ function before() {
 function drawList() {
   const el = $('#ask-past-list');
   if (!el) return;
-  const all = before();
-  const people = [...new Set((kept || []).map(t => t.by))].sort();
-  if (!people.includes(who)) who = '';
-  const row = (c, i, on) => `<li><button type="button" data-past="${i}"${on ? ' aria-current="true"' : ''}><span class="t">${esc(c.asked)}</span>${
-    people.length > 1 && c.by ? `<span class="w">${esc(askerName(c.by))}</span>` : ''}</button></li>`;
+  const row = (c, i, on) => `<li><button type="button" data-past="${i}"${on ? ' aria-current="true"' : ''}><span class="t">${esc(c.asked)}</span></button></li>`;
   const days = new Map();
   const put = (day, html) => days.set(day, (days.get(day) || '') + html);
   if (turns.length) put('今日', row({ asked: turns[0].text }, '', !past));
-  all.forEach((c, i) => {
-    if (!who || c.by === who) put(dayOf(c.at), row(c, i, past?.turns.at(-1).id === c.turns.at(-1).id));
-  });
-  const html = (people.length > 1 ? `<select aria-label="だれの会話か"><option value="">すべての人</option>${
-    people.map(p => `<option value="${esc(p)}"${p === who ? ' selected' : ''}>${esc(askerName(p))}</option>`).join('')}</select>` : '')
-    + [...days].map(([day, rows]) => `<h2>${day}</h2><ul>${rows}</ul>`).join('')
+  before().forEach((c, i) => put(dayOf(c.at), row(c, i, past?.turns.at(-1).id === c.turns.at(-1).id)));
+  const html = [...days].map(([day, rows]) => `<h2>${day}</h2><ul>${rows}</ul>`).join('')
     + (lost ? `<p class="hint" role="alert">${esc(lost)}</p>`
       : kept && !days.size ? '<p class="hint">これまでの会話はありません。</p>' : '')
     + (older ? '<button type="button" class="btn quiet" data-older>さらに表示</button>' : '');
@@ -354,7 +344,7 @@ function pastHTML(c) {
       + `<div class="ask-turn ask-meta">${!i && ran ? sqlHTML(ran, '', true) : ''}${t.proposed_sql ? sqlHTML(next, t.proposed_sql, true) : ''}${
         readLine(t.read)}${draftLine(t.drafts)}${verdict}</div>`;
   });
-  return `${c.by && new Set(kept.map(t => t.by)).size > 1 ? `<p class="hint">${esc(askerName(c.by))} の会話</p>` : ''}${out.join('')}
+  return `${out.join('')}
     <p class="hint">答えの文と結果の表は保存していません。</p>
     <button type="button" id="ask-again" class="btn">もう一度たずねる</button>`;
 }
@@ -657,7 +647,7 @@ function verdictHTML(t, i) {
       ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet write-only" data-verdict="${v}" data-i="${i}" aria-expanded="false">${said}</button>`).join('')}
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
-        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> 比較用の質問に追加する</label>
+        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> 比較用の質問に追加する(管理者にも見えます)</label>
         <button type="button" class="btn" data-judge data-i="${i}">記録</button>
       </div>
     </div>`;

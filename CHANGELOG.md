@@ -30,6 +30,21 @@ last entry.
   which the page then requested. An image on another host is now a link,
   and the page's Content-Security-Policy refuses to load one. To show a
   picture in the text, put it in the bundle as a file.
+- **An administrator no longer reads everybody's questions to the agent.**
+  A turn is read by the person who asked. The exception is what they chose
+  to keep for comparison, with the turns that led to that answer: with
+  `keep=true`, `GET /api/v1/agent/turns` answers an administrator with
+  everybody's, which is what `ochakai eval` replays. Without it an
+  administrator reads their own, on the agent's page too, and the box that
+  keeps a question says administrators see it. An `ochakai eval` older
+  than the server replays only the caller's own questions, and a newer one
+  against an older server may find no query to compare; run both at one
+  version.
+- **A turn no longer holds rows of a query's result.** Where a person ran
+  the query the agent proposed, the first 1000 bytes of their next message
+  were kept, and after a short query those included the first rows, though
+  a turn was said to hold no result. The rows are left out, and a
+  migration removes them from the turns already kept.
 
 ### Changed
 
@@ -103,7 +118,7 @@ last entry.
   already kept: what was asked, the SQL proposed or run, what was read
   and the verdict. The answers' text was never kept, so an old
   conversation is asked again rather than resumed. A person sees their
-  own, an administrator everybody's. The verdict is given in words,
+  own. The verdict is given in words,
   役に立った and 違っていた, in place of 👍 and 👎; SQL that has run is
   folded under the answer; and what an answer read opens beside the
   conversation from about 72rem of width, up from 56rem.
