@@ -120,6 +120,30 @@ last entry.
 - **A verdict the server refuses can be sent again.** On the agent's page
   a failed 記録 left its button disabled and said nothing.
 
+## [0.37.0] - 2026-12-30
+
+### Security
+
+- **ochakai no longer lets in anybody's job from Buildkite, HCP Terraform
+  or CircleCI.** With one of them as `OCHAKAI_OIDC_ISSUER`, ochakai took a
+  matching audience as proof that a job belonged to the deployment. It is
+  none: Buildkite (`https://agent.buildkite.com`), HCP Terraform
+  (`https://app.terraform.io`, `https://app.eu.terraform.io`) and
+  CircleCI's shared issuer (`https://oidc.circleci.com`) sign for every
+  customer's jobs, by design, with the audience the job asks for, and
+  leave it to the service to check whose job it is. ochakai did not. A
+  machine from them is now admitted by name only, as 0.36.0 does for
+  Google, GitHub Actions and GitLab.com, which left these out.
+  Every release from 0.21.0 to 0.36.0 is affected in this configuration,
+  and no other is. **BREAKING** for a job of your own that calls such a
+  deployment: it gets a 401 until `OCHAKAI_DELEGATING_CALLERS` or
+  `OCHAKAI_ADMINS` names it by the token's `sub`. Buildkite's `sub` changes
+  with every commit unless the job asks for a fixed one
+  (`--subject-claim pipeline_id`), and HCP Terraform's differs between plan
+  and apply. The issuer CircleCI gives each organization
+  (`https://oidc.circleci.com/org/<id>`) is not affected. The log and
+  database queries under 0.36.0 show whether one got in.
+
 ## [0.36.0] - 2026-12-30
 
 ### Security
@@ -9291,7 +9315,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/na0fu3y/ochakai/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...v0.36.0
 [0.35.4]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/na0fu3y/ochakai/compare/v0.35.2...v0.35.3
