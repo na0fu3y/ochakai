@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { asFailure, asMessage, fold } from '../static/js/sql.js';
+import { asFailure, asMessage, fold, queryIn } from '../static/js/sql.js';
 
 const bytes = msgs => msgs.reduce((n, m) => n + new TextEncoder().encode(m.text).length, 0);
 
@@ -49,4 +49,11 @@ test('a query that failed goes back with its SQL and what BigQuery said', () => 
 test('a failure is never folded: it is short, and the agent corrects from it', () => {
   const msgs = [{ role: 'user', text: '売上は？' }, { role: 'agent', text: '提案' }, { role: 'user', text: asFailure('SELECT 1', new Error('x')) }];
   assert.deepEqual(fold(msgs, 1), msgs);
+});
+
+test('the query is read back out of what the page wrote, and out of nothing else', () => {
+  assert.deepEqual(queryIn(result(1)), { query: 'SELECT x FROM `p.d.t`', failed: false, whole: true });
+  assert.deepEqual(queryIn(asFailure('SELECT y\nFROM t', new Error('x'))), { query: 'SELECT y\nFROM t', failed: true, whole: true });
+  assert.deepEqual(queryIn(asFailure('SELECT yyy', new Error('x')).slice(0, 27)), { query: 'SELECT y', failed: true, whole: false });
+  assert.equal(queryIn('実行できませんでした。なぜですか？'), null);
 });

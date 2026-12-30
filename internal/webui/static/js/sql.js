@@ -161,6 +161,14 @@ export function asFailure(query, err) {
   return '実行できませんでした\n\n```sql\n' + query + '\n```\n\nエラー: ' + err.message;
 }
 
+// queryIn reads the query back out of a message asMessage or asFailure
+// wrote, or null for one a person wrote. A kept turn holds the head of the
+// message only, so the query may be cut; whole says whether it ends.
+export function queryIn(text) {
+  const m = /^(?:実行 SQL\([^\n]*\)|(実行できませんでした))\n\n```sql\n([\s\S]*?)(\n```|$)/.exec(text);
+  return m && { query: m[2], failed: !!m[1], whole: !!m[3] };
+}
+
 // The server refuses a conversation carrying more text than this
 // (internal/agent). A conversation that runs a few queries reaches it on
 // the results it carries back rather than on anything a person wrote, so

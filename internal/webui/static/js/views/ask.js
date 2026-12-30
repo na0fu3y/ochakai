@@ -24,10 +24,14 @@
 // the foot that Enter sends from. What the page says itself — what was
 // read, the proposal's controls, the verdict — comes after the answer in
 // frames and smaller type, never as more of its text.
+//
+// Beside it stand the conversations before this one, from the turns the
+// server keeps for the verdict (design doc 0144). A turn holds what was
+// asked, read and run, not what was answered, so an old conversation is
+// read back as that and asked again rather than resumed.
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { citedRow, confirmedBy, tierMark } from '../cards.js';
-import { COPY_ICON } from '../clipboard.js';
 import { ASK, digestAt, outbound } from '../digest.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
@@ -35,12 +39,13 @@ import { conceptURL, displayTitle, entryHash, failed, trustOf } from '../format.
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
 import { mentionAt, placeMention } from '../mention.js';
+import { askerName, conversations, dayOf } from '../past.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
 import { statusClass } from '../vocab.js';
-import { asFailure, asMessage, fmtBytes, fold, hasToken, MAX_BYTES_BILLED, PROJECT_KEY, run, signIn } from '../sql.js';
+import { asFailure, asMessage, fmtBytes, fold, hasToken, MAX_BYTES_BILLED, PROJECT_KEY, queryIn, run, signIn } from '../sql.js';
 
 const KEY = 'ochakai.ask';
 // Whether the person agreed to automatic runs in this conversation. Kept
@@ -59,9 +64,8 @@ const EXAMPLES = 3;
 const icon = body => `<svg class="ask-ico" viewBox="0 0 16 16" aria-hidden="true">${body}</svg>`;
 const UP = icon('<path d="M8 13V3.5M4 7.5l4-4 4 4"/>');
 const SQUARE = icon('<rect class="solid" x="4" y="4" width="8" height="8" rx="1.5"/>');
-const THUMB = '<path d="M5 7v6.2H2.6V7zM5 7l2.7-4.6c.9 0 1.6.7 1.6 1.6v2.3h2.9c.8 0 1.4.7 1.3 1.5l-.7 4.2c-.1.7-.7 1.2-1.4 1.2H5"';
-const GOOD = icon(THUMB + '/>');
-const BAD = icon(THUMB + ' transform="rotate(180 8 8)"/>');
+const PLUS = icon('<path d="M8 3v10M3 8h10"/>');
+const LIST = icon('<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>');
 
 let turns = load();
 let auto = loadAuto();
@@ -86,6 +90,14 @@ let active = 0;
 // page runs its query. Held here and not in the view, so that leaving the
 // page and coming back finds it still waiting, and still stoppable.
 let work = null;
+// The turns the server has kept, newest first, as far as they are loaded;
+// null until the first page is in. older is the cursor of the next page,
+// lost why the last one did not come.
+let kept = null;
+let older = '';
+let lost = '';
+let who = ''; // whose conversations are listed, where there are several people's
+let past = null; // the earlier conversation being read, or null for the one going on
 let ticking = 0; // the interval counting a pending answer's seconds
 
 function load() {
@@ -111,31 +123,45 @@ function save() {
 export function viewAsk() {
   view.innerHTML = `
     <h1 class="sr-only">エージェント</h1>
-    <div class="ask-cols">
-      <div class="ask-chat">
-        <div id="ask-turns"></div>
-        <div class="ask-form">
-          <div id="ask-menu" hidden></div>
-          <div class="ask-box">
-            <textarea id="ask-text" rows="1" placeholder="質問を入力" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
-            <div class="ask-tools">
-              <button type="button" id="ask-at" class="btn quiet" aria-label="ナレッジを添付" title="ナレッジを質問に添付します"><span class="mono" aria-hidden="true">@</span> ナレッジ</button>
-              <button type="button" id="ask-slash" class="btn quiet" aria-label="手順を呼び出す" title="検証済みの手順(Skill)を呼び出します"><span class="mono" aria-hidden="true">/</span> 手順</button>
-              <span class="grow"></span>
-              <button type="button" id="ask-stop" class="btn round" aria-label="停止" title="停止(Esc)" hidden>${SQUARE}</button>
-              <button type="button" id="ask-send" class="btn primary round" aria-label="送信" title="送信(Enter)">${UP}</button>
+    <div class="ask">
+      <nav id="ask-past" popover aria-label="これまでの会話">
+        <div class="ask-past-head">
+          <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
+          <button type="button" class="btn quiet ask-past-close" popovertarget="ask-past" popovertargetaction="hide" aria-label="これまでの会話を閉じる">閉じる</button>
+        </div>
+        <div id="ask-past-list"></div>
+        <p class="hint">会話は、本人と管理者が見られます。180 日で消えます。</p>
+      </nav>
+      <div class="ask-main">
+        <div class="ask-bar">
+          <button type="button" class="btn quiet" popovertarget="ask-past">${LIST}これまでの会話</button>
+          <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
+        </div>
+        <div class="ask-cols">
+          <div class="ask-chat">
+            <div id="ask-turns" tabindex="-1"></div>
+            <div id="ask-examples"></div>
+            <div class="ask-form">
+              <div id="ask-menu" hidden></div>
+              <div class="ask-box">
+                <textarea id="ask-text" rows="1" placeholder="質問を入力" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
+                <div class="ask-tools">
+                  <button type="button" id="ask-at" class="btn quiet" aria-label="ナレッジを添付" title="ナレッジを質問に添付します"><span class="mono" aria-hidden="true">@</span> ナレッジ</button>
+                  <button type="button" id="ask-slash" class="btn quiet" aria-label="手順を呼び出す" title="検証済みの手順(Skill)を呼び出します"><span class="mono" aria-hidden="true">/</span> 手順</button>
+                  <span class="grow"></span>
+                  <button type="button" id="ask-stop" class="btn round" aria-label="停止" title="停止(Esc)" hidden>${SQUARE}</button>
+                  <button type="button" id="ask-send" class="btn primary round" aria-label="送信" title="送信(Enter)">${UP}</button>
+                </div>
+              </div>
+              <div class="ask-foot">
+                <span class="ask-keys">Enter で送信、Shift + Enter で改行</span>
+                <span id="ask-auto-state"></span>
+              </div>
             </div>
           </div>
-          <div class="ask-foot">
-            <span class="ask-keys">Enter で送信、Shift + Enter で改行</span>
-            <span id="ask-auto-state"></span>
-            <span class="grow"></span>
-            <button type="button" id="ask-new" class="btn quiet">新しい会話</button>
-          </div>
+          <aside id="ask-panel" class="reading" tabindex="-1" aria-label="参照したナレッジ"></aside>
         </div>
-        <div id="ask-examples"></div>
       </div>
-      <aside id="ask-panel" class="reading" tabindex="-1" aria-label="参照したナレッジ"></aside>
     </div>`;
   // Not a form submit: asking writes nothing, so it stays available on a
   // read-only deployment, and the page's submit buttons are the ones the
@@ -152,13 +178,17 @@ export function viewAsk() {
   $('#ask-stop').addEventListener('click', stop);
   $('#ask-at').addEventListener('click', () => start('@'));
   $('#ask-slash').addEventListener('click', () => start('/'));
-  $('#ask-new').addEventListener('click', () => { stop(); work = null; turns = []; save(); setAuto(false); show(''); draw(); $('#ask-text').focus(); });
+  document.querySelectorAll('[data-new]').forEach(b => b.addEventListener('click', () => {
+    stop(); work = null; turns = []; save(); setAuto(false); turnTo(null); $('#ask-text').focus();
+  }));
+  $('#ask-past-list').addEventListener('click', pickPast);
+  $('#ask-past-list').addEventListener('change', e => { who = e.target.value; drawList(); });
   // A request another view wrote for the person (the import's "fill the
   // descriptions with the agent"), placed in the box rather than sent:
   // the person reads it, changes it, and sends it.
   try {
     const pre = sessionStorage.getItem('ochakai.ask.prefill');
-    if (pre) { box.value = pre; sessionStorage.removeItem('ochakai.ask.prefill'); }
+    if (pre) { box.value = pre; past = null; sessionStorage.removeItem('ochakai.ask.prefill'); }
   } catch { /* nothing to place */ }
   $('#ask-turns').addEventListener('click', pick);
   known.clear();
@@ -167,6 +197,7 @@ export function viewAsk() {
   concepts = null;
   rows = [];
   draw();
+  loadKept();
   offerExamples();
   toNewest();
   // The box is what the page is for, so it takes the focus the router is
@@ -220,7 +251,7 @@ async function offerExamples() {
   try {
     hits = (await api(`/api/v1/search?sort=usage&type=Metric&type=${encodeURIComponent('Glossary Term')}&limit=${EXAMPLES}`)).hits || [];
   } catch { return; } // the page is whole without them
-  out.innerHTML = hits.map(h => `<button type="button" class="btn">${
+  out.innerHTML = hits.map(h => `<button type="button">${
     esc(h.type === 'Metric' ? `${displayTitle(h)}の定義と集計条件は？` : `${displayTitle(h)}とは？`)}</button>`).join('');
   out.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     $('#ask-text').value = b.textContent;
@@ -234,6 +265,98 @@ async function offerExamples() {
 function toNewest() {
   const now = $('.ask-now');
   if (now?.previousElementSibling) now.scrollIntoView({ block: 'start' });
+}
+
+// loadKept reads the turns the server keeps: the newest page, or the one
+// after what is loaded.
+async function loadKept(cursor = '') {
+  try {
+    const page = await api(`/api/v1/agent/turns?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+    const first = !kept, had = new Set((kept || []).map(t => t.id)), got = new Set(page.turns.map(t => t.id));
+    if (cursor) kept = [...kept, ...page.turns.filter(t => !had.has(t.id))];
+    else kept = [...page.turns, ...(kept || []).filter(t => !got.has(t.id))];
+    if (cursor || first) older = page.cursor || '';
+    lost = '';
+  } catch (e) {
+    lost = failed('これまでの会話を読み込めませんでした', e);
+  }
+  if (past) {
+    // An older page may have brought the beginning of the one being read.
+    past = conversations(kept || []).find(c => c.turns.at(-1).id === past.turns.at(-1).id) || past;
+    draw();
+  } else {
+    drawList();
+  }
+}
+
+// before is the earlier conversations: all that are loaded but the one
+// going on, which the page holds itself.
+function before() {
+  const now = new Set(turns.map(t => t.turn).filter(Boolean));
+  return conversations(kept || []).filter(c => !c.turns.some(t => now.has(t.id)));
+}
+
+// drawList redraws the earlier conversations, a heading to a day. It is
+// left alone where nothing changed, so that an answer arriving does not
+// take the focus out of it.
+function drawList() {
+  const el = $('#ask-past-list');
+  if (!el) return;
+  const all = before();
+  const people = [...new Set((kept || []).map(t => t.by))].sort();
+  if (!people.includes(who)) who = '';
+  const row = (c, i, on) => `<li><button type="button" data-past="${i}"${on ? ' aria-current="true"' : ''}><span class="t">${esc(c.asked)}</span>${
+    people.length > 1 && c.by ? `<span class="w">${esc(askerName(c.by))}</span>` : ''}</button></li>`;
+  const days = new Map();
+  const put = (day, html) => days.set(day, (days.get(day) || '') + html);
+  if (turns.length) put('今日', row({ asked: turns[0].text }, '', !past));
+  all.forEach((c, i) => {
+    if (!who || c.by === who) put(dayOf(c.at), row(c, i, past?.turns.at(-1).id === c.turns.at(-1).id));
+  });
+  const html = (people.length > 1 ? `<select aria-label="だれの会話か"><option value="">すべての人</option>${
+    people.map(p => `<option value="${esc(p)}"${p === who ? ' selected' : ''}>${esc(askerName(p))}</option>`).join('')}</select>` : '')
+    + [...days].map(([day, rows]) => `<h2>${day}</h2><ul>${rows}</ul>`).join('')
+    + (lost ? `<p class="hint" role="alert">${esc(lost)}</p>`
+      : kept && !days.size ? '<p class="hint">これまでの会話はありません。</p>' : '')
+    + (older ? '<button type="button" class="btn quiet" data-older>さらに表示</button>' : '');
+  if (el.drawn === html) return;
+  el.drawn = html;
+  el.innerHTML = html;
+}
+
+function pickPast(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.older !== undefined) { b.disabled = true; loadKept(older); return; }
+  turnTo(b.dataset.past ? before()[Number(b.dataset.past)] : null);
+  if (past) { window.scrollTo(0, 0); $('#ask-turns').focus({ preventScroll: true }); } else toNewest();
+}
+
+// turnTo shows an earlier conversation, or with null the one going on,
+// which is as it was: what it waits for has gone on arriving.
+function turnTo(c) {
+  past = c;
+  const nav = $('#ask-past');
+  if (nav.matches(':popover-open')) nav.hidePopover();
+  show('');
+  draw();
+}
+
+// pastHTML is an earlier conversation as far as it was kept. The message a
+// turn answered is a query's result where the page ran one, which is
+// drawn as that query and not as the person's words.
+function pastHTML(c) {
+  const said = text => `<div class="ask-turn ask-user">${esc(text).replace(/\n/g, '<br>')}</div>`;
+  const out = c.turns.map((t, i) => {
+    const ran = queryIn(t.latest), next = c.turns[i + 1] && queryIn(c.turns[i + 1].latest);
+    const verdict = t.verdict ? `<p class="hint">${judged(t.verdict)}${t.note ? `: ${esc(t.note)}` : ''}</p>` : '';
+    return (!i && (ran || t.latest !== t.asked) ? said(t.asked) : '') + (ran ? '' : said(t.latest))
+      + `<div class="ask-turn ask-meta">${!i && ran ? sqlHTML(ran, '', true) : ''}${t.proposed_sql ? sqlHTML(next, t.proposed_sql, true) : ''}${
+        readLine(t.read)}${draftLine(t.drafts)}${verdict}</div>`;
+  });
+  return `${c.by && new Set(kept.map(t => t.by)).size > 1 ? `<p class="hint">${esc(askerName(c.by))} の会話</p>` : ''}${out.join('')}
+    <p class="hint">答えの文と結果の表は保存していません。</p>
+    <button type="button" id="ask-again" class="btn">もう一度たずねる</button>`;
 }
 
 // offer opens the list beside the box while a slash command or an @ is
@@ -430,14 +553,31 @@ const PENDING = {
 
 // draw redraws the conversation, with what the page is waiting for.
 function draw() {
-  if (!$('#ask-turns')) return; // the person has moved to another view
+  const el = $('#ask-turns');
+  if (!el) return; // the person has moved to another view
+  drawList();
+  $('.ask-form').hidden = !!past;
+  if (past) {
+    // Drawn once: what arrives in the conversation going on changes
+    // nothing here.
+    const key = `${past.turns.at(-1).id} ${past.turns.length}`;
+    if (el.dataset.past === key) return;
+    el.dataset.past = key;
+    el.innerHTML = pastHTML(past);
+    $('.ask-chat').classList.remove('empty-chat');
+    $('#ask-examples').hidden = true;
+    $('#ask-again').addEventListener('click', () => { const { asked } = past; turnTo(null); giveBack(asked); $('#ask-text').focus(); });
+    learn();
+    return;
+  }
+  delete el.dataset.past;
   const pending = work?.kind;
   const last = turns.length - 1, digested = turns.findLastIndex(t => t.digest);
   const out = turns.map((t, i) => t.role === 'user'
     ? (t.res || t.sqlFailed ? resultHTML(t, i)
       : `<div class="ask-turn ask-user">${t.sqlResult ? md(t.text) : esc(t.text).replace(/\n/g, '<br>')}</div>`)
     : `<div class="ask-turn ask-agent"><div class="ask-said md">${md(t.text)}</div>`
-      + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>${i === digested ? digestHTML(t) : ''}`);
+      + `<div class="ask-meta">${t.sql ? proposalHTML(t.sql, i === last && !pending, turns[i + 1]) : ''}${readLine(t.read)}${draftLine(t.drafts)}${revisionsHTML(t, i)}${verdictHTML(t, i)}</div></div>${i === digested ? digestHTML(t) : ''}`);
   // A conversation that ends with a result and no answer is one whose
   // answer failed: offer to ask for it again rather than to type.
   const tail = turns.at(-1);
@@ -450,12 +590,11 @@ function draw() {
   // The newest exchange, from the person's own last words on, is as tall
   // as the window: what comes while they wait has room to appear in.
   const now = Math.max(0, turns.findLastIndex(t => t.role === 'user' && !t.sqlResult && !t.sqlFailed));
-  $('#ask-turns').innerHTML = out.length
+  el.innerHTML = out.length
     ? `${out.slice(0, now).join('')}<div class="ask-now">${out.slice(now).join('')}</div>`
-    : '<p class="ask-hello">何を調べますか？</p><p class="hint">売上などの指標の定義や集計条件を質問できます。</p>';
+    : '<p class="ask-hello">何を調べますか</p>';
   $('.ask-chat').classList.toggle('empty-chat', !out.length);
   $('#ask-examples').hidden = !!out.length;
-  $('#ask-new').hidden = !out.length;
   clearInterval(ticking);
   if (pending) tick(work);
   $('#ask-auto-state').innerHTML = auto
@@ -496,23 +635,26 @@ function digestHTML(t) {
 
 // The verdict of the person who asked (design doc 0142 §3), once per
 // answer. Either way it becomes their outcome report and verifies
-// nothing. A 👎 names no concept — which one misled the answer is what
-// the agent is then asked to find out, not something to make the person
-// pick from a list of ids. A 👍 may keep the question for comparison:
-// the question and what the answer read become a pair a later answer is
-// measured against, and without it the comparison set never grows from
-// this page (ROADMAP, stage 2). Hidden on a read-only deployment, which
-// refuses reports.
+// nothing. 違っていた names no concept — which one misled the answer is
+// what the agent is then asked to find out, not something to make the
+// person pick from a list of ids. 役に立った may keep the question for
+// comparison: the question and what the answer read become a pair a later
+// answer is measured against, and without it the comparison set never
+// grows from this page (ROADMAP, stage 2). Hidden on a read-only
+// deployment, which refuses reports.
+const VERDICTS = { good: '役に立った', bad: '違っていた' };
+const judged = verdict => `「${VERDICTS[verdict]}」と記録済み`;
+
 function verdictHTML(t, i) {
-  const copy = `<button type="button" class="copy-btn inline" data-copy="${esc(t.text)}" data-copy-done="回答をコピーしました。" title="回答をコピー" aria-label="回答をコピー">${COPY_ICON}</button>`;
+  const copy = `<button type="button" class="copy-btn inline" data-copy="${esc(t.text)}" data-copy-done="回答をコピーしました。">コピー</button>`;
   if (!t.turn) return `<div class="ask-verdict">${copy}</div>`;
-  if (t.verdict === 'good') return `<div class="ask-verdict">${copy}<span class="ask-judged">${GOOD}「正しい回答」と記録済み${t.kept ? '(比較用の質問に追加しました)' : ''}</span></div>`;
   if (t.verdict) {
-    return `<div class="ask-verdict">${copy}<span class="ask-judged">${BAD}「誤った回答」と記録済み</span></div>${t.diagnosed ? '' : `<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${work ? ' disabled' : ''}>修正案を作成</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`}`;
+    const done = `<div class="ask-verdict">${copy}<span class="ask-judged">${judged(t.verdict)}${t.kept ? '(比較用の質問に追加しました)' : ''}</span></div>`;
+    return t.verdict === 'good' || t.diagnosed ? done
+      : `${done}<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${work ? ' disabled' : ''}>修正案を作る</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`;
   }
   return `<div class="ask-verdict">${copy}
-      <button type="button" class="btn quiet write-only" data-verdict="good" data-i="${i}" title="正しい回答として記録します" aria-label="正しい回答" aria-expanded="false">${GOOD}</button>
-      <button type="button" class="btn quiet write-only" data-verdict="bad" data-i="${i}" title="誤った回答として記録します" aria-label="誤った回答" aria-expanded="false">${BAD}</button>
+      ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet write-only" data-verdict="${v}" data-i="${i}" aria-expanded="false">${said}</button>`).join('')}
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
         <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> 比較用の質問に追加する</label>
@@ -528,19 +670,20 @@ function openVerdict(e) {
   box.dataset.verdict = verdict;
   box.parentElement.querySelectorAll('[data-verdict].btn').forEach(b => b.setAttribute('aria-expanded', String(!box.hidden && b.dataset.verdict === verdict)));
   if (box.hidden) return;
-  $('#note-' + i).placeholder = verdict === 'good' ? '良かった点(任意)' : '誤っていた点';
+  $('#note-' + i).placeholder = verdict === 'good' ? '良かった点(任意)' : '違っていた点';
   $('#keep-box-' + i).hidden = verdict !== 'good';
   box.querySelector('[data-judge]').onclick = judge;
   $('#note-' + i).focus();
 }
 
 async function judge(e) {
-  const i = Number(e.currentTarget.dataset.i);
+  const btn = e.currentTarget; // gone from the event once this awaits
+  const i = Number(btn.dataset.i);
   const t = turns[i];
   const verdict = $('#verdict-' + i).dataset.verdict;
   const body = { verdict, note: $('#note-' + i).value.trim() };
   if (verdict === 'good' && $('#keep-' + i).checked) body.keep = true;
-  e.currentTarget.disabled = true;
+  btn.disabled = true;
   try {
     await api('/api/v1/agent/turns/' + encodeURIComponent(t.turn), { method: 'POST', body });
     t.verdict = verdict;
@@ -549,8 +692,9 @@ async function judge(e) {
     save();
     toast('記録しました。');
     draw();
+    loadKept();
   } catch (err) {
-    e.currentTarget.disabled = false;
+    btn.disabled = false;
     toast(failed('記録できませんでした', err), 6000);
   }
 }
@@ -577,8 +721,10 @@ async function diagnose(e) {
 // newest one can be run — an older one has already been answered or
 // passed over — and the person can edit it first: the message that goes
 // back says which SQL actually ran.
-function proposalHTML(sql, open) {
-  if (!open) return `<pre><code>${esc(sql.query)}</code></pre>`;
+function proposalHTML(sql, open, next) {
+  if (!open) {
+    return sqlHTML(next?.res ? { query: next.res.query } : next?.sqlFailed ? { query: next.query, failed: true } : null, sql.query);
+  }
   const held = auto ? heldBecause() : '';
   let project = '';
   try { project = localStorage.getItem(PROJECT_KEY) || ''; } catch { /* asked each time */ }
@@ -595,11 +741,22 @@ function proposalHTML(sql, open) {
       <textarea id="ask-sql" rows="${Math.min(14, sql.query.split('\n').length + 1)}" aria-label="提案された SQL">${esc(sql.query)}</textarea>
       ${runs ? `<div class="toolbar">
         ${AGENT_PROJECT ? '' : `<label class="check">課金先のプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project"></label>`}
-        ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、次回から SQL を自動で実行する</label>'}
-        <button type="button" id="ask-run" class="btn">実行</button>
+        ${auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、次から自動で実行</label>'}
+        <button type="button" id="ask-run" class="btn primary">実行</button>
       </div>` : ''}
       ${held ? `<div class="hint">${esc(held)}</div>` : ''}
     </div>`;
+}
+
+// sqlHTML is a query that is no longer waiting: the one that ran, which
+// the person may have edited, or the proposal where none did. ran is what
+// queryIn reads; one cut short is taken from the proposal where that
+// begins the same.
+function sqlHTML(ran, proposed, open) {
+  const whole = !ran || ran.whole === false && proposed.trim().startsWith(ran.query) ? proposed
+    : ran.query + (ran.whole === false ? '\n…' : '');
+  const what = !ran ? '提案された SQL' : ran.failed ? '実行できなかった SQL' : '実行した SQL';
+  return `<details class="ask-sql"${open ? ' open' : ''}><summary>${what}</summary><pre><code>${esc(whole)}</code></pre></details>`;
 }
 
 // autoRuns counts the queries run since the person last wrote something
@@ -725,7 +882,7 @@ function readHTML(ids) {
 // read of a concept counts as somebody using it, and drawing this page is
 // not that. Only the rows are redrawn, so nothing being typed is lost.
 async function learn() {
-  const missing = [...new Set([...turns, ...(work ? [work] : [])].flatMap(t => t.read || []))].filter(id => !known.has(id));
+  const missing = [...new Set([...turns, ...(past?.turns || []), ...(work ? [work] : [])].flatMap(t => t.read || []))].filter(id => !known.has(id));
   if (!missing.length) return;
   // Asked once: an id that is gone, or a listing that failed, stays an id.
   for (const id of missing) known.set(id, null);
@@ -775,7 +932,7 @@ async function show(id) {
     body = `<div class="error-banner" role="alert">${esc(failed('ナレッジを読み込めませんでした', e))}</div>`;
   }
   if (open !== id || panel !== $('#ask-panel')) return;
-  panel.innerHTML = `<div class="toolbar"><span class="grow">参照したナレッジ</span><button type="button" class="btn" id="ask-close">閉じる</button></div>${body}`;
+  panel.innerHTML = `<div class="ask-sheet"><div class="toolbar"><span class="grow">参照したナレッジ</span><button type="button" class="btn quiet" id="ask-close">閉じる</button></div>${body}</div>`;
   panel.focus({ preventScroll: true });
   $('#ask-close').addEventListener('click', () => {
     const back = $('.cited a[aria-current]');
@@ -914,6 +1071,7 @@ async function answer() {
     turns.push({ role: 'agent', text: ans.text, read: ans.read || [], drafts: ans.drafts || [], revisions: ans.revisions || [], sql: ans.sql || null, turn: ans.turn || '' });
     save();
     draw();
+    loadKept();
     // Not awaited: the answer is in, and a sign-in that fails while the
     // page runs the next query by itself is said where it happened.
     autoRun().catch(e => { toast(failed('実行できませんでした', e), 8000); draw(); });
