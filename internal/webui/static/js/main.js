@@ -10,8 +10,9 @@ import { refreshTree } from './tree.js';
 import { markAccessTab } from './views/access.js';
 
 // The tree is a column where there is room for one, and a drawer over the
-// page where there is not. Either way the button in the top bar opens
-// and closes it, and following a link in the drawer closes it (router.js).
+// page where there is not. The button in the top bar opens either and
+// closes the column. The drawer lies over that button, so a press on the
+// shade closes it, or Escape, or following a link in it (router.js).
 export const sideDetails = $('#side-details');
 const wide = matchMedia('(min-width: 52.5em)');
 const sideToggle = $('#side-toggle');
