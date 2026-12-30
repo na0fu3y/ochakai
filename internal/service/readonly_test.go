@@ -56,6 +56,8 @@ func TestReadOnlyRefusesEveryWrite(t *testing.T) {
 		// Whether this caller may take the archive at a path is the same
 		// kind of question, asked of a read (design doc 0127).
 		"MayArchive": true,
+		// So is what an address holds.
+		"HoldsFile": true, "HoldsObject": true,
 	}
 	// Zero arguments of the right type for each parameter, so every method
 	// can be called far enough to hit (or miss) the guard.

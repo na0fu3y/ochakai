@@ -70,10 +70,17 @@ export function md(src, resolveFile, resolveEntry) {
     return `<sup class="fnref"><a id="fnref-${anchor(id)}" href="#fn-${anchor(id)}">` +
       `${cited.indexOf(id) + 1}</a></sup>`;
   };
+  // Only a file of the bundle is drawn. An image on another host is a
+  // link to it, because drawing one is a request nobody chose to make: it
+  // tells that host who opened the page and when, and its address can
+  // carry whatever the text's writer, or an answer of the agent's, put in
+  // it. The page's policy refuses such an image too (img-src 'self').
   const img = (m, alt, ref) => {
-    const url = /^https?:/.test(ref) ? ref : resolveFile && resolveFile(ref);
+    if (/^https?:/.test(ref)) return outside(alt || ref, ref);
+    const url = resolveFile && resolveFile(ref);
     return url ? `<img src="${url}" alt="${alt}" loading="lazy">` : m;
   };
+  const outside = (text, ref) => `<a href="${ref}" target="_blank" rel="noopener">${text}</a>`;
   // An http(s) target leaves the app; anything else is a bundle reference,
   // and becomes a link when it names an entry or a file attached to this
   // one. Since design doc 0013 a bundle file may be any type, not only an
@@ -81,7 +88,10 @@ export function md(src, resolveFile, resolveEntry) {
   // files tab tells authors to write exactly this — so the same
   // resolver serves both notations.
   const link = (m, text, ref) => {
-    if (/^https?:/.test(ref)) return `<a href="${ref}" target="_blank" rel="noopener">${text}</a>`;
+    // A linked badge, `[![x](image)](page)`, arrives with its image already
+    // a link; the outer one is what the writer meant to be followed.
+    text = text.replace(/^<a [^>]*>(.*)<\/a>$/, '$1');
+    if (/^https?:/.test(ref)) return outside(text, ref);
     const route = resolveEntry && resolveEntry(ref);
     if (route) return `<a href="${route}">${text}</a>`;
     const file = resolveFile && resolveFile(ref);

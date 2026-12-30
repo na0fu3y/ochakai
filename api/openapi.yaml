@@ -84,7 +84,7 @@ info:
     is a security defect, shipped in the next release with no deprecation
     window (SECURITY.md). MCP, the CLI and the stored shape stay unstable
     while the major version is 0 and may still change in a minor release.
-  version: 0.35.4
+  version: 0.37.0
   license:
     name: MIT
 servers:
@@ -1770,16 +1770,17 @@ paths:
       operationId: listAgentTurns
       summary: The turns the caller may read, newest first
       description: >
-        An administrator — a principal `OCHAKAI_ADMINS` names — reads
-        everybody's turns; anyone else reads the ones they asked. This
-        holds on every deployment, with an access policy or without one:
-        a turn carries the question a person typed and the query they were
-        proposed, and it has no concept to be scoped by, so a caller who
-        reads the whole bundle (no policy, or a grant at the root) still
-        reads only their own. With no `OCHAKAI_ADMINS`, nobody reads
-        another's. The same scope the deployment's own agent reads its
-        comparison set under (design docs 0142 §6, 0144 §4). Turns older
-        than 180 days are gone.
+        A caller reads the turns they asked. With `keep=true` an
+        administrator — a principal `OCHAKAI_ADMINS` names — reads
+        everybody's comparison set: what a person chose to keep for
+        comparison, and nothing else of theirs. This holds on every
+        deployment, with an access policy or without one: a turn carries
+        the question a person typed and the query they were proposed, and
+        it has no concept to be scoped by, so a caller who reads the whole
+        bundle (no policy, or a grant at the root) still reads only their
+        own. With no `OCHAKAI_ADMINS`, nobody reads another's. The
+        deployment's own agent reads under the same scope (design docs
+        0142 §6, 0144 §4). Turns older than 180 days are gone.
       parameters:
         - name: verdict
           in: query
@@ -1787,7 +1788,10 @@ paths:
           schema: { type: string, enum: [good, bad] }
         - name: keep
           in: query
-          description: Only the questions chosen for the comparison set.
+          description: >
+            Only the comparison set: the turns kept for it, which carry
+            `keep`, and the earlier turns that led to them — the same
+            person, agent and first question, in the two hours before.
           schema: { type: boolean, default: false }
         - name: limit
           in: query
@@ -4562,7 +4566,7 @@ components:
         asked: { type: string, description: The conversation's first question. }
         latest:
           type: string
-          description: The message this turn answered. A turn kept from outside has `asked` here too.
+          description: The message this turn answered, without the rows where it carried a query's result. A turn kept from outside has `asked` here too.
         read: { type: array, items: { type: string } }
         proposed_sql: { type: string }
         drafts:

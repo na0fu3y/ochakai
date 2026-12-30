@@ -111,8 +111,11 @@ type AgentTurnFilter struct {
 	// ("kind:name").
 	Actor   string
 	Verdict string // "", "good" or "bad"
-	Keep    bool
-	Limit   int
+	// Keep lists the comparison set: the turns kept for it, and the
+	// earlier turns of the same conversation, which hold the query and the
+	// concepts the kept answer rests on.
+	Keep  bool
+	Limit int
 	// After, when set, is the last turn of the previous page: the listing
 	// resumes strictly below it in (at, id) order.
 	After *AgentTurnKey
@@ -124,17 +127,25 @@ type AgentTurnKey struct {
 	ID string
 }
 
-// AgentTurns lists turns newest first.
+// AgentTurns lists turns newest first. A turn does not say which
+// conversation it is from, so the ones before a kept turn are read as
+// `ochakai eval` reads them: the same person, agent and first question,
+// in the two hours before it (cmd/ochakai, conversationWindow).
 func (s *Store) AgentTurns(ctx context.Context, f AgentTurnFilter) ([]AgentTurn, error) {
 	var afterAt *time.Time
 	afterID := ""
 	if f.After != nil {
 		afterAt, afterID = &f.After.At, f.After.ID
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+agentTurnColumns+` FROM agent_turn
+	rows, err := s.pool.Query(ctx, `SELECT `+agentTurnColumns+` FROM agent_turn t
 		WHERE ($1 = '' OR actor_kind || ':' || actor_name = $1)
 		  AND ($2 = '' OR verdict = $2)
-		  AND (NOT $3 OR keep)
+		  AND (NOT $3 OR keep OR EXISTS (
+			SELECT 1 FROM agent_turn k
+			WHERE k.keep AND k.verdict = 'good'
+			  AND k.actor_kind = t.actor_kind AND k.actor_name = t.actor_name
+			  AND k.producer = t.producer AND k.asked = t.asked
+			  AND k.at >= t.at AND k.at - t.at <= interval '2 hours'))
 		  AND ($5::timestamptz IS NULL OR (at, id::text) < ($5, $6))
 		ORDER BY at DESC, id::text DESC LIMIT $4`, f.Actor, f.Verdict, f.Keep, f.Limit, afterAt, afterID)
 	if err != nil {

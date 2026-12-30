@@ -125,7 +125,7 @@ test('a refusal carries the row it is about', () => {
 // ---- What the rules add up to (decision 0170) ----
 
 import {
-  covers, diffEffective, dirsOf, effectiveAt, principalsOf, redundant,
+  covers, diffEffective, dirsOf, effectiveAt, principalsOf,
 } from '../static/js/policy.js';
 
 const policy = [
@@ -165,15 +165,6 @@ test('the columns put everybody first', () => {
   assert.deepEqual(principalsOf(policy), ['*', 'human:hr@example.co.jp', 'human:tanaka@example.co.jp']);
 });
 
-test('a rule the everybody row already covers is redundant', () => {
-  const r = redundant([
-    { prefix: '', principal: '*', may_write: true },
-    { prefix: 'teams', principal: 'human:a', may_write: false },
-    { prefix: 'teams', principal: 'human:b', may_admin: true },
-  ]);
-  assert.deepEqual(r, [{ rule: 1, by: 0 }]);
-});
-
 test('a save is described by what changes for whom, where it starts', () => {
   const after = [policy[0], policy[2], { prefix: 'teams/sales', principal: 'human:sato@example.co.jp', may_write: true }];
   const d = diffEffective(policy, after);
@@ -183,14 +174,14 @@ test('a save is described by what changes for whom, where it starts', () => {
   ]);
 });
 
-test('deleting a redundant row changes nothing, and the diff says so', () => {
+test('deleting a row another already covers changes nothing, and the diff says so', () => {
   const before = [{ prefix: '', principal: '*', may_write: true }, { prefix: 'teams', principal: 'human:a' }];
   assert.deepEqual(diffEffective(before, [before[0]]), []);
 });
 
 // ---- One directory's rules (its own page) ----
 
-import { aroundDir, mayAdminister, replaceAt } from '../static/js/policy.js';
+import { aroundDir, changeLines, mayAdminister, replaceAt, standingLine, started, withGrant } from '../static/js/policy.js';
 
 test('a directory sees its own rules, what reaches it, and what is beneath', () => {
   const rules = [
@@ -232,4 +223,79 @@ test('a directory is administered by the unbounded and by whoever was handed it'
   assert.equal(mayAdminister(mine, 'sales/orders'), true);
   assert.equal(mayAdminister(mine, 'sales-legacy'), false);
   assert.equal(mayAdminister([{ prefix: 'sales', principal: '*', may_write: true }], 'sales'), false);
+});
+
+test('one grant is given, replaced in its place, and taken away', () => {
+  const rules = [
+    { prefix: 'a', principal: '*', may_write: false },
+    { prefix: 'b', principal: 'human:x@example.co.jp', may_write: false },
+    { prefix: 'b', principal: '*', may_write: false },
+  ];
+  const spell = rs => rs.map(r => `${r.prefix} ${r.principal} ${r.may_admin ? 'admin' : r.may_write ? 'write' : 'read'}`);
+  assert.deepEqual(spell(withGrant(rules, 'b', 'human:x@example.co.jp', 'admin')),
+    ['a * read', 'b human:x@example.co.jp admin', 'b * read']);
+  assert.deepEqual(spell(withGrant(rules, 'a', 'human:y@example.co.jp', 'write')),
+    ['a * read', 'a human:y@example.co.jp write', 'b human:x@example.co.jp read', 'b * read']);
+  assert.deepEqual(spell(withGrant(rules, 'b', '*', null)), ['a * read', 'b human:x@example.co.jp read']);
+});
+
+// ---- What a save changes, and where somebody stands, in a sentence ----
+
+const EVERYBODY = { prefix: '', principal: '*', may_write: false };
+
+test('a save says who can do what where, before and after', () => {
+  const after = withGrant([EVERYBODY], 'metrics', 'human:sato@example.co.jp', 'write');
+  assert.deepEqual(changeLines([EVERYBODY], after),
+    { crossing: '', lines: ['sato@example.co.jp は metrics で 閲覧 → 編集'] });
+  assert.deepEqual(changeLines([EVERYBODY], withGrant([EVERYBODY], 'metrics', 'human:sato@example.co.jp', 'read')).lines, []);
+});
+
+// With no rules everybody writes everywhere, so the first one takes
+// something away even where it reads as giving.
+test('the first rule starts the restriction and the last one ends it', () => {
+  const one = withGrant([], '', '*', 'read');
+  assert.deepEqual(changeLines([], one), { crossing: 'closes', lines: ['全員はナレッジ全体で 編集 → 閲覧'] });
+  assert.deepEqual(changeLines(one, []), { crossing: 'opens', lines: ['全員はナレッジ全体で 閲覧 → 編集'] });
+  assert.deepEqual(changeLines([], withGrant([], '', '*', 'write')), { crossing: 'closes', lines: [] });
+});
+
+// A first grant hides nothing: everybody goes on reading, unless it is
+// everybody it was given to.
+test('the first grant is given beside everybody reading', () => {
+  const first = withGrant(started([]), '', 'human:sato@example.co.jp', 'write');
+  assert.deepEqual(first.map(r => [r.prefix, r.principal, r.may_write]), [['', '*', false], ['', 'human:sato@example.co.jp', true]]);
+  assert.deepEqual(changeLines([], first), { crossing: 'closes', lines: ['全員はナレッジ全体で 編集 → 閲覧'] });
+  assert.deepEqual(withGrant(started([]), '', '*', 'write').map(r => [r.principal, r.may_write]), [['*', true]]);
+  assert.deepEqual(started([EVERYBODY]), [EVERYBODY]);
+  assert.deepEqual(started([], []), []); // a bounded caller's empty answer is not an empty policy
+});
+
+test('somebody who changes only as everybody does has no line of their own', () => {
+  const before = [EVERYBODY, { prefix: 'metrics', principal: 'human:sato@example.co.jp', may_write: true }];
+  assert.deepEqual(changeLines(before, withGrant(before, '', '*', null)).lines
+    .filter(l => l.includes('ナレッジ全体')), ['全員はナレッジ全体で 閲覧 → なし']);
+});
+
+// A prefix administrator is not handed the rules above their subtree,
+// only the ones that name them: a base that looks empty to them is not an
+// open one, and what everybody already has above is not news below.
+test('a bounded administrator reads the change against the rows that reach them', () => {
+  const mine = [EVERYBODY, { prefix: 'sales', principal: 'human:a@example.co.jp', may_write: true, may_admin: true }];
+  const rules = [mine[1]];
+  assert.deepEqual(changeLines(rules, withGrant(rules, 'sales', 'human:b@example.co.jp', 'read'), [], mine),
+    { crossing: '', lines: [] });
+  assert.deepEqual(changeLines(rules, withGrant(rules, 'sales', 'human:b@example.co.jp', 'write'), [], mine).lines,
+    ['b@example.co.jp は sales で 閲覧 → 編集']);
+});
+
+test('where somebody stands names the nearest grant that says so', () => {
+  const rules = [EVERYBODY, { prefix: 'metrics', principal: 'human:sato@example.co.jp', may_write: true }];
+  assert.equal(standingLine(rules, 'human:sato@example.co.jp', 'metrics/sales'),
+    'sato@example.co.jp は metrics/sales を編集できます。metrics で付与された「編集」が効いています。');
+  assert.equal(standingLine(rules, 'human:sato@example.co.jp', 'metrics'),
+    'sato@example.co.jp は metrics を編集できます。ここで付与された「編集」が効いています。');
+  assert.equal(standingLine(rules, 'human:x', 'metrics'),
+    'x は metrics を閲覧できます。ナレッジ全体で「全員」に付与された「閲覧」が効いています。');
+  assert.equal(standingLine([rules[1]], 'human:x', 'metrics'), 'x は metrics を閲覧できません。当てはまる権限がありません。');
+  assert.equal(standingLine([rules[1]], 'human:x', 'metrics', true), 'x に当てはまる権限は、ここに表示できる範囲にはありません。');
 });

@@ -96,9 +96,9 @@ jobs:
           before=$RUNNER_TEMP/before
           serve "$before" t
           "$before" import examples/demo
-          # An empty queue, trend, policy or list of Skills is a page
-          # with nothing on it to compare, and an import makes none of
-          # the four.
+          # An empty queue, trend, policy, list of Skills or list of
+          # conversations is a page with nothing on it to compare, and an
+          # import makes none of the five.
           "$before" verify metrics/revenue
           "$before" verify skills/diagnose-a-metric
           "$before" report computations/monthly-revenue failed --note "先週のレポートと数字が合わない"
@@ -110,6 +110,13 @@ jobs:
             {"prefix": "tables", "principal": "process:catalog-sync", "may_write": true}
           ]}
           JSON
+          # Signed as the deployment's own agent, whose conversations the
+          # page lists. No model answers here.
+          turns=http://127.0.0.1:8080/api/v1/agent/turns
+          keep() { curl -fsS -H 'Content-Type: application/json' -H 'Ochakai-Producer: ochakai/screens' -d "$2" "$1"; }
+          keep "$turns" '{"asked": "リピート購入率はどう計算していますか？", "read": ["metrics/repeat-purchase-rate"]}'
+          turn=$(keep "$turns" '{"asked": "先月の売上は？", "read": ["metrics/revenue", "computations/monthly-revenue", "insights/reading-revenue"], "sql": "SELECT ROUND(SUM(sale_price), 2) AS revenue\nFROM `bigquery-public-data.thelook_ecommerce.order_items`\nWHERE status = '"'Complete'"'"}' | jq -r .turn.id)
+          keep "$turns/$turn" '{"verdict": "good", "note": "レポートと同じ数字だった"}'
           stop "$server"
 
           for side in before after; do

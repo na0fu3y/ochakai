@@ -16,6 +16,9 @@
 //       { "key": "Enter" },
 //       { "shot": "after-verify" } ] }
 //
+// A step with "on": "desktop" or "on": "narrow" is taken at that width
+// only, for a control the other width does not have.
+//
 // Controls are found by accessible name — aria-label, label, text,
 // title, placeholder — never by selector, so a step that cannot be
 // written is a finding: the control has no name a reader could act on.
@@ -197,6 +200,7 @@ async function walk(viewport) {
   const stops = [];
   let errorsBefore = 0;
   for (const [i, s] of steps.entries()) {
+    if (s.on && s.on !== viewport.name) continue;
     try {
       if (s.go !== undefined) {
         await evalJS(`location.href = ${json(BASE + '/' + s.go)}`);
@@ -273,6 +277,7 @@ async function walk(viewport) {
 // defect once, with every stop it was seen at. The header's controls are
 // on every page, and a list that repeated them per stop is the
 // one-finding-per-element noise an evaluator then has to fold by hand.
+const stopCount = VIEWPORTS.flatMap(v => steps.filter(s => s.shot !== undefined && (!s.on || s.on === v.name))).length;
 const summary = ['| stop | overflow px | unnamed | small targets | tiny text | console errors |', '|---|---|---|---|---|---|'];
 const seen = new Map();
 const note = (kind, item, file) => {
@@ -296,7 +301,7 @@ for (const [k, viewport] of VIEWPORTS.entries()) {
   for (const n of leftover) leftovers.push(`${viewport.name}: ${n}`);
 }
 summary.push('', '## mechanical findings, once each', '');
-for (const [k, files] of seen) summary.push(`- ${k} — ${files.length === steps.filter(s => s.shot !== undefined).length * VIEWPORTS.length ? 'every stop' : files.join(', ')}`);
+for (const [k, files] of seen) summary.push(`- ${k} — ${files.length === stopCount ? 'every stop' : files.join(', ')}`);
 if (leftovers.length) summary.push('', '## after the last stop', '', ...leftovers.map(n => '- ' + n));
 writeFileSync(join(OUT, 'summary.md'), summary.join('\n') + '\n');
 console.log(summary.join('\n'));

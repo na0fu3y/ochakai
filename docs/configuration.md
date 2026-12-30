@@ -242,8 +242,8 @@ Web クライアント ID(`<number>-<id>.apps.googleusercontent.com`)を書く(0
 - すべての concept を読み書きする。
 - アクセスポリシーを編集する(`ochakai access`)。
 - バンドル全体を対象にする操作(全体の export と `reembed`)を実行する。
-- ほかの人とエージェントの会話を読む。これはポリシーが無くても、管理者にしか
-  できない。
+- ほかの人が比較用に選んだ、エージェントへの質問を読む(`ochakai eval`)。
+  それ以外の会話は、管理者にも読めない。
 
 次の操作は、管理者でなくてもできる。ディレクトリを読める人は、その部分だけを
 export できる(`--prefix`)。`move` は、書き換わるものすべてに書き込み権限が
@@ -368,6 +368,14 @@ concept の id が書いてあれば、その id は読める(0109 §4.1)。
   発行したトークンも通ってしまう。
 - **記録される名前。** 発行者が verified とした email があれば人として、無ければ
   `sub` を process として記録する。
+- **発行者が Google か、次の CI サービスなら、機械は名前で許可する。**
+  GitHub Actions、GitLab.com、Buildkite、HCP Terraform、CircleCI の共通の発行者
+  (`https://oidc.circleci.com`)が当たる。どれも、誰のサービスアカウントや CI の
+  ジョブにも、頼まれたとおりの audience でトークンを出す。
+  `OCHAKAI_DELEGATING_CALLERS` か `OCHAKAI_ADMINS` に書いていない機械は 401 に
+  なる。email の無い JWT も機械とみなす。どちらの権限も渡したくない機械には、
+  Cloud Run IAM で守るデプロイを呼ばせる。ほかにも、契約者の誰にでも好きな
+  audience でトークンを出す発行者は、ここに設定しない。
 - **検索は字句検索だけになる。** メタデータサーバーが無いので、埋め込みは自動では
   有効にならない。埋め込みに使えるのは Vertex AI だけである。
 - **併用できない設定。** `OCHAKAI_MODE=dev`・`public`・`sandbox` は identity を

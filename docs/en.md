@@ -100,7 +100,11 @@ before a request reaches the process. Elsewhere, set
 `OCHAKAI_OIDC_ISSUER` and `OCHAKAI_OIDC_AUDIENCE` to an OpenID Connect
 issuer and the audience you expect. ochakai then checks each bearer
 token's signature, issuer, audience and expiry against the issuer's
-published keys. There is no secret to store. Search there is lexical-only,
+published keys. There is no secret to store. Google, GitHub Actions,
+GitLab.com, Buildkite, HCP Terraform and CircleCI's shared issuer
+(`https://oidc.circleci.com`) issue tokens to anybody's machines, for any
+audience, so from those a service account or a CI job is refused unless
+`OCHAKAI_DELEGATING_CALLERS` or `OCHAKAI_ADMINS` names it. Search there is lexical-only,
 because embeddings need Vertex AI.
 
 **Authorization.** There is none by default: whoever can reach a

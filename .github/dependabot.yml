@@ -1,5 +1,5 @@
-# Keeps Go modules, SHA-pinned workflow actions, and the Dockerfile base
-# image current. Security updates are enabled in the repository settings.
+# Keeps Go modules, SHA-pinned workflow actions, and the Dockerfiles'
+# base images current. Security updates are enabled in the repository settings.
 #
 # A version update waits a week after the release it would move to.
 # Dependabot has waited three days by default since 2026-07, and the point
@@ -40,7 +40,9 @@ updates:
         patterns:
           - github/codeql-action*
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /
+      - /deploy/sandbox-reset
     schedule:
       interval: weekly
     cooldown:

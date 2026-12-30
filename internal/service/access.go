@@ -261,6 +261,52 @@ func (s *Service) MayArchive(ctx context.Context, prefix string) error {
 	return nil
 }
 
+// HoldsFile reports whether a file this caller may read is at a bundle
+// path, and HoldsObject whether a concept or a file is. They are for a
+// face that has to know what an address holds before it can say what is
+// wrong with the request, and they answer for the caller: something
+// outside the scope is not there, so the refusal it would have chosen is
+// never a way to learn that it is (0109 §4).
+func (s *Service) HoldsFile(ctx context.Context, path string) (bool, error) {
+	if s.Store == nil {
+		return false, nil
+	}
+	path = domain.Normalize(path)
+	return s.holds(ctx, path, func() error {
+		_, err := s.Store.GetFileMeta(ctx, path)
+		return err
+	})
+}
+
+// HoldsObject is HoldsFile for a concept as well. It records no fetch: it
+// is a question about the address, not a read of what is there.
+func (s *Service) HoldsObject(ctx context.Context, path string) (bool, error) {
+	if s.Store == nil {
+		return false, nil
+	}
+	if id, isMarkdown := domain.ConceptID(domain.Normalize(path)); isMarkdown {
+		held, err := s.holds(ctx, id, func() error {
+			_, err := s.Store.Get(ctx, id)
+			return err
+		})
+		if held || err != nil {
+			return held, err
+		}
+	}
+	return s.HoldsFile(ctx, path)
+}
+
+func (s *Service) holds(ctx context.Context, address string, look func() error) (bool, error) {
+	err := s.mayRead(ctx, address)
+	if err == nil {
+		err = look()
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // narrow forces the caller's read scope onto a filter, intersecting it
 // with whatever prefixes the caller asked for. The bool is false when
 // nothing is left — the caller asked about a subtree they cannot see,

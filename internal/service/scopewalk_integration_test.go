@@ -41,6 +41,7 @@ func TestEveryWriteIsRefusedOnARealTargetIntegration(t *testing.T) {
 		"Usage": "read", "Browse": "read", "Stats": "read", "IndexDocument": "read",
 		"LogDocument": "read", "LogRows": "read", "ObjectHistory": "read",
 		"GetFile": "read", "GetFileMeta": "read", "FillFiles": "read", "Close": "read",
+		"HoldsFile": "read", "HoldsObject": "read",
 		"Policy": "read", "RequireAdmin": "read",
 		"SetPolicy":       "whole bundle, TestPolicyBelongsToAdministratorsIntegration",
 		"Reembed":         "whole bundle, TestPolicyBelongsToAdministratorsIntegration",

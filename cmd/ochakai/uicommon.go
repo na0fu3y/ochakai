@@ -173,10 +173,10 @@ func indexPageFor(version string, runsQueries bool) []byte {
 //     so what this closes is the class of mistake rather than a known
 //     hole. Script setting a property through element.style (the
 //     sidebar's width) is not governed by it and keeps working.
-//   - img-src allows https: because a body may legitimately show a
-//     picture that lives elsewhere, and silently blanking those while
-//     shipping a header would be breaking documents to look secure.
-//     data: and http: are not allowed.
+//   - img-src 'self' — a picture is a file of the bundle. One on another
+//     host is drawn as a link (js/markdown.js), so that opening a page
+//     sends nothing anywhere: an image's address can carry what the page
+//     shows, and the text that names it may not be the reader's own.
 //   - connect-src 'self' — the API is same-origin through the proxy in
 //     front (design doc 0006) — and BigQuery, the one other host: a query
 //     the agent proposed runs from the page, as the person, with a token
@@ -197,7 +197,7 @@ func indexPageFor(version string, runsQueries bool) []byte {
 // that buys that little does not get counted for.
 const contentSecurityPolicy = "default-src 'none'; " +
 	"script-src 'self'; style-src 'self'; " +
-	"img-src 'self' https:; connect-src 'self' https://bigquery.googleapis.com; font-src 'self'; " +
+	"img-src 'self'; connect-src 'self' https://bigquery.googleapis.com; font-src 'self'; " +
 	"base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 
 // assetTag is one tag for the whole UI: the hash of every embedded file,

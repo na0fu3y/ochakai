@@ -393,44 +393,37 @@ try {
   await check('a scoped reading marks the number it could not scope',
     await waitFor(`${textOf('#loop-stats')}.includes('キーワードが一致しなかった検索(全体)')`), shown);
 
-  // The access policy (design doc 0109 §5). The tab is absent until the
-  // server answers for it, so this is also the check that the probe ran
-  // at all: CI's deployment has no policy and names no administrators,
-  // which leaves every caller unscoped and the tab visible.
+  // The access policy (design doc 0109 §5). The tab beside a place is
+  // absent until the server answers for it, so this is also the check
+  // that the probe ran at all: CI's deployment has no policy and names no
+  // administrators, which leaves every caller unscoped and the tab
+  // visible.
+  await go('#/dir/metrics');
   await check('the access tab appears once the server answers for it',
-    await waitFor(`(() => { const a = document.querySelector('#nav-access');
-      return !!a && !a.hidden && getComputedStyle(a).display !== 'none'; })()`), shown);
+    await waitFor(`(() => { const a = document.querySelector('.place-tabs .policy-only');
+      return !!a && getComputedStyle(a).display !== 'none'; })()`), shown);
   await go('#/access');
-  // CI's deployment has no policy, so the page opens straight on the
-  // editor with the sentence that says what no grants means.
-  await check('the access policy renders', await waitFor(`${textOf('#view')}.includes('ルールが 1 件もない')`), shown);
-  // The first row on an empty policy is the one that says what holds
-  // now — everybody, the whole bundle, read and write — and the "no
-  // grants yet" line yields to it.
-  await evalJS(`document.querySelector('#access-add').click()`);
-  await check('the first grant starts as everybody on the whole bundle',
-    await waitFor(`(() => { const tr = document.querySelector('#access-rows tbody tr');
-      return !!tr && tr.querySelector('[data-f="kind"]').value === '*'
-        && tr.querySelector('[data-f="prefix"]').value === ''
-        && tr.querySelector('[data-f="perm"]').value === 'write'
-        && document.querySelector('#access-empty').hidden; })()`), shown);
-  // A grant after it is a blank row of controls.
-  await evalJS(`(() => { document.querySelector('#access-add').click();
-    const tr = document.querySelector('#access-rows tbody tr:last-child');
-    tr.querySelector('[data-f="prefix"]').value = 'metrics';
-    tr.querySelector('[data-f="name"]').value = 'tanaka@example.co.jp'; })()`);
-  await check('a grant is typed as a row of controls',
-    await waitFor(`document.querySelectorAll('#access-rows tbody tr').length === 2
-      && document.querySelector('#access-rows tbody tr:last-child [data-f="kind"]').value !== '*'`), shown);
+  await check('a base with no rules says it is open',
+    await waitFor(`${textOf('#view')}.includes('制限はありません') && !!document.querySelector('#access-grant')`), shown);
+  // The first grant is saved with everybody reading beside it, so the
+  // window asks for a name and says what everybody is left with.
+  await evalJS(`document.querySelector('#access-grant').click()`);
+  await check('the first grant starts on a name, to write',
+    await waitFor(`document.querySelector('#access-edit').open
+      && document.querySelector('#access-kind').value !== '*' && !document.querySelector('#access-name').hidden
+      && document.querySelector('#access-level').value === 'write'`), shown);
+  await evalJS(`(() => { const n = document.querySelector('#access-name');
+    n.value = 'sato@example.co.jp'; n.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await check('what a save changes is said before it',
+    await waitFor(`${textOf('#access-changes')}.includes('編集 → 閲覧')`), shown);
+  await evalJS(`document.querySelector('#access-cancel').click()`);
+  await check('the window closes without saving', await waitFor(`!document.querySelector('#access-edit').open`), shown);
 
+  // A directory does not offer the first rule: it would close every
+  // directory without one from the page of a single one.
   await go('#/access/in/metrics');
-  await check('leaving rows that are not saved asks first',
-    await waitFor(`document.querySelector('#ask-dialog').open && location.hash === '#/access'`), shown);
-  await evalJS(`document.querySelector('#ask-form').requestSubmit()`);
-  // A directory's own tab does not offer the first rule: it would close
-  // every directory without one from the page of a single one.
-  await check('a directory has an access tab of its own',
-    await waitFor(`${textOf('#view')}.includes('アクセスは制限されていません')`), shown);
+  await check('a directory leads to the whole base for the first rule',
+    await waitFor(`!!document.querySelector('#dir-index a[href="#/access"]') && !document.querySelector('#access-grant')`), shown);
 
   // The agent's page draws without an agent, up to sending: an example
   // is placed in the box, and there is something to send only then.

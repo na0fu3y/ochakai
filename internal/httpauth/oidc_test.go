@@ -276,6 +276,128 @@ func TestMiddlewareAuthenticatesWithTheVerifier(t *testing.T) {
 	}
 }
 
+// Some issuers sign for any machine that asks, with any audience it asks
+// for: a service account in a stranger's Google Cloud project gets a
+// token this deployment's issuer and audience both match. Such a machine
+// comes in only when the operator's configuration names it.
+func TestAMachineFromAnOpenIssuerIsAdmittedByName(t *testing.T) {
+	const account = "job@somebody-elses.iam.gserviceaccount.com"
+	iss := newFakeIssuer(t)
+	openIssuers[iss.url] = true
+	t.Cleanup(func() { delete(openIssuers, iss.url) })
+
+	type emailClaims struct {
+		jwt.Claims
+		Email         string `json:"email,omitempty"`
+		EmailVerified *bool  `json:"email_verified,omitempty"`
+	}
+	yes, no := true, false
+	claims := func(email string, verified *bool) string {
+		return iss.token(t, emailClaims{standardClaims(iss, testAudience), email, verified})
+	}
+	for name, tc := range map[string]struct {
+		token      string
+		delegators []string
+		admins     []string
+		want       string // the actor, or empty for a refusal
+	}{
+		"a person":                          {token: claims("tanaka@example.co.jp", &yes), want: "human:tanaka@example.co.jp"},
+		"a service account":                 {token: claims(account, &yes)},
+		"one that left its email out":       {token: claims("", nil)},
+		"an email nobody verified":          {token: claims("tanaka@example.co.jp", &no)},
+		"one named as delegating":           {token: claims(account, &yes), delegators: []string{account}, want: "process:" + account},
+		"one named as an administrator":     {token: claims(account, &yes), admins: []string{"process:" + account}, want: "process:" + account},
+		"one named by its subject":          {token: claims("", nil), delegators: []string{"user-1"}, want: "process:user-1"},
+		"another one is named":              {token: claims(account, &yes), delegators: []string{"app@ours.iam.gserviceaccount.com"}},
+		"everybody is an administrator":     {token: claims(account, &yes), admins: []string{"*"}},
+		"the name is there, but a person's": {token: claims(account, &yes), admins: []string{"human:" + account}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg := &config.Config{Verifier: verifierFor(t, iss), Delegators: tc.delegators, Admins: tc.admins}
+			var seen string
+			h := Middleware(cfg, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				seen = Actor(r.Context()).String()
+			}))
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/search?q=x", nil)
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if seen != tc.want {
+				t.Errorf("recorded %q, want %q: %d %s", seen, tc.want, rec.Code, rec.Body)
+			}
+			if tc.want == "" && rec.Code != http.StatusUnauthorized {
+				t.Errorf("a refused machine got %d, want 401", rec.Code)
+			}
+		})
+	}
+}
+
+// An email is not enough to make a Google token a person's: a service
+// account acting for a user of its own Workspace may carry that user's.
+// Who asked for the token tells them apart.
+func TestAGoogleTokenIsAPersonsWhenAClientAskedForIt(t *testing.T) {
+	iss := newFakeIssuer(t)
+	openIssuers[iss.url] = true
+	t.Cleanup(func() { delete(openIssuers, iss.url) })
+	o := verifierFor(t, iss)
+	o.google = newGoogleAccess(testAudience, o.client)
+
+	for name, tc := range map[string]struct {
+		azp     string
+		machine bool
+	}{
+		"an OAuth client":   {azp: "123-abc.apps.googleusercontent.com"},
+		"a service account": {azp: "112010400000000710080", machine: true},
+		"nobody":            {machine: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			id, err := o.Verify(t.Context(), iss.token(t, struct {
+				jwt.Claims
+				Email           string `json:"email"`
+				EmailVerified   bool   `json:"email_verified"`
+				AuthorizedParty string `json:"azp,omitempty"`
+			}{standardClaims(iss, testAudience), "tanaka@example.co.jp", true, tc.azp}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if id.Machine != tc.machine || id.Unvouched != tc.machine {
+				t.Errorf("asked for by %q: machine %v, unvouched %v, want both %v", tc.azp, id.Machine, id.Unvouched, tc.machine)
+			}
+		})
+	}
+}
+
+// Google is one of them, and so are the CI platforms that sign for all
+// their customers under one name.
+func TestTheOpenIssuersAreNamed(t *testing.T) {
+	for _, issuer := range []string{
+		GoogleIssuer,
+		"https://token.actions.githubusercontent.com",
+		"https://gitlab.com",
+		"https://agent.buildkite.com",
+		"https://app.terraform.io",
+		"https://app.eu.terraform.io",
+		"https://oidc.circleci.com",
+	} {
+		o, err := NewOIDC(issuer+"/", testAudience)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !openIssuers[o.issuer] {
+			t.Errorf("%s signs for any machine and is not treated so", issuer)
+		}
+	}
+	// The issuer CircleCI gives one organization vouches for that
+	// organization's jobs.
+	o, err := NewOIDC("https://oidc.circleci.com/org/6f2c1f0e-0000-4000-8000-000000000000", testAudience)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if openIssuers[o.issuer] {
+		t.Errorf("%s signs for one organization and is treated as open", o.issuer)
+	}
+}
+
 // The two paths are the whole of design doc 0086, so each is pinned
 // against the other: with no verifier the claims are read as Cloud Run
 // vouched for them, and with one the same unsigned token is refused.

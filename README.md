@@ -412,9 +412,11 @@ in the version you are running.
 
 ## Contributing
 
-Issues and PRs are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) has the
-local setup and the checks CI runs. The project writes its design notes in
-Japanese, but you can propose in any language. Ask questions through
+Issues are welcome, including ones that come with a fix; pull requests are
+opened by the maintainer only. [CONTRIBUTING.md](CONTRIBUTING.md) says how a
+change gets in, and has the local setup and the checks CI runs. The project
+writes its design notes in Japanese, but you can propose in any language. Ask
+questions through
 [SUPPORT.md](SUPPORT.md), and report a vulnerability through
 [SECURITY.md](SECURITY.md).
 

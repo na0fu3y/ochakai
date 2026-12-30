@@ -29,7 +29,7 @@ export function validateRules(list) {
     }
     const raw = r.prefix ?? '';
     if (typeof raw !== 'string') {
-      throw rowError(n, `ルール ${n} の prefix が文字列ではありません。ナレッジベース全体は "" と指定してください。`);
+      throw rowError(n, `ルール ${n} の prefix が文字列ではありません。ナレッジ全体は "" と指定してください。`);
     }
     if (typeof r.principal !== 'string' || !validPrincipal(r.principal.trim())) {
       throw rowError(n, `ルール ${n} の対象を確認してください。メールアドレスなど、空白を含まない名前で指定します。`);
@@ -41,7 +41,7 @@ export function validateRules(list) {
       throw rowError(n, `ルール ${n} の may_admin が true / false ではありません。`);
     }
     if (r.may_admin === true && trimPrefix(raw) === '') {
-      throw rowError(n, `ルール ${n}: ナレッジベース全体の「管理」は、このページでは付与できません。環境変数 OCHAKAI_ADMINS で設定してください。`);
+      throw rowError(n, `ルール ${n}: ナレッジ全体の「管理」は、このページでは付与できません。環境変数 OCHAKAI_ADMINS で設定してください。`);
     }
     const rule = {
       prefix: trimPrefix(raw),
@@ -52,7 +52,7 @@ export function validateRules(list) {
     };
     const key = rule.prefix + '\u0000' + rule.principal;
     if (seen.has(key)) {
-      throw rowError(n, `${rule.principal} への ${rule.prefix || '(ナレッジベース全体)'} のルールが重複しています。`
+      throw rowError(n, `${rule.principal} への ${rule.prefix || '(ナレッジ全体)'} のルールが重複しています。`
         + '1 件にまとめてください。');
     }
     seen.add(key);
@@ -83,7 +83,7 @@ export function validPrincipal(s) {
   return i > 0 && ACTOR_KINDS.includes(s.slice(0, i)) && s.slice(i + 1) !== '' && !/\s/.test(s);
 }
 
-// The two halves the row editor asks for separately. The wire spells a
+// The two halves the page asks for separately. The wire spells a
 // principal as one string and the ledger compares it as one (0065 §2),
 // so the split lives here beside the spelling rule rather than in the
 // view — the kind is a choice with three answers and the name is free
@@ -167,8 +167,7 @@ export function dirsOf(rules, known = []) {
 // effectiveAt is what one principal may do at one directory: the widest
 // power among the rules that name it and reach the directory, and the
 // rules that give it. `direct` says a rule sits on this very directory
-// for this very principal — the cell an operator edits — as opposed to
-// one inherited from above. null level means no rule reaches: for this
+// for this very principal, as opposed to one inherited from above. null level means no rule reaches: for this
 // principal the directory is not there.
 export function effectiveAt(rules, principal, dir) {
   let level = null;
@@ -211,6 +210,25 @@ export function replaceAt(rules, dir, rows) {
   return validateRules([...rest.slice(0, i), ...rows, ...rest.slice(i)]);
 }
 
+// withGrant is the whole policy with one principal's grant on a directory
+// given, changed or, with no level, taken away. A second grant to the same
+// principal there replaces the first: two would add up to the wider one,
+// and the narrower would be a row that says what does not hold.
+export function withGrant(rules, dir, principal, level) {
+  const { here } = aroundDir(rules, dir);
+  const at = here.findIndex(r => r.principal === principal);
+  const row = level ? [{ prefix: trimPrefix(dir), principal, may_write: level !== 'read', ...(level === 'admin' ? { may_admin: true } : {}) }] : [];
+  const i = at < 0 ? here.length : at;
+  return replaceAt(rules, dir, [...here.slice(0, i), ...row, ...here.slice(i).filter(r => r.principal !== principal)]);
+}
+
+// started is the policy a grant is added to: where there is none yet,
+// everybody reading the whole base. A first grant alone would hide every
+// other directory from everybody it does not name.
+export function started(rules, mine = undefined) {
+  return rules.length || mine !== undefined ? rules : withGrant([], '', ANY_PRINCIPAL, 'read');
+}
+
 // mayAdminister says whether this caller may replace the rules on a
 // directory: nothing bounds them (mine is absent), or a rule that names
 // them hands them the subtree it is in (design doc 0124).
@@ -218,30 +236,11 @@ export function mayAdminister(mine, dir) {
   return mine === undefined || mine.some(r => r.may_admin === true && covers(r.prefix || '', dir));
 }
 
-// redundant finds the rules that add nothing: a rule whose principal is
-// already given at least as much by a shallower rule that reaches it —
-// the `*` row above a team's row being the usual case, and the foot-gun
-// every product with an everyone-group warns about. Each entry names
-// the rule and the rule that covers it.
-export function redundant(rules) {
-  const out = [];
-  (rules || []).forEach((r, i) => {
-    (rules || []).forEach((q, j) => {
-      if (i === j || out.some(o => o.rule === i)) return;
-      const shallower = trimPrefix(q.prefix || '') !== trimPrefix(r.prefix || '')
-        && covers(q.prefix || '', r.prefix || '');
-      const sameOrAll = q.principal === r.principal || q.principal === ANY_PRINCIPAL;
-      if (shallower && sameOrAll && rank(levelOf(q)) >= rank(levelOf(r))) out.push({ rule: i, by: j });
-    });
-  });
-  return out;
-}
-
 // diffEffective says what a save changes, as the people it changes it
 // for would put it: at which directories a principal gains or loses
 // what. Computed on effective powers, not on rows, so deleting a row
-// that a shallower one made redundant reports nothing — nothing
-// changes for anybody.
+// that a shallower one already covers reports nothing — nothing changes
+// for anybody.
 export function diffEffective(before, after, known = []) {
   const dirs = dirsOf([...(before || []), ...(after || [])], known);
   const principals = principalsOf([...(before || []), ...(after || [])]);
@@ -261,4 +260,60 @@ export function diffEffective(before, after, known = []) {
     }
   }
   return out;
+}
+
+// ---- The same, in a sentence ----
+
+// A Latin name takes a space where it meets the Japanese around it.
+const spaced = name => `${/^[!-~]/.test(name) ? ' ' : ''}${name}${/[!-~]$/.test(name) ? ' ' : ''}`;
+const whoName = principal => principal === ANY_PRINCIPAL ? '全員' : splitPrincipal(principal).name;
+const whereName = dir => trimPrefix(dir) || 'ナレッジ全体';
+
+// With no rules everybody reads and writes everything, which is what the
+// first rule takes away and the removal of the last one gives back.
+const OPEN = [{ prefix: '', principal: ANY_PRINCIPAL, may_write: true }];
+
+// changeLines says what a save changes: { crossing, lines }. crossing is
+// 'closes' where the save makes the first rule and 'opens' where it
+// removes the last, and a line is one principal at the directory where
+// their change starts. Somebody who changes only as everybody does has no
+// line of their own.
+//
+// mine is the rows naming a caller the policy bounds. They see part of the
+// policy, so an empty document is not an open base to them, and the rows
+// above their subtree that reach it count on both sides.
+export function changeLines(before, after, known = [], mine = undefined) {
+  const bounded = mine !== undefined;
+  const crossing = bounded || !before.length === !after.length ? '' : after.length ? 'closes' : 'opens';
+  const at = r => trimPrefix(r.prefix || '') + '\u0000' + r.principal;
+  const seen = new Set(before.map(at));
+  const unseen = (mine || []).filter(r => !seen.has(at(r)));
+  const whole = rules => bounded ? [...rules, ...unseen] : rules.length ? rules : OPEN;
+  const [was, now] = [whole(before), whole(after)];
+  const lines = diffEffective(was, now, known)
+    .filter(c => c.principal === ANY_PRINCIPAL
+      || effectiveAt(was, ANY_PRINCIPAL, c.dir).level !== c.from || effectiveAt(now, ANY_PRINCIPAL, c.dir).level !== c.to)
+    .map(c => `${spaced(whoName(c.principal)).trimStart()}は${spaced(whereName(c.dir))}で ${
+      LEVEL_LABELS[c.from] || 'なし'} → ${LEVEL_LABELS[c.to] || 'なし'}`);
+  return { crossing, lines };
+}
+
+const CAN = { read: '閲覧できます', write: '編集できます', admin: '管理できます' };
+
+// standingLine answers what one principal may do at a directory, and which
+// grant says so: the nearest of those that give as much. partial is a
+// caller who was not handed every rule that reaches the directory, whose
+// page can say it found none and not that there is none.
+export function standingLine(rules, principal, dir, partial = false) {
+  const { level, via } = effectiveAt(rules, principal, dir);
+  const start = `${spaced(whoName(principal)).trimStart()}は${spaced(whereName(dir))}を`;
+  if (level === null) {
+    return partial ? `${spaced(whoName(principal)).trimStart()}に当てはまる権限は、ここに表示できる範囲にはありません。`
+      : `${start}閲覧できません。当てはまる権限がありません。`;
+  }
+  const rule = via.map(i => rules[i]).sort((a, b) => trimPrefix(b.prefix || '').length - trimPrefix(a.prefix || '').length)[0];
+  const from = trimPrefix(rule.prefix || '');
+  const place = from === trimPrefix(dir) ? 'ここ' : spaced(whereName(from)).trimStart();
+  return `${start}${CAN[level]}。${place}で${rule.principal === ANY_PRINCIPAL && principal !== ANY_PRINCIPAL ? '「全員」に' : ''}付与された「${
+    LEVEL_LABELS[level]}」が効いています。`;
 }

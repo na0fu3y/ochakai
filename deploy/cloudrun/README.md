@@ -75,7 +75,7 @@ export IMAGE=$REGION-docker.pkg.dev/$PROJECT_ID/ghcr/na0fu3y/ochakai:$VERSION
 `:latest` ではなくバージョンを固定する。更新するときは、番号を変えて
 デプロイし直す。`gh` CLI が無ければ
 [リリースページ](https://github.com/na0fu3y/ochakai/releases)で番号を調べ、
-手で設定する: `export VERSION=0.35.4`。
+手で設定する: `export VERSION=0.37.0`。
 
 このガイドは 0.9.0 以降を前提にしている。それより前のリリースは
 [retract](https://go.dev/ref/mod#go-mod-file-retract) 済みで、サポート
@@ -546,7 +546,10 @@ Desktop からも使える。
 **このコネクタには、インターネットから接続できるサービスが要る。** Claude は
 Anthropic の基盤から接続するので、Cloud Run で認証なしの呼び出しを許可する
 (`allUsers`)。それでも、Google が発行したトークンの無い呼び出しには、
-ochakai が 401 を返す。トークンは ochakai が検証する。既存のデプロイを公開
+ochakai が 401 を返す。トークンは ochakai が検証する。サービスアカウントの
+トークンも、名前を設定に書いたもの以外は 401 になる
+([理由](../../docs/spec/identity.md#自分で検証するoidc))。エージェントや
+ジョブには、§3 の非公開のサービスを呼ばせる。既存のデプロイを公開
 したくなければ、同じデータベースを使う別のサービスを立てる。下の手順は
 この方法である。
 
@@ -555,6 +558,7 @@ ochakai が 401 を返す。トークンは ochakai が検証する。既存の�
 #    - 種類: ウェブ アプリケーション
 #    - 承認済みのリダイレクト URI: https://claude.ai/api/mcp/auth_callback
 #    - OAuth 同意画面の種類は「内部」— その Workspace の人だけがサインインできる
+#      (「外部」にすると、Google アカウントを持つ誰もが読み書きできる)
 #    client secret は手元に控え、ochakai には渡さない。
 CLIENT_ID=<作った OAuth クライアント ID>.apps.googleusercontent.com
 

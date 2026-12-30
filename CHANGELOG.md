@@ -21,6 +21,31 @@ last entry.
 
 ## [Unreleased]
 
+### Security
+
+- **Opening a page fetches nothing from another host.** The web UI drew an
+  image from any `https:` address a concept's text or the agent's answer
+  named. That told the host who had opened the page, and text written to
+  mislead the agent could have it put query results into such an address,
+  which the page then requested. An image on another host is now a link,
+  and the page's Content-Security-Policy refuses to load one. To show a
+  picture in the text, put it in the bundle as a file.
+- **An administrator no longer reads everybody's questions to the agent.**
+  A turn is read by the person who asked. The exception is what they chose
+  to keep for comparison, with the turns that led to that answer: with
+  `keep=true`, `GET /api/v1/agent/turns` answers an administrator with
+  everybody's, which is what `ochakai eval` replays. Without it an
+  administrator reads their own, on the agent's page too, and the box that
+  keeps a question says administrators see it. An `ochakai eval` older
+  than the server replays only the caller's own questions, and a newer one
+  against an older server may find no query to compare; run both at one
+  version.
+- **A turn no longer holds rows of a query's result.** Where a person ran
+  the query the agent proposed, the first 1000 bytes of their next message
+  were kept, and after a short query those included the first rows, though
+  a turn was said to hold no result. The rows are left out, and a
+  migration removes them from the turns already kept.
+
 ### Changed
 
 - **A concept's page is one to read.** Its name, one line that says
@@ -73,12 +98,144 @@ last entry.
 - **The editor is set like the page it makes.** The title, the description
   and the text are written in reading order, with the type, the tags and
   the other fields beside them; 文書をそのまま直す shows the whole document,
-  frontmatter included. 保存して検証する saves and verifies the version
-  that made, and a draft's questions answered 違う are shown above the
-  text. Somebody who came from 確認 goes back to where they were in it.
+  frontmatter included. 保存 is the filled button; 保存して検証する
+  beside it saves and verifies the version that made, and a draft's
+  questions answered 違う are shown above the text. Somebody who came from
+  確認 goes back to where they were in it.
 - **A field left just before pressing 保存 is saved.** The editor sent the
   document without waiting for the last field to reach it, so that change
   could be lost.
+- **Access is given on the page of a directory, one grant at a time.** The
+  whole base (`#/access`) and each directory (`#/access/in/<directory>`)
+  are one page: who holds what there, where it was inherited from, and
+  what was given beneath. アクセスを付与 and the pencil on a row open a
+  window that says what saving changes for whom. ユーザーで確かめる answers
+  what one person may do there and which grant says so. The first grant of
+  all is saved with one more, everybody reading the whole base, so it
+  hides nothing from anybody. アクセス left the top navigation for the tab
+  beside each directory, and a caller the policy bounds has that tab too.
+  The table of every rule at once is gone from the page; `ochakai access
+  -f` replaces the whole document.
+- **The agent's page lists the conversations before this one.** They
+  stand in a column on the left, by day, from the turns the server
+  already kept: what was asked, the SQL proposed or run, what was read
+  and the verdict. The answers' text was never kept, so an old
+  conversation is asked again rather than resumed. A person sees their
+  own. The verdict is given in words,
+  役に立った and 違っていた, in place of 👍 and 👎; SQL that has run is
+  folded under the answer; and what an answer read opens beside the
+  conversation from about 72rem of width, up from 56rem.
+
+### Fixed
+
+- **A refusal no longer tells a caller what is outside their grant.** On a
+  deployment with an access policy, asking for the archive of a path the
+  caller may not read answered 409 when a concept or a file was there and
+  404 when nothing was; a history with a large `limit`, and a delete with
+  `If-Match` or a `note`, differed in the same way for a file. Whoever
+  guessed a path could learn that it was in use, though not what it held.
+  All of them now answer as they do where there is nothing.
+- **A verdict the server refuses can be sent again.** On the agent's page
+  a failed 記録 left its button disabled and said nothing.
+
+## [0.37.0] - 2026-12-30
+
+### Security
+
+- **ochakai no longer lets in anybody's job from Buildkite, HCP Terraform
+  or CircleCI.** With one of them as `OCHAKAI_OIDC_ISSUER`, ochakai took a
+  matching audience as proof that a job belonged to the deployment. It is
+  none: Buildkite (`https://agent.buildkite.com`), HCP Terraform
+  (`https://app.terraform.io`, `https://app.eu.terraform.io`) and
+  CircleCI's shared issuer (`https://oidc.circleci.com`) sign for every
+  customer's jobs, by design, with the audience the job asks for, and
+  leave it to the service to check whose job it is. ochakai did not. A
+  machine from them is now admitted by name only, as 0.36.0 does for
+  Google, GitHub Actions and GitLab.com, which left these out.
+  Every release from 0.21.0 to 0.36.0 is affected in this configuration,
+  and no other is. **BREAKING** for a job of your own that calls such a
+  deployment: it gets a 401 until `OCHAKAI_DELEGATING_CALLERS` or
+  `OCHAKAI_ADMINS` names it by the token's `sub`. Buildkite's `sub` changes
+  with every commit unless the job asks for a fixed one
+  (`--subject-claim pipeline_id`), and HCP Terraform's differs between plan
+  and apply. The issuer CircleCI gives each organization
+  (`https://oidc.circleci.com/org/<id>`) is not affected. The log and
+  database queries under 0.36.0 show whether one got in.
+
+## [0.36.0] - 2026-12-30
+
+### Security
+
+- **A deployment whose issuer is Google no longer admits service accounts
+  it was not told about.** With `OCHAKAI_OIDC_ISSUER=https://accounts.google.com`,
+  which is what the guide for the Claude connector sets, a service account
+  in any Google Cloud project could get a token for that deployment's
+  audience and was let in as `process:<its email>`: to read and write
+  everything where there is no access policy, and what `*` is granted
+  where there is one. The "Internal" consent screen did not stop it,
+  because a service account never passes one. Every release from 0.21.0
+  is affected in this configuration; a deployment without
+  `OCHAKAI_OIDC_ISSUER` is not. Such a caller now gets a 401 unless
+  `OCHAKAI_DELEGATING_CALLERS` or `OCHAKAI_ADMINS` names it, and the same
+  holds for GitHub Actions and GitLab.com as issuers. **BREAKING** for a
+  machine of your own that calls such a deployment: name it there, or have
+  it call a service that Cloud Run IAM guards. People who sign in are not
+  affected, unless their token is a JWT without a verified email.
+
+  `OCHAKAI_DELEGATING_CALLERS` takes the bare name, and lets the machine
+  write under other people's names. `OCHAKAI_ADMINS` takes
+  `process:<name>`, and makes it an administrator. The name is the email,
+  or the token's `sub` when it has none.
+
+  A Google token that carries a person's email is now taken for a
+  machine's unless an OAuth client asked for it (`azp`): a service account
+  may be able to ask in the name of a user of its own Workspace. We have
+  not seen that work.
+
+  To see whether one got in, start with the request log, which has a line
+  for every request that was let in. On a service only people sign in to,
+  no line should say `actor` is `process`. Before 0.26.3 every `/mcp`
+  line says so, a person's too:
+
+  ```sh
+  gcloud logging read 'resource.type="cloud_run_revision"
+    AND resource.labels.service_name="<the service with OCHAKAI_OIDC_ISSUER>"
+    AND (jsonPayload.message="request" OR jsonPayload.msg="request")
+    AND jsonPayload.actor="process"' \
+    --project=<project> --freshness=30d \
+    --format='table(timestamp,jsonPayload.method,jsonPayload.route,jsonPayload.status,jsonPayload.bytes)'
+  ```
+
+  Cloud Logging keeps these for 30 days unless you set it longer, and they
+  carry no name. The database has the names, for less: fetched concepts
+  and searches for 180 days, and writes until the concept is purged, which
+  leaves only who purged it. An archive, a listing or a file that was read
+  leaves nothing there, so an empty answer does not say that nobody read
+  the base:
+
+  ```sql
+  WITH seen AS (
+    SELECT actor_kind AS kind, actor_name AS name, event AS what, at FROM knowledge_event
+    UNION ALL
+    SELECT actor_kind, actor_name, 'search_miss', at FROM search_miss
+    UNION ALL
+    SELECT changed_by_kind, changed_by_name, 'write: ' || change, changed_at FROM knowledge_revision
+    UNION ALL
+    SELECT purged_by_kind, purged_by_name, 'purge', purged_at FROM knowledge_purge
+  )
+  SELECT kind, name, what, count(*), min(at) AS first, max(at) AS last
+    FROM seen GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2, 3;
+  ```
+
+  Look for a name you do not recognise, a person's from another domain
+  too. A bare number is a caller whose token left its email out, most
+  often a service account. A purge you did not make is a reason to look at
+  the log for that time.
+
+  Until you upgrade, remove `allUsers` from the service, which also stops
+  the Claude connector. Or, from 0.24.1, write an access policy with no
+  rule for `*`: it applies to every service on that database, and each of
+  them needs `OCHAKAI_ADMINS` to start.
 
 ## [0.35.4] - 2026-12-30
 
@@ -9176,7 +9333,9 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/na0fu3y/ochakai/compare/v0.36.0...v0.37.0
+[0.36.0]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...v0.36.0
 [0.35.4]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/na0fu3y/ochakai/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/na0fu3y/ochakai/compare/v0.35.1...v0.35.2

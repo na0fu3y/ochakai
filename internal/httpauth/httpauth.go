@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/na0fu3y/ochakai/internal/config"
@@ -206,7 +207,22 @@ func callerFrom(cfg *config.Config, token string) (domain.Actor, error) {
 	if id.Machine {
 		kind = domain.ActorProcess
 	}
-	return domain.Actor{Kind: kind, Name: id.Name}, nil
+	actor := domain.Actor{Kind: kind, Name: id.Name}
+	if id.Unvouched && !named(cfg, actor) {
+		return domain.Actor{}, fmt.Errorf(
+			"%s is a machine the operator has not named: this issuer signs for any machine, for any audience; "+
+				"call the deployment that Cloud Run IAM guards, or have the operator list it in OCHAKAI_DELEGATING_CALLERS or OCHAKAI_ADMINS "+
+				"(a person is taken for one when the token carries no verified email)", actor)
+	}
+	return actor, nil
+}
+
+// named reports whether the operator's configuration names this caller,
+// itself and not through a wildcard. The access policy is not asked: its
+// "*" means everyone who may call at all, which is what this decides.
+func named(cfg *config.Config, caller domain.Actor) bool {
+	return slices.Contains(cfg.Delegators, caller.Name) ||
+		slices.Contains(cfg.Admins, domain.PrincipalOf(caller))
 }
 
 // OnBehalfOfHeader carries the end-user identity a trusted caller is
