@@ -78,6 +78,24 @@ Cloud Run の IAM を通ったリクエストには、Google が検証した ID 
     5 分より短ければ、その期限までとする。Google で取り消したアクセス
     トークンも、その間は通ることがある。
   - Google の ID トークン(JWT)は、通常の OIDC として検証する。
+- **誰の機械にもトークンを出す発行者では、機械を名前で許可する。** Google は
+  どの Google Cloud プロジェクトのサービスアカウントにも、GitHub Actions
+  (`https://token.actions.githubusercontent.com`)はどのリポジトリの workflow
+  にも、GitLab.com(`https://gitlab.com`)はどのプロジェクトの job にも、頼まれた
+  とおりの audience でトークンを出す。発行者と audience が合っていても、その
+  デプロイと関係のある機械だとは言えない。OAuth の同意画面も通らない。
+  - この三つの発行者の JWT で、`process:` として記録される呼び出し元(下の
+    「記録される名前」)は、`OCHAKAI_DELEGATING_CALLERS` か `OCHAKAI_ADMINS` に
+    名前が書いてあるものだけを通し、ほかは 401 で断る。`*` は名前とみなさない。
+  - Google の JWT は、email が人のものでも、OAuth クライアントが頼んだもの
+    (`azp` が `.apps.googleusercontent.com` で終わる)でなければ機械とみなす。
+    サービスアカウントが、自分の Workspace の利用者に代わって頼むことがある
+    ためである。
+  - 委譲も管理もさせない機械は、Cloud Run IAM で守るデプロイを呼ぶ。同じ
+    データベースを使う二つのサービスに分けてよい。
+  - 人の JWT とアクセストークンは、このデプロイの OAuth クライアントで
+    サインインしないと手に入らないので、これまでどおり通す。誰がサインイン
+    できるかは、同意画面の種類(「内部」か「外部」か)で決まる。
 - `dev`・`public`・`sandbox` は呼び出し元の identity を読まない姿勢なので、
   OIDC と組み合わせると起動エラーになる。`read-only` とは組み合わせられる。
 - `OCHAKAI_DELEGATING_CALLERS=*` と組み合わせても起動エラーになる。発行者で
@@ -122,6 +140,7 @@ actor の書き方は `human:<id>` と `process:<id>` の二つである。
 | 受け取ったもの | 記録 |
 |---|---|
 | `*.gserviceaccount.com` の email(どちらの経路でも) | `process:<email>` |
+| Google の JWT で、OAuth クライアントが頼んだものでない | `process:<email>` |
 | それ以外の email | `human:<email>` |
 | OIDC 経路の、email が無い / `email_verified: false` | `process:<sub>` |
 
@@ -132,7 +151,9 @@ OIDC 経路で `email_verified` が無い email は、verified とみなす。
 OIDC 経路で email の無いトークンを最初に受けたとき、プロセスごとに一度だけ
 警告をログに出す。警告には `sub` を書き、トークンは書かない。発行者が access
 token に email を載せない設定だと、人のトークンも `process:` として記録される
-からである。正当な機械のトークンと見分けが付かないので、拒否はしない。
+からである。正当な機械のトークンと見分けが付かないので、拒否はしない。ただし、
+誰の機械にもトークンを出す発行者の JWT は、名前を設定に書いていなければ断る
+([自分で検証する](#自分で検証するoidc))。
 呼び出し元を断ったときは、理由を付けて `refused a caller` とログに出す。この
 ときもトークンは書かない。
 

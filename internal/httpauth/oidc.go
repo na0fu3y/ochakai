@@ -22,8 +22,8 @@ import (
 //
 // This is the second way to answer "who is calling", for a deployment
 // that has an OpenID Connect issuer of its own: Entra, Okta, Auth0,
-// Keycloak, GitHub Actions. The issuer's public keys verify the token,
-// and **no secret is introduced** — signature verification reads public
+// Keycloak, Google. The issuer's public keys verify the token, and
+// **no secret is introduced** — signature verification reads public
 // keys over HTTPS, so the property design docs 0065 and 0003 protect
 // (nothing to issue, nothing to rotate) is intact. What changes is
 // where the check happens: in front of the process on Cloud Run, inside
@@ -53,7 +53,30 @@ type Verifier interface {
 type Identity struct {
 	Name    string
 	Machine bool
+
+	// Unvouched marks a machine whose token says nothing about whether
+	// this deployment let it in: its issuer signs for machines in
+	// everybody's projects, for whatever audience they ask. callerFrom
+	// admits one only when the operator named it.
+	Unvouched bool
 }
+
+// openIssuers sign a token for any machine on the platform, with the
+// audience that machine asks for: a service account in any Google Cloud
+// project, a workflow in any GitHub repository, a job in any GitLab.com
+// one. From these the audience is no evidence that the caller has
+// anything to do with this deployment, and nor is the OAuth consent
+// screen, which a machine never passes. An organization's own issuer
+// (Entra, Okta, Keycloak) signs only for what that organization
+// registered, so it is not here.
+var openIssuers = map[string]bool{
+	GoogleIssuer: true,
+	"https://token.actions.githubusercontent.com": true,
+	"https://gitlab.com":                          true,
+}
+
+// googleClientSuffix ends the ID of every OAuth client Google registers.
+const googleClientSuffix = ".apps.googleusercontent.com"
 
 // OIDC verifies tokens against one issuer's published keys.
 type OIDC struct {
@@ -152,6 +175,8 @@ func (o *OIDC) Verify(ctx context.Context, token string) (Identity, error) {
 		jwt.Claims
 		Email         string `json:"email"`
 		EmailVerified *bool  `json:"email_verified"`
+		// AuthorizedParty is who asked the issuer for the token.
+		AuthorizedParty string `json:"azp"`
 	}
 	err = parsed.Claims(keys, &claims)
 	if err != nil {
@@ -177,7 +202,19 @@ func (o *OIDC) Verify(ctx context.Context, token string) (Identity, error) {
 			err, o.issuer, o.audience)
 	}
 	id, byEmail := identityFrom(claims.Email, claims.EmailVerified, claims.Subject)
-	if !byEmail {
+	// The email alone does not make a Google token a person's: a service
+	// account that its own Workspace lets act for its users asks in a
+	// user's name. Google signs a person in through an OAuth client, and
+	// then that client is the authorized party; a service account's token
+	// names the account.
+	if o.google != nil && !strings.HasSuffix(claims.AuthorizedParty, googleClientSuffix) {
+		id.Machine = true
+	}
+	// Not on the access-token path above: Google issues those to an OAuth
+	// client somebody signed in through, so the audience there is
+	// evidence.
+	id.Unvouched = id.Machine && openIssuers[o.issuer]
+	if !byEmail && !id.Unvouched {
 		o.sayTheDowngrade(claims.Subject)
 	}
 	return id, nil
