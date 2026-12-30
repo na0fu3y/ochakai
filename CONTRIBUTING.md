@@ -331,11 +331,11 @@ go run ./cmd/ochakai import examples/demo
 
 `dev` is the only posture that is writable without an identity in front,
 and a dev deployment now says so on every page, so a capture taken this
-way carries the banner — and an アクセス tab, because dev's anonymous
-caller reads as an administrator — and the committed ones do not: what
+way carries the banner — and an アクセス tab beside a directory, because
+dev's anonymous caller reads as an administrator — and the committed ones do not: what
 the pictures are for is the product, and both of those are about the
 machine you happen to be running it on. Remove them from the page before
-capturing — `.dev-note`, `.sandbox-note` and `#nav-access`. Neither of
+capturing — `.dev-note`, `.sandbox-note` and `.policy-only`. Neither of
 the two obvious alternatives works. A crop cannot reach the banner,
 which sits inside `.content` below the header rather than being a strip
 across the top, so taking it off takes the navigation with it; and no

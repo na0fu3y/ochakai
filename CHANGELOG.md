@@ -89,6 +89,15 @@ last entry.
 - **A field left just before pressing 保存 is saved.** The editor sent the
   document without waiting for the last field to reach it, so that change
   could be lost.
+- **Access is given on the page of a directory, one grant at a time.** The
+  whole base (`#/access`) and each directory (`#/access/in/<directory>`)
+  are one page: who holds what there, where it was inherited from, and
+  what was given beneath. アクセスを付与 and the pencil on a row open a
+  window that says what saving changes for whom. ユーザーで確かめる answers
+  what one person may do there and which grant says so. アクセス left the
+  top navigation for the tab beside each directory, and a caller the
+  policy bounds has that tab too. The table of every rule at once is gone
+  from the page; `ochakai access -f` replaces the whole document.
 
 ### Fixed
 

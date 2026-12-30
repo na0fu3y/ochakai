@@ -7,7 +7,6 @@ import { askConfirm } from './dialog.js';
 import { $, view } from './dom.js';
 import { parseKPath } from './format.js';
 import { markTreeSelection } from './tree.js';
-import { viewAccess } from './views/access.js';
 import { viewAsk } from './views/ask.js';
 import { viewDetail } from './views/detail.js';
 import { viewDir, viewHome } from './views/dir.js';
@@ -18,9 +17,9 @@ import { viewReview } from './views/review.js';
 import { viewSeed } from './views/seed.js';
 import { viewStats } from './views/stats.js';
 
-// Set by a page while it holds unsaved changes (the editor, the access
-// rules): route() asks before
-// discarding them on hash navigation, beforeunload warns on real navigation.
+// Set by the editor while it holds unsaved changes: route() asks before
+// discarding them on hash navigation, beforeunload warns on real
+// navigation.
 // It is set through setUnsaved because another module cannot assign an
 // imported binding. Until this setter nothing ever set it, so leaving the
 // editor by a link in the page discarded the edit without a word.
@@ -83,8 +82,7 @@ export function route() {
   // Everything that is not one of the others is under ナレッジ: a concept,
   // a directory, the editor, a search. "true" rather than "page" there,
   // since the link leads to the home page and not to this one.
-  const elsewhere = ['review', 'ask'].includes(head) || (head === 'access' && rest[0] !== 'in')
-    || (head === 'search' && QUEUES.includes(rest[0]));
+  const elsewhere = ['review', 'ask'].includes(head) || (head === 'search' && QUEUES.includes(rest[0]));
   if (!elsewhere) mark('home', head ? 'true' : 'page');
   if (head === 'k' && rest.length >= 1) {
     // A concept, and optionally one heading inside it: the route is
@@ -131,18 +129,12 @@ export function route() {
     if (rest[0] === 'of' && at) viewConceptLog(at);
     else viewDir(rest[0] === 'in' ? at : '', 'log');
   } else if (head === 'access') {
-    // Reachable by typing it even where the tab is hidden, which is what
-    // a route is: the view says who may read the policy, and the server
-    // says it again on every call.
-    // #/access/in/<directory> is that directory's own page, open on its
-    // アクセス tab: the rules on a directory are kept where it is read.
-    const dir = rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '';
-    if (dir) {
-      viewDir(dir, 'access');
-    } else {
-      mark('access');
-      viewAccess(rest[0]);
-    }
+    // #/access is who may do what in the whole base, and
+    // #/access/in/<directory> in that directory. Reachable by typing it
+    // even where the tab is hidden, which is what a route is: the view
+    // says who may read the policy, and the server says it again on every
+    // call.
+    viewDir(rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '', 'access');
   } else if (head === 'search' && QUEUES.includes(rest[0])) {
     // These were feeds of the search view, and their addresses are what
     // people and the manual have linked to.

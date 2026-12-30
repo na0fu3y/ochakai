@@ -60,7 +60,7 @@ export function viewDir(rawPrefix, tab = 'index') {
     <h1 class="section-title">${esc(name)}</h1>
     <div id="dir-index">${LOADING}</div>` : `
     ${placeBar(clean, tab)}
-    <h1 class="section-title">${esc(ofPlace(name, tab === 'log' ? '履歴' : 'アクセス'))}</h1>
+    <div class="title-row"><h1 class="section-title">${esc(ofPlace(name, tab === 'log' ? '履歴' : 'アクセス'))}</h1><span id="title-acts"></span></div>
     <div id="dir-index">${LOADING}</div>`;
   if (tab === 'access') loadDirAccess($('#dir-index'), clean);
   else if (tab === 'log') loadDirLog($('#dir-index'), clean);

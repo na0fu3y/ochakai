@@ -127,7 +127,7 @@ h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: au
    colour says it alone, and in the frame the place does. */
 a { color: var(--link); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
 a:hover { text-decoration-thickness: var(--rule); }
-:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file, .place-tabs a, .menu-body a, .words .title) { color: inherit; text-decoration-line: none; }
+:is(.brand, .topnav a, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file, .place-tabs a, .menu-body a, .words .title) { color: inherit; text-decoration-line: none; }
 :is(.crumbs a, .card a.title, .idx-row a) { text-decoration-line: none; }
 :is(.crumbs a, .toc a, .card a.title, .idx-row a):hover, .card[data-href]:hover a.title { text-decoration-line: underline; }
 /* One focus ring for every control reached by keyboard. */
@@ -231,8 +231,8 @@ dialog::backdrop { background: var(--shade); }
 #ask-dialog { padding: var(--s24); }
 #ask-dialog h2 { font-size: var(--t16); margin: 0 0 var(--s8); }
 #ask-dialog .hint { margin: 0 0 var(--s16); }
-/* The message keeps its lines: the access page's list of what a save
-   changes is one line per person. */
+/* The message keeps its lines: what taking a grant away changes is one
+   line per person. */
 #ask-message { white-space: pre-line; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: var(--s8); margin-top: var(--s16); }
 /* Alone in its dialog and focused the whole time it is open, so its own
@@ -784,19 +784,6 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 /* One actor and what they did is kept on one line where it fits. */
 .provenance { color: var(--sub); font-size: var(--t13); margin: var(--s4) 0 0; }
 
-/* ---- tabs ---- words on a line, and the current one underlined. */
-.queue-tabs { display: flex; flex-wrap: wrap; gap: 0 var(--s24); border-bottom: var(--hair) solid var(--line); }
-.page-tabs { margin: var(--s16) 0; }
-/* On a phone the line scrolls, and the tab cut at the edge says so. */
-@media (max-width: 37.49em) {
-  .queue-tabs { flex-wrap: nowrap; gap: 0 var(--s16); overflow-x: auto; scrollbar-width: none; }
-}
-.qtab {
-  font: inherit; background: none; border: 0; border-bottom: var(--rule) solid transparent; margin-bottom: calc(-1 * var(--hair));
-  display: inline-flex; align-items: center; gap: var(--s4); min-height: var(--tap); cursor: pointer; color: var(--sub); padding: 0; white-space: nowrap;
-}
-.qtab:hover { color: var(--ink); }
-.qtab.active { border-bottom-color: currentColor; color: var(--ink); font-weight: 600; }
 .queue-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); color: var(--sub); margin-bottom: var(--s8); }
 /* A revision's diff (diff.js): a line each, told apart by its sign first
    and its tint second, and the elisions quiet, because they are the part
@@ -827,35 +814,6 @@ table.kv td.k { color: var(--sub); width: var(--w192); }
   table.counts tr { display: flex; justify-content: space-between; }
   table.counts caption { display: block; } /* no table is left for it to be as wide as */
 }
-/* The access policy as the set it is read as (design doc 0109 §5). Five
-   narrow columns, so on a phone the table scrolls inside its own box
-   rather than stretching the page — stacking it the way table.kv does
-   would lose the alignment that makes "who else has this" answerable at
-   a glance. */
-table.rules { width: 100%; }
-table.rules code { background: none; padding: 0; }
-table.rules th, table.rules td { white-space: nowrap; }
-/* The same table with its cells as controls, because a boundary is
-   edited where it is read (design doc 0109 §5): the row is still one
-   grant. The controls are sized to what goes in them — a path and an
-   address — so the columns line up as a table rather than as a form. */
-table.rules.edit td { vertical-align: middle; }
-table.rules.edit input[type=text] { width: var(--w192); }
-table.rules.edit td.who input[type=text] { width: var(--w256); }
-table.rules.edit select { width: auto; }
-table.rules.edit td.who input[type=text] { margin-left: var(--s8); }
-table.rules.edit tr.invalid > td { background: var(--del); }
-/* A directory's own rules leave the directory out, so on a phone a row
-   fits as two lines: who, and what they may do. */
-@media (max-width: 37.49em) {
-  table.rules.placed, table.rules.placed tbody { display: block; }
-  table.rules.placed thead, table.rules.placed td.granted-by { display: none; }
-  table.rules.placed tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s8); padding: var(--s12) 0; border-bottom: var(--hair) solid var(--line); }
-  table.rules.placed td { border: 0; padding: 0; }
-  table.rules.placed td.who { display: flex; gap: var(--s8); flex-basis: 100%; }
-  table.rules.placed td.who input[type=text] { flex: 1; min-width: 0; width: auto; margin: 0; }
-}
-
 /* Counts: a name and its number, no wider than the two need. */
 table.counts { width: auto; font-variant-numeric: tabular-nums; }
 table.counts caption { text-align: left; font-weight: 600; padding: var(--s16) 0 var(--s4); }
@@ -1097,7 +1055,6 @@ body:has(.ask-form) { --foot: calc(3 * var(--s64)); } /* clear of the box the pe
 body.read-only .write-only { display: none !important; }
 .read-only-note, .dev-note, .sandbox-note { display: none; }
 body.read-only .read-only-note { display: block; margin-bottom: var(--s16); }
-body:not(.read-only) .read-only-only { display: none; }
 /* Both page-wide banners are one line above the view, in the view's text
    column. A sandbox is writable, so nothing is hidden — it says what it
    is on every page (design doc 0087), because somebody's writing is
@@ -1122,10 +1079,10 @@ body:not(.reads-bigquery) .bigquery-only { display: none !important; }
    statistics name no scope, which is where the root export succeeds. */
 body:not(.reads-policy) .archive-only,
 body:not(.reads-whole-bundle) .archive-only { display: none !important; }
-/* What only a caller who may edit some of the policy sees, and what
-   only a caller the policy bounds sees: both come from the server's
-   answer to the policy read (markAccessTab). */
-body:not(.reads-policy) .policy-only { display: none !important; }
+/* What only a caller the policy read answered sees, and what only a
+   caller the policy bounds sees (markAccessTab). The first is both kinds
+   of answer: the rules, or the rows that name the caller. */
+body:not(.reads-policy):not(.bounded) .policy-only { display: none !important; }
 body:not(.bounded) .bounded-only { display: none !important; }
 
 /* ---- seeding and asking ---- */
@@ -1234,40 +1191,56 @@ main:has(.ask-chat) { padding-bottom: 0; }
 #ask-menu.below { top: 100%; bottom: auto; }
 #ask-menu > :is(.empty, .hint) { margin: 0; padding: var(--s8) var(--s16); font-size: var(--t13); }
 
-/* ---- the access page ---- */
-h2.access-h { font-size: var(--t16); margin: var(--s24) 0 var(--s8); }
-p.access-note { max-width: var(--measure); margin: var(--s16) 0; }
-table.rules td.granted-by { color: var(--sub); }
-/* The effective grid: directories down, principals across, and each
-   cell what they add up to. Inherited cells are quieter than direct
-   ones so the row that put a power there stands out from the rows it
-   reaches. */
-/* Depth as indentation, six steps deep and no further: the page's
-   policy allows no inline style, and a seventh level reads as the
-   sixth. */
-table.eff-grid th.depth-1 { padding-left: var(--s16); }
-table.eff-grid th.depth-2 { padding-left: calc(2 * var(--s16)); }
-table.eff-grid th.depth-3 { padding-left: calc(3 * var(--s16)); }
-table.eff-grid th.depth-4 { padding-left: calc(4 * var(--s16)); }
-table.eff-grid th.depth-5 { padding-left: calc(5 * var(--s16)); }
-table.eff-grid th.depth-6 { padding-left: calc(6 * var(--s16)); }
-table.eff-grid td.direct { font-weight: 600; }
-table.eff-grid td.inherited { color: var(--sub); }
-.eff-up { margin-left: var(--s4); }
-.eff-dup { color: var(--draft); font-weight: 600; margin-left: var(--s4); }
-.check-form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); margin: var(--s16) 0; }
-.check-form input[type=text] { width: var(--w384); max-width: 100%; }
-#access-empty { max-width: var(--measure); margin: 0 0 var(--s16); }
-.access-actions { margin: var(--s16) 0; }
-.access-help { max-width: var(--measure); margin-top: var(--s24); }
+/* ---- who may do what in a directory ----
+   A row to a grant: who, what they may do, and where that was given when
+   it was not here. On a phone the three are lines of one, and the pencil
+   stands beside them. */
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8) var(--s16); min-height: var(--tap); }
+.title-row h1 { flex: 1; margin: 0; overflow-wrap: anywhere; }
+h2.access-h { font-size: var(--t16); margin: var(--s32) 0 var(--s8); }
+.access-note { max-width: var(--measure); margin: var(--s16) 0; }
+.access-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s8) var(--s24); margin: var(--s16) 0; }
+.access-who { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s12); }
+input#access-who { width: var(--w256); }
+.access-answer { background: var(--pick); border-radius: var(--r12); padding: var(--s12) var(--s16); margin: 0 0 var(--s16); overflow-wrap: anywhere; }
+table.grants { width: 100%; table-layout: fixed; }
+table.grants :is(th, td) { vertical-align: middle; overflow-wrap: anywhere; }
+table.grants th { font-size: var(--t13); color: var(--sub); }
+table.grants .level { width: var(--w128); }
+table.grants .from { width: var(--w256); }
+table.grants .edit { width: var(--tap); padding: 0; }
+table.grants tr.own .who { font-weight: 600; }
+.pencil { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; display: grid; place-items: center; width: 100%; min-height: var(--tap); border-radius: var(--r8); }
+.pencil:hover { background: var(--pick); }
+.pencil svg { width: var(--s16); height: var(--s16); }
+@media (max-width: 37.49em) {
+  .access-who, input#access-who { width: 100%; }
+  table.grants, table.grants tbody { display: block; }
+  table.grants thead { display: none; }
+  table.grants tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: var(--hair) solid var(--line); padding: var(--s8) 0; }
+  table.grants td { grid-column: 1; border: 0; padding: 0; width: auto; }
+  table.grants td.from:empty { display: none; }
+  table.grants td.from::before { content: attr(data-h) " "; color: var(--sub); }
+  table.grants td.edit { grid-area: 1 / 2 / 4 / 3; width: var(--tap); }
+}
+.access-help { max-width: var(--measure); margin-top: var(--s32); }
 .access-help ul { margin: var(--s8) 0 0; padding-left: var(--s24); }
 .access-help li { margin: var(--s4) 0; }
-/* The numbers the effective view cites, counted so that adding and
-   removing rows keeps them in order. */
-table.rules tbody { counter-reset: rule; }
-table.rules tbody tr { counter-increment: rule; }
-td.rule-n { color: var(--sub); }
-td.rule-n::before { content: counter(rule); }
+/* One grant being given or changed: beside the table it is read against,
+   and up from the foot of a phone. */
+#access-edit { padding: var(--s24); width: min(var(--w384), 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; border-width: 0 0 0 var(--hair); border-radius: var(--r16) 0 0 var(--r16); overflow-y: auto; }
+#access-edit h2 { font-size: var(--t20); margin: 0 0 var(--s4); }
+#access-edit p { margin: 0 0 var(--s16); overflow-wrap: anywhere; }
+#access-edit label { display: block; font-weight: 600; margin: var(--s16) 0 var(--s4); }
+#access-name { margin-top: var(--s8); }
+#access-edit .dialog-actions { justify-content: flex-start; margin-block: var(--s24) var(--s16); }
+.access-changes { border: var(--hair) solid var(--line); border-radius: var(--r12); padding: var(--s12) var(--s16); margin-top: var(--s24); }
+.access-changes h3 { font-size: inherit; margin: 0 0 var(--s4); }
+.access-changes ul { margin: 0; padding-left: var(--s16); overflow-wrap: anywhere; }
+#access-edit .access-changes p { margin: 0; }
+@media (max-width: 37.49em) {
+  #access-edit { width: 100vw; height: fit-content; max-height: 90dvh; margin: auto 0 0; border-width: var(--hair) 0 0; border-radius: var(--r16) var(--r16) 0 0; }
+}
 
 /* What the views' templates once said in style attributes. The page's
    policy allows no inline style (style-src 'self', design doc 0094 §5),
