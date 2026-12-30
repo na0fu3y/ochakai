@@ -732,7 +732,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .review-reject label { display: block; font-weight: 600; }
 .review-reject textarea { width: 100%; margin-top: var(--s4); }
 .review-reject .meta { margin: var(--s4) 0 var(--s8); }
-.review kbd, #held kbd { display: none; }
+.review kbd { display: none; }
 :is(.review, .toolbar) .queue-scope { margin-bottom: 0; }
 @media (max-width: 63.99em) {
   /* One text at a time, with the queues after it. */
@@ -757,7 +757,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
   .review-acts #rule-edit:not(.primary) { display: inline-flex; }
   .review-reject { flex: 0 0 100%; }
   .review-reject .review-acts { justify-content: flex-end; }
-  .review kbd, #held kbd { display: inline-block; min-width: var(--s16); margin-left: var(--s8); padding: 0 var(--s4); border: var(--hair) solid currentColor; border-radius: var(--r4); font: inherit; font-size: var(--t13); font-weight: 400; text-align: center; }
+  .review kbd { display: inline-block; min-width: var(--s16); margin-left: var(--s8); padding: 0 var(--s4); border: var(--hair) solid currentColor; border-radius: var(--r4); font: inherit; font-size: var(--t13); font-weight: 400; text-align: center; }
 }
 /* What is rarer than reading and editing. */
 .menu { position: relative; }
@@ -1070,23 +1070,16 @@ h1.section-title { font-size: var(--t24); }
 .toolbar .grow { flex: 1; }
 .toolbar.end { justify-content: flex-end; }
 
-/* Both stand over what the page keeps at its foot, and the outcome of one
-   ruling over the ruling that is waiting. */
+/* It stands over what the page keeps at its foot. */
 body { --foot: var(--s24); }
 body:has(.dock, .review-bar) { --foot: calc(var(--s64) + var(--s24)); }
 body:has(.ask-form) { --foot: calc(3 * var(--s64)); } /* clear of the box the person is typing in */
-#toast, #held {
+#toast {
   position: fixed; bottom: var(--foot); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw;
   background: var(--ink); color: var(--bg); box-shadow: var(--float); border-radius: var(--r12); padding: var(--s8) var(--s16);
   opacity: 0; transition: opacity var(--quick); pointer-events: none; z-index: 100;
 }
-#toast.show, #held.show { opacity: 1; }
-body:has(#held.show) #toast { bottom: calc(var(--foot) + var(--s64) + var(--s24)); }
-#held { display: flex; align-items: center; gap: var(--s16); padding-block: var(--s4); }
-#held.show { pointer-events: auto; }
-#held button { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s8); border: 0; border-radius: var(--r8); background: none; color: inherit; font: inherit; font-weight: 600; text-decoration-line: underline; white-space: nowrap; cursor: pointer; }
-#held button[hidden] { display: none; }
-#held button:focus-visible { outline-color: currentColor; }
+#toast.show { opacity: 1; }
 
 /* ---- what this deployment cannot do ---- */
 /* Read-only deployments (design doc 0040): the server refuses every

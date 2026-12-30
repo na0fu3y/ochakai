@@ -3,11 +3,11 @@
 // one list, with the text of the one being ruled on beside it and the
 // rulings under that.
 //
-// A ruling is made here with one press and no question asked, held for
-// ten seconds (held.js), and the next concept opens at once. What the
-// draft itself asks (questions.js) has to be answered first.
+// A ruling is made here with one press and no question asked, and the
+// next concept opens at once. What the draft itself asks (questions.js)
+// has to be answered first.
 
-import { holdReject, holdVerify } from '../actions.js';
+import { recordReject, recordVerify } from '../actions.js';
 import { api } from '../api.js';
 import { staleWord, tierMark } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
@@ -15,7 +15,6 @@ import { esc } from '../escape.js';
 import {
   actorStr, conceptLogHash, conceptURL, daysSince, displayTitle, entryHash, failed, fmtAge, fmtDate, idPath,
 } from '../format.js';
-import { isHeld } from '../held.js';
 import { pressed } from '../keys.js';
 import { descHTML, md } from '../markdown.js';
 import { questionsIn, withoutQuestions } from '../questions.js';
@@ -56,7 +55,11 @@ export const review = {
 // it is still being read.
 let current = null;
 
-const visible = () => ordered(review.items.filter(it => !isHeld(it.h.id)));
+// The concepts whose ruling the server has not answered yet: no longer
+// waiting for a person, whatever a queue read meanwhile says.
+const sending = new Set();
+
+const visible = () => ordered(review.items.filter(it => !sending.has(it.h.id)));
 const more = () => Object.keys(review.cursors).length > 0;
 
 // Only two of the queues say how often a concept is read, so only those
@@ -450,38 +453,35 @@ function verify() {
   if (wrong) return;
   if (left) { toQuestion(); return; }
   const { item, document: text, questions } = current;
-  rule(item, on => holdVerify(item.h, item.h.content_hash, questions.length ? withoutQuestions(text) : undefined, on));
+  rule(item, on => recordVerify(item.h, item.h.content_hash, questions.length ? withoutQuestions(text) : undefined, on));
 }
 
 function reject() {
   const note = $('#reject-note').value.trim();
   if (!note) { $('#reject-note').focus(); return; }
   const { item } = current;
-  rule(item, on => holdReject(item.h, note, on));
+  rule(item, on => recordReject(item.h, note, on));
 }
 
 function edit() {
   location.hash = '#/edit/' + idPath(current.item.h.id);
 }
 
-// rule holds the ruling and goes on to the next concept. The one ruled on
-// stays among the items until the server has it, so taking it back is
-// drawing it again.
-function rule(item, hold) {
+// rule sends the ruling and goes on to the next concept without waiting.
+// The one ruled on stays among the items until the server has it, so a
+// refusal puts it back in the list.
+function rule(item, record) {
   const { id } = item.h;
   const at = visible().indexOf(item);
-  hold({
+  sending.add(id);
+  record({
     sent: () => {
+      sending.delete(id);
       review.items = review.items.filter(it => it.h.id !== id);
       if (here()) loadCounts();
     },
-    undone: () => {
-      const back = here() && review.items.find(it => it.h.id === id);
-      if (!back) return;
-      drawList();
-      openItem(back, true);
-    },
     failed: () => {
+      sending.delete(id);
       if (!here()) return;
       review.open ||= id;
       load();

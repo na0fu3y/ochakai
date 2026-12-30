@@ -29,7 +29,7 @@ const calls = [];
 let stored = '';
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method || 'GET';
-  calls.push({ url, method, body: init.body, headers: init.headers || {}, keepalive: init.keepalive });
+  calls.push({ url, method, body: init.body, headers: init.headers || {} });
   if (method === 'PUT') {
     stored = init.body;
     if (url.endsWith('?dry_run=true')) {
@@ -44,7 +44,7 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(JSON.stringify({ id: 'metrics/revenue', document: stored }), { status: 200 });
 };
 
-const { applyStatus, verifyEntry } = await import('../static/js/actions.js');
+const { applyStatus, recordReject, recordVerify, verifyEntry } = await import('../static/js/actions.js');
 
 const DOC = `---
 type: Metric
@@ -129,8 +129,23 @@ test('a ruling refused after the write says the write happened', async () => {
   }
 });
 
-test('a ruling sent as the page closes outlives it', async () => {
+test('a ruling is on its way as soon as it is pressed, and says how it went', async () => {
+  const h = { id: 'metrics/revenue', title: 'Revenue' };
+  const said = [];
+  const on = { sent: () => said.push('sent'), failed: () => said.push('failed') };
   calls.length = 0;
-  await verifyEntry('metrics/revenue', '"v1"', { keepalive: true });
-  assert.equal(calls.find(c => c.method === 'POST').keepalive, true);
+  const verified = recordVerify(h, '"v1"', undefined, on);
+  assert.equal(calls[0].method, 'POST', 'nothing is waited for');
+  await verified;
+  await recordReject(h, '定義が違う', on);
+  assert.ok(calls.some(c => c.method === 'DELETE'));
+  const ok = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ code: 'precondition_failed', error: 'no' }), { status: 412 });
+  try {
+    await recordVerify(h, '"v1"', undefined, on);
+    await recordReject(h, '定義が違う', on);
+  } finally {
+    globalThis.fetch = ok;
+  }
+  assert.deepEqual(said, ['sent', 'sent', 'failed', 'failed']);
 });

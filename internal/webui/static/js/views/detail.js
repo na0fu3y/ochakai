@@ -1,7 +1,7 @@
 // One concept, whole: the document, its provenance, its files, its
 // sources, and the actions a reader can take on it.
 
-import { applyStatus, holdVerify, moveEntry, rejectEntry } from '../actions.js';
+import { applyStatus, moveEntry, recordVerify, rejectEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard } from '../cards.js';
 import { COPY_ICON, copyText } from '../clipboard.js';
@@ -841,9 +841,11 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // with every directory the tree has loaded (plus the root) offered as
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
+  let verifying = false;
   const acts = {
     verify: () => {
       closeMenu();
+      if (verifying) return;
       // What the draft asks is answered before it is verified, and the
       // review page is where the questions are asked.
       if (questionsIn(docBody).questions.length) {
@@ -854,9 +856,10 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
       const shown = () => $('#more-menu') && location.hash.split('?')[0] === '#/k/' + idPath(entry.id);
       // The version this page shows, so the ruling stands on what the
       // person read and not on an edit that landed while it was open.
-      holdVerify(entry, version, undefined, {
+      verifying = true;
+      recordVerify(entry, version, undefined, {
         sent: () => { if (shown()) viewDetail(entry.id, '', { pressed: true }); },
-        failed: () => { if (shown()) viewDetail(entry.id); },
+        failed: () => { verifying = false; if (shown()) viewDetail(entry.id); },
       });
     },
     reject: async () => {
