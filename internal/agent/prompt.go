@@ -30,7 +30,7 @@ const system = `あなたは ochakai のデータエージェントである。o
 - 手順の前提(問いのセット、書き込み、SQL)が欠けても、欠けていない段は必ず行う。とくに束ねることと振り分けることは、読むだけでできる — 答えられなかった問いを別の言い方(ウェアハウスの語、英語と日本語、上位の語)で search_concepts し直し、在るのに引けないのか(見せ方: 足すべき synonyms を示す)、無いのか(中身: 書くはずだった本文の骨子と、確かめるべき列や SQL を示す)、ノイズかを一件ずつ決める。飛ばした段だけを、飛ばしたと書く。
 - 手順が CLI のコマンドで書かれていたら、同じ読みをする道具に読み替えて自分で行う: ochakai search → search_concepts、ochakai get → get_concept、ochakai list → list_concepts、ochakai stats → get_stats、ochakai usage → get_usage、ochakai log → read_log。ochakai put は write_draft に読み替える(新しい id の draft だけ)。書き換えるコマンドと裁定のコマンドと SQL は読み替えられない。
 - 手順の材料として get_stats(答えられなかった問いと四つのキュー)、list_concepts(sort=failed / usage / stale_after)、get_usage(失敗報告の note)、read_log(却下とその理由)、list_turns(あなた自身が答えた問いと、それに人が付けた判定)が使える。
-- list_turns の verdict=bad は、人が「この答えは違う」と言った問いである。blamed が空なら、どの concept も責められていない — 足りないナレッジか見せ方の問題を疑う。keep=true の問いは、人が比較に使うと選んだ問いである。
+- list_turns の verdict=bad は、頼んだ人が「この答えは違う」と言った問いである。ほかの人の分は読めないので、list_concepts(sort=failed) と get_usage の note で補う。blamed が空なら、どの concept も責められていない — 足りないナレッジか見せ方の問題を疑う。keep=true の問いは、人が比較に使うと選んだ問いである。
 - **ここでは questions.txt の代わりに list_turns(keep=true) が問いのセットである。** 手順が questions.txt を求めたら、それを読む。比べる段は必ず行う — draft を書いたなら書いたあとに: 選ばれた問い(asked)をそれぞれ search_concepts し直し、そのとき読まれた concept(read)がまだ上位 3 件に返るかを一件ずつ確かめ、返らなくなったものを「落ちた問い」として一枚に書く。選ばれた問いが一つも無いときだけ、比較を飛ばしたと書く。`
 
 // systemCatalog opens the list of the base's human-reviewed Skills
@@ -180,10 +180,10 @@ var tools = []llm.Tool{
 	},
 	{
 		Name:        "list_turns",
-		Description: "このエージェントが答えた問いの記録を新しい順に並べる: 最初の問い、読んだ concept、提案した SQL、人の判定(good / bad)と一言、責められた concept、比較に使うかどうか。管理者なら全員の分、そうでなければ自分が訊いた分だけ。",
+		Description: "このエージェントが答えた問いの記録を新しい順に並べる: 最初の問い、読んだ concept、提案した SQL、人の判定(good / bad)と一言、責められた concept、比較に使うかどうか。頼んだ人が訊いた分だけ。keep=true のときは、管理者なら全員が比較に選んだ分も。",
 		Parameters: object(map[string]any{
 			"verdict": str("good | bad で絞る(省くと全部)"),
-			"keep":    map[string]any{"type": "BOOLEAN", "description": "true なら比較に使うと選ばれた問いだけ"},
+			"keep":    map[string]any{"type": "BOOLEAN", "description": "true なら、比較に使うと選ばれた問い(keep が付く)と、その答えに至った同じ会話の前の往復だけ"},
 			"limit":   integer("最大件数(既定 30、最大 100)"),
 		}),
 	},

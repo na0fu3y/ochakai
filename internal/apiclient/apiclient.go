@@ -704,8 +704,8 @@ func (c *Client) Ask(ctx context.Context, msgs []AgentMessage, dryRun bool) (*Ag
 }
 
 // Turns lists every turn the caller may read, newest first, following
-// the cursor to the end (GET /api/v1/agent/turns). keep narrows it to the
-// questions kept for comparison. Turns are few — one per answer, kept 180
+// the cursor to the end (GET /api/v1/agent/turns): their own, or with keep
+// the comparison set, which for an administrator is everybody's. Turns are few — one per answer, kept 180
 // days — so the whole list is read rather than a page.
 func (c *Client) Turns(ctx context.Context, keep bool) ([]AgentTurn, error) {
 	var all []AgentTurn

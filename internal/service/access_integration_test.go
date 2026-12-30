@@ -391,8 +391,8 @@ func TestKeptTurnReadsOnlyWhatTheCallerCanIntegration(t *testing.T) {
 
 // TestTurnsAreReadUnderTheScopeIntegration: where an access policy
 // exists, a caller who does not hold the whole bundle reads only the
-// turns they asked, a page at a time, and an administrator reads them
-// all (design docs 0142 §6, 0144 §4).
+// turns they asked, a page at a time, and so does an administrator until
+// one is kept for comparison (decision 0172).
 func TestTurnsAreReadUnderTheScopeIntegration(t *testing.T) {
 	f := newAccessFixture(t)
 	var mine []string
@@ -429,12 +429,17 @@ func TestTurnsAreReadUnderTheScopeIntegration(t *testing.T) {
 	if page, err := f.svc.AgentTurnPage(stranger, "", false, 0, ""); err != nil || len(page.Turns) != 0 {
 		t.Errorf("somebody else's page = %+v, %v; want nothing", page, err)
 	}
-	all, err := f.svc.AgentTurnPage(f.adminCtx, "", false, 100, "")
-	if err != nil {
+	if _, err := f.svc.JudgeAgentTurn(f.readCt, mine[0], Judgment{Verdict: "good", Keep: true}); err != nil {
 		t.Fatal(err)
 	}
-	if len(all.Turns) != len(mine) {
-		t.Errorf("the administrator reads %d turns, want the reader's %d", len(all.Turns), len(mine))
+	for keep, want := range map[bool]int{false: 0, true: 1} {
+		page, err := f.svc.AgentTurnPage(f.adminCtx, "", keep, 100, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(page.Turns) != want {
+			t.Errorf("keep=%v: the administrator reads %d turns, want %d", keep, len(page.Turns), want)
+		}
 	}
 }
 
