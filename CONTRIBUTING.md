@@ -28,8 +28,14 @@ config your everyday CLI reads.
 
 ## Tests and checks
 
-One command, and it is the one CI runs — make it pass before opening a
-PR:
+Work in short red, green, refactor cycles: write the test, run its
+package, and read it fail for the reason you expect before writing the
+code. The red is the part not to skip — a check nobody has seen fail may
+be checking nothing, which is what #1142 found in the browser smoke, where
+a missing pair of parentheses had made several checks true of any page.
+Commits inside a branch may be red; what merges may not.
+
+One command before opening a PR, and it is the one CI runs:
 
 ```sh
 scripts/check
@@ -817,7 +823,11 @@ git tag -a v0.14.0 --cleanup=verbatim -F notes.md   # then push: git push origin
 drops every `#`-led line as a comment, and the headings are gone before
 anyone reads the tag.
 
-Pushing the tag runs [release.yaml](.github/workflows/release.yaml): one
+Pushing the tag runs [release.yaml](.github/workflows/release.yaml). It
+first runs all of [ci.yaml](.github/workflows/ci.yaml) on the tagged
+commit, and publishes nothing until that passes. If the runner was at
+fault, re-run the failed jobs; if the commit was, fix it in a PR and tag
+the next patch rather than moving the tag. After that, one
 job publishes the multi-arch image to GHCR with SBOM and provenance, the
 other runs goreleaser for the archives, `checksums.txt`, and provenance
 over them, then packs the MCP bundle (`scripts/mcpb`) out of the binaries

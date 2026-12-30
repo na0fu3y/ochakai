@@ -95,6 +95,9 @@ reports nothing ([docs/spec/quality.md](docs/spec/quality.md));
 [CONTRIBUTING.md](CONTRIBUTING.md) explains the store test setup and
 fuzzing.
 
+- Work in short red, green, refactor cycles, and run the new test to see
+  it fail for the expected reason before writing the code
+  (CONTRIBUTING.md, "Tests and checks").
 - The public wire surface is [api/openapi.yaml](api/openapi.yaml); keep
   it, `internal/restapi`, `internal/mcpserver`, and `internal/apiclient`
   in sync.

@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # release.yaml runs this file on the tagged commit, and publishes only
+  # after it passes.
+  workflow_call:
   # govulncheck is the one job that answers a question the repository does
   # not ask: whether somebody else published a vulnerability against a
   # dependency this tree already pinned. That answer changes on days
@@ -342,3 +345,61 @@ jobs:
           [ "$hits" -gt 0 ] || { echo "search?q=revenue returned no hits after import" >&2; exit 1; }
       - if: failure()
         run: docker compose -f deploy/compose.yaml logs
+  # What an operator does with a release: start it on the database the last
+  # one left. Migrations run at start and only go forward, so this is the
+  # step nobody can take back — and no other job takes it. They all begin
+  # from an empty database, where a migration that loses what somebody
+  # stored has nothing to lose.
+  #
+  # `latest` is the newest release until release.yaml publishes the next,
+  # so this always starts from the version people are running, and crosses
+  # every migration merged since rather than this change's alone.
+  upgrade:
+    runs-on: ubuntu-latest
+    # A scheduled run is govulncheck's alone; this job answers only to a
+    # commit.
+    if: github.event_name != 'schedule'
+    env:
+      COMPOSE_FILE: deploy/compose.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # see the note above `permissions`
+      - name: the last release, holding a base somebody has ruled on
+        run: |
+          docker compose pull ochakai
+          docker compose up -d --no-build
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/health > /dev/null && break
+            sleep 1
+          done
+          docker compose exec -T ochakai /ochakai version
+          docker compose exec -T ochakai /ochakai import /examples/demo
+          docker compose exec -T ochakai /ochakai verify metrics/revenue
+      # Counts and tiers, not the documents' bytes: a release may rewrite
+      # how a document is stored and say so, and it may never lose a
+      # concept or move one to another tier.
+      - name: what it holds
+        run: |
+          curl -sf http://localhost:8080/api/v1/stats |
+            jq -S '.concepts | {total, trust}' | tee "$RUNNER_TEMP/before.json"
+          jq -e '.total > 1 and .trust["human-reviewed"] == 1' "$RUNNER_TEMP/before.json"
+      - name: this commit, on the same database
+        run: |
+          docker compose up -d --build ochakai
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/health > /dev/null && exit 0
+            sleep 1
+          done
+          echo "this commit does not start on the last release's database" >&2
+          exit 1
+      - name: it holds the same, answers a search, and takes a ruling
+        run: |
+          docker compose exec -T ochakai /ochakai version
+          curl -sf http://localhost:8080/api/v1/stats |
+            jq -S '.concepts | {total, trust}' > "$RUNNER_TEMP/after.json"
+          diff -u "$RUNNER_TEMP/before.json" "$RUNNER_TEMP/after.json"
+          curl -sf 'http://localhost:8080/api/v1/search?q=revenue' | jq -e '.hits | length > 0'
+          docker compose exec -T ochakai /ochakai verify metrics/revenue
+      - if: failure()
+        run: docker compose logs
