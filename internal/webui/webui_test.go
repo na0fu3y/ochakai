@@ -241,25 +241,20 @@ func TestPrincipalSpellingMatchesDomain(t *testing.T) {
 	}
 }
 
-// Reading the access policy is an administrator's operation, so the tab
-// that leads to it is absent until the server has answered for this
+// The access policy is read by whoever the server answers for it, so the
+// tab that leads to it is absent until the server has answered for this
 // caller — the same rule as a write affordance on a read-only
 // deployment, and for the same reason: a control that can only ever 403
 // is a lie.
-//
-// The CSS rule is half of it. `.topnav a` sets a display, which beats
-// the [hidden] attribute's own, so without the rule below the tab ships
-// visible to everybody it is meant to be hidden from and nothing here
-// looks wrong.
 func TestTheAccessTabWaitsForTheServerToAnswer(t *testing.T) {
-	if tag := section(t, asset(t, "index.html"), `id="nav-access"`, ">"); !strings.Contains(tag, "hidden") {
-		t.Errorf("the access tab ships visible: %s", tag)
+	if !strings.Contains(asset(t, "js/place.js"), `class="policy-only"`) {
+		t.Error("the access tab is not marked as waiting for the policy read")
 	}
-	if !strings.Contains(asset(t, "app.css"), "[hidden] { display: none !important; }") {
-		t.Error("nothing hides a hidden tab; .topnav a sets a display, which the attribute alone does not beat")
+	if !strings.Contains(asset(t, "app.css"), "body:not(.reads-policy):not(.bounded) .policy-only { display: none") {
+		t.Error("nothing hides the access tab before the policy read answers")
 	}
 	body := section(t, asset(t, "js/views/access.js"), "export async function markAccessTab", "\n}")
-	shown := strings.Index(body, "hidden = false")
+	shown := strings.Index(body, "classList.add(")
 	asked := strings.Index(body, "await api('/api/v1/access')")
 	if shown < 0 || asked < 0 || asked > shown {
 		t.Errorf("the tab is not shown by the server's answer to a policy read:\n%s", body)
@@ -451,11 +446,13 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		{"the status picker on an entry", `id="act-status"`},
 		{"Remove on a file", "data-remove-file="},
 		{"the editor's save button", `type="submit"`},
-		// The whole access editor, container and all: a read-only
+		// The window a grant is given in and what opens it: a read-only
 		// deployment refuses a policy write like any other (design doc
 		// 0109 §5), and a boundary is the one thing whose editor must
 		// not look available where it is frozen.
 		{"the access policy editor", `id="access-edit"`},
+		{"the button to give access", `id="access-grant"`},
+		{"the pencil on a grant", "data-edit="},
 	} {
 		if _, tag := tagAt(t, page, indexOf(t, page, aff.marker)); !hidesOnReadOnly(tag) {
 			t.Errorf("%s is not hidden on a read-only deployment:\n%s", aff.what, tag)

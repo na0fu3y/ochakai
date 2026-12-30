@@ -68,14 +68,9 @@
   <button id="palette-btn" class="palette-btn"><svg class="ico" aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>見出し語を引く</span><kbd aria-hidden="true">Ctrl+K</kbd></button>
   <nav class="topnav" id="topnav" aria-label="メインナビゲーション">
     <a href="#/" data-route="home">ナレッジ</a><a href="#/review" data-route="review">確認<span class="waiting" id="nav-waiting" hidden></span></a>
-    <!-- Shown once the server answers for it: reading the access policy
-         is an administrator's operation, and a tab that can only 403 is
-         a lie the same way a button that can only 403 is. -->
     <!-- エージェント is the deployment's own agent (design doc 0142): off
-         by default, so the tab is drawn only where stats says it answers.
-         The links share a line because a break between them renders as a
-         space. -->
-    <a href="#/ask" data-route="ask" class="agent-only">エージェント</a><a href="#/access" data-route="access" id="nav-access" hidden>アクセス</a>
+         by default, so the tab is drawn only where stats says it answers. -->
+    <a href="#/ask" data-route="ask" class="agent-only">エージェント</a>
   </nav>
 </header>
 <div class="shell" id="shell">

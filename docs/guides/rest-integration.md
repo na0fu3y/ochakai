@@ -175,7 +175,7 @@ curl -X PUT "$OCHAKAI_URL/api/v1/bundle/metrics/revenue.md" \
 | `#/k/<id>` | concept 一件(`#/k/metrics/revenue`) |
 | `#/k/<id>?h=<見出し>` | その concept の、指定した見出しの位置 |
 | `#/dir/<パス>` | ディレクトリの一覧(`#/dir/` が根) |
-| `#/access/in/<パス>` | そのディレクトリのアクセス(ポリシーを読める人だけ) |
+| `#/access/in/<パス>` | そのディレクトリのアクセス(管理者でない人には、自分に届いている権限だけ) |
 | `#/search/in/<パス>` | そのディレクトリに絞った検索 |
 | `#/search/cites/<URI>` | その資料を `sources` に書いている concept(URI は一つのセグメントとして符号化) |
 | `#/review` | 確認待ちのナレッジ(四つのキューをまとめたもの) |

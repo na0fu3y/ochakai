@@ -15,8 +15,8 @@ const TABS = [
 // says the page is about something in the directory rather than the
 // directory: its name in the path is then a link like the ones before it.
 //
-// アクセス is offered where the server let the caller read the rules, and
-// always on its own page, which a caller may reach another way.
+// アクセス is offered where the server answered for the rules, whole or the
+// ones that name the caller, and always on its own page, which a caller may reach another way.
 //
 // acts is what can be done in the place, as markup: only the page that
 // shows what is in it has any.
