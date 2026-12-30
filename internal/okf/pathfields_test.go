@@ -68,6 +68,18 @@ See [the check](/computations/revenue/run.py).
 	}
 }
 
+// Two paths on one line are both swapped where they stand: the first
+// swap moves the second's offset, and a swap that lost its place would
+// leave the line to be rendered, which is not what the writer wrote.
+func TestRewritePathFieldsSwapsTwoOnOneLine(t *testing.T) {
+	doc := "---\ntype: Metric\nsources: [{resource: /computations/revenue.md}, {resource: /computations/revenue/run.py}]  # c\n---\n"
+	want := strings.ReplaceAll(doc, "/computations/", "/finance/")
+	out, changed, err := RewritePathFields([]byte(doc), movedTo("metrics/revenue"))
+	if err != nil || !changed || string(out) != want {
+		t.Errorf("changed=%v err=%v got:\n%s\nwant:\n%s", changed, err, out, want)
+	}
+}
+
 // A value the token swap cannot find on one line — a block scalar — is
 // still rewritten, by rendering its key's block again.
 func TestRewritePathFieldsRendersWhatItCannotSwap(t *testing.T) {
