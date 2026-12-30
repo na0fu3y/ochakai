@@ -291,15 +291,16 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 .side-head .lbl { padding-left: var(--s8); color: var(--sub); font-size: var(--t13); flex: 1; }
 .side-head .btn { min-width: var(--tap); padding: 0; border-color: transparent; background: none; }
 .side-head .btn:hover { background: var(--pick); }
-/* Where there is no room for a column the tree is a drawer over the page,
-   and the shade beside it is the shell's own, so that a press on it
-   reaches the shell and closes the drawer. */
+/* Where there is no room for a column the tree is a drawer over the page
+   and its bar, which there has as many rows as its names need. The shade
+   beside it is the shell's own, so that a press on it reaches the shell
+   and closes the drawer. */
 @media (max-width: 52.49em) {
   .side-resize { display: none; }
   .shell, .shell.side-collapsed { display: block; min-height: 0; }
   .shell .sidebar { display: none; }
-  .shell .sidebar:has(> #side-details[open]) { display: block; position: fixed; inset: var(--top) var(--s64) 0 0; height: auto; max-width: var(--w384); z-index: 20; padding-inline: var(--margin); overscroll-behavior: contain; }
-  .shell:has(> .sidebar > #side-details[open])::before { content: ''; position: fixed; inset: var(--top) 0 0; z-index: 15; background: var(--shade); }
+  .shell .sidebar:has(> #side-details[open]) { display: block; position: fixed; inset: 0 var(--s64) 0 0; height: auto; max-width: var(--w384); z-index: 20; padding-inline: var(--margin); overscroll-behavior: contain; }
+  .shell:has(> .sidebar > #side-details[open])::before { content: ''; position: fixed; inset: 0; z-index: 15; background: var(--shade); }
 }
 /* A container, so what stands beside a document answers to the pane and
    not to the window: the sidebar's width is the reader's to drag. */
@@ -997,7 +998,7 @@ h1.section-title { font-size: var(--t24); }
 .words li { padding-bottom: var(--s32); break-inside: avoid; }
 .words .title { font-family: var(--serif); font-size: var(--t24); font-weight: 600; line-height: var(--lh-head); overflow-wrap: anywhere; }
 .words .title:hover { text-decoration-line: underline; }
-.word-tier { display: inline-block; vertical-align: middle; margin-left: var(--s8); }
+.word-tier { display: inline-block; vertical-align: calc(-1 * var(--s4)); margin-left: var(--s8); }
 .word-tier .stamp { display: block; margin-block: 0; }
 .word-kind { display: flex; flex-wrap: wrap; gap: 0 var(--s12); font-size: var(--t13); color: var(--sub); }
 .words p { margin: var(--s8) 0 0; font-size: var(--t16); line-height: var(--lh-text); overflow-wrap: anywhere; }
