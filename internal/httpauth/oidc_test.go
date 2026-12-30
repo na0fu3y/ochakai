@@ -367,10 +367,18 @@ func TestAGoogleTokenIsAPersonsWhenAClientAskedForIt(t *testing.T) {
 	}
 }
 
-// Google is one of them, and so are the two CI platforms a team is
-// likeliest to name.
+// Google is one of them, and so are the CI platforms that sign for all
+// their customers under one name.
 func TestTheOpenIssuersAreNamed(t *testing.T) {
-	for _, issuer := range []string{GoogleIssuer, "https://token.actions.githubusercontent.com", "https://gitlab.com"} {
+	for _, issuer := range []string{
+		GoogleIssuer,
+		"https://token.actions.githubusercontent.com",
+		"https://gitlab.com",
+		"https://agent.buildkite.com",
+		"https://app.terraform.io",
+		"https://app.eu.terraform.io",
+		"https://oidc.circleci.com",
+	} {
 		o, err := NewOIDC(issuer+"/", testAudience)
 		if err != nil {
 			t.Fatal(err)
@@ -378,6 +386,15 @@ func TestTheOpenIssuersAreNamed(t *testing.T) {
 		if !openIssuers[o.issuer] {
 			t.Errorf("%s signs for any machine and is not treated so", issuer)
 		}
+	}
+	// The issuer CircleCI gives one organization vouches for that
+	// organization's jobs.
+	o, err := NewOIDC("https://oidc.circleci.com/org/6f2c1f0e-0000-4000-8000-000000000000", testAudience)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if openIssuers[o.issuer] {
+		t.Errorf("%s signs for one organization and is treated as open", o.issuer)
 	}
 }
 
