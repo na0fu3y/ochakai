@@ -88,6 +88,17 @@ test('an image renders only when its reference resolves', () => {
     '<p><img src="/api/v1/bundle/m/chart.png" alt="alt" loading="lazy"></p>');
 });
 
+test('an image on another host is a link, and nothing is fetched for it', () => {
+  const link = (url, text) => `<p><a href="${url}" target="_blank" rel="noopener">${text}</a></p>`;
+  assert.equal(md('![図](https://example.com/a.png?q=1)'), link('https://example.com/a.png?q=1', '図'));
+  assert.equal(md('![](http://example.com/a.png)'), link('http://example.com/a.png', 'http://example.com/a.png'));
+  // Not even when the page could resolve a file by that name.
+  assert.doesNotMatch(md('![x](https://example.com/a.png)', r => '/api/v1/bundle/' + r), /<img/);
+  // A badge that links somewhere is one link, to where it links.
+  assert.equal(md('[![ci](https://example.com/badge.svg)](https://example.com/ci)'),
+    link('https://example.com/ci', 'ci'));
+});
+
 test('a description is rendered like a body, keeping its line structure', () => {
   const html = descHTML('# 見出し\n\n本文', 'small');
   assert.equal(html, '<div class="desc md small"><h1>見出し</h1><p>本文</p></div>');
