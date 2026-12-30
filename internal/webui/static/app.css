@@ -699,13 +699,14 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .review-read > * { max-width: var(--measure); }
 .review-read > h2 { margin: var(--s4) 0 var(--s8); font-family: var(--serif); font-size: var(--t24); line-height: var(--lh-head); }
 .review-read .md { font-size: var(--t17); line-height: var(--lh-read); }
-.review-read > .meta { margin: 0 0 var(--s16); }
+.review-read > .meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4) var(--s8); margin: 0 0 var(--s16); }
 .review-why { margin: 0 0 var(--s16); padding: var(--s12) var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r8); }
 .review-why p { margin: 0; }
 .review-why p + p, .review-why .failed-note { margin: var(--s4) 0 0; }
 .review-ask { margin-top: var(--s32); padding: var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r16); }
 .review-ask h3 { margin: 0 0 var(--s8); color: var(--sub); font-size: var(--t14); }
 .review-ask ol { list-style: none; margin: 0; padding: 0; }
+.review-ask .md + ol { margin-top: var(--s16); }
 .review-ask li { scroll-margin-block: calc(2 * var(--s64)); }
 .review-ask li + li { margin-top: var(--s16); padding-top: var(--s16); border-top: var(--hair) solid var(--line); }
 .review-ask .md > :first-child { margin-top: 0; }
