@@ -70,6 +70,15 @@ last entry.
   このとおり, and the section leaves the text with the verification; a 違う
   leads to the editor. The built-in agent writes its open questions this
   way. Every other surface sees an ordinary section.
+- **The editor is set like the page it makes.** The title, the description
+  and the text are written in reading order, with the type, the tags and
+  the other fields beside them; 文書をそのまま直す shows the whole document,
+  frontmatter included. 保存して検証する saves and verifies the version
+  that made, and a draft's questions answered 違う are shown above the
+  text. Somebody who came from 確認 goes back to where they were in it.
+- **A field left just before pressing 保存 is saved.** The editor sent the
+  document without waiting for the last field to reach it, so that change
+  could be lost.
 
 ## [0.35.4] - 2026-12-30
 

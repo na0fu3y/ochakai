@@ -34,20 +34,23 @@ const RUNTIMES = ['bigquery', 'postgres', 'dbt', 'python', 'looker'];
 // generated. A producer's own key is not here either — it has no field,
 // and it is not lost: the document keeps it, and the form says so.
 export const FIELDS = [
+  // The two a reader sees first, written above the text they head.
+  { key: 'title', kind: 'prose', label: 'タイトル', head: true, rows: 1, placeholder: 'タイトル' },
+  { key: 'description', kind: 'prose', label: '説明', head: true, rows: 2, placeholder: '検索結果と一覧に表示される 1 文の説明' },
   // Verbatim, like the status: a type is the producer's string exactly,
   // surrounding space and lines included (decision 0167).
   { key: 'type', kind: 'combo', label: '型', options: KNOWN_TYPES, optionLabel: typeLabel, required: true, verbatim: true },
-  { key: 'title', kind: 'text', label: 'タイトル' },
-  { key: 'description', kind: 'prose', label: '説明', hint: '検索結果と一覧に表示されます。1 文で入力してください。' },
+  // A suggestion list, not a vocabulary: OKF defines three values and
+  // keeps any other as written (SPEC §5.4, decision 0163), so a select
+  // would drop a producer's value the moment the form saved. Verbatim,
+  // too: a status is the producer's string exactly, surrounding space
+  // and lines included (decision 0166), so the form does not trim it.
+  { key: 'status', kind: 'combo', label: 'ステータス', options: STATUSES, verbatim: true },
+  { key: 'tags', kind: 'list', label: 'タグ', chips: true, placeholder: '足して Enter' },
+  { key: 'stale_after', kind: 'date', label: '確認期限' },
+  { key: 'resource', kind: 'text', label: 'リソース', placeholder: 'テーブルやページの URI' },
   {
-    key: 'resource', kind: 'text', label: 'リソース',
-    placeholder: 'bigquery://project/dataset/table',
-    hint: '対象のテーブル、ダッシュボード、Web ページなどの URI です。',
-  },
-  { key: 'tags', kind: 'list', label: 'タグ', placeholder: 'sales' },
-  {
-    key: 'sources', kind: 'rows', label: '出典', addLabel: '出典を追加',
-    hint: 'このナレッジの根拠となる資料です。',
+    key: 'sources', kind: 'rows', label: '出典', addLabel: '＋ 出典を足す',
     columns: [
       { name: 'resource', label: 'URI', placeholder: 'bigquery://project/dataset/table' },
       { name: 'title', label: 'タイトル' },
@@ -65,20 +68,13 @@ export const FIELDS = [
       { name: 'to', label: '終了', kind: 'date' },
     ],
   },
-  // A suggestion list, not a vocabulary: OKF defines three values and
-  // keeps any other as written (SPEC §5.4, decision 0163), so a select
-  // would drop a producer's value the moment the form saved. Verbatim,
-  // too: a status is the producer's string exactly, surrounding space
-  // and lines included (decision 0166), so the form does not trim it.
-  { key: 'status', kind: 'combo', label: 'ステータス', options: STATUSES, verbatim: true },
-  { key: 'stale_after', kind: 'date', label: '確認期限' },
   {
     key: 'runtime', kind: 'combo', label: '実行環境', options: RUNTIMES,
     types: ['Attested Computation'],
     hint: '型が「計算」の場合は必須です。ochakai はクエリを実行しません。',
   },
   {
-    key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: 'パラメータを追加',
+    key: 'parameters', kind: 'rows', label: 'パラメータ', addLabel: '＋ パラメータを足す',
     types: ['Attested Computation'],
     hint: '実行時にエージェントが値を指定する引数です。',
     columns: [
@@ -202,10 +198,13 @@ export function visibleFields(values) {
 // fieldsMarkup renders the visible fields from the frontmatter's values.
 // The values come from the server's read of the document, so what is
 // drawn here is the document — not a second store the page keeps beside
-// it.
-export function fieldsMarkup(values) {
+// it. head picks the fields above the text or the ones beside it; without
+// it they are all drawn.
+export function fieldsMarkup(values, head) {
   const v = values || {};
-  return visibleFields(v).map(f => fieldMarkup(f, v[f.key])).join('');
+  return visibleFields(v)
+    .filter(f => head === undefined || Boolean(f.head) === head)
+    .map(f => fieldMarkup(f, v[f.key])).join('');
 }
 
 export function fieldMarkup(field, value) {
@@ -231,7 +230,7 @@ function groupMarkup(field, inner) {
 }
 
 function labelMarkup(field, id) {
-  return `<label class="top" for="${id}" title="キー: ${field.key}">${esc(field.label)}`
+  return `<label class="${field.head ? 'sr-only' : 'top'}" for="${id}" title="キー: ${field.key}">${esc(field.label)}`
     + `${field.required ? ' <span class="req">必須</span>' : ''}</label>`;
 }
 
@@ -250,7 +249,7 @@ function inputMarkup(field, id, key, path, value, col) {
   const place = spec.placeholder ? ` placeholder="${esc(spec.placeholder)}"` : '';
   switch (spec.kind) {
     case 'prose':
-      return `<textarea id="${id}" ${at} rows="2"${place}>${esc(value ?? '')}</textarea>`;
+      return `<textarea id="${id}" ${at} rows="${spec.rows || 2}"${place}>${esc(value ?? '')}</textarea>`;
     case 'bool':
       // A bare checkbox under the column's own label, like every other
       // control here: a checkbox carrying its own text sat a line above
@@ -291,9 +290,20 @@ const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 function listMarkup(field, value) {
   const items = Array.isArray(value) ? value : [];
+  if (field.chips) {
+    return `<div class="fm-chips" data-fm-list="${field.key}">${items.map(v => chipMarkup(field.key, v)).join('')}</div>`
+      + `<input type="text" id="f-${field.key}" data-fm-chip="${field.key}" aria-label="${esc(field.label)}を足す" placeholder="${esc(field.placeholder)}" autocomplete="off">`;
+  }
   const rows = items.map((v, i) => listItemMarkup(field.key, '', i, v, field)).join('');
   return `<div class="fm-list" data-fm-list="${field.key}">${rows}</div>`
     + `<button type="button" class="btn fm-add" data-fm-add="${field.key}">＋</button>`;
+}
+
+// chipMarkup is one short string of a list, a tag, as a word and the
+// button that takes it out. Exported for the reason listItemMarkup is.
+export function chipMarkup(key, value) {
+  return `<span class="fm-chip"><input type="hidden" data-fm-key="${key}" value="${esc(value ?? '')}">${esc(value ?? '')}`
+    + `<button type="button" class="btn quiet fm-del" aria-label="${esc(value ?? '')} を外す">×</button></span>`;
 }
 
 // listItemMarkup is one string of a list of strings, with the button
@@ -328,7 +338,7 @@ function objectMarkup(field, value) {
 function rowsMarkup(field, value) {
   const rows = Array.isArray(value) ? value : [];
   return `<div class="rows" data-fm-rows="${field.key}">${rows.map((r, i) => rowMarkup(field, i, r)).join('')}</div>`
-    + `<button type="button" class="btn fm-add" data-fm-add="${field.key}">${esc(field.addLabel || '行を追加')}</button>`;
+    + `<button type="button" class="btn quiet fm-add" data-fm-add="${field.key}">${esc(field.addLabel)}</button>`;
 }
 
 // rowMarkup is one repeated object — one source, one parameter. Exported

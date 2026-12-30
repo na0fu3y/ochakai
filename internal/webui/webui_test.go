@@ -378,9 +378,9 @@ func TestTheTypeFieldAsksTheDocumentNotTheDirtyFlag(t *testing.T) {
 	}
 }
 
-// The two panes are one document (design doc 0130): the fields are drawn
-// from the server's read of the textarea, and a field edit goes back
-// through the same face and lands in that text. What must never appear
+// The fields and the document are one (design doc 0130): the fields are
+// drawn from the server's read of the text, and a field edit goes back
+// through the same face and lands in it. What must never appear
 // here is the page reading or writing YAML itself — that is the parser
 // design doc 0130 §3.1 refused, whose failure mode is a form that drops a
 // producer's key without saying so.

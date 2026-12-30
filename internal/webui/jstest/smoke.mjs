@@ -444,19 +444,19 @@ try {
 
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);
-  // The fields are drawn from the server's read of the textarea beside
-  // them (design doc 0130), so their arrival is the round trip landing —
-  // a broken face leaves the pane empty and nothing else on the page
-  // says so.
+  // The fields are drawn from the server's read of the document (design
+  // doc 0130), so their arrival is the round trip landing.
   await check('the frontmatter is offered as fields',
     await waitFor(`!!document.querySelector('#fm-fields [data-fm-key="type"]')
       && !!document.querySelector('#fm-fields [data-fm-rows="sources"]')`), shown);
-  // And a field edit reaches the document. This is the whole pairing in
-  // one assertion: type into a field, and the text beside it changes.
+  // And a field edit reaches the document, the body with it.
+  await evalJS(`(() => { const t = document.querySelector('#e-body');
+    t.value = '本文の一行'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await evalJS(`(() => { const t = document.querySelector('#fm-fields [data-fm-key="title"]');
     t.value = 'スモーク'; t.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await check('a field edit lands in the document',
-    await waitFor(`document.querySelector('#e-doc').value.includes('title: スモーク')`), shown);
+    await waitFor(`document.querySelector('#e-doc').value.includes('title: スモーク')
+      && document.querySelector('#e-doc').value.endsWith('本文の一行')`), shown);
 
   // The edit is unsaved, so leaving asks first and the URL stays on the
   // editor until it is answered. The answer here is to discard.

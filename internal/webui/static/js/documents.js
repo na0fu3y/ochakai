@@ -34,6 +34,22 @@ export function templateDocument(type, title) {
     + '---\n\n';
 }
 
+// splitDocument cuts a document where its body starts: [front, body],
+// which put end to end are the document again. The blank lines between
+// the two go with the front, so the body begins with its first line. A
+// document with no frontmatter is all body.
+export function splitDocument(document_) {
+  const [, front = '', body] = String(document_)
+    .match(/^(---\r?\n(?:[\s\S]*?\r?\n)?---(?:(?:\r?\n)+|$))?([\s\S]*)$/);
+  return [front, body];
+}
+
+// withBody is the document with another body under the same front.
+export function withBody(document_, body) {
+  const [front] = splitDocument(document_);
+  return front + (front && !front.endsWith('\n') ? '\n' : '') + String(body).replace(/^(\r?\n)+/, '');
+}
+
 // withFrontmatterKey returns doc with one scalar frontmatter key set: the
 // line replaced when the document has one, and appended to the
 // frontmatter when it does not. A writer who named no value leaves the

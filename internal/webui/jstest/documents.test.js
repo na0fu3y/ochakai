@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  templateDocument, withFrontmatterKey, withStatus,
+  splitDocument, templateDocument, withBody, withFrontmatterKey, withStatus,
 } from '../static/js/documents.js';
 
 const FM = `---
@@ -19,6 +19,30 @@ status: draft
 
 本文。
 `;
+
+test('a document is cut where its body starts, and put together again', () => {
+  for (const [document_, body] of [
+    [FM, '本文。\n'],
+    ['---\ntype: Metric\n---\n\n\n本文\n\n---\n\n続き', '本文\n\n---\n\n続き'],
+    ['---\r\ntype: Metric\r\n---\r\n\r\n本文\r\n', '本文\r\n'],
+    ['---\n---\n本文', '本文'],
+    ['---\ntype: Metric\n---', ''],
+    ['frontmatter のない文書', 'frontmatter のない文書'],
+    ['', ''],
+  ]) {
+    const [front, rest] = splitDocument(document_);
+    assert.equal(rest, body);
+    assert.equal(front + rest, document_);
+    assert.equal(withBody(document_, rest), front && !front.endsWith('\n') ? document_ + '\n' : document_);
+  }
+});
+
+test('another body goes under the same frontmatter', () => {
+  assert.equal(withBody(FM, '書き直した。'), FM.replace('本文。\n', '書き直した。'));
+  // The blank line between the two is the document's, not the body's.
+  assert.equal(withBody(FM, '\n\n書き直した。'), FM.replace('本文。\n', '書き直した。'));
+  assert.equal(withBody('---\ntype: Metric\n---', '本文'), '---\ntype: Metric\n---\n本文');
+});
 
 test('a key the document already names is replaced in place', () => {
   const out = withFrontmatterKey(FM, 'status', 'stable');

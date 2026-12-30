@@ -1,33 +1,47 @@
-// Writing a concept: the frontmatter in fields, the document itself in a
-// textarea, and one document under both.
+// Writing a concept: the title and the text as a page, what the document
+// says about itself beside them, and one document under all of it.
 
-import { writable } from '../actions.js';
+import { verifyEntry, writable } from '../actions.js';
 import { api, toast } from '../api.js';
-import { templateDocument, TYPE_REQUIRED } from '../documents.js';
+import { splitDocument, templateDocument, TYPE_REQUIRED, withBody } from '../documents.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, idPath } from '../format.js';
 import {
-  FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
+  chipMarkup, FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
+import { md } from '../markdown.js';
+import { questionsIn, withoutQuestions } from '../questions.js';
 import { refreshQueues } from '../queues.js';
+import { resolvers } from '../reading.js';
 import { route, setUnsaved } from '../router.js';
 import { refreshTree } from '../tree.js';
 import { fetchRevisions } from './history.js';
+import { answersKey, review } from './review.js';
+
+const LINK_HINT = '<div class="hint">ほかのナレッジには <code>[売上](/metrics/revenue.md)</code> の形でリンクします。</div>';
+
+// answered is what a person told 確認 about this version of a draft: each
+// question it asks, by its text, and the answer it was given.
+function answered(id, etag, document_) {
+  const answers = review.answers.get(answersKey(id, etag.replace(/^W\/|"/g, ''))) || [];
+  return new Map(questionsIn(splitDocument(document_)[1]).questions.map((q, i) => [q.ask, answers[i]]));
+}
 
 // prefix (create only) seeds the ID field — the per-directory ＋
 // in the tree routes here as #/new/<prefix>/.
 //
-// The two panes are one document (design doc 0130). The fields are drawn
-// from the server's read of the text below them, and every field edit
-// goes back through the same face and lands in that text — so what is
-// saved is what the textarea holds, exactly as before, and the form is a
-// way of writing it rather than a second thing to keep in sync.
+// What is saved is the document in #e-doc, and everything else on the
+// page writes to it (design doc 0130). The fields are drawn from the
+// server's read of it, and every field edit goes back through the same
+// face and lands in it; the body has a box of its own, which replaces
+// what follows the frontmatter and nothing before it. 「文書をそのまま直す」
+// shows #e-doc itself.
 //
 // Design doc 0130 §3.1 records why the fields were taken away, and
-// §3.2 the condition for having them back: not a YAML parser in the page, whose failure mode is
-// dropping a producer's key without saying so, but a face on the server.
-// This is that face used. What it does not touch stays untouched — key
+// §3.2 the condition for having them back: not a YAML parser in the page,
+// whose failure mode is dropping a producer's key without saying so, but
+// a face on the server. This is that face used. What it does not touch stays untouched — key
 // order, comments, quoting, and every key the form has no editor for,
 // which the form names rather than hides.
 //
@@ -40,6 +54,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   let doc = templateDocument('Insight', '');
   let entryID = prefix;
   let name = id;
+  let files = [];
   // The version this edit is against: the ETag of the read that filled
   // the textarea, echoed back when it is saved.
   //
@@ -63,6 +78,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         entryID = v.id;
         name = displayTitle({ id: v.id, ...v.summary });
         version = v.etag || '';
+        files = v.files || [];
       } catch (e) {
         if (!rev || e.code !== 'not_found') throw e;
         deleted = true;
@@ -89,38 +105,60 @@ export async function viewEditor(id, prefix = '', rev = 0) {
                  required>
         </div>`;
 
+  // A person sent here by 確認 goes back to the queue they were working
+  // down, and what they answered 違う to is on the page they fix it on.
+  const backTo = review.editing?.id === entryID ? review.editing.hash : '';
+  review.editing = null;
+  const given = rev ? new Map() : answered(entryID, version, doc);
+  const wrong = [...given].filter(([, answer]) => answer === 'no').map(([ask]) => ask);
+  const { resolveFile, resolveEntry } = resolvers(entryID, files);
+  const away = backTo || (editing ? '#/k/' + idPath(entryID) : '#/search');
+
   view.innerHTML = `
-    ${editing ? `<nav class="crumbs" aria-label="場所">${crumbTrail(entryID.split('/').slice(0, -1))}<a href="#/k/${idPath(entryID)}">${esc(name)}</a></nav>` : ''}
-    <h1 class="section-title">${editing ? `${esc(name)}の編集` : 'ナレッジの作成'}</h1>
-    ${past ? `<div class="status-note" id="restoring">履歴 #${past.rev}(${esc(actorStr(past.changed_by))}、${esc(fmtDate(past.changed_at))})の内容を表示しています。保存すると${deleted ? 'ナレッジが復元され' : '現在の内容と置き換わり'}、未検証になります。</div>` : ''}
-    <form class="form wide" id="editor">
+    <nav class="crumbs" aria-label="場所">${editing
+      ? `${crumbTrail(entryID.split('/').slice(0, -1))}<a href="#/k/${idPath(entryID)}">${esc(name)}</a><span aria-current="page">編集</span>`
+      : crumbTrail(prefix.split('/').slice(0, -1), '作成')}</nav>
+    <form class="form wide editor" id="editor">
+      <h1 class="sr-only">${editing ? `${esc(name)}の編集` : 'ナレッジの作成'}</h1>
+      ${past ? `<div class="status-note" id="restoring">履歴 #${past.rev}(${esc(actorStr(past.changed_by))}、${esc(fmtDate(past.changed_at))})の内容を表示しています。保存すると${deleted ? 'ナレッジが復元され' : '現在の内容と置き換わり'}、未検証になります。</div>` : ''}
+      ${wrong.length ? `<section class="editor-wrong" aria-labelledby="wrong-head">
+        <h2 id="wrong-head">「違う」と答えた問い</h2>
+        ${wrong.map(ask => `<div class="ask md">${md(ask, resolveFile, resolveEntry)}</div>`).join('')}
+        <p id="wrong-goes" hidden>「保存して検証する」を押すと、問いは本文から消えます。</p>
+      </section>` : ''}
       ${idField}
-      <div class="editor-panes">
-        <div class="pane">
-          <div class="pane-head">項目</div>
-          <div id="fm-error"></div>
-          <div id="fm-fields"></div>
-          <div id="fm-other"></div>
+      <div class="place-tabs editor-mode" role="group" aria-label="直し方">
+        <button type="button" data-mode="fields" aria-pressed="true">欄で直す</button>
+        <button type="button" data-mode="source" aria-pressed="false">文書をそのまま直す</button>
+      </div>
+      <div id="fm-error"></div>
+      <div class="editor-fields" id="fm-fields">
+        <div class="editor-head" id="fm-head"></div>
+        <div class="editor-text">
+          <textarea id="e-body" rows="24" class="mono" spellcheck="false" aria-label="本文"></textarea>
+          ${LINK_HINT}
         </div>
-        <div class="pane">
-          <div class="pane-head">ドキュメント</div>
-          <textarea id="e-doc" rows="30" class="mono" spellcheck="false" aria-label="ドキュメント" required>${esc(doc)}</textarea>
-          <div class="hint">他のナレッジには <code>[売上](/metrics/revenue.md)</code> の形式でリンクできます。</div>
-        </div>
+        <div class="editor-side"><div id="fm-side"></div><div id="fm-other"></div></div>
+      </div>
+      <div class="editor-source" id="e-source" hidden>
+        <textarea id="e-doc" rows="30" class="mono" spellcheck="false" aria-label="文書">${esc(doc)}</textarea>
+        ${LINK_HINT}
       </div>
       <div id="editor-error"></div>
-      <div class="toolbar editor-actions">
-        <a class="btn" href="${editing ? '#/k/' + idPath(entryID) : '#/search'}">キャンセル</a>
-        <button class="btn primary write-only" type="submit">${editing ? '保存' : '作成'}</button>
-      </div>
-    </form>`;
+    </form>
+    <div class="dock">
+      <a class="btn quiet" href="${away}">キャンセル</a>
+      <button class="btn write-only" type="submit" form="editor" id="e-save">${editing ? '保存' : '作成'}</button>
+      <button class="btn primary write-only" type="button" id="e-verify" hidden>保存して検証する</button>
+    </div>`;
 
   const docEl = $('#e-doc');
+  const bodyEl = $('#e-body');
   const fields = $('#fm-fields');
   let dirty = false;
-  // What the textarea held when the form was last drawn from it. A hand
+  // What #e-doc held when the fields last agreed with it. A hand
   // edit is anything that moves it away from this, and it is what the
-  // form has to be redrawn from — a field showing a value the text no
+  // fields have to be redrawn from — a field showing a value the text no
   // longer carries is the lie this pairing could tell.
   let drawn = null;
   // The document as the type dropdown seeded it, and untouched. While it
@@ -129,29 +167,72 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   // (documents.js has carried this rule since the dropdown was alone).
   let seeded = editing ? null : docEl.value;
 
+  // How many times the server has refused the document or a field. A save
+  // that finds one landed while it waited stops, and the person reads why.
+  let refusals = 0;
+
+  // show is which of the two the page has open.
+  function show(mode) {
+    for (const b of document.querySelectorAll('.editor-mode button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    fields.hidden = mode !== 'fields';
+    $('#e-source').hidden = mode !== 'source';
+  }
+
   // frontmatter posts the document to the structured face and hands back
-  // what it answered, or null when it refused — which happens while
-  // somebody is halfway through typing a frontmatter block, so it is
-  // reported in the panel rather than as a failure.
+  // what it answered, or null when it refused. What it could not read has
+  // no fields to show, so the page turns to the document, with the reason
+  // over it.
   async function frontmatter(body) {
     try {
       const out = await api('/api/v1/frontmatter', { method: 'POST', body });
       $('#fm-error').innerHTML = '';
       return out;
     } catch (e) {
-      $('#fm-error').innerHTML = `<div class="error-banner" role="alert">frontmatter の書式に誤りがあるため、項目を表示できません。ドキュメント欄で修正してください。(詳細: ${esc(e.message)})</div>`;
-      fields.innerHTML = '';
-      $('#fm-other').innerHTML = '';
+      refusals++;
+      const why = e.status === 400
+        ? `frontmatter の書式に誤りがあるため、欄を表示できません。文書を直してください。(詳細: ${e.message})`
+        : failed('欄の内容を文書に反映できませんでした', e);
+      $('#fm-error').innerHTML = `<div class="error-banner" role="alert">${esc(why)}</div>`;
+      $('#fm-error').scrollIntoView({ block: 'center' });
       drawn = null;
+      show('source');
       return null;
     }
   }
 
-  function draw(out) {
+  // take puts the server's document in the page. The body is what is in
+  // its own box, where somebody may have gone on typing meanwhile.
+  function take(out) {
     docEl.value = out.document;
-    drawn = out.document;
-    fields.innerHTML = fieldsMarkup(out.values);
+    docEl.value = withBody(docEl.value, bodyEl.value);
+    drawn = docEl.value;
     drawOther(out.keys);
+    drawActs();
+  }
+
+  function draw(out) {
+    take(out);
+    $('#fm-head').innerHTML = fieldsMarkup(out.values, true);
+    $('#fm-side').innerHTML = fieldsMarkup(out.values, false);
+  }
+
+  // drawAll is draw for a document whose body did not come from this
+  // page's box: the first one, and one edited as it stands.
+  function drawAll(out) {
+    bodyEl.value = splitDocument(out.document)[1];
+    draw(out);
+  }
+
+  // What a draft asks has to have been answered before it is verified,
+  // the same as on 確認; a question written or reworded here has not been.
+  // The filled button is the one furthest along.
+  function drawActs() {
+    const { questions } = questionsIn(splitDocument(docEl.value)[1]);
+    const can = editing && !rev && questions.every(q => given.get(q.ask));
+    $('#e-verify').hidden = !can;
+    $('#e-save').classList.toggle('primary', !can);
+    $('#e-save').classList.toggle('quiet', can);
+    if (wrong.length) $('#wrong-goes').hidden = !(can && questions.length);
   }
 
   // drawKeeping is draw for the redraws a type change sets off, which
@@ -187,7 +268,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   function drawOther(keys) {
     const rest = otherKeys(keys);
     $('#fm-other').innerHTML = rest.length
-      ? `<div class="hint">その他のキー: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。ドキュメント欄で編集できます。</div>`
+      ? `<div class="hint">その他のキー: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。「文書をそのまま直す」で編集できます。</div>`
       : '';
   }
 
@@ -216,16 +297,13 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   async function pushed(body) {
     const out = await frontmatter(body);
     if (!out) return;
-    // The textarea is refreshed and the fields are not: the person is
+    // The document is refreshed and the fields are not: the person is
     // still in them, and redrawing under a cursor moving from one field
     // to the next would take the focus with it. The keys can still have
     // changed — a cleared key is gone — so the note below them is.
-    docEl.value = out.document;
-    drawn = out.document;
+    take(out);
     dirty = true;
-    drawOther(out.keys);
   }
-
 
   // pushField collects one field out of the DOM and sends it.
   async function pushField(field) {
@@ -262,9 +340,37 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   const valueIn = el => (el ? (el.type === 'checkbox' ? el.checked : el.value) : '');
   const fieldOf = key => FIELDS.find(f => f.key === key);
 
+  // addChip makes a word of what is in the box under a list, once. The
+  // box is emptied first, so the change its blur sends finds nothing.
+  function addChip(box) {
+    const word = box.value.trim(), field = fieldOf(box.dataset.fmChip);
+    box.value = '';
+    if (!word || rawOf(field).includes(word)) return;
+    fields.querySelector(`[data-fm-list="${field.key}"]`).insertAdjacentHTML('beforeend', chipMarkup(field.key, word));
+    pushField(field);
+  }
+
+  fields.addEventListener('keydown', ev => {
+    // The Enter that settles a conversion is the input method's.
+    if (ev.key !== 'Enter' || ev.isComposing || ev.keyCode === 229) return;
+    if (ev.target.dataset.fmChip) { ev.preventDefault(); addChip(ev.target); }
+    // A title is one line however many it wraps to.
+    if (ev.target.dataset.fmKey === 'title') ev.preventDefault();
+  });
+
+  // The body is written straight into the document, and the frontmatter
+  // above it is left as it is.
+  bodyEl.addEventListener('input', () => {
+    const agreed = docEl.value === drawn;
+    docEl.value = withBody(docEl.value, bodyEl.value);
+    if (agreed) drawn = docEl.value;
+    drawActs();
+  });
+
   // A change, not an input: a field is sent when its writer has finished
   // with it, so one round trip per value rather than one per keystroke.
   fields.addEventListener('change', async ev => {
+    if (ev.target.dataset.fmChip) { addChip(ev.target); return; }
     const el = ev.target.closest('[data-fm-key]');
     if (!el) return;
     const field = fieldOf(el.getAttribute('data-fm-key'));
@@ -319,10 +425,11 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     if (!add && !del) return;
     ev.preventDefault();
     if (del) {
-      const row = del.closest('.row-card, .fm-item');
+      const row = del.closest('.row-card, .fm-item, .fm-chip');
       const holder = row.parentElement;
       row.remove();
       renumber(holder);
+      if (row.matches('.fm-chip')) (holder.querySelector('.fm-del') || holder.nextElementSibling).focus();
       await pushField(fieldOf(holder.closest('[data-fm-field]').getAttribute('data-fm-field')));
       return;
     }
@@ -348,38 +455,81 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     });
   }
 
-  // The textarea is the other half of the pair. A hand edit is read back
-  // when it settles rather than on every keystroke — a frontmatter block
-  // halfway through being typed is not one to redraw a form from.
-  docEl.addEventListener('change', () => inOrder(async () => {
-    if (docEl.value === drawn) return;
-    const out = await frontmatter({ document: docEl.value });
-    if (out) draw(out);
-  }));
+  // An edit to the document as it stands is read back when it settles
+  // rather than on every keystroke — a frontmatter block halfway through
+  // being typed is not one to redraw a form from.
+  docEl.addEventListener('change', () => inOrder(readBack));
+  docEl.addEventListener('input', drawActs);
 
-  const first = await frontmatter({ document: docEl.value });
-  if (first) draw(first);
+  // readBack brings the fields and the body up to what the document says.
+  // More typed while the server was reading is read when it settles too.
+  async function readBack() {
+    const sent = docEl.value;
+    if (sent === drawn) return;
+    const out = await frontmatter({ document: sent });
+    if (out && docEl.value === sent) drawAll(out);
+  }
+
+  // Either way the round trips under way land first, so nobody types over
+  // a document that is about to be replaced.
+  $('.editor-mode').addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    inOrder(async () => {
+      if (b.dataset.mode === 'fields') {
+        await readBack();
+        if (docEl.value !== drawn) return;
+      }
+      show(b.dataset.mode);
+    });
+  });
+
+  drawActs();
+  await inOrder(readBack);
+  const opened = docEl.value;
 
   $('#editor').addEventListener('input', () => { dirty = true; });
   // The router asks before a link in the page leaves this, and warns
   // before the tab does; it forgets the question on the next route.
   setUnsaved(() => dirty);
 
-  $('#editor').addEventListener('submit', async ev => {
-    ev.preventDefault();
-    const errBox = $('#editor-error');
+  $('#editor').addEventListener('submit', ev => { ev.preventDefault(); save(false); });
+  $('#e-verify').addEventListener('click', () => save(true));
+
+  const errBox = $('#editor-error');
+  function refuse(html) {
+    errBox.innerHTML = `<div class="error-banner" role="alert">${html}</div>`;
+    errBox.scrollIntoView({ block: 'center' });
+  }
+
+  let saving = false;
+  async function save(verify) {
+    if (saving) return;
+    saving = true;
+    try { await saveOnce(verify); } finally { saving = false; }
+  }
+
+  // With verify, what is written is the document without the questions
+  // that have been answered, and the ruling stands on the version that
+  // write made.
+  async function saveOnce(verify) {
     errBox.innerHTML = '';
     const entryId = editing ? entryID : $('#e-id').value.trim().replace(/^\/+|\/+$/g, '');
-    if (!entryId) {
-      errBox.innerHTML = '<div class="error-banner" role="alert">パスを入力してください。</div>';
+    if (!entryId) { refuse('パスを入力してください。'); return; }
+    // A field is sent as it is left, and pressing this is what leaves it.
+    const before = refusals;
+    await inOrder(() => {});
+    if (refusals !== before) return;
+    if (verify && wrong.length && docEl.value === opened) {
+      refuse('「違う」と答えた問いがあります。本文を直してから検証してください。');
       return;
     }
-    const document_ = docEl.value;
+    const document_ = verify ? withoutQuestions(docEl.value) : docEl.value;
     // Say what is wrong here rather than waiting for the 400. The server
     // stays the only judge of a document; this just saves a round trip on
     // the mistake a text editor makes most (design doc 0130 §3).
     if (!/^---\r?\n[\s\S]*?\r?\n---/.test(document_.trim())) {
-      errBox.innerHTML = '<div class="error-banner" role="alert">YAML frontmatter がないため、保存できません。ドキュメントの先頭に、<code>---</code> で囲んだ frontmatter を記述してください。</div>';
+      refuse('YAML frontmatter がないため、保存できません。文書の先頭に、<code>---</code> で囲んだ frontmatter を記述してください。');
       return;
     }
     try {
@@ -387,11 +537,27 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         method: 'PUT', doc: document_, onlyIfAbsent: !editing || deleted, ifMatch: version,
       });
       dirty = false;
+      if (verify) {
+        try {
+          await verifyEntry(entryId, saved.etag);
+        } catch (e) {
+          // Saved, and nobody has verified it: the page stays on what is
+          // stored now, so that pressing again does the other half.
+          version = saved.etag || '';
+          docEl.value = document_;
+          await inOrder(readBack);
+          refuse(esc(failed('保存しましたが、検証は記録できませんでした', e)));
+          refreshTree();
+          refreshQueues();
+          return;
+        }
+      }
       // The server says which of the three the write was (design doc
       // 0097), so the toast can stop guessing: "保存しました。" after a
       // write that stored nothing is the one message a curator cannot
       // check.
-      const said = saved && saved.plan === 'unchanged' ? '変更はありません。' : editing ? '保存しました。' : '作成しました。';
+      const said = verify ? '保存して、検証しました。'
+        : saved && saved.plan === 'unchanged' ? '変更はありません。' : editing ? '保存しました。' : '作成しました。';
       // And what it read differently than this box wrote it (design doc
       // 0113). The curator is the one person who can go fix the line,
       // and until the notes were in the body this screen was the surface
@@ -400,8 +566,9 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       toast(notes.length ? said + ' 確認が必要な項目: ' + notes.join(' / ') : said, notes.length ? 9000 : undefined);
       refreshTree();
       refreshQueues(); // an edit is what clears the past-expiry queue (design doc 0037 §2.2)
-      location.hash = '#/k/' + idPath((saved && saved.id) || entryId);
-      if (editing) route(); // hash may be unchanged; re-render
+      const hash = location.hash;
+      location.hash = verify && backTo ? backTo : '#/k/' + idPath((saved && saved.id) || entryId);
+      if (location.hash === hash) route();
     } catch (e) {
       // The id is taken. This asked the sentence for as long as there
       // was nothing else to ask — and the sentence it matched is one the
@@ -410,7 +577,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       // 412 rather than a 409 because the page writes with If-None-Match
       // and that is a precondition failing (design doc 0083).
       if (!editing && e.code === 'already_exists') {
-        errBox.innerHTML = `<div class="error-banner" role="alert">同じパスのナレッジがすでにあるため、作成できませんでした。別のパスを入力するか、<a href="#/k/${idPath(entryId)}">既存の ${esc(entryId)}</a> を編集してください。</div>`;
+        refuse(`同じパスのナレッジがすでにあるため、作成できませんでした。別のパスを入力するか、<a href="#/k/${idPath(entryId)}">既存の ${esc(entryId)}</a> を編集してください。`);
         return;
       }
       // The precondition failed: somebody else saved while this form was
@@ -419,10 +586,10 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       // they wrote, because the text in this box is now the older of two
       // edits and only the person holding it knows which parts survive.
       if (editing && (e.code === 'precondition_failed' || (deleted && e.code === 'already_exists'))) {
-        errBox.innerHTML = `<div class="error-banner" role="alert">他のユーザーがこのナレッジを更新したため、保存できませんでした。入力した内容は残っています。<a href="#/k/${idPath(entryId)}" target="_blank" rel="noopener">最新の版を別のタブで開き</a>、変更を反映してください。</div>`;
+        refuse(`他のユーザーがこのナレッジを更新したため、保存できませんでした。入力した内容は残っています。<a href="#/k/${idPath(entryId)}" target="_blank" rel="noopener">最新の版を別のタブで開き</a>、変更を反映してください。`);
         return;
       }
-      errBox.innerHTML = `<div class="error-banner" role="alert">${esc(failed(editing ? '保存できませんでした' : '作成できませんでした', e))}</div>`;
+      refuse(esc(failed(editing ? '保存できませんでした' : '作成できませんでした', e)));
     }
-  });
+  }
 }
