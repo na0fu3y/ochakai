@@ -1,7 +1,10 @@
 # Contributing to ochakai
 
-Thanks for your interest! Issues and pull requests are welcome. This
-project follows a short [code of conduct](CODE_OF_CONDUCT.md).
+Thanks for your interest! Issues and discussions are open to everyone.
+Pull requests are opened by the maintainer only, so a fix you have in
+mind, or have already written, starts as an issue
+([Pull requests](#pull-requests) says how). This project follows a short
+[code of conduct](CODE_OF_CONDUCT.md).
 
 ## Development setup
 
@@ -745,16 +748,29 @@ be written is itself a finding.
 
 ## Pull requests
 
-Review is the scarce resource here, and code being cheap to write has
-made it scarcer rather than less important: a large unsolicited PR
-donates the half of the work that is now easy and creates the half that
-is not. Issues and pull requests are still welcome — this is about how a
-change should arrive, not whether. A small, self-contained fix is a PR.
-Anything larger is worth proposing first, in an issue or a
-[discussion](https://github.com/na0fu3y/ochakai/discussions): the default
-answer to a feature is no ("Proposing a feature" above), and finding that
-out from a review costs you the time you spent writing it, not only the
-time it takes to read.
+The repository lets only collaborators open a pull request, and today that
+is the maintainer. Two reasons. Review is the scarce resource here, and
+code being cheap to write has made it scarcer: an unsolicited PR donates
+the half of the work that is now easy and creates the half that is not.
+And a pull request is a way to put somebody else's code in front of CI
+and one merge away from a release, which one person cannot watch closely
+enough.
+
+This is about how a change arrives, not whether:
+
+- **A bug** — open an
+  [issue](https://github.com/na0fu3y/ochakai/issues/new/choose) with the
+  steps that show it. If you know the fix, say what it is.
+- **A change you already wrote** — open an issue that says what it does
+  and why, and link the branch in your fork if you like. If it goes in,
+  the maintainer opens the PR.
+- **A feature** — propose it in an issue or a
+  [discussion](https://github.com/na0fu3y/ochakai/discussions) before
+  writing it: the default answer is no ("Proposing a feature" above).
+- **A vulnerability** — never an issue; [SECURITY.md](SECURITY.md) has the
+  private path.
+
+What a PR here has to meet:
 
 - Keep PRs small and focused; include tests for behavior changes.
 - A behavior change gets a line under `## [Unreleased]` in
