@@ -15,14 +15,12 @@ import { dirHash, displayTitle, failed, idPath, trustOf } from './format.js';
 // are restored (re-fetched) on a tree refresh.
 export const browse = {
   open: new Set(), // keys: prefix
-  // root is the level the tree starts at, which is not always the
-  // bundle's root — see descendSingleRoad. Read by the home page so
-  // that what it lists and what the sidebar shows are one answer.
-  root: '',
-  // ready resolves when root holds that answer. The home view renders
-  // from the same boot as the tree and got there first, so reading root
-  // without waiting listed the corridor the sidebar had just walked
-  // past — the two panels disagreeing about where the base begins.
+  // files are the ones at the level the tree starts at, which is not
+  // always the bundle's root — see descendSingleRoad. The tree has no
+  // rows for them, and the home page lists them.
+  files: [],
+  // ready resolves when files holds that answer: the home view renders
+  // from the same boot as the tree and gets there first.
   ready: Promise.resolve(),
 };
 
@@ -51,7 +49,7 @@ async function loadTree() {
     const walked = await descendSingleRoad(
       await api('/api/v1/bundle/index.md'), '',
       p => api(`/api/v1/bundle/${idPath(p.replace(/\/$/, ''))}/index.md`));
-    browse.root = walked.prefix;
+    browse.files = walked.level.files || [];
     const body = levelHTML(walked.level, walked.prefix);
     tree.innerHTML = wholeHTML(walked.level) + walkedFromHTML(walked.prefix)
       + (body || '<div class="empty">ナレッジはありません。</div>');

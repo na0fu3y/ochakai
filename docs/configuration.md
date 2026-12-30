@@ -195,8 +195,8 @@ API キーは使わない。次のときは起動を拒否する。別のリー�
 
 ### Web UI から BigQuery を使う
 
-Web UI は、エージェントが提案した SQL の実行と、ホームの「BigQuery から
-取り込む」に BigQuery を使う。「BigQuery から取り込む」は、データセットの
+Web UI は、エージェントが提案した SQL の実行と、ホームの「⋯」にある
+「BigQuery から取り込む」に BigQuery を使う。「BigQuery から取り込む」は、データセットの
 スキーマを読んで、テーブルの draft を作る(設計ドキュメント
 [0148](spec/seeding.md))。
 

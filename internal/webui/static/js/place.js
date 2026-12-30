@@ -17,7 +17,10 @@ const TABS = [
 //
 // アクセス is offered where the server let the caller read the rules, and
 // always on its own page, which a caller may reach another way.
-export function placeBar(dir, tab, { within = false } = {}) {
+//
+// acts is what can be done in the place, as markup: only the page that
+// shows what is in it has any.
+export function placeBar(dir, tab, { within = false, acts = '' } = {}) {
   const segs = dir ? dir.split('/') : [];
   const trail = within ? crumbTrail(segs)
     : segs.length ? crumbTrail(segs.slice(0, -1), segs.at(-1))
@@ -29,6 +32,7 @@ export function placeBar(dir, tab, { within = false } = {}) {
   }).join('');
   return `<div class="place">
       <nav class="crumbs" aria-label="場所">${trail}</nav>
+      ${acts && `<div class="place-acts">${acts}</div>`}
       <nav class="place-tabs" aria-label="表示の切り替え">${links}</nav>
     </div>`;
 }

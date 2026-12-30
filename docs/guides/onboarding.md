@@ -91,7 +91,7 @@ ochakai のサーバーはウェアハウスに接続しない。
 
 ### Web UI から
 
-ホームの「BigQuery から取り込む」に `project.dataset` を入れる(公開データなら
+ホームの「⋯」から「BigQuery から取り込む」を開き、`project.dataset` を入れる(公開データなら
 `bigquery-public-data.thelook_ecommerce` など)。ページが本人の権限でスキーマを
 読み、作られる id を見せてから draft を書く。できる draft は、下のコマンドと同じ
 である。すでにある id には上書きしない。

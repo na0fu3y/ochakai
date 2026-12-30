@@ -128,22 +128,23 @@ export function statusWord(status) {
     : `<span class="status-word ${statusClass(status)}" title="${esc(status)}">${esc(status)}</span>`;
 }
 
-// The same state where a row has no room for the word: the tree and the
-// home page's titles.
+// The same state where a row has no room for the word: the tree.
 export function statusDot(status) {
   return status === 'stable' ? ''
     : `<span class="status-dot ${statusClass(status)}" role="img" aria-label="${esc(status)}" title="${esc(status)}"></span>`;
 }
 
-// An entry of the home page's dictionary: the stamp and the name, and,
-// for a word, what it says in two lines. The stamp's shape says the tier
-// here, with the word in its tooltip and for a screen reader: written out
-// beside every entry of a table of contents, it is what one reads.
-export function wordRow(h, { desc = false } = {}) {
+// An entry of the home page's dictionary: the name with its stamp, what
+// kind of thing it is and what state it is in, then all of what it says.
+// The stamp's shape says the tier here, with the word in its tooltip and
+// for a screen reader: written out beside every entry, it is what one
+// reads.
+export function wordRow(h) {
   const tier = trustOf(h);
-  return `<li><span class="word-tier" title="${esc(tier)}">${smallStamp(tier)}</span><div>
-    <a class="title" href="${entryHash(h)}">${esc(displayTitle(h))}</a><span class="sr-only">${esc(tier)}</span>${statusDot(h.status)}
-    ${desc && h.description ? `<div class="desc">${esc(plainSnippet(h.description))}</div>` : ''}</div></li>`;
+  return `<li>
+    <a class="title" href="${entryHash(h)}">${esc(displayTitle(h))}</a><span class="word-tier" title="${esc(tier)}">${smallStamp(tier)}<span class="sr-only">${esc(tier)}</span></span>
+    <div class="word-kind"><span title="型: ${esc(h.type)}">${esc(typeLabel(h.type))}</span>${statusWord(h.status)}${staleWord(h)}</div>
+    ${h.description ? `<p>${esc(plainSnippet(h.description))}</p>` : ''}</li>`;
 }
 
 // A passed stale_after, on the row: due for a re-check, not wrong (OKF

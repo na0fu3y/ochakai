@@ -35,7 +35,9 @@ test('a name is text, whatever is in it', () => {
   assert.doesNotMatch(citedRow({ ...row, confirmation: { by: { kind: 'human', name: '<b>x' }, at: row.verified_at } }), /<b>/);
 });
 
-test('a word on the home page says its tier without the stamp', () => {
+test('a word on the home page says its tier without the stamp, and all of its description', () => {
   assert.match(wordRow(row), /class="sr-only">human-reviewed</);
   assert.match(wordRow({ id: 'metrics/x' }), /class="sr-only">unverified</);
+  const long = 'ひとつの文。'.repeat(80);
+  assert.ok(wordRow({ id: 'metrics/x', description: long }).includes(long));
 });

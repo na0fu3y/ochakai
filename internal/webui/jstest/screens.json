@@ -1,6 +1,8 @@
 {
   "steps": [
     { "go": "#/" }, { "shot": "home" },
+    { "click": "その他" }, { "shot": "home-menu" }, { "click": "その他" },
+    { "click": "すべて" }, { "shot": "home-all" },
     { "go": "#/search" }, { "type": "revenue", "into": "ことば、指標、テーブルを引く" }, { "shot": "search" },
     { "go": "#/search/reported-wrong" }, { "shot": "feed-reported-wrong" },
     { "go": "#/k/metrics/revenue" }, { "shot": "concept" },

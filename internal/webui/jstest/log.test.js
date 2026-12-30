@@ -101,6 +101,9 @@ test('the bar says which directory and which page of it', () => {
   assert.match(within, /<a href="#\/dir\/sales\/metrics">metrics<\/a>/);
   assert.match(within, /aria-current="true">履歴/);
   assert.match(placeBar('', 'index'), /<span aria-current="page">ナレッジ全体<\/span>[\s\S]*<a href="#\/" aria-current="page">内容/);
+  // What can be done here comes between the path and the tabs.
+  assert.match(placeBar('sales', 'index', { acts: '<b>x</b>' }), /<\/nav>\s*<div class="place-acts"><b>x<\/b><\/div>\s*<nav class="place-tabs"/);
+  assert.doesNotMatch(bar, /place-acts/);
   assert.equal(ofPlace('metrics', '履歴'), 'metrics の履歴');
   assert.equal(ofPlace('売上', '履歴'), '売上の履歴');
 });
