@@ -1094,9 +1094,9 @@ p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
 /* The earlier conversations, the one going on, and what it stands on,
    side by side where there is room. The tree would be a fourth column and
    is put away, as it is beside the review queue. */
-.shell:has(.ask) { grid-template-columns: minmax(0, 1fr); }
-.shell:has(.ask) :is(.sidebar, .side-resize), body:has(.ask) #side-toggle { display: none; }
-main:has(> .ask) { max-width: none; padding: 0; }
+.shell:has(.ask-page) { grid-template-columns: minmax(0, 1fr); }
+.shell:has(.ask-page) :is(.sidebar, .side-resize), body:has(.ask-page) #side-toggle { display: none; }
+main:has(> .ask-page) { max-width: none; padding: 0; }
 .ask-main { min-width: 0; }
 /* A drawer over the page, opened from the row above the conversation. */
 #ask-past { position: fixed; inset: 0 var(--s64) 0 0; width: auto; max-width: var(--w384); height: auto; margin: 0; padding: var(--s8); overflow-y: auto; overscroll-behavior: contain; border: 0; background: var(--panel); color: inherit; font-size: var(--t14); }
@@ -1150,7 +1150,7 @@ main:has(> .ask) { max-width: none; padding: 0; }
 .cited .title:hover { text-decoration-line: underline; }
 .cited .meta { display: block; color: var(--sub); font-size: var(--t13); }
 @container (min-width: 60rem) {
-  .ask { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; }
+  .ask-page { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; }
   #ask-past { display: flex; flex-direction: column; position: sticky; inset: var(--top) auto auto; height: calc(100vh - var(--top)); max-width: none; border-right: var(--hair) solid var(--line); }
   :is(.ask-bar, .ask-past-close) { display: none; }
   .ask-chat { min-height: calc(100vh - var(--top)); }

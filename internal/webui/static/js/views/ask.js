@@ -123,7 +123,7 @@ function save() {
 export function viewAsk() {
   view.innerHTML = `
     <h1 class="sr-only">エージェント</h1>
-    <div class="ask">
+    <div class="ask-page">
       <nav id="ask-past" popover aria-label="これまでの会話">
         <div class="ask-past-head">
           <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
