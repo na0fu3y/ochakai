@@ -5,12 +5,14 @@ import { api, downloadBundle } from '../api.js';
 import { dirCard, fileCard, hitCard, wordRow } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { crumbTrail, dirHash, displayTitle, entryHash, failed, idPath, plainSnippet } from '../format.js';
-import { accessHash, loadDirAccess } from './access.js';
+import { dirHash, displayTitle, entryHash, failed, idPath, plainSnippet } from '../format.js';
+import { ofPlace, placeBar, placeName } from '../place.js';
+import { loadDirAccess } from './access.js';
 import { fillQueueCounts } from '../queues.js';
 import { browse, revealInTree } from '../tree.js';
 import { groupByType, typeLabel } from '../vocab.js';
 import { explore } from './explore.js';
+import { loadDirLog } from './history.js';
 
 const TRUNCATED = 'この階層の先頭 1000 件を表示しています。残りを表示するには、サブディレクトリに分けてください。';
 
@@ -36,29 +38,30 @@ export async function loadDirIndex(container, prefix, emptyText) {
   }
 }
 
-// A directory's page: what is in it, and who may do what there. Each is an
-// address of its own, so the tabs are links and the back button works.
+// A directory's page: what is in it, what happened in it, or who may do
+// what there. Each is an address of its own, so the tabs are links and the
+// back button works.
 export function viewDir(rawPrefix, tab = 'index') {
   const clean = rawPrefix.replace(/\/+$/, '');
   const prefix = clean ? clean + '/' : '';
   revealInTree(prefix); // expand the tree to (and including) this directory
   const newHref = '#/new/' + (clean ? idPath(clean) + '/' : '');
-  const segs = clean ? clean.split('/') : [];
-  const link = (name, href, label) =>
-    `<a class="qtab${tab === name ? ' active' : ''}" href="${href}"${tab === name ? ' aria-current="page"' : ''}>${label}</a>`;
-  view.innerHTML = `
-    <nav class="crumbs" aria-label="場所">${crumbTrail(segs.slice(0, -1), segs.at(-1))}</nav>
+  const name = placeName(clean);
+  view.innerHTML = tab === 'index' ? `
+    ${placeBar(clean, tab)}
     <div class="toolbar">
-      <h1 class="section-title flush">${esc(segs.at(-1) || '/')}</h1>
+      <h1 class="section-title flush">${esc(name)}</h1>
       <span class="grow"></span>
       ${clean ? `<a class="btn" href="#/search/in/${idPath(clean)}"
         title="${esc(prefix)} の下だけを検索します">このディレクトリを検索</a>` : ''}
       <a class="btn write-only" href="${newHref}" title="${prefix ? esc(prefix) + ' に' : 'ルートに'}ナレッジを作成します">＋ ナレッジを作成</a>
     </div>
-    ${clean ? `<nav class="queue-tabs page-tabs policy-only" aria-label="ディレクトリの表示">${
-      link('index', dirHash(clean), 'ナレッジ')}${link('access', accessHash(clean), 'アクセス')}</nav>` : ''}
+    <div id="dir-index">${LOADING}</div>` : `
+    ${placeBar(clean, tab)}
+    <h1 class="section-title">${esc(ofPlace(name, tab === 'log' ? '履歴' : 'アクセス'))}</h1>
     <div id="dir-index">${LOADING}</div>`;
   if (tab === 'access') loadDirAccess($('#dir-index'), clean);
+  else if (tab === 'log') loadDirLog($('#dir-index'), clean);
   else loadDirIndex($('#dir-index'), prefix, 'このディレクトリにナレッジはありません。');
 }
 
@@ -136,6 +139,7 @@ async function loadHomeIndex(container, root, emptyText) {
 
 export function viewHome() {
   view.innerHTML = `
+    ${placeBar('', 'index')}
     <h1 class="sr-only">ホーム</h1>
     <label class="search-label" for="home-q">ことば、指標、テーブルを引く</label>
     <div class="searchbox home-search">

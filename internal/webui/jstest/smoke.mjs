@@ -310,11 +310,11 @@ try {
     console.log('skip going back to a version: this deployment is read-only');
   } else {
     await go('#/k/metrics/revenue');
-    await opened('history');
-    await pane('history');
+    await waitFor(`!!document.querySelector('.dock a[href="#/log/of/metrics/revenue"]')`);
+    await evalJS(`document.querySelector('.dock a[href="#/log/of/metrics/revenue"]').click()`);
     await check('a past version offers a way back to it',
-      await waitFor(`${countOf('#tab-body a[href^="#/restore/"]')} > 0`), shown);
-    await evalJS(`(() => { const a = [...document.querySelectorAll('#tab-body a[href^="#/restore/"]')].pop();
+      await waitFor(`${countOf('#view a[href^="#/restore/"]')} > 0`), shown);
+    await evalJS(`(() => { const a = [...document.querySelectorAll('#view a[href^="#/restore/"]')].pop();
       if (a) a.click(); })()`);
     await check('and it opens in the editor, without the keys the server owns',
       await waitFor(`!!document.querySelector('#restoring') && (() => {
@@ -322,6 +322,16 @@ try {
         return d.includes('type: Metric') && !/^(generated|verified|x-ochakai-created-by):/m.test(d);
       })()`), async () => evalJS(`(document.querySelector('#e-doc') || {}).value || document.querySelector('#view').textContent`));
   }
+
+  // The directory's history, and the narrowing: only the counts and the
+  // rows move, so the address stays.
+  await go('#/log/in/metrics');
+  await check('a directory has its history by day',
+    await waitFor(`${countOf('#log-rows .log-day li')} > 0 && ${textOf('#view h1')} === 'metrics の履歴'`), shown);
+  await evalJS(`document.querySelector('[data-kind="changes"]').click()`);
+  await check('and it narrows to what was written',
+    await waitFor(`document.querySelector('[data-kind="changes"]').getAttribute('aria-pressed') === 'true'
+      && ${countOf('#log-rows .log-day li')} > 0 && ${countOf('#log-rows .stamp')} === 0`), shown);
 
   // The panel takes the place of the block in the body, so a page that
   // drew both, or neither, would still render.

@@ -21,6 +21,11 @@ export function fmtDateTime(s) {
   return isNaN(d) ? s : d.toLocaleString(undefined,
     { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
+// The clock time alone, for a row under a heading that has the day.
+export function fmtTime(s) {
+  const d = new Date(s || NaN);
+  return isNaN(d) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+}
 // The delegating caller is part of the name, never dropped: an entry
 // written by a person through an embedded application must not read like
 // one they wrote themselves (design doc 0027). This is the curation
@@ -215,6 +220,17 @@ export const displayTitle = e => e.title || String(e.id).split('/').pop();
 
 // URL for a directory's index page; accepts "a/b" or "a/b/".
 export const dirHash = p => '#/dir/' + idPath(String(p).replace(/\/+$/, ''));
+
+// The other two pages a directory has: what happened in it, and who may
+// do what there. With no directory, the whole base's.
+const underDir = (page, p) => {
+  const clean = String(p || '').replace(/^\/+|\/+$/g, '');
+  return clean ? `#/${page}/in/${idPath(clean)}` : `#/${page}`;
+};
+export const logHash = p => underDir('log', p);
+export const accessHash = p => underDir('access', p);
+// One concept's history: its directory's, narrowed to it.
+export const conceptLogHash = id => '#/log/of/' + idPath(id);
 
 // crumbTrail renders where a page is: the whole base, each directory on
 // the way as a link to its page, and the page itself as text. The

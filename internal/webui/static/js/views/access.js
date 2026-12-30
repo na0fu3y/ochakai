@@ -30,7 +30,8 @@ import { api, toast } from '../api.js';
 import { askConfirm } from '../dialog.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { failed, fmtDate, idPath } from '../format.js';
+import { accessHash, failed, fmtDate, idPath } from '../format.js';
+import { ofPlace, placeBar, placeName } from '../place.js';
 import {
   ACTOR_KINDS, ANY_PRINCIPAL, LEVEL_LABELS, aroundDir, diffEffective, dirsOf, effectiveAt, joinPrincipal,
   levelOf, mayAdminister, principalsOf, redundant, replaceAt, splitPrincipal, validateRules,
@@ -81,7 +82,7 @@ async function readPolicy(box) {
 // viewAccess opens the page of the whole base: what the rules add up to,
 // or with mode 'rules' the list of them.
 export async function viewAccess(mode = '') {
-  view.innerHTML = `<h1 class="section-title">アクセス</h1><div id="access">${LOADING}</div>`;
+  view.innerHTML = `${placeBar('', 'access')}<h1 class="section-title">${ofPlace(placeName(''), 'アクセス')}</h1><div id="access">${LOADING}</div>`;
   const box = $('#access');
   const policy = await readPolicy(box);
   if (policy && box.isConnected) renderAccess(box, policy, mode);
@@ -555,10 +556,4 @@ async function savePolicy({ rules, version }, next, done) {
     }
     $('#access-error').innerHTML = `<div class="error-banner" role="alert">${message}</div>`;
   }
-}
-
-// accessHash is a directory's アクセス tab, or the page of the whole base.
-export function accessHash(prefix) {
-  const p = (prefix || '').replace(/^\/+|\/+$/g, '');
-  return p ? `#/access/in/${idPath(p)}` : '#/access';
 }

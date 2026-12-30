@@ -40,6 +40,12 @@ last entry.
   whole base and marks what nobody has verified; a concept and a
   directory open with the path to them. On a narrow screen the tree opens
   over the page from the ☰ in the top bar.
+- **A directory has its history.** 内容, 履歴 and アクセス sit beside the
+  path of every directory and of the whole base. 履歴 is the directory's
+  `log.md` by day, as sentences: who verified, rejected, wrote or removed
+  what, with a rejection's reason under it, narrowed to rulings or to
+  edits. A concept's history is the same page narrowed to it, with each
+  version's diff and the way back to it, and has an address of its own.
 
 ## [0.35.4] - 2026-12-30
 

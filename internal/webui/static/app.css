@@ -127,7 +127,7 @@ h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: au
    colour says it alone, and in the frame the place does. */
 a { color: var(--link); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
 a:hover { text-decoration-thickness: var(--rule); }
-:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file) { color: inherit; text-decoration-line: none; }
+:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file, .place-tabs a, .menu-body a) { color: inherit; text-decoration-line: none; }
 :is(.crumbs a, .card a.title, .idx-row a) { text-decoration-line: none; }
 :is(.crumbs a, .toc a, .card a.title, .idx-row a):hover, .card[data-href]:hover a.title { text-decoration-line: underline; }
 /* One focus ring for every control reached by keyboard. */
@@ -521,12 +521,50 @@ body.read-only .badge.status-pick::after { content: none; }
 .card .failed-note { margin-top: var(--s8); }
 
 /* ---- where a page is ----
-   A bar across the pane, on a concept, a directory and the editor alike. */
-main:has(> .crumbs:first-child) { max-width: none; padding-top: 0; }
-main:has(> .crumbs:first-child) > :not(.crumbs, .sheet, .dock) { max-width: var(--content); }
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; min-height: var(--s48); margin: 0 calc(-1 * var(--margin)) var(--s24); padding: var(--s4) var(--margin); border-bottom: var(--hair) solid var(--line); color: var(--sub); overflow-wrap: anywhere; }
+   A bar across the pane, on a concept, a directory and the editor alike.
+   A directory's also holds what it has besides its contents (place.js). */
+main:has(> :is(.crumbs, .place):first-child) { max-width: none; padding-top: 0; }
+main:has(> :is(.crumbs, .place):first-child) > :not(.crumbs, .place, .sheet, .dock) { max-width: var(--content); }
+main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margin)) var(--s24); padding: var(--s4) var(--margin); border-bottom: var(--hair) solid var(--line); }
+.place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4) var(--s16); }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; color: var(--sub); overflow-wrap: anywhere; }
 .crumbs a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--tap); }
 .crumbs > * + *::before { content: '›'; margin: 0 var(--s8); color: var(--sub); }
+
+.place-tabs { display: flex; flex-wrap: wrap; border: var(--hair) solid var(--edge); border-radius: var(--r12); padding: var(--s4); gap: var(--s4); }
+.place-tabs a, .log-kinds button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
+.place-tabs a:hover, .log-kinds button:hover { background: var(--panel); }
+:is(.place-tabs [aria-current], .log-kinds [aria-pressed=true]) { background: var(--pick); font-weight: 600; }
+@media (max-width: 37.49em) {
+  .place > * { flex: 1 1 100%; }
+  .place-tabs a { flex: 1; }
+}
+
+/* ---- what happened ----
+   A history by day (log.js): the date, then what was done with its mark
+   and its time. The date stands beside the day where there is room. */
+.log-kinds { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0 calc(-1 * var(--s12)) var(--s16); }
+.log-kinds button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; gap: var(--s4); }
+.log-scope { color: var(--sub); margin: 0 0 var(--s16); }
+.log-day { border-top: var(--hair) solid var(--line); padding: var(--s12) 0; }
+.log-day > :is(h2, h3) { font-size: inherit; font-weight: 600; margin: var(--s4) 0; }
+.log-day > ul { list-style: none; margin: 0; padding: 0; min-width: 0; }
+.log-day li { display: grid; grid-template-columns: var(--stamp) minmax(0, 1fr); gap: 0 var(--s12); padding: var(--s8) 0; }
+.log-day li + li { border-top: var(--hair) solid var(--line); }
+.log-day time { grid-column: 2; color: var(--sub); font-size: var(--t13); font-variant-numeric: tabular-nums; }
+.log-what { grid-column: 2; }
+.log-more { grid-column: 2 / -1; }
+:is(.log-what, .log-more) { min-width: 0; overflow-wrap: anywhere; }
+:is(.log-what, .log-more) p { margin: 0; }
+.log-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s4) var(--s12); }
+.log-what .log-note { margin: var(--s8) 0; padding-left: var(--s12); border-left: var(--rule) solid var(--link); max-width: var(--measure); white-space: pre-wrap; }
+@container (min-width: 40rem) {
+  .log-day { display: grid; grid-template-columns: var(--w152) minmax(0, 1fr); }
+  .log-day > :is(h2, h3) { margin: var(--s8) 0; }
+  .log-day li { grid-template-columns: var(--stamp) minmax(0, 1fr) auto; }
+  .log-day time { grid-column: auto; }
+  :is(.log-what, .log-day time) { align-self: baseline; }
+}
 
 /* ---- one concept ----
    A page to read: its kind, its name, one line on whether it is safe to
@@ -648,8 +686,9 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .menu.up > .menu-body { top: auto; bottom: calc(100% + var(--s4)); right: auto; left: 50%; transform: translateX(-50%); max-height: calc(100vh - var(--top) - var(--s64)); overflow-y: auto; }
 .menu-acts { display: flex; flex-direction: column; }
 .menu-acts .badge.status-pick { padding: 0 var(--s12); min-height: var(--tap); font-size: var(--t14); }
-.menu-body button { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; border-radius: var(--r8); min-height: var(--tap); padding: 0 var(--s12); color: var(--ink); white-space: nowrap; }
-.menu-body button:hover { background: var(--panel); }
+.menu-body a { display: flex; align-items: center; }
+.menu-body :is(a, button) { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; border-radius: var(--r8); min-height: var(--tap); padding: 0 var(--s12); color: var(--ink); white-space: nowrap; }
+.menu-body :is(a, button):hover { background: var(--panel); }
 .menu-body button.danger { color: var(--miss); }
 .menu-body hr { border: 0; border-top: var(--hair) solid var(--line); margin: var(--s4) 0; width: 100%; }
 /* One actor and what they did is kept on one line where it fits. */
@@ -702,14 +741,10 @@ thead th { border-bottom-color: var(--edge); }
 .scroll-x { overflow-x: auto; margin-bottom: var(--s16); }
 table.kv { width: 100%; }
 table.kv td.k { color: var(--sub); width: var(--w192); }
-table.kv.revs td.k { width: var(--s64); }
-table.kv.revs td { vertical-align: baseline; }
-.rev-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s12); min-height: var(--tap); }
-.rev-line > .btn { margin-left: auto; }
 /* Narrow screens: stack key over value so wide values (SQL) get the full width. */
 @media (max-width: 37.49em) {
   table.kv, table.kv tbody, table.kv tr, table.kv td { display: block; width: auto; }
-  table.kv td.k, table.kv.revs td.k { width: auto; }
+  table.kv td.k { width: auto; }
   table.kv td { border-bottom: 0; padding: 0; }
   table.kv tr { border-bottom: var(--hair) solid var(--line); padding: var(--s8) 0; }
   table.counts tr { display: flex; justify-content: space-between; }
