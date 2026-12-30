@@ -181,7 +181,7 @@ test('deleting a row another already covers changes nothing, and the diff says s
 
 // ---- One directory's rules (its own page) ----
 
-import { aroundDir, changeLines, mayAdminister, replaceAt, standingLine, withGrant } from '../static/js/policy.js';
+import { aroundDir, changeLines, mayAdminister, replaceAt, standingLine, started, withGrant } from '../static/js/policy.js';
 
 test('a directory sees its own rules, what reaches it, and what is beneath', () => {
   const rules = [
@@ -257,6 +257,17 @@ test('the first rule starts the restriction and the last one ends it', () => {
   assert.deepEqual(changeLines([], one), { crossing: 'closes', lines: ['全員はナレッジ全体で 編集 → 閲覧'] });
   assert.deepEqual(changeLines(one, []), { crossing: 'opens', lines: ['全員はナレッジ全体で 閲覧 → 編集'] });
   assert.deepEqual(changeLines([], withGrant([], '', '*', 'write')), { crossing: 'closes', lines: [] });
+});
+
+// A first grant hides nothing: everybody goes on reading, unless it is
+// everybody it was given to.
+test('the first grant is given beside everybody reading', () => {
+  const first = withGrant(started([]), '', 'human:sato@example.co.jp', 'write');
+  assert.deepEqual(first.map(r => [r.prefix, r.principal, r.may_write]), [['', '*', false], ['', 'human:sato@example.co.jp', true]]);
+  assert.deepEqual(changeLines([], first), { crossing: 'closes', lines: ['全員はナレッジ全体で 編集 → 閲覧'] });
+  assert.deepEqual(withGrant(started([]), '', '*', 'write').map(r => [r.principal, r.may_write]), [['*', true]]);
+  assert.deepEqual(started([EVERYBODY]), [EVERYBODY]);
+  assert.deepEqual(started([], []), []); // a bounded caller's empty answer is not an empty policy
 });
 
 test('somebody who changes only as everybody does has no line of their own', () => {
