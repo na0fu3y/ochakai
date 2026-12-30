@@ -61,10 +61,9 @@ last entry.
   ruled on, with the acts under it and a key for each (J, K, V, R, E). On
   a phone it is one text at a time. The queues keep their addresses, and
   the numbers moved to 利用状況 (`#/review/stats`).
-- **Verifying no longer asks first; it can be taken back.** A
-  verification, and a rejection made on 確認, is held for ten seconds with
-  取り消す on screen, and only then sent and recorded. It is still made
-  against the version that was on screen, and refused if that changed.
+- **Verifying no longer asks first.** 検証 is recorded when it is pressed,
+  against the version that was on screen, and refused if that changed. On
+  確認 the next concept opens at once.
 - **A draft can ask what a person has to decide.** The list under a
   `決めてほしいこと` heading in a draft is put to the curator as questions,
   answered このとおり or 違う. A draft is verified once all of them are

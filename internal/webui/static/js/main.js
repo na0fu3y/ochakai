@@ -3,7 +3,6 @@
 import { markPosture } from './api.js';
 import { initCopyButtons } from './clipboard.js';
 import { $ } from './dom.js';
-import { initHeld } from './held.js';
 import { initPalette } from './palette.js';
 import { refreshQueues } from './queues.js';
 import { route } from './router.js';
@@ -79,7 +78,6 @@ refreshQueues();
 markAccessTab();
 initPalette();
 initCopyButtons();
-initHeld();
 // The first view waits for the deployment's answer about itself. A view
 // reads what the deployment can do when it draws — whether it names a
 // billing project, an OAuth client, an agent — and one drawn before the

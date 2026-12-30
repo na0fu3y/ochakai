@@ -10,7 +10,6 @@ import { actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, idPath
 import {
   FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
-import { settled } from '../held.js';
 import { refreshQueues } from '../queues.js';
 import { route, setUnsaved } from '../router.js';
 import { refreshTree } from '../tree.js';
@@ -59,8 +58,6 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     try {
       entryID = id;
       try {
-        // A ruling still on its way changes the version this opens.
-        await settled(id);
         const v = await api(conceptURL(id));
         doc = v.document || '';
         entryID = v.id;

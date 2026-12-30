@@ -192,8 +192,6 @@ export async function api(path, opts = {}) {
   // what a server from before that answers.
   if (opts.onEvent) init.headers.Accept = 'text/event-stream, application/json';
   if (opts.signal) init.signal = opts.signal;
-  // The browser finishes it for a page that is going away (held.js).
-  if (opts.keepalive) init.keepalive = true;
   let res;
   try {
     res = await fetch(BASE + path, init);

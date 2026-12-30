@@ -7,7 +7,6 @@ import { askConfirm } from './dialog.js';
 import { withStatus } from './documents.js';
 import { $ } from './dom.js';
 import { conceptURL, displayTitle, failed, idPath } from './format.js';
-import { hold } from './held.js';
 import { refreshQueues } from './queues.js';
 import { refreshTree } from './tree.js';
 
@@ -168,7 +167,7 @@ export async function applyStatus(id, status) {
 // that asked them. It is written first, against the same version, and the
 // ruling stands on what that write made. Refused halfway, the error says
 // so (err.written): the questions are gone and nobody has verified.
-export async function verifyEntry(id, version, { document: document_, keepalive } = {}) {
+export async function verifyEntry(id, version, { document: document_ } = {}) {
   let at = version;
   if (document_ !== undefined) {
     at = (await api(conceptURL(id), {
@@ -178,7 +177,7 @@ export async function verifyEntry(id, version, { document: document_, keepalive 
   let ruled;
   try {
     ruled = await api('/api/v1/review/' + idPath(id), {
-      method: 'POST', body: { ruling: 'verified' }, ifMatch: at || undefined, keepalive,
+      method: 'POST', body: { ruling: 'verified' }, ifMatch: at || undefined,
     });
   } catch (e) {
     e.written = document_ !== undefined;
@@ -203,52 +202,41 @@ export async function writable(id, document_) {
   }
 }
 
-// The two rulings as a page makes them: held for ten seconds, then sent,
-// with the outcome said wherever the person has got to by then. h is the
-// concept as a listing or a read has it. on is {sent, undone, failed},
-// for a page that has something to redraw.
-export function holdVerify(h, version, document_, on = {}) {
+// The two rulings as a page makes them: sent as they are pressed, with
+// the outcome said wherever the person has got to by then. h is the
+// concept as a listing or a read has it. on is {sent, failed}, for a page
+// that has something to redraw.
+export async function recordVerify(h, version, document_, on = {}) {
   const name = `「${displayTitle(h)}」`;
-  hold({
-    id: h.id,
-    text: `${name}の検証を 10 秒後に記録します`,
-    alone: document_ === undefined,
-    send: opts => verifyEntry(h.id, version, { document: document_, ...opts }),
-    sent: v => {
-      toast(`${name}を検証しました。`);
-      refreshTree();
-      on.sent?.(v);
-    },
-    undone: on.undone,
-    failed: e => {
-      if (e.written) {
-        toast(`${name}の本文から「決めてほしいこと」を外しましたが、検証は記録できませんでした。もう一度検証してください。(詳細: ${e.message})`, 10000);
-      } else if (e.code === 'precondition_failed') {
-        toast(`${name}は内容が更新されたため、検証を記録できませんでした。最新の内容を確認してから、もう一度検証してください。`, 10000);
-      } else toast(failed(`${name}の検証を記録できませんでした`, e), 10000);
-      on.failed?.(e);
-    },
-  });
+  let ruled;
+  try {
+    ruled = await verifyEntry(h.id, version, { document: document_ });
+  } catch (e) {
+    if (e.written) {
+      toast(`${name}の本文から「決めてほしいこと」を外しましたが、検証は記録できませんでした。もう一度検証してください。(詳細: ${e.message})`, 10000);
+    } else if (e.code === 'precondition_failed') {
+      toast(`${name}は内容が更新されたため、検証を記録できませんでした。最新の内容を確認してから、もう一度検証してください。`, 10000);
+    } else toast(failed(`${name}の検証を記録できませんでした`, e), 10000);
+    on.failed?.(e);
+    return;
+  }
+  toast(`${name}を検証しました。`);
+  refreshTree();
+  on.sent?.(ruled);
 }
 
-export function holdReject(h, note, on = {}) {
+export async function recordReject(h, note, on = {}) {
   const name = `「${displayTitle(h)}」`;
-  hold({
-    id: h.id,
-    text: `${name}の却下を 10 秒後に記録します`,
-    alone: true,
-    send: opts => rejectEntry(h.id, note, opts),
-    sent: () => {
-      toast(`${name}を却下しました。`);
-      refreshTree();
-      on.sent?.();
-    },
-    undone: on.undone,
-    failed: e => {
-      toast(failed(`${name}を却下できませんでした`, e), 10000);
-      on.failed?.(e);
-    },
-  });
+  try {
+    await rejectEntry(h.id, note);
+  } catch (e) {
+    toast(failed(`${name}を却下できませんでした`, e), 10000);
+    on.failed?.(e);
+    return;
+  }
+  toast(`${name}を却下しました。`);
+  refreshTree();
+  on.sent?.();
 }
 
 // Rejecting removes the concept and puts the reason on the revision that
@@ -257,8 +245,8 @@ export function holdReject(h, note, on = {}) {
 // hidden in one, and the reason travels as an OKF SPEC §9 log entry.
 // It blocks nothing — the id is writable again, MCP included (0135 §3) —
 // so the history is where the next writer meets the ruling.
-export async function rejectEntry(id, note, { keepalive } = {}) {
-  await api(conceptURL(id) + '?note=' + encodeURIComponent(note), { method: 'DELETE', keepalive });
+export async function rejectEntry(id, note) {
+  await api(conceptURL(id) + '?note=' + encodeURIComponent(note), { method: 'DELETE' });
   refreshQueues();
   return true;
 }
