@@ -222,6 +222,13 @@ export function withGrant(rules, dir, principal, level) {
   return replaceAt(rules, dir, [...here.slice(0, i), ...row, ...here.slice(i).filter(r => r.principal !== principal)]);
 }
 
+// started is the policy a grant is added to: where there is none yet,
+// everybody reading the whole base. A first grant alone would hide every
+// other directory from everybody it does not name.
+export function started(rules, mine = undefined) {
+  return rules.length || mine !== undefined ? rules : withGrant([], '', ANY_PRINCIPAL, 'read');
+}
+
 // mayAdminister says whether this caller may replace the rules on a
 // directory: nothing bounds them (mine is absent), or a rule that names
 // them hands them the subtree it is in (design doc 0124).

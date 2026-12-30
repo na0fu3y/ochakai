@@ -94,10 +94,12 @@ last entry.
   are one page: who holds what there, where it was inherited from, and
   what was given beneath. アクセスを付与 and the pencil on a row open a
   window that says what saving changes for whom. ユーザーで確かめる answers
-  what one person may do there and which grant says so. アクセス left the
-  top navigation for the tab beside each directory, and a caller the
-  policy bounds has that tab too. The table of every rule at once is gone
-  from the page; `ochakai access -f` replaces the whole document.
+  what one person may do there and which grant says so. The first grant of
+  all is saved with one more, everybody reading the whole base, so it
+  hides nothing from anybody. アクセス left the top navigation for the tab
+  beside each directory, and a caller the policy bounds has that tab too.
+  The table of every rule at once is gone from the page; `ochakai access
+  -f` replaces the whole document.
 - **The agent's page lists the conversations before this one.** They
   stand in a column on the left, by day, from the turns the server
   already kept: what was asked, the SQL proposed or run, what was read

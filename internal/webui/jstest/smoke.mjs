@@ -405,15 +405,15 @@ try {
   await go('#/access');
   await check('a base with no rules says it is open',
     await waitFor(`${textOf('#view')}.includes('制限はありません') && !!document.querySelector('#access-grant')`), shown);
-  // The first grant on an empty policy is the one that says what holds
-  // now: everybody, read and write.
+  // The first grant is saved with everybody reading beside it, so the
+  // window asks for a name and says what everybody is left with.
   await evalJS(`document.querySelector('#access-grant').click()`);
-  await check('the first grant starts as everybody writing everywhere',
+  await check('the first grant starts on a name, to write',
     await waitFor(`document.querySelector('#access-edit').open
-      && document.querySelector('#access-kind').value === '*' && document.querySelector('#access-name').hidden
+      && document.querySelector('#access-kind').value !== '*' && !document.querySelector('#access-name').hidden
       && document.querySelector('#access-level').value === 'write'`), shown);
-  await evalJS(`(() => { const l = document.querySelector('#access-level');
-    l.value = 'read'; l.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await evalJS(`(() => { const n = document.querySelector('#access-name');
+    n.value = 'sato@example.co.jp'; n.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await check('what a save changes is said before it',
     await waitFor(`${textOf('#access-changes')}.includes('編集 → 閲覧')`), shown);
   await evalJS(`document.querySelector('#access-cancel').click()`);

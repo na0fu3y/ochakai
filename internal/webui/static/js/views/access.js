@@ -24,7 +24,7 @@ import { esc } from '../escape.js';
 import { accessHash, failed, fmtDate } from '../format.js';
 import {
   ACTOR_KINDS, ANY_PRINCIPAL, LEVELS, LEVEL_LABELS, aroundDir, changeLines, joinPrincipal, levelOf,
-  mayAdminister, principalsOf, splitPrincipal, standingLine, validPrincipal, withGrant,
+  mayAdminister, principalsOf, splitPrincipal, standingLine, started, validPrincipal, withGrant,
 } from '../policy.js';
 import { knownDirs } from '../tree.js';
 
@@ -205,7 +205,7 @@ export async function loadDirAccess(box, dir) {
 // ---- Giving, changing and taking away one grant ----
 
 const CROSSINGS = {
-  closes: 'アクセスの制限が始まります。権限のないディレクトリは、管理者のほかには表示されなくなります。',
+  closes: 'アクセスの制限が始まり、編集には権限の付与が必要になります。「全員」にナレッジ全体の閲覧も付与されるため、表示されなくなるナレッジはありません。',
   opens: '最後の権限のため、アクセスの制限がなくなります。接続できる全員が、すべてのナレッジを閲覧、編集できるようになります。',
 };
 
@@ -213,8 +213,8 @@ const CROSSINGS = {
 // given here, and calls done once something was stored.
 function openGrant({ rules, version, mine }, dir, old, done) {
   const d = $('#access-edit');
-  // The first grant starts as what holds now, everybody writing
-  // everywhere, so saving it as it stands shuts nobody out.
+  // The first grant is stored with everybody reading the whole base, so
+  // it hides nothing from anybody. Reading alone would then give nothing.
   const first = !rules.length && mine === undefined;
   const start = old ? levelOf(old) : first ? 'write' : 'read';
   // Who may edit the whole policy is the one answer the policy cannot
@@ -227,8 +227,8 @@ function openGrant({ rules, version, mine }, dir, old, done) {
       <p class="hint">${dir ? `${esc(dir)} と、その下のすべてに効きます。` : 'ナレッジ全体に効きます。'}</p>
       ${old ? `<p><b>${whoHTML(old.principal)}</b>${by ? `<br><span class="hint">付与: ${by}</span>` : ''}</p>` : `
       <label for="access-kind">だれに</label>
-      <select id="access-kind">${ACTOR_KINDS.map(k => `<option value="${k}">${KIND_LABELS[k]}</option>`).join('')}<option value="${ANY_PRINCIPAL}"${first ? ' selected' : ''}>全員</option></select>
-      <input type="text" id="access-name" placeholder="tanaka@example.co.jp" autocomplete="off" aria-label="名前"${first ? ' hidden' : ''}>`}
+      <select id="access-kind">${ACTOR_KINDS.map(k => `<option value="${k}">${KIND_LABELS[k]}</option>`).join('')}<option value="${ANY_PRINCIPAL}">全員</option></select>
+      <input type="text" id="access-name" placeholder="tanaka@example.co.jp" autocomplete="off" aria-label="名前">`}
       <label for="access-level">権限</label>
       <select id="access-level">${levels.map(l => `<option value="${l}"${l === start ? ' selected' : ''}>${LEVEL_LABELS[l]}</option>`).join('')}</select>
       <div id="access-changes" aria-live="polite"></div>
@@ -238,6 +238,7 @@ function openGrant({ rules, version, mine }, dir, old, done) {
       ${old ? '<button type="button" class="btn danger" id="access-remove">この権限を外す</button>' : ''}
     </form>`;
 
+  const given = level => withGrant(started(rules, mine), dir, who(), level);
   const who = () => old ? old.principal : joinPrincipal($('#access-kind').value, $('#access-name').value);
   const say = html => { $('#access-error').innerHTML = html && `<div class="error-banner" role="alert">${html}</div>`; };
   const draw = () => {
@@ -245,7 +246,7 @@ function openGrant({ rules, version, mine }, dir, old, done) {
     // Nothing to say about a name that is not one yet, nor about a grant
     // that stands as it was.
     if (!validPrincipal(who()) || (old && level === start)) { $('#access-changes').innerHTML = ''; return; }
-    const { crossing, lines } = changeLines(rules, withGrant(rules, dir, who(), level), knownDirs(), mine);
+    const { crossing, lines } = changeLines(rules, given(level), knownDirs(), mine);
     $('#access-changes').innerHTML = `<section class="access-changes"><h3>保存すると変わること</h3>${
       !lines.length ? `<p>${crossing ? 'まだ何も変わりません。ここから権限を変えると、アクセスの制限が始まります。'
         : 'できることは変わりません。すでに同じか、より広い権限があります。'}</p>`
@@ -298,7 +299,7 @@ function openGrant({ rules, version, mine }, dir, old, done) {
       return;
     }
     if (old && level === start) { d.close(); return; }
-    save(withGrant(rules, dir, who(), level), old ? '権限を変更しました。' : 'アクセスを付与しました。');
+    save(given(level), old ? '権限を変更しました。' : 'アクセスを付与しました。');
   });
   $('#access-cancel').addEventListener('click', () => d.close());
   $('#access-remove')?.addEventListener('click', async () => {
@@ -309,5 +310,5 @@ function openGrant({ rules, version, mine }, dir, old, done) {
   });
   draw();
   d.showModal();
-  if (!old) (first ? $('#access-kind') : $('#access-name')).focus();
+  if (!old) $('#access-name').focus();
 }
