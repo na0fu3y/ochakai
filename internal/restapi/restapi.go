@@ -797,13 +797,12 @@ func Handler(svc *service.Service) http.Handler {
 				// branch with its precondition unread: a file is known to
 				// be a file here, and refuses the precondition below.
 				if isMarkdown {
-					switch ferr := markdownFileAt(r.Context(), svc, path); {
-					case ferr == nil:
-						isMarkdown = false
-					case !errors.Is(ferr, store.ErrNotFound):
-						writeError(w, ferr)
+					isFile, err := svc.HoldsFile(r.Context(), path)
+					if err != nil {
+						writeError(w, err)
 						return
 					}
+					isMarkdown = !isFile
 				}
 				// A path that is not a concept's names a file, which
 				// takes no precondition (design doc 0064 §20.4).
@@ -1672,20 +1671,6 @@ func asChanges(rows []store.LogRow) []change {
 	return out
 }
 
-// markdownFileAt answers nil when a file — a markdown file that is not a
-// concept (OKF SPEC §3.2, decision 0162) — holds the `.md` path, and
-// store.ErrNotFound when none does. A `.md` holds a concept or such a
-// file, never both, so asking is how a verb that cannot read the bytes
-// (a delete, a history) learns which one it is about. A probe only: the
-// scope is applied by whichever service call the answer leads to.
-func markdownFileAt(ctx context.Context, svc *service.Service, path string) error {
-	if svc.Store == nil {
-		return store.ErrNotFound
-	}
-	_, err := svc.Store.GetFileMeta(ctx, path)
-	return err
-}
-
 // writeObjectHistory answers ?history: the ledger rows of the one object
 // at this path, as JSON whatever the Accept says. A concept's carry the
 // document it was at each change, so a diff between two revisions is a
@@ -1710,12 +1695,12 @@ func writeObjectHistory(w http.ResponseWriter, r *http.Request, svc *service.Ser
 	// markdown file that is not one (decision 0162) — so a file there
 	// answers as a file, and so does a `.md` no concept ever held.
 	if id, isMarkdown := strings.CutSuffix(path, ".md"); isMarkdown {
-		ferr := markdownFileAt(r.Context(), svc, path)
-		if ferr != nil && !errors.Is(ferr, store.ErrNotFound) {
-			writeError(w, ferr)
+		isFile, err := svc.HoldsFile(r.Context(), path)
+		if err != nil {
+			writeError(w, err)
 			return
 		}
-		if ferr != nil {
+		if !isFile {
 			revs, err := svc.Revisions(r.Context(), id, limit)
 			if err == nil {
 				writeJSON(w, http.StatusOK, map[string]any{"revisions": revs})
@@ -1857,10 +1842,9 @@ func refuseReserved(w http.ResponseWriter, path, because string) bool {
 
 // refuseObjectAsArchive answers 409 when path names one object — a
 // concept at its own <id>.md or a file at its own path — rather than a
-// directory nothing lives under, and reports whether it did. It goes
-// straight to the store rather than through svc.Get: this is a check of
-// whether the address is a subtree, not a read of the object living
-// there, and must not count as a fetch or fault on missing files.
+// directory nothing lives under, and reports whether it did. An object
+// outside the caller's scope is not refused here: the archive's own scope
+// check answers 404 for it, the same as for an address that holds nothing.
 //
 // A prefix that is not an object's own address but still matches
 // nothing — a typo one level too deep, as much as a directory that is
@@ -1873,22 +1857,9 @@ func refuseObjectAsArchive(w http.ResponseWriter, r *http.Request, svc *service.
 	if path == "" {
 		return false, nil // the root is the whole bundle, never an object's own address
 	}
-	isObject := false
-	if id, ok := strings.CutSuffix(path, ".md"); ok {
-		switch _, err := svc.Store.Get(r.Context(), id); {
-		case err == nil:
-			isObject = true
-		case !errors.Is(err, store.ErrNotFound):
-			return false, err
-		}
-	}
-	if !isObject {
-		switch _, err := svc.Store.GetFileMeta(r.Context(), path); {
-		case err == nil:
-			isObject = true
-		case !errors.Is(err, store.ErrNotFound):
-			return false, err
-		}
+	isObject, err := svc.HoldsObject(r.Context(), path)
+	if err != nil {
+		return false, err
 	}
 	if !isObject {
 		return false, nil
