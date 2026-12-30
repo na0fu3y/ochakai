@@ -92,11 +92,13 @@ function typedPrincipal(text, rules) {
 }
 
 // grantsTable draws a row to a grant. The place it was given is a link to
-// the page it is changed on, and left out for the ones given here.
-function grantsTable(rows, place, { dir = null, edit = () => false } = {}) {
-  const editable = rows.some(edit);
+// the page it is changed on, and left out for the ones given here, with
+// its heading where that is all of them. editable keeps the pencils'
+// column in both tables, so the two line up.
+function grantsTable(rows, place, { dir = null, editable = false, edit = () => false } = {}) {
+  const placed = rows.some(r => (r.prefix || '') !== dir);
   return `<table class="grants">
-      <thead><tr><th class="who">ユーザー</th><th class="level">権限</th><th class="from">${place}</th>${
+      <thead><tr><th class="who">ユーザー</th><th class="level">権限</th><th class="from">${placed ? place : ''}</th>${
         editable ? '<th class="edit write-only"></th>' : ''}</tr></thead>
       <tbody>${rows.map(r => {
         const at = r.prefix || '', own = at === dir;
@@ -168,8 +170,8 @@ export async function loadDirAccess(box, dir) {
     answer.hidden = !who;
     answer.textContent = who ? standingLine([...here, ...above], who, dir, bounded) : '';
     $('#access-list').innerHTML = `
-      ${list.length ? grantsTable(list, '継承元', { dir, edit: editable }) : who || open ? '' : `<div class="empty">${emptyText()}</div>`}
-      ${beneath.length ? `<h2 class="access-h">下の階層で付与した権限</h2>${grantsTable(beneath, '付与した場所')}` : ''}
+      ${list.length ? grantsTable(list, '継承元', { dir, editable: can, edit: editable }) : who || open ? '' : `<div class="empty">${emptyText()}</div>`}
+      ${beneath.length ? `<h2 class="access-h">下の階層で付与した権限</h2>${grantsTable(beneath, '付与した場所', { editable: can })}` : ''}
       ${!bounded ? '' : `<p class="access-note">${can ? '上位で付与した権限のうち、表示されるのは自分と全員のものだけです。'
         : 'ほかのユーザーの権限を表示できるのは、そのディレクトリの管理者だけです。'}</p>`}`;
   };

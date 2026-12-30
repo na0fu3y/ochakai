@@ -1239,7 +1239,7 @@ table.grants tr.own .who { font-weight: 600; }
 .access-changes ul { margin: 0; padding-left: var(--s16); overflow-wrap: anywhere; }
 #access-edit .access-changes p { margin: 0; }
 @media (max-width: 37.49em) {
-  #access-edit { width: 100vw; height: auto; max-height: 90dvh; margin: auto 0 0; border-width: var(--hair) 0 0; border-radius: var(--r16) var(--r16) 0 0; }
+  #access-edit { width: 100vw; height: fit-content; max-height: 90dvh; margin: auto 0 0; border-width: var(--hair) 0 0; border-radius: var(--r16) var(--r16) 0 0; }
 }
 
 /* What the views' templates once said in style attributes. The page's

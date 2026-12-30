@@ -29,7 +29,7 @@
     { "type": "/", "into": "エージェントへの質問" }, { "shot": "ask-skills" },
     { "type": "売上は @", "into": "エージェントへの質問" }, { "shot": "ask-mention" },
     { "go": "#/access/in/metrics" }, { "shot": "directory-access" },
-    { "click": "アクセスを付与" }, { "type": "tanaka@example.co.jp", "into": "名前" }, { "shot": "access-grant" },
+    { "click": "アクセスを付与" }, { "type": "tanaka@example.co.jp", "into": "名前" }, { "type": "編集", "into": "権限" }, { "shot": "access-grant" },
     { "click": "キャンセル" }, { "click": "sato@example.co.jp の権限を直す" }, { "shot": "access-change" }, { "click": "キャンセル" },
     { "type": "sato@example.co.jp", "into": "ユーザーで確かめる" }, { "shot": "access-check" },
     { "go": "#/access" }, { "shot": "access" },
