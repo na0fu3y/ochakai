@@ -82,9 +82,15 @@ Cloud Run の IAM を通ったリクエストには、Google が検証した ID 
   どの Google Cloud プロジェクトのサービスアカウントにも、GitHub Actions
   (`https://token.actions.githubusercontent.com`)はどのリポジトリの workflow
   にも、GitLab.com(`https://gitlab.com`)はどのプロジェクトの job にも、頼まれた
-  とおりの audience でトークンを出す。発行者と audience が合っていても、その
-  デプロイと関係のある機械だとは言えない。OAuth の同意画面も通らない。
-  - この三つの発行者の JWT で、`process:` として記録される呼び出し元(下の
+  とおりの audience でトークンを出す。Buildkite(`https://agent.buildkite.com`)、
+  HCP Terraform(`https://app.terraform.io` と `https://app.eu.terraform.io`)、
+  CircleCI の共通の発行者(`https://oidc.circleci.com`)も、どの組織のジョブにも
+  同じように出す。発行者と audience が合っていても、そのデプロイと関係のある
+  機械だとは言えない。OAuth の同意画面も通らない。
+  - 組織ごとに分かれた発行者は、その組織の機械にしかトークンを出さないので、
+    これに含めない。CircleCI の既定(`https://oidc.circleci.com/org/<組織の ID>`)と
+    Bitbucket がそうである。
+  - ここに挙げた発行者の JWT で、`process:` として記録される呼び出し元(下の
     「記録される名前」)は、`OCHAKAI_DELEGATING_CALLERS` か `OCHAKAI_ADMINS` に
     名前が書いてあるものだけを通し、ほかは 401 で断る。`*` は名前とみなさない。
   - Google の JWT は、email が人のものでも、OAuth クライアントが頼んだもの

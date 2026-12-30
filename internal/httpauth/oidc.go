@@ -64,15 +64,21 @@ type Identity struct {
 // openIssuers sign a token for any machine on the platform, with the
 // audience that machine asks for: a service account in any Google Cloud
 // project, a workflow in any GitHub repository, a job in any GitLab.com
-// one. From these the audience is no evidence that the caller has
-// anything to do with this deployment, and nor is the OAuth consent
-// screen, which a machine never passes. An organization's own issuer
-// (Entra, Okta, Keycloak) signs only for what that organization
-// registered, so it is not here.
+// project, a job or a run in any Buildkite, HCP Terraform or CircleCI
+// organization. From these the audience is no evidence that the caller
+// has anything to do with this deployment, and nor is the OAuth consent
+// screen, which a machine never passes. An issuer that signs for one
+// organization is not here: its own (Entra, Okta, Keycloak), or the one a
+// platform gives each customer, as Bitbucket does and CircleCI does by
+// default (https://oidc.circleci.com/org/<id>).
 var openIssuers = map[string]bool{
 	GoogleIssuer: true,
 	"https://token.actions.githubusercontent.com": true,
 	"https://gitlab.com":                          true,
+	"https://agent.buildkite.com":                 true,
+	"https://app.terraform.io":                    true,
+	"https://app.eu.terraform.io":                 true,
+	"https://oidc.circleci.com":                   true,
 }
 
 // googleClientSuffix ends the ID of every OAuth client Google registers.
