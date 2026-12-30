@@ -38,6 +38,12 @@ be checking nothing, which is what #1142 found in the browser smoke, where
 a missing pair of parentheses had made several checks true of any page.
 Commits inside a branch may be red; what merges may not.
 
+Reds nobody saw are looked for later, by breaking the code on purpose: the
+`mutation-sweep` skill mutates the lines changed since the last sweep and
+reads the code beside each change no test noticed. It is run now and then,
+and no PR or release waits for it
+([docs/spec/quality.md](docs/spec/quality.md)).
+
 What merges may be unfinished, though. When work takes several pull
 requests, the first says what is still missing under `### Unfinished` in
 the changelog's `## [Unreleased]`, and the last takes the line out. It is
@@ -316,8 +322,8 @@ choice; everything else about permissions belongs in
 `.claude/settings.local.json`, which is not tracked.
 
 `.claude/skills/` holds the procedures that are long enough to get wrong
-from memory: `release`, `design-doc`, and `ux-loop` (below, *Improving
-the web UI's UX*). They are the same procedures
+from memory: `release`, `design-doc`, `mutation-sweep`, and `ux-loop`
+(below, *Improving the web UI's UX*). They are the same procedures
 written out below and in [CLAUDE.md](CLAUDE.md); if you change one,
 change the other.
 
