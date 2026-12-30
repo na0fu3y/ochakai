@@ -149,7 +149,6 @@ type Judgment struct {
 	Verdict string   `json:"verdict"` // good or bad
 	Note    string   `json:"note"`
 	Blame   []string `json:"blame"` // bad only: the concepts that misled it
-	Keep    bool     `json:"keep"`  // good only: use the question for comparison
 }
 
 // JudgeResult is the judged turn and the outcome reports it became.
@@ -182,9 +181,6 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 			return nil, Invalidf("blame goes with a bad verdict: a good answer blames nothing")
 		}
 	case "bad":
-		if j.Keep {
-			return nil, Invalidf("keep goes with a good verdict: a question is kept for comparison with the answer it should get")
-		}
 		for _, b := range j.Blame {
 			if !slices.Contains(t.Read, b) {
 				return nil, Invalidf("blame names %q, which this answer did not read", b)
@@ -196,7 +192,7 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 	if utf8.RuneCountInString(j.Note) > maxOutcomeNote {
 		return nil, Invalidf("note exceeds %d characters", maxOutcomeNote)
 	}
-	fresh, err := s.Store.JudgeAgentTurn(ctx, id, j.Verdict, j.Note, j.Blame, j.Keep)
+	fresh, err := s.Store.JudgeAgentTurn(ctx, id, j.Verdict, j.Note, j.Blame)
 	if err != nil {
 		return nil, err
 	}
@@ -226,13 +222,12 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 }
 
 // AgentTurns lists turns for the agent's own reading: what the caller
-// asked themselves, and for an administrator reading the comparison set,
-// everybody's part of it (see AgentTurnPage).
-func (s *Service) AgentTurns(ctx context.Context, verdict string, keep bool, limit int) ([]store.AgentTurn, error) {
+// asked themselves (see AgentTurnPage).
+func (s *Service) AgentTurns(ctx context.Context, verdict string, limit int) ([]store.AgentTurn, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
-	page, err := s.AgentTurnPage(ctx, verdict, keep, limit, "")
+	page, err := s.AgentTurnPage(ctx, verdict, limit, "")
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +244,7 @@ type TurnPage struct {
 // AgentTurnPage lists turns newest first under the same scope as
 // AgentTurns — the REST face of what the agent reads (design doc 0144
 // §4). Unlike the agent's tool it says when a value is not one it takes.
-func (s *Service) AgentTurnPage(ctx context.Context, verdict string, keep bool, limit int, cursor string) (*TurnPage, error) {
+func (s *Service) AgentTurnPage(ctx context.Context, verdict string, limit int, cursor string) (*TurnPage, error) {
 	if verdict != "" && verdict != "good" && verdict != "bad" {
 		return nil, Invalidf("verdict is %q; it is good or bad", verdict)
 	}
@@ -259,28 +254,20 @@ func (s *Service) AgentTurnPage(ctx context.Context, verdict string, keep bool, 
 	if limit < 0 || limit > 100 {
 		return nil, Invalidf("limit is %d; it is 1 to 100", limit)
 	}
-	f := store.AgentTurnFilter{Verdict: verdict, Keep: keep, Limit: limit}
+	// A turn is the asker's, whether or not the deployment has an access
+	// policy. It holds what a person typed and the query they were
+	// proposed, and it has no concept to be scoped by, so the policy's
+	// default of no boundary is not an answer for it: on a deployment with
+	// no rules every caller holds the whole bundle (RequireAdmin passes),
+	// and that is a fact about the knowledge, not about who asked what. An
+	// administrator reads their own, like everybody (decision 0174).
+	f := store.AgentTurnFilter{Actor: domain.PrincipalOf(httpauth.Actor(ctx)), Verdict: verdict, Limit: limit}
 	if cursor != "" {
 		after, err := decodeTurnCursor(cursor)
 		if err != nil {
 			return nil, err
 		}
 		f.After = after
-	}
-	// A turn is the asker's, whether or not the deployment has an access
-	// policy. It holds what a person typed and the query they were
-	// proposed, and it has no concept to be scoped by, so the policy's
-	// default of no boundary is not an answer for it: on a deployment with
-	// no rules every caller holds the whole bundle (RequireAdmin passes),
-	// and that is a fact about the knowledge, not about who asked what.
-	//
-	// The one part of it somebody else reads is what the asker put in the
-	// comparison set, and only an administrator, who replays it. They are
-	// the principals OCHAKAI_ADMINS names; neither a grant at the root nor
-	// may_admin under a directory makes anyone one here. Without keep an
-	// administrator reads their own, like everybody.
-	if principal := domain.PrincipalOf(httpauth.Actor(ctx)); !keep || !s.isAdmin(principal) {
-		f.Actor = principal
 	}
 	turns, err := s.Store.AgentTurns(ctx, f)
 	if err != nil {

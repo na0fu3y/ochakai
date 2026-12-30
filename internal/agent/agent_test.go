@@ -258,14 +258,14 @@ func TestADryRunWritesNothing(t *testing.T) {
 	}
 	for _, tool := range m.seen[0].Tools {
 		if tool.Name == writeDraft.Name {
-			t.Error("a dry run was offered write_draft: a replay would queue drafts for a person")
+			t.Error("a dry run was offered write_draft: it would queue drafts for a person")
 		}
 	}
 	if !slices.ContainsFunc(m.seen[0].Tools, func(tl llm.Tool) bool { return tl.Name == proposeSQL.Name }) {
-		t.Error("a dry run must still propose SQL: the replay measures the answer as it would be given")
+		t.Error("a dry run must still propose SQL: it answers as it otherwise would")
 	}
-	if !strings.Contains(m.seen[0].System, "再生") {
-		t.Error("the model was not told this is a replay")
+	if !strings.Contains(m.seen[0].System, "何も書き込まれない") {
+		t.Error("the model was not told nothing is written")
 	}
 }
 

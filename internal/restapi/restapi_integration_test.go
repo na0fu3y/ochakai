@@ -4598,17 +4598,17 @@ func TestRESTIntegrationAgentTurns(t *testing.T) {
 		t.Error("the kept turn is not in the caller's own listing")
 	}
 
-	status, body = post("/api/v1/agent/turns/"+kept.Turn.ID, `{"verdict":"good","keep":true}`, "")
+	status, body = post("/api/v1/agent/turns/"+kept.Turn.ID, `{"verdict":"good"}`, "")
 	if status != http.StatusOK {
 		t.Fatalf("judge = %d: %s", status, body)
 	}
-	getJSON(t, srv.URL+"/api/v1/agent/turns?verdict=good&keep=true&limit=100", &page)
+	getJSON(t, srv.URL+"/api/v1/agent/turns?verdict=good&limit=100", &page)
 	listed = false
 	for _, tr := range page.Turns {
 		listed = listed || tr.ID == kept.Turn.ID
 	}
 	if !listed {
-		t.Error("the judged turn is not in the comparison set")
+		t.Error("the judged turn is not listed as good")
 	}
 
 	// Only bodies the contract admits: one it does not is refused by the

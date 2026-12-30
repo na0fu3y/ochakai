@@ -1300,7 +1300,8 @@ func Handler(svc *service.Service) http.Handler {
 			return
 		}
 		// ?dry_run=true answers and writes nothing — no draft, no turn —
-		// which is what a replay of a kept question needs (design doc 0146).
+		// which is what the page needs to have a long conversation summed up
+		// (design doc 0146).
 		dry, err := queryBool(r.URL.Query(), "dry_run", false)
 		if err != nil {
 			writeError(w, err)
@@ -1370,17 +1371,12 @@ func Handler(svc *service.Service) http.Handler {
 		}{turn})
 	})
 
-	// GET /api/v1/agent/turns — the turns the caller may read, newest
-	// first (design doc 0144 §4): everybody's for an administrator, their
-	// own for anyone else, the scope the agent's list_turns reads under.
+	// GET /api/v1/agent/turns — the turns the caller asked, newest first
+	// (design doc 0144 §4), an administrator's own too: the scope the
+	// agent's list_turns reads under.
 	mux.HandleFunc("GET /api/v1/agent/turns", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		if err := rejectUnknownParams(q, "verdict", "keep", "limit", "cursor"); err != nil {
-			writeError(w, err)
-			return
-		}
-		keep, err := queryBool(q, "keep", false)
-		if err != nil {
+		if err := rejectUnknownParams(q, "verdict", "limit", "cursor"); err != nil {
 			writeError(w, err)
 			return
 		}
@@ -1389,7 +1385,7 @@ func Handler(svc *service.Service) http.Handler {
 			writeError(w, err)
 			return
 		}
-		page, err := svc.AgentTurnPage(r.Context(), q.Get("verdict"), keep, limit, q.Get("cursor"))
+		page, err := svc.AgentTurnPage(r.Context(), q.Get("verdict"), limit, q.Get("cursor"))
 		if err != nil {
 			writeError(w, err)
 			return

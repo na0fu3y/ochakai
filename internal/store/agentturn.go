@@ -31,7 +31,6 @@ type AgentTurn struct {
 	Verdict   string         `json:"verdict,omitempty"`
 	Note      string         `json:"note,omitempty"`
 	Blamed    []string       `json:"blamed,omitempty"`
-	Keep      bool           `json:"keep,omitempty"`
 	JudgedAt  *time.Time     `json:"judged_at,omitempty"`
 }
 
@@ -70,12 +69,12 @@ func (s *Store) RecordAgentTurn(ctx context.Context, actor domain.Actor, asked, 
 }
 
 const agentTurnColumns = `id::text, at, actor_kind || ':' || actor_name, actor_via, producer, asked, latest, read_ids,
-	proposed_sql, drafts, revisions, verdict, note, blamed, keep, judged_at`
+	proposed_sql, drafts, revisions, verdict, note, blamed, judged_at`
 
 func scanAgentTurn(row pgx.Row) (*AgentTurn, error) {
 	t := &AgentTurn{}
 	err := row.Scan(&t.ID, &t.At, &t.Actor, &t.Via, &t.Producer, &t.Asked, &t.Latest, &t.Read,
-		&t.ProposedSQL, &t.Drafts, &t.Revisions, &t.Verdict, &t.Note, &t.Blamed, &t.Keep, &t.JudgedAt)
+		&t.ProposedSQL, &t.Drafts, &t.Revisions, &t.Verdict, &t.Note, &t.Blamed, &t.JudgedAt)
 	return t, err
 }
 
@@ -92,13 +91,13 @@ func (s *Store) AgentTurn(ctx context.Context, id string) (*AgentTurn, error) {
 
 // JudgeAgentTurn records the person's judgment, once. It reports whether
 // the turn was still unjudged; a turn already judged is left alone.
-func (s *Store) JudgeAgentTurn(ctx context.Context, id, verdict, note string, blamed []string, keep bool) (bool, error) {
+func (s *Store) JudgeAgentTurn(ctx context.Context, id, verdict, note string, blamed []string) (bool, error) {
 	if blamed == nil {
 		blamed = []string{}
 	}
 	tag, err := s.pool.Exec(ctx, `
-		UPDATE agent_turn SET verdict = $2, note = $3, blamed = $4, keep = $5, judged_at = now()
-		WHERE id::text = $1 AND verdict = ''`, id, verdict, note, blamed, keep)
+		UPDATE agent_turn SET verdict = $2, note = $3, blamed = $4, judged_at = now()
+		WHERE id::text = $1 AND verdict = ''`, id, verdict, note, blamed)
 	if err != nil {
 		return false, err
 	}
@@ -111,11 +110,7 @@ type AgentTurnFilter struct {
 	// ("kind:name").
 	Actor   string
 	Verdict string // "", "good" or "bad"
-	// Keep lists the comparison set: the turns kept for it, and the
-	// earlier turns of the same conversation, which hold the query and the
-	// concepts the kept answer rests on.
-	Keep  bool
-	Limit int
+	Limit   int
 	// After, when set, is the last turn of the previous page: the listing
 	// resumes strictly below it in (at, id) order.
 	After *AgentTurnKey
@@ -127,27 +122,18 @@ type AgentTurnKey struct {
 	ID string
 }
 
-// AgentTurns lists turns newest first. A turn does not say which
-// conversation it is from, so the ones before a kept turn are read as
-// `ochakai eval` reads them: the same person, agent and first question,
-// in the two hours before it (cmd/ochakai, conversationWindow).
+// AgentTurns lists turns newest first.
 func (s *Store) AgentTurns(ctx context.Context, f AgentTurnFilter) ([]AgentTurn, error) {
 	var afterAt *time.Time
 	afterID := ""
 	if f.After != nil {
 		afterAt, afterID = &f.After.At, f.After.ID
 	}
-	rows, err := s.pool.Query(ctx, `SELECT `+agentTurnColumns+` FROM agent_turn t
+	rows, err := s.pool.Query(ctx, `SELECT `+agentTurnColumns+` FROM agent_turn
 		WHERE ($1 = '' OR actor_kind || ':' || actor_name = $1)
 		  AND ($2 = '' OR verdict = $2)
-		  AND (NOT $3 OR keep OR EXISTS (
-			SELECT 1 FROM agent_turn k
-			WHERE k.keep AND k.verdict = 'good'
-			  AND k.actor_kind = t.actor_kind AND k.actor_name = t.actor_name
-			  AND k.producer = t.producer AND k.asked = t.asked
-			  AND k.at >= t.at AND k.at - t.at <= interval '2 hours'))
-		  AND ($5::timestamptz IS NULL OR (at, id::text) < ($5, $6))
-		ORDER BY at DESC, id::text DESC LIMIT $4`, f.Actor, f.Verdict, f.Keep, f.Limit, afterAt, afterID)
+		  AND ($4::timestamptz IS NULL OR (at, id::text) < ($4, $5))
+		ORDER BY at DESC, id::text DESC LIMIT $3`, f.Actor, f.Verdict, f.Limit, afterAt, afterID)
 	if err != nil {
 		return nil, err
 	}

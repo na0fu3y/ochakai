@@ -1178,7 +1178,7 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 .ask-meta > .ask-verdict { margin-top: var(--s8); margin-left: calc(-1 * var(--s8)); }
 .ask-verdict > :is(.copy-btn.inline, .btn) { min-height: var(--tap); padding: 0 var(--s8); font-size: var(--t14); font-weight: 600; }
 .ask-judged { color: var(--sub); font-size: var(--t13); }
-.ask-verdict-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s8) var(--s16); align-items: center; justify-content: space-between; margin-left: var(--s8); }
+.ask-verdict-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s8) var(--s16); align-items: center; justify-content: flex-end; margin-left: var(--s8); }
 .ask-ico { width: var(--s16); height: var(--s16); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ask-ico .solid { fill: currentColor; stroke: none; }
 /* A button that is one of several beside something else: its edge comes

@@ -91,10 +91,9 @@ var ErrOff = service.Unsupportedf("this deployment has no agent: set OCHAKAI_AGE
 // Run answers the last message of msgs, and keeps the turn's shape.
 //
 // A dry run answers the same way and writes nothing: no draft, no turn
-// kept, and no usage event or miss for what it read (design doc 0146). It is how a kept question is replayed —
-// the replay is a measurement of the loop, and a measurement that fed
-// the loop's own counts, or queued drafts for a person, would be
-// measuring itself.
+// kept, and no usage event or miss for what it read (design doc 0146). The page
+// uses it to have a long conversation summed up: that is no question of
+// the person's, so it must not count as one or queue drafts for review.
 func Run(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool) (*Answer, error) {
 	return Watch(ctx, svc, msgs, dryRun, func(Step) {})
 }
@@ -178,7 +177,7 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	sys, all := system+systemSQL, append(append([]llm.Tool(nil), tools...), proposeSQL)
 	switch {
 	case dryRun:
-		sys += systemReplay
+		sys += systemDryRun
 	case svc.Config == nil || !svc.Config.ReadOnly:
 		sys += systemDraft
 		all = append(all, writeDraft, proposeRevision)
@@ -390,7 +389,7 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 	case "get_usage":
 		return r.svc.Usage(ctx, a.str("id"))
 	case "list_turns":
-		return r.svc.AgentTurns(ctx, a.str("verdict"), a.bool("keep"), a.int("limit", 30))
+		return r.svc.AgentTurns(ctx, a.str("verdict"), a.int("limit", 30))
 	case "write_draft":
 		return r.writeDraft(ctx, a.str("id"), a.str("document"))
 	case "propose_revision":
@@ -688,11 +687,6 @@ func (a args) int(k string, def int) int {
 		return int(f)
 	}
 	return def
-}
-
-func (a args) bool(k string) bool {
-	b, _ := a[k].(bool)
-	return b
 }
 
 func (a args) filter() store.Filter {
