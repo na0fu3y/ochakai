@@ -12,7 +12,7 @@ what follows is where to put a thing so it gets seen.
 | A bug you can reproduce | [Issues](https://github.com/na0fu3y/ochakai/issues/new/choose), bug report form |
 | A concrete proposal | [Issues](https://github.com/na0fu3y/ochakai/issues/new/choose), feature request form |
 | A vulnerability | [Security advisories](https://github.com/na0fu3y/ochakai/security/advisories/new), privately — see [SECURITY.md](SECURITY.md) |
-| A change you already wrote | A pull request — see [CONTRIBUTING.md](CONTRIBUTING.md) |
+| A change you already wrote | [Issues](https://github.com/na0fu3y/ochakai/issues/new/choose), with a link to your branch if you like — only the maintainer opens pull requests, see [CONTRIBUTING.md](CONTRIBUTING.md#pull-requests) |
 
 A question posted as an issue will be moved rather than ignored, so a wrong
 guess costs nothing. The one thing to get right is the vulnerability row: a
