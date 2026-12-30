@@ -148,8 +148,8 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     </form>
     <div class="dock">
       <a class="btn quiet" href="${away}">キャンセル</a>
-      <button class="btn write-only" type="submit" form="editor" id="e-save">${editing ? '保存' : '作成'}</button>
-      <button class="btn primary write-only" type="button" id="e-verify" hidden>保存して検証する</button>
+      <button class="btn primary write-only" type="submit" form="editor" id="e-save">${editing ? '保存' : '作成'}</button>
+      <button class="btn write-only" type="button" id="e-verify" hidden>保存して検証する</button>
     </div>`;
 
   const docEl = $('#e-doc');
@@ -225,13 +225,10 @@ export async function viewEditor(id, prefix = '', rev = 0) {
 
   // What a draft asks has to have been answered before it is verified,
   // the same as on 確認; a question written or reworded here has not been.
-  // The filled button is the one furthest along.
   function drawActs() {
     const { questions } = questionsIn(splitDocument(docEl.value)[1]);
     const can = editing && !rev && questions.every(q => given.get(q.ask));
     $('#e-verify').hidden = !can;
-    $('#e-save').classList.toggle('primary', !can);
-    $('#e-save').classList.toggle('quiet', can);
     if (wrong.length) $('#wrong-goes').hidden = !(can && questions.length);
   }
 
