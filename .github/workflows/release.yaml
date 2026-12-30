@@ -12,7 +12,23 @@ on:
 permissions:
   contents: read
 jobs:
+  # Everything a pull request is held to, on the commit that was tagged,
+  # before anything below publishes. A pull request's checks answered for
+  # that pull request, merged into the main of that moment; what ships is
+  # the sum, and this is the only run that reads it. Every job below
+  # needs this one, and TestNothingIsPublishedUnchecked fails when one
+  # does not.
+  #
+  # A red here has published nothing. If it was the runner, re-run the
+  # failed jobs and the rest follows; if it was the commit, fix it in a
+  # pull request and tag the next patch — the module proxy may already
+  # have this tag, so it is not moved.
+  gate:
+    uses: ./.github/workflows/ci.yaml
+    permissions:
+      contents: read
   publish:
+    needs: gate
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout
@@ -63,6 +79,7 @@ jobs:
   # Independent of `publish`: the image and the archives are separate
   # artifacts, and a registry outage should not cost us the binaries.
   binaries:
+    needs: gate
     runs-on: ubuntu-latest
     permissions:
       # Deliberately not the same set as `publish`: this job needs to

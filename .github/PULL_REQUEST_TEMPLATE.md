@@ -8,7 +8,8 @@ CI runs the same script; make it pass locally first (CONTRIBUTING.md has the
 context, including the store integration test and the fuzz targets).
 
 - [ ] `scripts/check` is clean — add `--db` when the change touches the store
-- [ ] Behavior changes come with tests
+- [ ] Behavior changes come with tests, and each was seen to fail without
+      the change
 - [ ] Behavior changes have a line under `## [Unreleased]` in `CHANGELOG.md`
       — the `changelog` workflow checks for one when a non-test file under
       `internal/` or `cmd/` moves; if this change is not behavior, label the

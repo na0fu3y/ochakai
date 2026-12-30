@@ -87,7 +87,11 @@ tag looks fine in `git tag -l`; the gap shows on the Releases page.
 v0.26.3 was tagged twice for this reason. Read the result back before
 pushing: `git tag -l --format='%(contents)' vX.Y.Z | head -20`.
 
-Pushing runs [release.yaml](../../../.github/workflows/release.yaml): one
+Pushing runs [release.yaml](../../../.github/workflows/release.yaml). Its
+`gate` job runs all of `ci.yaml` on the tagged commit first, and nothing
+is published until that passes. A red gate has shipped nothing: re-run the
+failed jobs if the runner was at fault, otherwise fix it in a PR and tag
+the next patch — do not move the tag. Then one
 job publishes the multi-arch image to GHCR with SBOM and provenance, the
 other runs goreleaser for the archives, `checksums.txt`, and provenance.
 
