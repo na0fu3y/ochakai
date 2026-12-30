@@ -130,7 +130,7 @@ OCHAKAI_URL=http://localhost:8080 ochakai import examples/demo
 markdown リンクから読み取られる。
 
 **状態の違う concept を混ぜてある。** 5 つは draft で(エージェントが書いた
-診断の二つを含む)、レビューキューに出る。Attested Computation の 1 つは
+診断の二つを含む)、「確認」の画面に並ぶ。Attested Computation の 1 つは
 deprecated である(FY2025 のレポートに使われた、受注ベースの合計)。draft の
 1 つは `stale_after` を過ぎているので、stale フィードにも出る。一ヶ月ほど
 使ったナレッジベースに近い状態にしてある。

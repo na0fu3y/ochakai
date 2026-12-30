@@ -29,10 +29,13 @@ const calls = [];
 let stored = '';
 globalThis.fetch = async (url, init = {}) => {
   const method = init.method || 'GET';
-  calls.push({ url, method, body: init.body, headers: init.headers || {} });
+  calls.push({ url, method, body: init.body, headers: init.headers || {}, keepalive: init.keepalive });
   if (method === 'PUT') {
     stored = init.body;
-    return new Response(JSON.stringify({ id: 'metrics/revenue' }), { status: 200 });
+    if (url.endsWith('?dry_run=true')) {
+      return new Response(JSON.stringify({ document: init.body.replace(/^verified:.*\n/m, '') }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ id: 'metrics/revenue' }), { status: 200, headers: { ETag: '"v2"' } });
   }
   if (url.endsWith('/api/v1/stats')) {
     return new Response(JSON.stringify({ queues: { drafts: 1, failed: 0, stale_after: 0 } }), { status: 200 });
@@ -99,4 +102,35 @@ test('verifying is a ruling on the review face, not an edit of the document', as
   assert.equal(ruling.url, 'http://ui.test/api/v1/review/metrics/revenue');
   assert.deepEqual(JSON.parse(ruling.body), { ruling: 'verified' });
   assert.equal(calls.filter(c => c.method === 'PUT').length, 0);
+});
+
+test('a draft whose questions were answered is written first, and the ruling stands on that write', async () => {
+  calls.length = 0;
+  await verifyEntry('metrics/revenue', '"v1"', { document: DOC.replace('status:', 'verified: []\nstatus:') });
+  const [plan, put, ruling] = calls;
+  assert.match(plan.url, /\?dry_run=true$/);
+  assert.equal(put.method, 'PUT');
+  assert.equal(put.headers['If-Match'], '"v1"');
+  assert.equal(put.body, DOC, 'the keys the server owns are not sent back to it');
+  assert.equal(ruling.method, 'POST');
+  assert.equal(ruling.headers['If-Match'], '"v2"');
+});
+
+test('a ruling refused after the write says the write happened', async () => {
+  const ok = globalThis.fetch;
+  globalThis.fetch = (url, init = {}) => (init.method === 'POST'
+    ? Promise.resolve(new Response(JSON.stringify({ code: 'read_only', error: 'no' }), { status: 403 }))
+    : ok(url, init));
+  try {
+    await assert.rejects(() => verifyEntry('metrics/revenue', '"v1"', { document: DOC }), e => e.written === true);
+    await assert.rejects(() => verifyEntry('metrics/revenue', '"v1"'), e => e.written === false);
+  } finally {
+    globalThis.fetch = ok;
+  }
+});
+
+test('a ruling sent as the page closes outlives it', async () => {
+  calls.length = 0;
+  await verifyEntry('metrics/revenue', '"v1"', { keepalive: true });
+  assert.equal(calls.find(c => c.method === 'POST').keepalive, true);
 });

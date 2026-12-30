@@ -1,7 +1,7 @@
 // One concept, whole: the document, its provenance, its files, its
 // sources, and the actions a reader can take on it.
 
-import { applyStatus, askVerify, moveEntry, rejectEntry, verifyEntry } from '../actions.js';
+import { applyStatus, holdVerify, moveEntry, rejectEntry } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard } from '../cards.js';
 import { COPY_ICON, copyText } from '../clipboard.js';
@@ -14,6 +14,7 @@ import { checkTargets } from '../links.js';
 import { descHTML, md } from '../markdown.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
+import { questionsIn } from '../questions.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
 import { failedSince } from '../reports.js';
 import { smallStamp } from '../stamp.js';
@@ -22,6 +23,7 @@ import { knownDirs, refreshTree, revealInTree } from '../tree.js';
 import { STATUSES, foldType, groupByType, statusClass, typeLabel } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 import { fetchRevisions, historyHTML } from './history.js';
+import { review } from './review.js';
 
 // A resource is whatever the writer put there: an external URL, a
 // bundle-relative path, a scope descriptor. Only http(s) becomes a real
@@ -60,7 +62,7 @@ function editLink(id, cls) {
 
 // What a standing line offers. A ruling and an edit go in a container a
 // read-only deployment hides; what only shows something does not.
-const RULINGS = { verify: '検証…', reject: '却下…' };
+const RULINGS = { verify: '検証', reject: '却下…' };
 const LOOKS = {
   history: id => `<a class="btn" href="${conceptLogHash(id)}">変更箇所を見る</a>`,
   reports: () => '<button type="button" class="btn" data-pane="usage">報告を見る</button>',
@@ -164,7 +166,7 @@ export async function viewMissing(id) {
     </article>`;
   $('#missing-search').addEventListener('click', () => {
     explore.q = name;
-    explore.ageFeed = explore.failedFeed = explore.expiredFeed = false;
+    explore.ageFeed = false;
     explore.source = '';
     if (location.hash === '#/search') viewExplore();
     else location.hash = '#/search';
@@ -313,7 +315,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
                 ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </span>
-            <button type="button" data-do="verify">${isVerified(entry) ? '再検証…' : '検証…'}</button>
+            <button type="button" data-do="verify">${isVerified(entry) ? '再検証' : '検証'}</button>
             <button type="button" class="danger" data-do="reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>
             <button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
             <button type="button" class="danger" data-do="delete">削除…</button>
@@ -840,23 +842,22 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
   const acts = {
-    verify: async () => {
-      if (!await askVerify(entry.id, { draft: entry.status === 'draft', again: isVerified(entry) })) return;
-      try {
-        // The version this page shows, so the ruling stands on what the
-        // person read and not on an edit that landed while it was open.
-        await verifyEntry(entry.id, version);
-        toast(isVerified(entry) ? '再検証しました。' : entry.status === 'draft' ? '検証し、ステータスを stable に変更しました。' : '検証しました。');
-        refreshTree(); // the tree marks what nobody has verified
-        viewDetail(entry.id, '', { pressed: true });
-      } catch (e) {
-        if (e.code === 'precondition_failed') {
-          toast('この画面を開いた後に内容が更新されたため、検証できませんでした。最新の内容を表示したので、確認してからもう一度検証してください。');
-          viewDetail(entry.id);
-          return;
-        }
-        toast(failed('検証できませんでした', e), 6000);
+    verify: () => {
+      closeMenu();
+      // What the draft asks is answered before it is verified, and the
+      // review page is where the questions are asked.
+      if (questionsIn(docBody).questions.length) {
+        review.asked = entry.id;
+        location.hash = '#/review/drafts';
+        return;
       }
+      const shown = () => $('#more-menu') && location.hash.split('?')[0] === '#/k/' + idPath(entry.id);
+      // The version this page shows, so the ruling stands on what the
+      // person read and not on an edit that landed while it was open.
+      holdVerify(entry, version, undefined, {
+        sent: () => { if (shown()) viewDetail(entry.id, '', { pressed: true }); },
+        failed: () => { if (shown()) viewDetail(entry.id); },
+      });
     },
     reject: async () => {
       const note = await askRejectNote(entry.id);

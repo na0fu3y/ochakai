@@ -1,6 +1,7 @@
 // Writing a concept: the frontmatter in fields, the document itself in a
 // textarea, and one document under both.
 
+import { writable } from '../actions.js';
 import { api, toast } from '../api.js';
 import { templateDocument, TYPE_REQUIRED } from '../documents.js';
 import { $, view } from '../dom.js';
@@ -9,6 +10,7 @@ import { actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, idPath
 import {
   FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
+import { settled } from '../held.js';
 import { refreshQueues } from '../queues.js';
 import { route, setUnsaved } from '../router.js';
 import { refreshTree } from '../tree.js';
@@ -57,6 +59,8 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     try {
       entryID = id;
       try {
+        // A ruling still on its way changes the version this opens.
+        await settled(id);
         const v = await api(conceptURL(id));
         doc = v.document || '';
         entryID = v.id;
@@ -424,19 +428,4 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       errBox.innerHTML = `<div class="error-banner" role="alert">${esc(failed(editing ? '保存できませんでした' : '作成できませんでした', e))}</div>`;
     }
   });
-}
-
-// writable is a revision's document without the keys the server owns. A
-// revision records who had confirmed the concept that day, and those
-// lines are not the writer's to edit; which they are is the server's
-// answer, so it comes from asking what a write of this document would
-// store. A document today's rules refuse is opened as it is, and the
-// save says why.
-async function writable(id, document_) {
-  try {
-    const plan = await api(conceptURL(id) + '?dry_run=true', { method: 'PUT', doc: document_ });
-    return plan.document || document_;
-  } catch {
-    return document_;
-  }
 }

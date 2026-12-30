@@ -12,9 +12,8 @@ import { $ } from './dom.js';
 // Refreshed at boot, when the review queue is opened, and after every
 // ruling or save — verifying, rejecting and editing are what move a
 // count (each queue empties differently: design doc 0049 §1).
-export let waiting = null;
-
 export async function refreshQueues() {
+  let waiting;
   try {
     // The queue depths live on the stats face; the address they had of
     // their own is gone (design doc 0049 §3.1).
@@ -28,32 +27,5 @@ export async function refreshQueues() {
     : 0;
   badge.textContent = total;
   badge.hidden = !total;
-  badge.title = total ? `未処理 ${total} 件(draft ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・検証後に変更あり ${waiting.edited || 0})` : '';
-}
-
-// The same four numbers as links into the feed each one counts. Zero is
-// worth printing here (unlike on the tab): on the review page it is the
-// answer to "is there anything else", and it is an answer nothing gave
-// before.
-//
-// counts defaults to the whole instance's; the review page passes the
-// queues from its own scoped stats call, so the strip narrows with the
-// numbers and the draft list around it.
-export function queueStrip(counts = waiting) {
-  if (!counts) return '';
-  return [
-    ['#/review', counts.drafts, 'draft'],
-    ['#/search/reported-wrong', counts.failed, '失敗の報告'],
-    ['#/search/stale', counts.stale_after, '期限切れ'],
-    // Confirmed once, then edited or moved: no verification stands for
-    // the current content, so the tier reads unverified until somebody
-    // re-confirms it (design doc 0138).
-    ['#/search/edited', counts.edited || 0, '検証後に変更あり'],
-  ].map(([href, n, label]) => {
-    // A tab for each queue, the one on screen marked as current; the
-    // count is a figure beside the word, muted when it is zero so the
-    // queues with work in them are the ones the eye lands on.
-    const here = location.hash === href || (href === '#/review' && location.hash.startsWith('#/review'));
-    return `<a class="qtab${here ? ' active' : ''}${n ? '' : ' empty-q'}" href="${href}"${here ? ' aria-current="page"' : ''}>${label}<span class="qn">${n}</span></a>`;
-  }).join('');
+  badge.title = total ? `未処理 ${total} 件(下書き ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・検証後に変更あり ${waiting.edited || 0})` : '';
 }

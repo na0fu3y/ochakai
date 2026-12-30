@@ -120,7 +120,7 @@ h1, h2, h3, .section-title { font-feature-settings: "palt"; }
    inside a word, and leave no last line with a character or two on it. */
 h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: auto-phrase; text-wrap: balance; }
 .md p, .md li { text-wrap: pretty; }
-.count, .waiting, .qn { font-variant-numeric: tabular-nums; }
+.count, .waiting { font-variant-numeric: tabular-nums; }
 .sr-only { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* A link in text is green and underlined. Where a whole list is links the
@@ -376,7 +376,6 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .trust-toggle { min-height: calc(var(--tap) + var(--s8)); padding: 0 var(--s12); border: var(--hair) solid var(--edge); white-space: nowrap; }
 .trust-toggle:has(:checked) { background: var(--pick); }
 .searchbox .feed-banner { flex: 1 1 var(--w384); margin-bottom: 0; }
-.searchbox .feed-head { flex: 1 1 100%; }
 
 /* ---- listings ---- */
 /* Rows with a hairline between them: a name, what it is, and its tier,
@@ -646,9 +645,9 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .dock { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: center; gap: var(--s8); margin: auto calc(-1 * var(--margin)) 0; padding: var(--s8) var(--margin); background: var(--bg); border-top: var(--hair) solid var(--line); }
 
 /* ---- a concept read beside a list (reading.js) ---- */
-/* The review page's queue and the agent's cited rows open one where the
-   pane has room, and lead to its page where it does not. */
-.reading, .ruling { display: none; min-width: 0; }
+/* The agent's cited rows open one where the pane has room, and lead to
+   its page where it does not. */
+.reading { display: none; min-width: 0; }
 .reading:focus { outline: none; }
 .reading-head { margin-bottom: var(--s16); display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s16); }
 .reading-head > div { min-width: 0; }
@@ -659,30 +658,102 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .reading-tier .stamp { margin-block: 0; }
 .reading-open { margin: var(--s24) 0 0; }
 .reading-head .stamp { margin: 0; }
-.stamp.rejected { color: var(--ink); }
-.review-cols { scroll-margin-top: calc(var(--top) + var(--s16)); }
-@container (min-width: 56rem) {
-  .review-cols { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr) minmax(0, 4fr); gap: var(--s32); align-items: start; }
-  .review-cols > :first-child:has(~ [hidden]) { grid-column: 1 / -1; }
-  .review-cols > .reading, .review-cols > .ruling { display: block; }
-  .review-cols > :is(#review-results, .ruling) { position: sticky; top: calc(var(--top) + var(--s16)); max-height: calc(100vh - var(--top) - var(--s32)); overflow-y: auto; }
-  /* The queue beside an open draft: a name and its figures. What a draft
-     says is in the pane. */
-  #review-results { padding: 0 var(--s8); margin-left: calc(-1 * var(--s8)); }
-  #review-results .card.hit { grid-template-columns: minmax(0, 1fr); grid-template-areas: "name" "tier"; }
-  #review-results .hit-text { display: none; }
-  #review-results .row-side { display: flex; justify-content: space-between; align-items: center; gap: var(--s8); }
-  #review-results .row-side > .row-tier { margin: 0; }
-  #review-results .card:has([aria-current])::before { background: var(--pick); }
-  .ruling { background: var(--pick); border-radius: var(--r12); padding: var(--s24); }
-  .ruling h2 { font-size: var(--t14); margin: 0; }
-  .ruling p { margin: var(--s4) 0; }
-  .ruling ul { list-style: none; margin: var(--s8) 0 var(--s24); padding: 0; }
-  .ruling li { margin: var(--s4) 0; }
-  .ruling-acts { display: grid; gap: var(--s8); }
-  .ruling dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4) var(--s16); margin: var(--s24) 0 0; font-size: var(--t13); }
-  .ruling dt { color: var(--sub); }
-  .ruling dd { margin: 0; }
+/* ---- what is waiting for a person (views/review.js) ---- */
+/* The queues, the list and the text, each scrolled by itself, with what
+   can be done about the text under it. The tree would be a fourth column
+   and is put away here. */
+.shell:has(.review) { grid-template-columns: minmax(0, 1fr); }
+.shell:has(.review) :is(.sidebar, .side-resize), body:has(.review) #side-toggle { display: none; }
+.review-side { font-size: var(--t14); }
+.review-side ul { list-style: none; margin: 0 0 var(--s24); padding: 0; }
+.review-side li a { display: flex; justify-content: space-between; align-items: center; gap: var(--s8); min-height: var(--tap); padding: 0 var(--s12); border: var(--hair) solid transparent; border-radius: var(--r8); color: inherit; text-decoration-line: none; }
+.review-side li a:hover { background: var(--pick); }
+.review-side li a[aria-current] { background: var(--raised); border-color: var(--line); font-weight: 600; }
+.review :is(.n, dd) { font-variant-numeric: tabular-nums; }
+.review-side .n { color: var(--sub); font-weight: 400; }
+.review-side .queue-scope { padding: 0 var(--s12); }
+.review-side #loop-prefix { width: 100%; }
+#review-numbers { padding: 0 var(--s12); }
+#review-numbers h2 { margin: var(--s24) 0 var(--s8); padding-top: var(--s16); border-top: var(--hair) solid var(--line); color: var(--sub); font-size: var(--t13); }
+#review-numbers dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s8); margin: 0; }
+#review-numbers dt { color: var(--sub); }
+#review-numbers dd { margin: 0; }
+.review-side > p { margin: var(--s8) 0 0; padding: 0 var(--s12); }
+.review-side > p a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.review-list { display: none; }
+.review-order { margin: 0; padding: var(--s12) var(--s16); color: var(--sub); font-size: var(--t13); }
+.review-list ol { list-style: none; margin: 0; padding: 0; border-top: var(--hair) solid var(--line); }
+.review-list li { border-bottom: var(--hair) solid var(--line); }
+.review-list li a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s8); padding: var(--s12) var(--s16); border-left: var(--s4) solid transparent; color: inherit; text-decoration-line: none; }
+.review-list li a:hover { background: var(--panel); }
+.review-list li a:focus-visible { outline-offset: calc(-1 * var(--rule)); }
+.review-list li a[aria-current] { background: var(--pick); border-left-color: var(--fill); }
+.review-list .t { font-weight: 600; overflow-wrap: anywhere; }
+.review-list :is(.n, .w) { color: var(--sub); font-size: var(--t13); }
+.review-list .w { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.review-more { margin: 0; padding: var(--s16); }
+.review-doc { display: flex; flex-direction: column; min-width: 0; }
+.review-doc:has(> .review-bar:not([hidden])) { min-height: calc(100vh - var(--top) - var(--s24)); }
+.review-read { flex: 1; min-width: 0; padding-bottom: var(--s32); scroll-margin-top: calc(var(--top) + var(--s64)); }
+.review-read:focus { outline: none; }
+.review-read > * { max-width: var(--measure); }
+.review-read > h2 { margin: var(--s4) 0 var(--s8); font-family: var(--serif); font-size: var(--t24); line-height: var(--lh-head); }
+.review-read .md { font-size: var(--t17); line-height: var(--lh-read); }
+.review-read > .meta { margin: 0 0 var(--s16); }
+.review-why { margin: 0 0 var(--s16); padding: var(--s12) var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r8); }
+.review-why p { margin: 0; }
+.review-why p + p, .review-why .failed-note { margin: var(--s4) 0 0; }
+.review-ask { margin-top: var(--s32); padding: var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r16); }
+.review-ask h3 { margin: 0 0 var(--s8); color: var(--sub); font-size: var(--t14); }
+.review-ask ol { list-style: none; margin: 0; padding: 0; }
+.review-ask li { scroll-margin-block: calc(2 * var(--s64)); }
+.review-ask li + li { margin-top: var(--s16); padding-top: var(--s16); border-top: var(--hair) solid var(--line); }
+.review-ask .md > :first-child { margin-top: 0; }
+.review-ask .md > :last-child { margin-bottom: 0; }
+.review-ask .ask { font-weight: 600; }
+.review-ask .why { margin-top: var(--s4); color: var(--sub); font-size: var(--t16); }
+.review-ask .answers { display: flex; flex-wrap: wrap; gap: var(--s8); margin-top: var(--s12); }
+.review-ask .answers .btn { border-radius: var(--r24); padding-inline: var(--s16); }
+.review-ask .answers .btn[aria-pressed=true] { background: var(--pick); border-color: var(--link); color: var(--link); font-weight: 600; }
+#review-first:not(:empty) { margin-top: var(--s32); padding: var(--s16); background: var(--panel); border-radius: var(--r16); }
+#review-first h3 { margin: 0; font-size: var(--t14); }
+#review-first p { margin: var(--s4) 0; color: var(--sub); font-size: var(--t14); }
+#review-first ul { margin: 0; padding: 0; list-style: none; }
+#review-first li a { display: flex; align-items: center; min-height: var(--tap); }
+.review-pos { position: sticky; top: var(--top); z-index: 5; display: flex; align-items: center; margin-bottom: var(--s16); background: var(--bg); border-bottom: var(--hair) solid var(--line); color: var(--sub); font-size: var(--t14); }
+.review-pos span { flex: 1; }
+.review-bar { position: sticky; bottom: 0; z-index: 5; margin: 0 calc(-1 * var(--margin)); padding: var(--s8) var(--margin); background: var(--bg); border-top: var(--hair) solid var(--line); }
+.review-acts { display: flex; gap: var(--s8); }
+.review-acts .btn { flex: 1; justify-content: center; }
+.review-acts #rule-edit:not(.primary) { display: none; }
+.review-steps { display: none; }
+.review-reject { margin-top: var(--s8); padding: var(--s16); background: var(--panel); border-radius: var(--r12); }
+.review-reject label { display: block; font-weight: 600; }
+.review-reject textarea { width: 100%; margin-top: var(--s4); }
+.review-reject .meta { margin: var(--s4) 0 var(--s8); }
+.review kbd, #held kbd { display: none; }
+.review .queue-scope { margin-bottom: 0; }
+@media (max-width: 63.99em) {
+  /* One text at a time, with the queues after it. */
+  .review { display: flex; flex-direction: column; }
+  .review-doc { order: 1; }
+  .review-side { order: 2; margin: var(--s32) 0 0; }
+}
+@media (min-width: 64em) {
+  main:has(> .review) { max-width: none; padding: 0; }
+  .review { display: grid; grid-template-columns: var(--w192) var(--w336) minmax(0, 1fr); height: calc(100vh - var(--top)); }
+  .review-side { padding: var(--s16) var(--s8); overflow-y: auto; background: var(--panel); border-right: var(--hair) solid var(--line); }
+  .review-list { display: block; overflow-y: auto; border-right: var(--hair) solid var(--line); }
+  .review-doc, .review-doc:has(> .review-bar:not([hidden])) { min-height: 0; }
+  .review-read { overflow-y: auto; padding: var(--s24) var(--s32) var(--s48); }
+  .review-pos { display: none; }
+  .review-bar { position: static; display: flex; flex-wrap: wrap; justify-content: space-between; margin: 0; padding: var(--s12) var(--s32); }
+  .review-steps { display: flex; gap: var(--s4); margin-left: calc(-1 * var(--s12)); }
+  .review-acts .btn { flex: none; }
+  .review-acts #rule-edit:not(.primary) { display: inline-flex; }
+  .review-reject { flex: 0 0 100%; }
+  .review-reject .review-acts { justify-content: flex-end; }
+  .review kbd, #held kbd { display: inline-block; min-width: var(--s16); margin-left: var(--s8); padding: 0 var(--s4); border: var(--hair) solid currentColor; border-radius: var(--r4); font: inherit; font-size: var(--t13); font-weight: 400; text-align: center; }
 }
 /* What is rarer than reading and editing. */
 .menu { position: relative; }
@@ -721,20 +792,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 }
 .qtab:hover { color: var(--ink); }
 .qtab.active { border-bottom-color: currentColor; color: var(--ink); font-weight: 600; }
-/* The review page's queues, as tabs under its heading (queues.js), with
-   how many are waiting in each. */
-.queue-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 var(--s24); margin: var(--s16) 0; border-bottom: var(--hair) solid var(--line); }
-.queue-bar .queue-tabs { flex: 1; min-width: 0; border-bottom: 0; }
-.feed-head .queue-tabs { margin: var(--s16) 0 var(--s12); }
-.qtab .qn { font-size: var(--t13); font-weight: 400; }
 .queue-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8); color: var(--sub); margin-bottom: var(--s8); }
-/* On a phone the two take a line each, and the rule stays under the tabs. */
-@media (max-width: 52.49em) {
-  .queue-bar { display: block; border-bottom: 0; }
-  .queue-bar .queue-tabs { border-bottom: var(--hair) solid var(--line); margin-bottom: var(--s8); }
-}
-.list-order { font-size: var(--t13); margin: 0; }
-.feed-lead { margin: 0; max-width: var(--measure); }
 /* A revision's diff (diff.js): a line each, told apart by its sign first
    and its tint second, and the elisions quiet, because they are the part
    that did not change. */
@@ -797,7 +855,6 @@ table.counts { width: auto; font-variant-numeric: tabular-nums; }
 table.counts caption { text-align: left; font-weight: 600; padding: var(--s16) 0 var(--s4); }
 table.counts td.k { width: var(--w256); }
 table.counts td.n { text-align: right; padding-right: 0; min-width: var(--s64); white-space: nowrap; }
-.loop-numbers { margin-top: var(--s48); }
 /* What the outcome reports said (design doc 0137): sentences somebody wrote, on
    this page to be read rather than counted. */
 .report-title { font-size: var(--t14); margin: var(--s24) 0 var(--s4); }
@@ -1008,14 +1065,23 @@ h1.section-title { font-size: var(--t24); }
 .toolbar .grow { flex: 1; }
 .toolbar.end { justify-content: flex-end; }
 
-#toast {
-  position: fixed; bottom: var(--s24); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw;
+/* Both stand over what the page keeps at its foot, and the outcome of one
+   ruling over the ruling that is waiting. */
+body { --foot: var(--s24); }
+body:has(.dock, .review-bar) { --foot: calc(var(--s64) + var(--s24)); }
+body:has(.ask-form) { --foot: calc(3 * var(--s64)); } /* clear of the box the person is typing in */
+#toast, #held {
+  position: fixed; bottom: var(--foot); left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw;
   background: var(--ink); color: var(--bg); box-shadow: var(--float); border-radius: var(--r12); padding: var(--s8) var(--s16);
   opacity: 0; transition: opacity var(--quick); pointer-events: none; z-index: 100;
 }
-#toast.show { opacity: 1; }
-/* Clear of the box the person is typing in. */
-body:has(.ask-form) #toast { bottom: calc(3 * var(--s64)); }
+#toast.show, #held.show { opacity: 1; }
+body:has(#held.show) #toast { bottom: calc(var(--foot) + var(--s64) + var(--s24)); }
+#held { display: flex; align-items: center; gap: var(--s16); padding-block: var(--s4); }
+#held.show { pointer-events: auto; }
+#held button { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s8); border: 0; border-radius: var(--r8); background: none; color: inherit; font: inherit; font-weight: 600; text-decoration-line: underline; white-space: nowrap; cursor: pointer; }
+#held button[hidden] { display: none; }
+#held button:focus-visible { outline-color: currentColor; }
 
 /* ---- what this deployment cannot do ---- */
 /* Read-only deployments (design doc 0040): the server refuses every

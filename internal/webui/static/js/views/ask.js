@@ -929,8 +929,8 @@ async function answer() {
     const last = turns.at(-1);
     if (!(last && (last.sqlResult || last.sqlFailed))) turns.pop();
     save();
-    const left = drafts.length ? `作成済みの draft(${drafts.join('、')})は、レビュー待ちに残っています。` : '';
-    toast(ctl.signal.aborted ? '回答を停止しました。' + (left || '停止前に draft が作成されていた場合は、レビュー待ちに残っています。')
+    const left = drafts.length ? `作成済みの draft(${drafts.join('、')})は、確認待ちに残っています。` : '';
+    toast(ctl.signal.aborted ? '回答を停止しました。' + (left || '停止前に draft が作成されていた場合は、確認待ちに残っています。')
       : left + failed(e.digest ? '会話を要約できなかったため、回答を取得できませんでした' : '回答を取得できませんでした', e), 8000);
     draw();
     return false;

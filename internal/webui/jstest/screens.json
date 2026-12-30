@@ -19,6 +19,8 @@
     { "go": "#/k/metrics/no-such-concept" }, { "shot": "concept-missing" },
     { "go": "#/dir/metrics" }, { "shot": "directory" },
     { "go": "#/review" }, { "shot": "review" },
+    { "click": "却下" }, { "shot": "review-reject" }, { "click": "やめる" },
+    { "go": "#/review/stats" }, { "shot": "review-stats" },
     { "go": "#/edit/metrics/revenue" }, { "shot": "editor" },
     { "go": "#/new" }, { "shot": "editor-new" },
     { "go": "#/seed" }, { "shot": "seed" },
@@ -29,6 +31,8 @@
     { "go": "#/access/rules" }, { "shot": "access-rules" },
     { "go": "#/access" }, { "shot": "access" },
     { "type": "human:sato@example.co.jp", "into": "確認するユーザー" }, { "shot": "access-check" },
-    { "go": "#/review" }, { "click": "検証…" }, { "click": "検証する" }, { "shot": "review-verified" }
+    { "go": "#/k/metrics/repeat-purchase-rate" }, { "click": "検証" }, { "shot": "review-questions" },
+    { "click": "このとおり" }, { "key": "y" }, { "shot": "review-answered" },
+    { "click": "検証する" }, { "shot": "review-held" }
   ]
 }

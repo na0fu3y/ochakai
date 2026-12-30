@@ -29,7 +29,7 @@ export function viewSeed() {
   const runs = AGENT_CLIENT || PROXY_RUNS;
   view.innerHTML = `
     <h1 class="section-title">BigQuery からの取り込み</h1>
-    <p class="seed-lead">データセットのスキーマを読み取り、テーブルごとに draft のナレッジを作成します。テーブルの用途と列の注意点は、レビューで追記してください。</p>
+    <p class="seed-lead">データセットのスキーマを読み取り、テーブルごとに draft のナレッジを作成します。テーブルの用途と列の注意点は、確認のときに追記してください。</p>
     ${runs ? FORM() : `<p class="seed-off">この環境では、BigQuery への接続が設定されていません。環境変数 <code>OCHAKAI_OAUTH_CLIENT_ID</code> を設定するか、ローカルで <code>ochakai ui</code> または <code>ochakai seed</code> を実行してください。</p>`}
     <div id="seed-result"></div>`;
   $('#seed-form')?.addEventListener('submit', e => { e.preventDefault(); read(); });
@@ -116,7 +116,7 @@ async function write() {
   progress.innerHTML = `
     <p>${created} 件の draft を作成しました。${kept ? `既存の ${kept} 件は変更していません。` : ''}</p>
     ${failed.length ? `<div class="error-banner" role="alert">${failed.length} 件を作成できませんでした。<ul>${failed.map(f => `<li><span class="mono">${esc(f.id)}</span>: ${esc(f.message)}</li>`).join('')}</ul></div>` : ''}
-    <p class="home-links"><a href="#/dir/${idPath(dir)}">${esc(dir)} を開く</a><a href="#/review">レビューを開く</a>${document.body.classList.contains('has-agent') ? `<a href="#/ask" data-ask="${esc(`${concepts[0].id} の説明文の下書きを手伝ってください`)}">エージェントと説明文を書く</a>` : ''}</p>`;
+    <p class="home-links"><a href="#/dir/${idPath(dir)}">${esc(dir)} を開く</a><a href="#/review">確認を開く</a>${document.body.classList.contains('has-agent') ? `<a href="#/ask" data-ask="${esc(`${concepts[0].id} の説明文の下書きを手伝ってください`)}">エージェントと説明文を書く</a>` : ''}</p>`;
   // The agent's link opens the conversation with the first table's
   // request already written (design doc 0149): what the person came to
   // do next, a click away, with the words in the box to change.

@@ -350,6 +350,15 @@ try {
   await check('the review queue renders', await waitFor(`${textOf('#view')}.length > 100`), shown);
   // Only a route the top nav names has a current item — a directory page
   // is under neither tab, and marking one would be a lie.
+  await check('the current tab says so to a reader who cannot see it',
+    await waitFor(`!!document.querySelector('#topnav a[data-route="review"][aria-current="page"]')`), shown);
+  // The list and the text beside it are two reads, and the acts under the
+  // text are drawn only once it is there to be ruled on.
+  await check('what is waiting is listed, with the text and the acts of one of them',
+    await waitFor(`${countOf('#review-list a[data-id]')} > 0 && ${countOf('#review-list a[aria-current]')} === 1
+      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-reject')} === 1`), shown);
+
+  await go('#/review/stats');
   // Eight weeks of review as one shape (design doc 0095). Drawn as
   // inline SVG with a text label, so the trend is available to a reader
   // who cannot see the bars at all.
@@ -359,8 +368,6 @@ try {
       return !!s && s.querySelectorAll('rect').length === 8
         && (s.querySelector('svg').getAttribute('aria-label') || '').length > 10;
     })()`), shown);
-  await check('the current tab says so to a reader who cannot see it',
-    await waitFor(`!!document.querySelector('#topnav a[data-route="review"][aria-current="page"]')`), shown);
 
   // The window and the scope are the stats call's own two parameters, so
   // these two checks are the round trip: the page asks, the server
