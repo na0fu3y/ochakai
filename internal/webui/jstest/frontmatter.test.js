@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FIELDS, fieldsMarkup, frontmatterRefs, listItemMarkup, otherKeys, rowMarkup, valueOf, visibleFields } from '../static/js/frontmatter.js';
+import { chipMarkup, FIELDS, fieldsMarkup, frontmatterRefs, listItemMarkup, otherKeys, rowMarkup, valueOf, visibleFields } from '../static/js/frontmatter.js';
 
 const field = key => FIELDS.find(f => f.key === key);
 
@@ -130,6 +130,23 @@ test('every control says which key and column it belongs to', () => {
     assert.ok(row.includes(`data-fm-path="${col.name}"`), `${col.name} has no marker`);
   }
   assert.match(listItemMarkup('tags', '', 2, 'sales'), /data-fm-key="tags"[^>]*data-fm-i="2"/);
+});
+
+test('the title and the description stand above the text, and the rest beside it', () => {
+  const values = { type: 'Metric', title: '売上', tags: ['sales'] };
+  const keys = html => [...html.matchAll(/data-fm-field="(\w+)"/g)].map(m => m[1]);
+  const all = keys(fieldsMarkup(values));
+  assert.deepEqual(keys(fieldsMarkup(values, true)), ['title', 'description']);
+  assert.deepEqual(keys(fieldsMarkup(values, false)), all.filter(k => k !== 'title' && k !== 'description'));
+});
+
+test('a tag is a word with its own button, and its value is kept as written', () => {
+  const html = fieldsMarkup({ tags: ['sales', 'a"b'] });
+  assert.match(html, /<input type="hidden" data-fm-key="tags" value="sales">sales<button[^>]*aria-label="sales を外す"/);
+  assert.match(html, /value="a&quot;b"/);
+  // The box a new one is typed in is not a tag yet.
+  assert.match(html, /<input type="text" id="f-tags" data-fm-chip="tags"/);
+  assert.doesNotMatch(chipMarkup('tags', '<b>'), /<b>/);
 });
 
 test('a type is a suggestion list, not a menu', () => {

@@ -537,9 +537,10 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 .place-acts .btn { border-color: transparent; background: none; }
 .place-acts .btn:hover { background: var(--panel); }
 .place-tabs { display: flex; flex-wrap: wrap; border: var(--hair) solid var(--edge); border-radius: var(--r12); padding: var(--s4); gap: var(--s4); }
-.place-tabs a, .kinds button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
-.place-tabs a:hover, .kinds button:hover { background: var(--panel); }
-:is(.place-tabs [aria-current], .kinds [aria-pressed=true]) { background: var(--pick); font-weight: 600; }
+:is(.place-tabs, .kinds) button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
+:is(.place-tabs :is(a, button), .kinds button) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
+:is(.place-tabs :is(a, button), .kinds button):hover { background: var(--panel); }
+:is(.place-tabs [aria-current], .place-tabs [aria-pressed=true], .kinds [aria-pressed=true]) { background: var(--pick); font-weight: 600; }
 @media (max-width: 37.49em) {
   .place > .place-tabs { flex: 1 1 100%; }
   /* One row to push along, so that the entries start on the first screen. */
@@ -550,7 +551,7 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 
 /* What a page's list is narrowed to, starting on the text's edge. */
 .kinds { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0 calc(-1 * var(--s12)) var(--s16); }
-.kinds button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; gap: var(--s4); }
+.kinds button { gap: var(--s4); }
 
 /* ---- what happened ----
    A history by day (log.js): the date, then what was done with its mark
@@ -1014,28 +1015,36 @@ body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible))
 .row-card .row-head { display: flex; align-items: center; gap: var(--s8); margin-bottom: var(--s8); }
 .row-card .row-head .n { color: var(--sub); }
 .row-card .row-head .btn { margin-left: auto; }
-/* The editor's two panes (design doc 0130). One document under both:
-   the fields on the left are drawn from the server's read of the text on
-   the right, and every field edit lands in that text. They are side by
-   side rather than in tabs so the writer can watch the second happen.
-   Narrow, they stack, and the fields come first: that is the pane
-   somebody came for. */
-.editor-panes { display: grid; gap: var(--s32); align-items: start; }
-.editor-panes .pane { min-width: 0; }
-.editor-panes .pane-head { font-size: var(--t16); font-weight: 600; margin-bottom: var(--s16); }
-/* The fields flow with the page; the document pane sticks instead, so
-   the text the fields are writing stays in view while the page scrolls. */
-@media (min-width: 64em) {
-  .editor-panes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .editor-panes .pane:last-child { position: sticky; top: calc(var(--top) + var(--s8)); }
+/* The editor (design doc 0130), set like the page it makes: the title and
+   the text, and what the document says about itself beside them, or after
+   them where there is no room. */
+.editor { width: 100%; margin-inline: auto; padding-bottom: var(--s48); }
+.editor-mode { width: fit-content; max-width: 100%; margin-bottom: var(--s16); }
+.editor-wrong { margin-bottom: var(--s24); padding: var(--s16) var(--s24); border-radius: var(--r16); background: var(--pick); }
+.editor-wrong h2 { margin: 0; font-size: var(--t13); font-weight: 400; }
+.editor-wrong .ask { font-weight: 600; }
+.editor-wrong :is(p, .ask) { margin: var(--s4) 0 0; }
+.editor-fields { display: grid; grid-template-columns: minmax(0, 1fr); }
+.editor-side { margin-top: var(--s32); }
+/* What is written in is as wide as the box it gets when it is pointed at,
+   so that the words themselves start on the page's edge. */
+:is(.editor-head, .editor-text) textarea { width: calc(100% + 2 * var(--s12)); max-width: none; margin-inline: calc(-1 * var(--s12)); padding-inline: var(--s12); }
+.editor-head textarea { display: block; resize: none; border-color: transparent; }
+.editor-head #f-title { font-family: var(--serif); font-size: var(--t32); font-weight: 600; line-height: var(--lh-head); }
+.editor-head #f-description { font-size: var(--t16); color: var(--sub); }
+.editor textarea { field-sizing: content; }
+#e-body { min-height: var(--w336); line-height: var(--lh-text); }
+#e-doc { min-height: var(--w384); line-height: var(--lh-text); }
+@container (min-width: 48rem) {
+  .editor-fields { grid-template-columns: minmax(0, 1fr) var(--w256); grid-template-rows: auto 1fr; column-gap: var(--s48); }
+  .editor-side { grid-area: 1 / 2 / span 2; margin-top: 0; }
 }
 #fm-other { color: var(--sub); font-size: var(--t13); }
-/* 保存 / 作成 stays in reach while the form scrolls. */
-.toolbar.editor-actions {
-  position: sticky; bottom: 0; z-index: 5; justify-content: flex-end;
-  background: var(--bg); border-top: var(--hair) solid var(--line); margin: 0; padding: var(--s12) 0;
-}
-/* A repeated string — one tag, one receipt field — is an input with the
+/* A tag, and the button that takes it out. */
+.fm-chips { display: flex; flex-wrap: wrap; gap: 0 var(--s8); }
+.fm-chip { display: inline-flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.fm-chip .fm-del { min-width: var(--tap); padding: 0; justify-content: center; }
+/* A repeated string — one receipt field — is an input with the
    button that takes it out, so a list reads as rows rather than as a
    comma-separated box somebody has to know the rule for. */
 .fm-list { display: flex; flex-direction: column; gap: var(--s8); }

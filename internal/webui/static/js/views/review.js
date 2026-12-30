@@ -45,10 +45,11 @@ const PAGE = 100;
 // has said is waiting, as {h, why: Set of queue names}; cursors is where
 // each queue goes on. open is the concept on the right, kept across a
 // visit to another page, and asked is one another page sends the person
-// here to answer for. prefix narrows the queues and the numbers, here and
+// here to answer for. editing is the one the person went from here to edit,
+// and the address of the queue to come back to. prefix narrows the queues and the numbers, here and
 // on 利用状況; days is what that page's numbers are asked about.
 export const review = {
-  queue: '', items: [], cursors: {}, answers: new Map(), open: '', asked: '', days: 30, prefix: '',
+  queue: '', items: [], cursors: {}, answers: new Map(), open: '', asked: '', editing: null, days: 30, prefix: '',
 };
 
 // What is on the right: {item, document, questions, note}, or null while
@@ -370,9 +371,10 @@ async function draftsLinkedFrom(h, read) {
 // The answers a person has given to the draft on the right, by question.
 // They are kept for the version that asked: another version may ask
 // something else in the same place.
+export const answersKey = (id, hash) => `${id}@${hash}`;
 function answers() {
   const { h } = current.item;
-  const key = `${h.id}@${h.content_hash}`;
+  const key = answersKey(h.id, h.content_hash);
   if (!review.answers.has(key)) review.answers.set(key, []);
   return review.answers.get(key);
 }
@@ -464,7 +466,9 @@ function reject() {
 }
 
 function edit() {
-  location.hash = '#/edit/' + idPath(current.item.h.id);
+  const { id } = current.item.h;
+  review.editing = { id, hash: location.hash };
+  location.hash = '#/edit/' + idPath(id);
 }
 
 // rule sends the ruling and goes on to the next concept without waiting.

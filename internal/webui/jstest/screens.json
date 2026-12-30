@@ -22,6 +22,7 @@
     { "click": "却下" }, { "shot": "review-reject" }, { "click": "やめる" },
     { "go": "#/review/stats" }, { "shot": "review-stats" },
     { "go": "#/edit/metrics/revenue" }, { "shot": "editor" },
+    { "click": "文書をそのまま直す" }, { "shot": "editor-document" },
     { "go": "#/new" }, { "shot": "editor-new" },
     { "go": "#/seed" }, { "shot": "seed" },
     { "go": "#/ask" }, { "shot": "ask" },
@@ -32,6 +33,7 @@
     { "go": "#/access" }, { "shot": "access" },
     { "type": "human:sato@example.co.jp", "into": "確認するユーザー" }, { "shot": "access-check" },
     { "go": "#/k/metrics/repeat-purchase-rate" }, { "click": "検証" }, { "shot": "review-questions" },
-    { "click": "このとおり" }, { "key": "y" }, { "shot": "review-answered" }
+    { "click": "このとおり" }, { "key": "y" }, { "shot": "review-answered" },
+    { "click": "違う", "nth": 0 }, { "click": "本文を直す" }, { "shot": "editor-wrong" }
   ]
 }
