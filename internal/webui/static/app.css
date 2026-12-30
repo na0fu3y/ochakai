@@ -677,7 +677,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 #review-numbers h2 { margin: var(--s24) 0 var(--s8); padding-top: var(--s16); border-top: var(--hair) solid var(--line); color: var(--sub); font-size: var(--t13); }
 #review-numbers dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s8); margin: 0; }
 #review-numbers dt { color: var(--sub); }
-#review-numbers dd { margin: 0; }
+#review-numbers dd { margin: 0; text-align: right; }
 .review-side > p { margin: var(--s8) 0 0; padding: 0 var(--s12); }
 .review-side > p a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .review-list { display: none; }
@@ -732,7 +732,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .review-reject textarea { width: 100%; margin-top: var(--s4); }
 .review-reject .meta { margin: var(--s4) 0 var(--s8); }
 .review kbd, #held kbd { display: none; }
-.review .queue-scope { margin-bottom: 0; }
+:is(.review, .toolbar) .queue-scope { margin-bottom: 0; }
 @media (max-width: 63.99em) {
   /* One text at a time, with the queues after it. */
   .review { display: flex; flex-direction: column; }
@@ -740,8 +740,11 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
   .review-side { order: 2; margin: var(--s32) 0 0; }
 }
 @media (min-width: 64em) {
-  main:has(> .review) { max-width: none; padding: 0; }
-  .review { display: grid; grid-template-columns: var(--w192) var(--w336) minmax(0, 1fr); height: calc(100vh - var(--top)); }
+  /* What is left of the window under a banner, so the page itself never
+     scrolls and the bar stays on screen. */
+  .content:has(> main > .review) { display: flex; flex-direction: column; height: calc(100vh - var(--top)); }
+  main:has(> .review) { flex: 1; min-height: 0; max-width: none; padding: 0; }
+  .review { display: grid; grid-template-columns: var(--w192) var(--w336) minmax(0, 1fr); height: 100%; }
   .review-side { padding: var(--s16) var(--s8); overflow-y: auto; background: var(--panel); border-right: var(--hair) solid var(--line); }
   .review-list { display: block; overflow-y: auto; border-right: var(--hair) solid var(--line); }
   .review-doc, .review-doc:has(> .review-bar:not([hidden])) { min-height: 0; }
@@ -820,6 +823,7 @@ table.kv td.k { color: var(--sub); width: var(--w192); }
   table.kv td { border-bottom: 0; padding: 0; }
   table.kv tr { border-bottom: var(--hair) solid var(--line); padding: var(--s8) 0; }
   table.counts tr { display: flex; justify-content: space-between; }
+  table.counts caption { display: block; } /* no table is left for it to be as wide as */
 }
 /* The access policy as the set it is read as (design doc 0109 §5). Five
    narrow columns, so on a phone the table scrolls inside its own box
