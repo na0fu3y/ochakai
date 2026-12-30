@@ -178,8 +178,10 @@ curl -X PUT "$OCHAKAI_URL/api/v1/bundle/metrics/revenue.md" \
 | `#/access/in/<パス>` | そのディレクトリのアクセス(ポリシーを読める人だけ) |
 | `#/search/in/<パス>` | そのディレクトリに絞った検索 |
 | `#/search/cites/<URI>` | その資料を `sources` に書いている concept(URI は一つのセグメントとして符号化) |
-| `#/search/reported-wrong`・`#/search/stale`・`#/search/verification-age`・`#/search/edited` | レビュー用のフィード(失敗報告・期限切れ・検証の古い順・検証後に編集されたもの) |
-| `#/review` | レビューのキュー |
+| `#/review` | 確認待ちのナレッジ(四つのキューをまとめたもの) |
+| `#/review/drafts`・`#/search/reported-wrong`・`#/search/stale`・`#/search/edited` | そのうちの一つのキュー(下書き・失敗報告・期限切れ・検証後に編集されたもの) |
+| `#/review/stats` | 利用状況(検証・検索・失敗報告の数) |
+| `#/search/verification-age` | 検証の古い順の一覧 |
 | `#/ask` | デプロイ自身のエージェント(`OCHAKAI_AGENT` を設定したデプロイだけ) |
 
 **リンクの形は、REST の凍結の対象に入らない。** Web UI の実装の一部で、

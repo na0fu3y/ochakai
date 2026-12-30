@@ -16,6 +16,7 @@ import { explore, viewExplore } from './views/explore.js';
 import { viewConceptLog } from './views/history.js';
 import { viewReview } from './views/review.js';
 import { viewSeed } from './views/seed.js';
+import { viewStats } from './views/stats.js';
 
 // Set by a page while it holds unsaved changes (the editor, the access
 // rules): route() asks before
@@ -27,8 +28,8 @@ let unsaved = null; // () => boolean
 export function setUnsaved(fn) { unsaved = fn; }
 window.addEventListener('beforeunload', e => { if (unsaved && unsaved()) e.preventDefault(); });
 
-// The review queues the search view draws.
-const FEEDS = ['reported-wrong', 'verification-age', 'stale', 'edited'];
+// The queues of the review page whose addresses are the search's.
+const QUEUES = ['reported-wrong', 'stale', 'edited'];
 
 export function route() {
   // Every route this page has begins "#/". A hash that does not is an
@@ -83,7 +84,7 @@ export function route() {
   // a directory, the editor, a search. "true" rather than "page" there,
   // since the link leads to the home page and not to this one.
   const elsewhere = ['review', 'ask'].includes(head) || (head === 'access' && rest[0] !== 'in')
-    || (head === 'search' && FEEDS.includes(rest[0]));
+    || (head === 'search' && QUEUES.includes(rest[0]));
   if (!elsewhere) mark('home', head ? 'true' : 'page');
   if (head === 'k' && rest.length >= 1) {
     // A concept, and optionally one heading inside it: the route is
@@ -113,8 +114,9 @@ export function route() {
     location.replace('#/');
     return;
   } else if (head === 'review') {
-    mark('review');
-    viewReview();
+    mark('review', rest[0] === 'stats' ? 'true' : 'page');
+    if (rest[0] === 'stats') viewStats();
+    else viewReview(rest[0] === 'drafts' ? 'drafts' : '');
   } else if (head === 'ask') {
     mark('ask');
     viewAsk();
@@ -141,20 +143,17 @@ export function route() {
       mark('access');
       viewAccess(rest[0]);
     }
+  } else if (head === 'search' && QUEUES.includes(rest[0])) {
+    // These were feeds of the search view, and their addresses are what
+    // people and the manual have linked to.
+    mark('review');
+    viewReview(rest[0]);
   } else if (head === 'search') {
-    // A feed is a review queue drawn by the search view: the レビュー
-    // badge counts it and the review page's strip links to it, so the
-    // tab that stays lit is レビュー, not ナレッジ.
-    if (FEEDS.includes(rest[0])) mark('review');
-    // #/search/reported-wrong and #/search/verification-age open a feed
-    // directly. Both are entrances to the review loop, and the filter bar
-    // was the only way in — a queue nobody can find stops being read as
-    // surely as one nobody can empty (design doc 0025 §6).
-    if (FEEDS.includes(rest[0])) {
-      explore.failedFeed = rest[0] === 'reported-wrong';
-      explore.ageFeed = rest[0] === 'verification-age';
-      explore.expiredFeed = rest[0] === 'stale';
-      explore.editedFeed = rest[0] === 'edited';
+    // #/search/verification-age lists by the day of the last
+    // verification: nothing in it is waiting, so it is a listing of the
+    // search's and not a queue.
+    if (rest[0] === 'verification-age') {
+      explore.ageFeed = true;
       explore.source = '';
     } else if (rest[0] === 'in') {
       // Search scoped to a directory — where the tree's "Search here"
@@ -168,17 +167,17 @@ export function route() {
       // is a URI, so it travels as one encoded segment.
       explore.source = decodeURIComponent(rest.slice(1).join('/'));
       explore.q = '';
-      explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
+      explore.ageFeed = false;
     } else if (rest[0] === 'tag') {
       // Everything one tag is on: where a tag on a concept's page leads.
       explore.tag = rest.slice(1).map(decodeURIComponent).join('/');
       explore.q = explore.source = '';
-      explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
+      explore.ageFeed = false;
     } else if (rest.length === 0) {
-      // Plain #/search is the search: the home page's menu and every feed's
-      // 検索に戻る land here, and leave whichever feed was open.
+      // Plain #/search is the search: the home page's menu and a feed's
+      // 検索に戻る land here, and leave the feed that was open.
       explore.source = '';
-      explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
+      explore.ageFeed = false;
     }
     viewExplore();
   } else {

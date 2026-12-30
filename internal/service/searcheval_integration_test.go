@@ -669,7 +669,10 @@ const (
 	// named them by their GitHub URLs. Nine documents gained the words
 	// of one URL prefix, and a question that matches those words now
 	// reaches a few more of them. recall stayed 1.00 over 109 cases.
-	evalReachCeiling = 20.02
+	//
+	// 20.00 when the repeat purchase rate's draft put its open choices as
+	// questions: the same corpus and cases, one body a few words shorter.
+	evalReachCeiling = 20.01
 
 	// Leak: of those, how many came from the other bundle. The two
 	// domains share nothing but the language, so a leaked hit is the

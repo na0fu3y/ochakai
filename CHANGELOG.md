@@ -55,6 +55,22 @@ last entry.
   bar, on every page; the search page, the BigQuery import and the export
   moved under ⋯ beside the page's path, where a directory also has ＋ to
   write in it. In the top bar ナレッジ takes the place of 検索.
+- **確認 takes the place of レビュー: one list of what waits for a
+  person.** Drafts, failed reports, expired concepts and ones changed
+  since they were verified are one list beside the text of the one being
+  ruled on, with the acts under it and a key for each (J, K, V, R, E). On
+  a phone it is one text at a time. The queues keep their addresses, and
+  the numbers moved to 利用状況 (`#/review/stats`).
+- **Verifying no longer asks first; it can be taken back.** A
+  verification, and a rejection made on 確認, is held for ten seconds with
+  取り消す on screen, and only then sent and recorded. It is still made
+  against the version that was on screen, and refused if that changed.
+- **A draft can ask what a person has to decide.** The list under a
+  `決めてほしいこと` heading in a draft is put to the curator as questions,
+  answered このとおり or 違う. A draft is verified once all of them are
+  このとおり, and the section leaves the text with the verification; a 違う
+  leads to the editor. The built-in agent writes its open questions this
+  way. Every other surface sees an ordinary section.
 
 ## [0.35.4] - 2026-12-30
 

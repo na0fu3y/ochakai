@@ -4,10 +4,8 @@ import { api } from '../api.js';
 import { hitCard } from '../cards.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { entryHash, failed as failedText, idPath } from '../format.js';
+import { failed } from '../format.js';
 import { highlightIn, terms } from '../highlight.js';
-import { queueStrip, refreshQueues } from '../queues.js';
-import { failedNoteHTML, failedSince } from '../reports.js';
 import { smallStamp } from '../stamp.js';
 import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 
@@ -15,7 +13,7 @@ import { KNOWN_TYPES, STATUSES, typeLabel } from '../vocab.js';
 // loaded and cursor are the listing walk: the hits already on screen and
 // where the next page resumes, both reset by any change that restarts the
 // listing (design doc 0050 §2.1).
-export const explore = { q: '', types: new Set(), statuses: new Set(), tag: '', prefix: '', ageFeed: false, expiredFeed: false, editedFeed: false, source: '', failedFeed: false, loaded: [], cursor: '', verified: false, filtersOpen: false };
+export const explore = { q: '', types: new Set(), statuses: new Set(), tag: '', prefix: '', ageFeed: false, source: '', loaded: [], cursor: '', verified: false, filtersOpen: false };
 
 // What the closed filter disclosure says: the filters in force, so a
 // short list never looks like a short knowledge base.
@@ -45,34 +43,22 @@ export function viewExplore() {
   const trustToggle = `
       <label class="check trust-toggle" title="検証済みのナレッジだけを表示します"><input type="checkbox" id="f-verified"
         ${explore.verified ? 'checked' : ''}>${smallStamp('human-reviewed')}検証済みのみ</label>`;
-  // A feed is a queue to work down, not a place to start writing, so it
+  // A feed is a list to work down, not a place to start writing, so it
   // has no create button.
-  const feedOpen = explore.ageFeed || explore.failedFeed || explore.source || explore.expiredFeed || explore.editedFeed;
-  // Three of the feeds are review queues: they open under the review
-  // page's own heading and tabs, so moving between the four queues is one
-  // row of tabs rather than a banner that sent the curator back to search.
-  const queueFeed = explore.failedFeed || explore.expiredFeed || explore.editedFeed;
+  const feedOpen = explore.ageFeed || explore.source;
 
   view.innerHTML = `
   <section>
-    ${queueFeed ? '' : '<h1 class="sr-only">検索</h1>'}
+    <h1 class="sr-only">検索</h1>
     ${feedOpen ? '' : '<label class="search-label" for="q">ことば、指標、テーブルを引く</label>'}
     <div class="searchbox">
       ${explore.ageFeed
         ? `<div class="feed-banner">最後に検証した日が古い順に表示しています。<a href="#/search">検索に戻る</a></div>`
         : explore.source
         ? `<div class="feed-banner"><code>${esc(explore.source)}</code> を出典とするナレッジです。<a href="#/search">検索に戻る</a></div>`
-        : queueFeed
-        ? `<div class="feed-head"><h1 class="section-title">レビュー</h1>
-             <nav id="queue-strip" class="queue-tabs" aria-label="レビュー待ちの種類">${queueStrip()}</nav>
-             <p class="feed-lead">${explore.failedFeed
-               ? '失敗の報告があったナレッジを、報告の多い順に表示しています。再検証すると一覧から消えます。'
-               : explore.expiredFeed
-               ? '確認期限を過ぎたナレッジを、期限の古い順に表示しています。<strong>再検証しても一覧から消えません。</strong>編集画面で確認期限を更新または削除してください。'
-               : '検証後に編集または移動され、未検証に戻ったナレッジを表示しています。再検証すると一覧から消えます。'}</p></div>`
         : `<input type="text" id="q" placeholder="例: 売上、返品率、order_items"
                   value="${esc(explore.q)}" autocomplete="off">`}
-      ${explore.editedFeed ? '' : trustToggle}
+      ${trustToggle}
       ${feedOpen ? '' : '<a class="btn write-only" href="#/new">＋ ナレッジを作成</a>'}
     </div>
     <details id="filter-details" class="filterbar" ${explore.filtersOpen ? 'open' : ''}>
@@ -98,22 +84,11 @@ export function viewExplore() {
                    value="${esc(explore.prefix)}">
           </div>
         </div>
-        <div class="fb-group" role="group" aria-labelledby="fb-l-feed" ${queueFeed ? 'hidden' : ''}>
+        <div class="fb-group" role="group" aria-labelledby="fb-l-feed">
           <span class="fb-label" id="fb-l-feed">並べ替え</span>
           <div class="fb-opts">
             <label class="chip" title="最後に検証した日が古い順に表示します"><input
               type="checkbox" id="f-age" aria-label="検証日が古い順" ${explore.ageFeed ? 'checked' : ''}>検証日が古い順</label>
-          </div>
-        </div>
-        <div class="fb-group" role="group" aria-labelledby="fb-l-queue" ${queueFeed ? 'hidden' : ''}>
-          <span class="fb-label" id="fb-l-queue">レビュー待ち</span>
-          <div class="fb-opts">
-            <label class="chip" title="失敗の報告があり、その後に再検証されていないナレッジを表示します"><input
-              type="checkbox" id="f-failed" aria-label="失敗の報告" ${explore.failedFeed ? 'checked' : ''}>失敗の報告</label>
-            <label class="chip" title="確認期限を過ぎたナレッジを表示します"><input
-              type="checkbox" id="f-expired" aria-label="期限切れ" ${explore.expiredFeed ? 'checked' : ''}>期限切れ</label>
-            <label class="chip" title="検証後に編集または移動されたナレッジを表示します"><input
-              type="checkbox" id="f-edited" aria-label="検証後に変更あり" ${explore.editedFeed ? 'checked' : ''}>検証後に変更あり</label>
           </div>
         </div>
       </div>
@@ -141,19 +116,8 @@ export function viewExplore() {
   });
   $('#f-tag').addEventListener('input', () => { explore.tag = $('#f-tag').value.trim(); debounce(rerun, 250); });
   $('#f-prefix').addEventListener('input', () => { explore.prefix = $('#f-prefix').value.replace(/^\/+|\/+$/g, '').trim(); debounce(rerun, 250); });
-  // The three feeds are listing modes, not filters: each replaces the
-  // query, so picking one clears the others.
-  const feeds = [['#f-age', 'ageFeed'], ['#f-failed', 'failedFeed'], ['#f-expired', 'expiredFeed'], ['#f-edited', 'editedFeed']];
-  for (const [sel, key] of feeds) {
-    $(sel).addEventListener('change', () => {
-      const on = $(sel).checked;
-      for (const [, k] of feeds) explore[k] = false;
-      explore[key] = on;
-      viewExplore();
-    });
-  }
+  $('#f-age').addEventListener('change', e => { explore.ageFeed = e.target.checked; viewExplore(); });
 
-  if (queueFeed) refreshQueues().then(() => { const q = $('#queue-strip'); if (q) q.innerHTML = queueStrip(); });
   runSearch();
 }
 
@@ -176,7 +140,7 @@ export async function runSearch(append = false) {
   const out = $('#results');
   if (!out) return;
   const p = new URLSearchParams();
-  const isFeed = explore.ageFeed || explore.failedFeed || explore.expiredFeed || explore.editedFeed || !!explore.source;
+  const isFeed = explore.ageFeed || !!explore.source;
   // The query as the server and the messages below see it: a box holding
   // only spaces is no query, and saying `「  」に一致するナレッジが
   // 見つかりません` describes something the user did not ask.
@@ -185,13 +149,6 @@ export async function runSearch(append = false) {
   // chain below picks (design doc 0037 §2.3).
   if (explore.source) p.set('source', explore.source);
   if (explore.ageFeed) p.set('sort', 'verified_at');
-  else if (explore.failedFeed) p.set('sort', 'failed');
-  else if (explore.expiredFeed) p.set('sort', 'stale_after');
-  // The edited queue is a combination, not a sort (design doc 0138):
-  // trust=unverified keeps only entries with no standing verification,
-  // and the verification-age order puts the lapsed ones — confirmed
-  // once, then edited — ahead of the never-verified tail.
-  else if (explore.editedFeed) { p.set('sort', 'verified_at'); p.append('trust', 'unverified'); }
   else if (q) p.set('q', explore.q);
   // Nothing selects a mode: the landing view lists by demand rather than
   // by address. A request carrying no mode at all is the plain
@@ -204,9 +161,7 @@ export async function runSearch(append = false) {
   for (const s of explore.statuses) p.append('status', s);
   // The filter asks SPEC §5.3's question — who confirmed this — rather
   // than a boolean the spec has no word for (design doc 0046 §3.10).
-  // The edited feed already speaks in trust (unverified); adding the
-  // confirmed tiers on top would OR the vocabulary back to everything.
-  if (explore.verified && !explore.editedFeed) { p.append('trust', 'human-reviewed'); p.append('trust', 'machine-confirmed'); }
+  if (explore.verified) { p.append('trust', 'human-reviewed'); p.append('trust', 'machine-confirmed'); }
   if (explore.tag) p.append('tag', explore.tag);
   // A path scope is a filter like tag, so it rides along with whatever
   // mode the chain above picked (design doc 0041 §2.1). The UI takes one
@@ -294,23 +249,8 @@ export async function runSearch(append = false) {
     }
     wireScope();
     $('#feed-more')?.addEventListener('click', e => { e.preventDefault(); runSearch(true); });
-    // The re-verify feed says what was wrong on each card, not only that
-    // something was: the note is what a reviewer opens the concept for.
-    if (explore.failedFeed) {
-      for (const h of hits) {
-        const card = out.querySelector(`.card[data-href="${CSS.escape(entryHash(h))}"]`);
-        if (!card || card.querySelector('.failed-note')) continue;
-        api('/api/v1/usage/' + idPath(h.id)).then(u => {
-          if (my !== runSearch._seq || !card.isConnected) return;
-          const failed = failedSince(u.reports, h.verified_at);
-          card.insertAdjacentHTML('beforeend', failed.length
-            ? failedNoteHTML(failed, '')
-            : `<div class="status-note failed-note">失敗の理由は記載されていません。</div>`);
-        }).catch(() => {});
-      }
-    }
   } catch (e) {
     if (my !== runSearch._seq || out !== $('#results')) return;
-    out.innerHTML = `<div class="error-banner" role="alert">${esc(failedText('検索できませんでした', e))}</div>`;
+    out.innerHTML = `<div class="error-banner" role="alert">${esc(failed('検索できませんでした', e))}</div>`;
   }
 }

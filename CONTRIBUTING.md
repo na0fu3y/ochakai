@@ -703,9 +703,9 @@ same pull request — a click or a field is named by the words on the
 screen, and the build before the change, which has no such control, is
 expected to miss it. The steps run on a wide and a narrow page over one
 database, so they may open and type but not save. What they walk over is
-[examples/demo](examples/demo) plus the few writes in the workflow; a
-state that needs other rows needs them there, and those are made by the
-build before the change.
+[examples/demo](examples/demo), as the pull request leaves it, plus the
+few writes in the workflow; a state that needs other rows needs them
+there, and all of them are made by the build before the change.
 
 The images are commits under `refs/screens/<number>`, a ref a clone does
 not fetch. A pull request from a fork has a token that cannot write, so

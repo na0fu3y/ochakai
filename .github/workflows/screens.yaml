@@ -67,7 +67,8 @@ jobs:
           (cd "$RUNNER_TEMP/base" && go build -ldflags "-X main.version=screens" -o "$RUNNER_TEMP/before" ./cmd/ochakai)
           go build -ldflags "-X main.version=screens" -o "$RUNNER_TEMP/after" ./cmd/ochakai
       # Seeded once, by the build before the change, and copied: two
-      # imports would differ in every timestamp the page prints.
+      # imports would differ in every timestamp the page prints. The bundle
+      # is the pull request's, so a state a change adds has its rows.
       - name: walk both sides
         env:
           PG: ${{ job.services.postgres.id }}
@@ -94,7 +95,7 @@ jobs:
 
           before=$RUNNER_TEMP/before
           serve "$before" t
-          "$before" import "$RUNNER_TEMP/base/examples/demo"
+          "$before" import examples/demo
           # An empty queue, trend, policy or list of Skills is a page
           # with nothing on it to compare, and an import makes none of
           # the four.

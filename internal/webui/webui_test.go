@@ -92,8 +92,8 @@ func TestEveryModuleThePageImportsIsEmbedded(t *testing.T) {
 
 // The re-verification feed is the exit design doc 0025 §6 built for the
 // review loop, and it was reachable only by opening the search filter
-// bar and knowing which chip meant it. Both feeds have their own routes
-// now, and the review queue links them; a rename that drops the routes
+// bar and knowing which chip meant it. Both have their own routes now,
+// and the review page links the queues; a rename that drops the routes
 // would quietly hide the queues again.
 func TestFeedsAreLinkableFromTheReviewLoop(t *testing.T) {
 	page := wholePage(t)
@@ -163,14 +163,14 @@ func TestAStatusChangeEditsTheDocumentRatherThanRebuildingIt(t *testing.T) {
 func TestFeedNamesDoNotCollideOnStale(t *testing.T) {
 	page := wholePage(t)
 	if strings.Contains(page, "staleFeed") {
-		t.Error("staleFeed is back; the verification-age feed is ageFeed, and stale_after's is expiredFeed")
+		t.Error("staleFeed is back; the verification-age feed is ageFeed, and stale_after's is a queue of the review page")
 	}
-	for _, want := range []string{"ageFeed", "expiredFeed", "'stale_after'"} {
+	for _, want := range []string{"ageFeed", "'stale_after'"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page does not contain %s", want)
 		}
 	}
-	// The three feeds are listing modes, so each must be reachable by its
+	// The feeds are listing modes, so each must be reachable by its
 	// own route — the filter bar was once the only way in (0025 §6).
 	for _, route := range []string{"'verification-age'", "'reported-wrong'", "'stale'", "'cites'"} {
 		if !strings.Contains(page, route) {
@@ -510,10 +510,26 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 			t.Errorf("%s appears %d times, not its definition and the calls above; a call anywhere else would not be hidden", h.call, n)
 		}
 	}
-	// The review queue's cards carry no ruling at all: a ruling is made on
-	// the page where the body is read.
+	// The review page's acts are drawn once, in the bar under the text.
+	for id, open := range map[string]string{
+		"rule-verify": `<div class="review-acts write-only">`,
+		"rule-reject": `<div class="review-acts write-only">`,
+		"rule-edit":   `<div class="review-acts write-only">`,
+		"reject-send": `<div class="review-reject write-only"`,
+	} {
+		marker := `id="` + id + `"`
+		if n := strings.Count(page, marker); n != 1 {
+			t.Errorf("%s appears %d times; every copy needs gating, so this guard needs updating", marker, n)
+			continue
+		}
+		if !strings.Contains(section(t, page, open, "\n    </div>"), marker) {
+			t.Errorf("%s is no longer inside a container that hides it on a read-only deployment", marker)
+		}
+	}
+	// The review page's rows carry no ruling at all: a ruling is made where
+	// the body is read.
 	if strings.Contains(page, `data-act="verify"`) || strings.Contains(page, `data-act="reject"`) {
-		t.Error("a ruling button is back on the review queue's cards")
+		t.Error("a ruling button is on the review page's rows")
 	}
 
 	// Drag-to-move is a write affordance with no button: dropping an entry
@@ -641,18 +657,18 @@ func TestADescriptionIsRenderedAsTheMarkdownItIs(t *testing.T) {
 	}
 }
 
-// The loop strip is the human side of design doc 0069 §5: the review page
-// is where the person who runs the loop already is, so the instance's
-// numbers are drawn there rather than on a page of their own.
+// The loop strip is the human side of design doc 0069 §5: the
+// instance's numbers are drawn one step from the review page, where the
+// person who runs the loop already is.
 //
 // The one thing it must not do is draw a deployment that keeps no
 // questions as one that was asked none — "0 searches found nothing" is
 // the opposite of the truth, and it is the reading a reader would take
 // from a zero.
 func TestLoopStatsDistinguishNotRecordedFromZero(t *testing.T) {
-	page := asset(t, "js/views/review.js")
+	page := asset(t, "js/views/stats.js")
 	if !strings.Contains(page, "/api/v1/stats") {
-		t.Fatal("the review page no longer reads the instance stats")
+		t.Fatal("the usage page no longer reads the instance stats")
 	}
 	body := section(t, page, "async function loadLoopStats(", "\n}")
 	if !strings.Contains(body, "misses?.recording") {
