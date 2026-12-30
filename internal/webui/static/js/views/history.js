@@ -46,7 +46,7 @@ export async function loadDirLog(container, dir) {
     container.innerHTML = '<div class="empty">履歴はまだありません。</div>';
     return;
   }
-  container.innerHTML = `<div class="log-kinds" role="group" aria-label="履歴の絞り込み">${LOG_KINDS.map(k =>
+  container.innerHTML = `<div class="kinds" role="group" aria-label="履歴の絞り込み">${LOG_KINDS.map(k =>
     `<button type="button" data-kind="${k.key}">${k.label} <span class="count">${rows.filter(k.has).length}</span></button>`).join('')}</div>
     <div id="log-rows"></div>${rows.length >= ROWS ? more(ROWS) : ''}`;
   const where = { dir, files: BASE + '/api/v1/bundle/', gone: goneFiles(rows) };

@@ -98,9 +98,9 @@ func TestEveryModuleThePageImportsIsEmbedded(t *testing.T) {
 func TestFeedsAreLinkableFromTheReviewLoop(t *testing.T) {
 	page := wholePage(t)
 	for _, want := range []string{
-		"'reported-wrong'",               // the route the links point at
-		"'verification-age'",             // its verification-age sibling
-		`href="#/search/reported-wrong"`, // linked, not only routable
+		"'reported-wrong'",          // the route the links point at
+		"'verification-age'",        // its verification-age sibling
+		"'#/search/reported-wrong'", // linked, not only routable
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("page does not contain %s", want)
@@ -274,7 +274,7 @@ func TestTheAccessTabWaitsForTheServerToAnswer(t *testing.T) {
 func TestTheBundleExportWaitsForTheServerToAnswer(t *testing.T) {
 	dir := asset(t, "js/views/dir.js")
 	link := indexOf(t, dir, `id="home-export"`)
-	if item := dir[strings.LastIndex(dir[:link], "<li"):link]; !strings.Contains(item, "archive-only") {
+	if item := dir[strings.LastIndex(dir[:link], "<a"):link]; !strings.Contains(item, "archive-only") {
 		t.Errorf("the export link ships to every caller: %s", item)
 	}
 	css := asset(t, "app.css")
@@ -436,9 +436,9 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 	}
 
 	// Controls that carry the class themselves. Every link into the editor
-	// counts: the sidebar ＋, the tree's per-directory ＋, the two the
-	// search view offers, and the one on the page for a concept that does
-	// not exist ("ここに作成").
+	// counts: the sidebar ＋, the tree's per-directory ＋, the one in the
+	// bar of the home page and of a directory, the search view's, and the
+	// one on the page for a concept that does not exist ("ここに作成").
 	if n := strings.Count(page, `href="#/new`); n != 5 {
 		t.Errorf("the page has %d literal links to the editor, not the 5 this guard knows; gate the new one and update the count", n)
 	}
@@ -448,7 +448,6 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 		}
 	}
 	for _, aff := range []struct{ what, marker string }{
-		{"the directory view's New entry here", `href="${newHref}"`}, // the fifth, built as a variable
 		{"the status picker on an entry", `id="act-status"`},
 		{"Remove on a file", "data-remove-file="},
 		{"the editor's save button", `type="submit"`},

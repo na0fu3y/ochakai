@@ -46,6 +46,15 @@ last entry.
   what, with a rejection's reason under it, narrowed to rulings or to
   edits. A concept's history is the same page narrowed to it, with each
   version's diff and the way back to it, and has an address of its own.
+- **The home page reads as a dictionary.** Every concept the reader may
+  read, most used first, with its name, its mark, its type and all of its
+  description, starting with metrics and glossary terms; the other types
+  and everything are one click away. One line says how many of them a
+  person has verified. The search box, the queue counts and the lists by
+  directory are gone from it. Looking a name up is the field in the top
+  bar, on every page; the search page, the BigQuery import and the export
+  moved under ⋯ beside the page's path, where a directory also has ＋ to
+  write in it. In the top bar ナレッジ takes the place of 検索.
 
 ## [0.35.4] - 2026-12-30
 

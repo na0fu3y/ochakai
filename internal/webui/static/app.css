@@ -56,7 +56,7 @@
   --top: 3.5rem;                         /* the top bar, for what sticks under it */
 
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Yu Gothic", Meiryo, system-ui, sans-serif;
-  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif; /* a concept's name */
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", "Noto Serif JP", serif; /* a concept's name, on its own page and on the home page */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Hiragino Sans", "Noto Sans JP", monospace;
 }
 
@@ -127,7 +127,7 @@ h1, h2, h3, h4, .card .head a.title, .md th, .md td:first-child { word-break: au
    colour says it alone, and in the frame the place does. */
 a { color: var(--link); text-decoration-thickness: var(--hair); text-underline-offset: var(--s4); }
 a:hover { text-decoration-thickness: var(--rule); }
-:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file, .place-tabs a, .menu-body a) { color: inherit; text-decoration-line: none; }
+:is(.brand, .topnav a, .qtab, .toc a, .tree-entry, .tree-whole, .dir-name, .node-new, .btn, .thumb-file, .place-tabs a, .menu-body a, .words .title) { color: inherit; text-decoration-line: none; }
 :is(.crumbs a, .card a.title, .idx-row a) { text-decoration-line: none; }
 :is(.crumbs a, .toc a, .card a.title, .idx-row a):hover, .card[data-href]:hover a.title { text-decoration-line: underline; }
 /* One focus ring for every control reached by keyboard. */
@@ -185,39 +185,41 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 /* The page's build and the API's disagreeing. Heavier than the version
    alone: it is why a page may behave unlike its server. */
 .ver.differs { font-weight: 600; }
-/* Only --ink is written on the bar. The page it is on is a tab of the
-   page's own white, open at the bottom onto what it leads to. */
-.topnav { display: flex; align-self: flex-end; }
-.topnav a { display: flex; align-items: center; height: calc(var(--top) - var(--s8)); padding: 0 var(--s16); border-radius: var(--r12) var(--r12) 0 0; white-space: nowrap; }
+/* Only --ink is written on the bar. Where the reader is stands on the
+   page's own white. */
+.topnav { display: flex; }
+.topnav a { display: flex; align-items: center; min-height: calc(var(--top) - var(--s16)); padding: 0 var(--s12); border-radius: var(--r12); font-weight: 600; white-space: nowrap; }
 .topnav a:hover { background: var(--pick); }
-.topnav a.active { background: var(--bg); font-weight: 600; }
+.topnav a.active { background: var(--bg); }
 /* How much is waiting, on the tab that leads to it (design doc 0049).
    Absent rather than zero when there is nothing: a number that is always
    there stops being read. */
 .topnav .waiting { margin-left: var(--s4); font-size: var(--t13); font-weight: 400; }
-.topbar .spacer { flex: 1; }
-/* Narrow screens: brand + actions on the first row, nav tabs on their own row. */
+/* Narrow screens: the name and where the reader is on the first row, the
+   field across the second. */
 @media (max-width: 52.49em) {
-  .topbar { flex-wrap: wrap; height: auto; gap: 0 var(--s8); padding: var(--s4) var(--margin) 0; position: static; }
+  .topbar { flex-wrap: wrap; height: auto; gap: var(--s4) var(--s8); padding: var(--s4) var(--margin) var(--s8); position: static; }
   .ver:not(.differs) { display: none; }
   .ver.differs { white-space: normal; }
-  .topnav { order: 10; flex-basis: 100%; flex-wrap: wrap; }
-  .topnav a { height: var(--tap); }
+  .topnav { margin-left: auto; flex-wrap: wrap; }
+  .topnav a { min-height: var(--tap); padding: 0 var(--s8); }
 }
 
 /* ---- quick open (Ctrl+K) and dialogs ---- */
 .palette-btn {
   font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s8);
-  min-height: var(--tap); min-width: var(--w256); background: var(--bg); border: var(--hair) solid var(--edge); border-radius: var(--r8);
-  color: var(--sub); padding: 0 var(--s12); white-space: nowrap;
+  flex: 0 1 var(--w544); min-width: 0; margin: 0 auto; min-height: calc(var(--top) - var(--s16)); background: var(--bg); border: var(--hair) solid var(--edge); border-radius: var(--r24);
+  color: var(--sub); padding: 0 var(--s16); white-space: nowrap;
 }
+.palette-btn span { overflow: hidden; text-overflow: ellipsis; }
 .palette-btn:hover { border-color: var(--ink); }
 .palette-btn kbd { font-family: inherit; font-size: var(--t13); margin-left: auto; }
-/* On a phone the shortcut is not real; the button shrinks to its icon. */
+/* On a phone the shortcut is not real. */
 @media (max-width: 52.49em) {
-  .palette-btn { min-width: var(--tap); justify-content: center; border-color: transparent; background: none; color: var(--ink); }
-  .palette-btn :is(span, kbd) { display: none; }
+  .palette-btn { order: 10; flex-basis: 100%; min-height: var(--tap); }
+  .palette-btn kbd { display: none; }
 }
+@media (max-width: 37.49em) { .brand-name { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); } }
 dialog {
   border: var(--hair) solid var(--line); border-radius: var(--r16); box-shadow: var(--float);
   background: var(--raised); color: var(--ink); width: min(var(--w544), 92vw);
@@ -289,15 +291,16 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 .side-head .lbl { padding-left: var(--s8); color: var(--sub); font-size: var(--t13); flex: 1; }
 .side-head .btn { min-width: var(--tap); padding: 0; border-color: transparent; background: none; }
 .side-head .btn:hover { background: var(--pick); }
-/* Where there is no room for a column the tree is a drawer over the page,
-   and the shade beside it is the shell's own, so that a press on it
-   reaches the shell and closes the drawer. */
+/* Where there is no room for a column the tree is a drawer over the page
+   and its bar, which there has as many rows as its names need. The shade
+   beside it is the shell's own, so that a press on it reaches the shell
+   and closes the drawer. */
 @media (max-width: 52.49em) {
   .side-resize { display: none; }
   .shell, .shell.side-collapsed { display: block; min-height: 0; }
   .shell .sidebar { display: none; }
-  .shell .sidebar:has(> #side-details[open]) { display: block; position: fixed; inset: var(--top) var(--s64) 0 0; height: auto; max-width: var(--w384); z-index: 20; padding-inline: var(--margin); overscroll-behavior: contain; }
-  .shell:has(> .sidebar > #side-details[open])::before { content: ''; position: fixed; inset: var(--top) 0 0; z-index: 15; background: var(--shade); }
+  .shell .sidebar:has(> #side-details[open]) { display: block; position: fixed; inset: 0 var(--s64) 0 0; height: auto; max-width: var(--w384); z-index: 20; padding-inline: var(--margin); overscroll-behavior: contain; }
+  .shell:has(> .sidebar > #side-details[open])::before { content: ''; position: fixed; inset: 0; z-index: 15; background: var(--shade); }
 }
 /* A container, so what stands beside a document answers to the pane and
    not to the window: the sidebar's width is the reader's to drag. */
@@ -530,21 +533,29 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 .crumbs { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; color: var(--sub); overflow-wrap: anywhere; }
 .crumbs a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--tap); }
 .crumbs > * + *::before { content: '›'; margin: 0 var(--s8); color: var(--sub); }
-
+/* What can be done here, quieter than where one is. */
+.place-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); margin-left: auto; }
+.place-acts .btn { border-color: transparent; background: none; }
+.place-acts .btn:hover { background: var(--panel); }
 .place-tabs { display: flex; flex-wrap: wrap; border: var(--hair) solid var(--edge); border-radius: var(--r12); padding: var(--s4); gap: var(--s4); }
-.place-tabs a, .log-kinds button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
-.place-tabs a:hover, .log-kinds button:hover { background: var(--panel); }
-:is(.place-tabs [aria-current], .log-kinds [aria-pressed=true]) { background: var(--pick); font-weight: 600; }
+.place-tabs a, .kinds button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
+.place-tabs a:hover, .kinds button:hover { background: var(--panel); }
+:is(.place-tabs [aria-current], .kinds [aria-pressed=true]) { background: var(--pick); font-weight: 600; }
 @media (max-width: 37.49em) {
-  .place > * { flex: 1 1 100%; }
+  .place > .place-tabs { flex: 1 1 100%; }
+  /* One row to push along, so that the entries start on the first screen. */
+  .kinds.sideways { flex-wrap: nowrap; overflow-x: auto; }
+  .kinds.sideways button { flex-shrink: 0; }
   .place-tabs a { flex: 1; }
 }
+
+/* What a page's list is narrowed to, starting on the text's edge. */
+.kinds { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0 calc(-1 * var(--s12)) var(--s16); }
+.kinds button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; gap: var(--s4); }
 
 /* ---- what happened ----
    A history by day (log.js): the date, then what was done with its mark
    and its time. The date stands beside the day where there is room. */
-.log-kinds { display: flex; flex-wrap: wrap; gap: var(--s4); margin: 0 calc(-1 * var(--s12)) var(--s16); }
-.log-kinds button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; gap: var(--s4); }
 .log-scope { color: var(--sub); margin: 0 0 var(--s16); }
 .log-day { border-top: var(--hair) solid var(--line); padding: var(--s12) 0; }
 .log-day > :is(h2, h3) { font-size: inherit; font-weight: 600; margin: var(--s4) 0; }
@@ -683,11 +694,14 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
   background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r12); box-shadow: var(--float);
 }
 @media (max-width: 37.49em) { .menu-body { right: auto; left: 0; } }
+/* At the right edge of the bar, so it opens towards the page. */
+.place .menu-body { right: 0; left: auto; width: max-content; max-width: min(var(--w336), 100vw - 2 * var(--margin)); }
 .menu.up > .menu-body { top: auto; bottom: calc(100% + var(--s4)); right: auto; left: 50%; transform: translateX(-50%); max-height: calc(100vh - var(--top) - var(--s64)); overflow-y: auto; }
 .menu-acts { display: flex; flex-direction: column; }
 .menu-acts .badge.status-pick { padding: 0 var(--s12); min-height: var(--tap); font-size: var(--t14); }
 .menu-body a { display: flex; align-items: center; }
 .menu-body :is(a, button) { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; border-radius: var(--r8); min-height: var(--tap); padding: 0 var(--s12); color: var(--ink); white-space: nowrap; }
+.place .menu-body a { white-space: normal; }
 .menu-body :is(a, button):hover { background: var(--panel); }
 .menu-body button.danger { color: var(--miss); }
 .menu-body hr { border: 0; border-top: var(--hair) solid var(--line); margin: var(--s4) 0; width: 100%; }
@@ -976,30 +990,22 @@ h1.section-title { font-size: var(--t24); }
 .type-group { display: flex; align-items: baseline; gap: var(--s8); font-size: var(--t14); margin: var(--s24) 0 var(--s4); }
 .type-group .count { font-weight: 400; }
 .dirs + .card { border-top: var(--hair) solid var(--line); }
-/* The home page is a search box and the base's table of contents. */
-.home-search { max-width: var(--measure); }
-.home-waiting { margin: 0 0 var(--s16); display: flex; flex-wrap: wrap; gap: 0 var(--s24); }
-.home-waiting a { padding: var(--s4) 0; }
-/* Set like a dictionary: columns that are read down, a hairline between
-   them, and an entry is a stamp, a name and what it means. */
-.dict-h { font-size: var(--t16); margin: var(--s32) 0 var(--s12); }
-.dict-cols { columns: 3 var(--w256); column-gap: var(--s48); column-rule: var(--hair) solid var(--line); }
-.words { list-style: none; margin: 0; padding: 0; }
-.words li { display: grid; grid-template-columns: var(--stamp) minmax(0, 1fr); gap: 0 var(--s12); padding: var(--s8) 0; break-inside: avoid; }
+/* The home page is set like a dictionary: columns that are read down, a
+   hairline between them, and an entry is a name with its stamp, what kind
+   of thing it is, and all of what it says. */
+.home-count { margin: 0 0 var(--s24); font-size: var(--t13); color: var(--sub); }
+.words { list-style: none; margin: 0; padding: 0; columns: 2 var(--w336); column-gap: var(--s64); column-rule: var(--hair) solid var(--line); }
+.words li { padding-bottom: var(--s32); break-inside: avoid; }
+.words .title { font-family: var(--serif); font-size: var(--t24); font-weight: 600; line-height: var(--lh-head); overflow-wrap: anywhere; }
+.words .title:hover { text-decoration-line: underline; }
+.word-tier { display: inline-block; vertical-align: calc(-1 * var(--s4)); margin-left: var(--s8); }
 .word-tier .stamp { display: block; margin-block: 0; }
-.words .title { color: inherit; font-weight: 600; }
-.words .desc { font-size: var(--t13); color: var(--sub); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.words .status-dot { display: inline-block; margin-left: var(--s4); vertical-align: middle; }
-.idx-dir { break-inside: avoid; padding-bottom: var(--s24); }
-.idx-dir h3 { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s8); font-size: inherit; margin: 0 0 var(--s4); padding-bottom: var(--s4); border-bottom: var(--hair) solid var(--line); }
-.idx-dir h3 a { color: inherit; }
-.idx-dir .count { font-weight: 400; white-space: nowrap; }
-.idx-dir p { margin: 0; }
+.word-kind { display: flex; flex-wrap: wrap; gap: 0 var(--s12); font-size: var(--t13); color: var(--sub); }
+.words p { margin: var(--s8) 0 0; font-size: var(--t16); line-height: var(--lh-text); overflow-wrap: anywhere; }
 .home-links { display: flex; flex-wrap: wrap; gap: 0 var(--s24); list-style: none; margin: var(--s24) 0 0; padding: 0; }
 .home-links a { padding: var(--s4) 0; }
 .toolbar { display: flex; align-items: center; gap: var(--s8); margin-bottom: var(--s16); flex-wrap: wrap; }
 .toolbar .grow { flex: 1; }
-@media (max-width: 37.49em) { .toolbar > h1 { flex-basis: 100%; } .toolbar > h1 + .grow { display: none; } }
 .toolbar.end { justify-content: flex-end; }
 
 #toast {

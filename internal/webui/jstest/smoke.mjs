@@ -106,6 +106,12 @@ try {
   // them would spend the full deadline discovering that. Stop, so the
   // error tally — which names the module — is what the log ends on.
   if (!rendered) throw new Error('the first view never rendered; the rest of the walk is skipped');
+  // The entries come from one listing, narrowed on the page.
+  await check('the home page lists its words',
+    await waitFor(`${countOf('#home-list .words .title[href^="#/k/"]')} > 0`), shown);
+  await evalJS(`document.querySelector('[data-kind=""]').click()`);
+  await check('and everything, when asked', await waitFor(`${countOf('#home-list .words li')}
+    === +document.querySelector('[data-kind=""] .count').textContent`), shown);
   // A directory is `.node` and a concept is `.tree-entry`; a
   // corpus may legitimately have none of the second, so asking for both
   // is what "the tree drew something" means. Asking only for

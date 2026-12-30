@@ -27,6 +27,9 @@ let unsaved = null; // () => boolean
 export function setUnsaved(fn) { unsaved = fn; }
 window.addEventListener('beforeunload', e => { if (unsaved && unsaved()) e.preventDefault(); });
 
+// The review queues the search view draws.
+const FEEDS = ['reported-wrong', 'verification-age', 'stale', 'edited'];
+
 export function route() {
   // Every route this page has begins "#/". A hash that does not is an
   // anchor within the document being shown — a footnote marker jumping
@@ -72,10 +75,16 @@ export function route() {
   });
   // aria-current beside the class: the colour says "you are here" to a
   // reader who can see it, and nothing said it to one who cannot.
-  const mark = r => {
+  const mark = (r, current = 'page') => {
     const a = document.querySelector(`#topnav a[data-route="${r}"]`);
-    if (a) { a.classList.add('active'); a.setAttribute('aria-current', 'page'); }
+    if (a) { a.classList.add('active'); a.setAttribute('aria-current', current); }
   };
+  // Everything that is not one of the others is under ナレッジ: a concept,
+  // a directory, the editor, a search. "true" rather than "page" there,
+  // since the link leads to the home page and not to this one.
+  const elsewhere = ['review', 'ask'].includes(head) || (head === 'access' && rest[0] !== 'in')
+    || (head === 'search' && FEEDS.includes(rest[0]));
+  if (!elsewhere) mark('home', head ? 'true' : 'page');
   if (head === 'k' && rest.length >= 1) {
     // A concept, and optionally one heading inside it: the route is
     // split before anything is decoded, because the separator is the
@@ -135,14 +144,13 @@ export function route() {
   } else if (head === 'search') {
     // A feed is a review queue drawn by the search view: the レビュー
     // badge counts it and the review page's strip links to it, so the
-    // tab that stays lit is レビュー, not 検索.
-    const feed = ['reported-wrong', 'verification-age', 'stale', 'edited'].includes(rest[0]);
-    mark(feed ? 'review' : 'search');
+    // tab that stays lit is レビュー, not ナレッジ.
+    if (FEEDS.includes(rest[0])) mark('review');
     // #/search/reported-wrong and #/search/verification-age open a feed
     // directly. Both are entrances to the review loop, and the filter bar
     // was the only way in — a queue nobody can find stops being read as
     // surely as one nobody can empty (design doc 0025 §6).
-    if (rest[0] === 'reported-wrong' || rest[0] === 'verification-age' || rest[0] === 'stale' || rest[0] === 'edited') {
+    if (FEEDS.includes(rest[0])) {
       explore.failedFeed = rest[0] === 'reported-wrong';
       explore.ageFeed = rest[0] === 'verification-age';
       explore.expiredFeed = rest[0] === 'stale';
@@ -167,7 +175,7 @@ export function route() {
       explore.q = explore.source = '';
       explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;
     } else if (rest.length === 0) {
-      // Plain #/search is the search: the 検索 tab and every feed's
+      // Plain #/search is the search: the home page's menu and every feed's
       // 検索に戻る land here, and leave whichever feed was open.
       explore.source = '';
       explore.failedFeed = explore.ageFeed = explore.expiredFeed = explore.editedFeed = false;

@@ -435,7 +435,7 @@ gcloud run services update ochakai --region=$REGION \
   --update-env-vars=OCHAKAI_OAUTH_CLIENT_ID=123-abc.apps.googleusercontent.com
 ```
 
-このクライアントは、ホームの「BigQuery から取り込む」(データセットの
+このクライアントは、ホームの「⋯」にある「BigQuery から取り込む」(データセットの
 スキーマからテーブルの draft を作る)でも使う。取り込みにモデルは
 要らないので、**エージェントを入れないデプロイでも、この手順だけで
 使える**([0148](../../docs/spec/seeding.md))。
