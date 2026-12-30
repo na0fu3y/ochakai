@@ -49,7 +49,7 @@ directly. It is in the same class as Databricks Genie, Snowflake Cortex
 Agents and BigQuery Conversational Analytics, and it is not only a reference
 implementation behind other people's agents. Those still read the same
 knowledge over the same contract
-([0144](docs/spec/loop.md#エージェントの会話の記録と比較用の質問)).
+([0144](docs/spec/loop.md#エージェントの会話の記録)).
 
 **Why this is worth building.** Every published account of an in-house data
 agent finds that accuracy depends on context, not on the model or the agent
@@ -100,10 +100,7 @@ section says what the stages are for; it does not approve them in advance.
    read-only, and the page can reach only BigQuery and ochakai.
 2. **A loop that closes.** A 👎 and its note become a diagnosis: which
    concept misled the agent, or what was missing. The diagnosis becomes a
-   draft that waits for a ruling, together with its evidence. Kept questions
-   are replayed on the operator's own machine, as the operator, so the
-   server still runs nothing. Each replay is scored and stamped with the
-   model and the version.
+   draft that waits for a ruling, together with its evidence.
 3. **Useful on the first day.** The page reads a dataset's schema as the
    person and writes one draft per table, each with an empty description
    ([0148](docs/spec/seeding.md)).
@@ -120,30 +117,31 @@ section says what the stages are for; it does not approve them in advance.
    A chat surface that needs a secret, or that cannot run a query as the
    person, stays out.
 
-**How it is measured.** Four numbers, and each has to be something
-`stats` or a replay can report:
+**How it is measured.** Three numbers, and each has to be something
+`stats` can report:
 
-- accuracy on replayed kept questions;
 - the share of answers whose grounding a person confirmed;
 - the time from a 👎 to a ruling;
 - how many clicks one question costs the person asking.
 
+None of them is accuracy, and nothing here measures it today. `stats` counts
+the 👍 and 👎 people give, which says how answers were received by those who
+judged them. Replaying a fixed set of questions was built for this and
+removed
+([0174](docs/decisions/0174-questions-are-not-kept-for-comparison.md)).
+
 ## Now
 
-- **Measuring the data agent against its four numbers** (above). All four
+- **Measuring the data agent against its three numbers** (above). All four
   stages have shipped: stages 1 and 2 in 0.29.0 (automatic runs, answers
-  that show their result, 👍 keeping a question, 👎 diagnosing, and
-  `ochakai eval`), stage 3 in 0.29.1 (an empty base fills from the page,
-  0148, and the agent proposes the meaning a person applies, 0149), and
-  stage 4 in 0.29.2 (the Claude connector, 0151, confirmed on claude.ai
+  that show their result, 👎 diagnosing, and a replay of kept questions
+  that has since been removed, 0174), stage 3 in 0.29.1 (an empty base
+  fills from the page, 0148, and the agent proposes the meaning a person
+  applies, 0149), and stage 4 in 0.29.2 (the Claude connector, 0151, confirmed on claude.ai
   with Google Workspace as the issuer; Slack is reached through Claude,
   and a Google Chat bridge was built, run and withdrawn, below). What is
-  left is to find out whether it works, and the four numbers are not
-  equally ready:
-  - **Accuracy on replayed kept questions** exists: `ochakai eval` scores
-    each kept question and names the model and the client version. There
-    is no history; an operator who wants the trend keeps `--json` from a
-    scheduled run.
+  left is to find out whether it works, and none of the three numbers is
+  reported yet:
   - **The share of answers whose grounding a person confirmed** can be
     derived but is not reported. A turn keeps the ids it read (0144), and
     `stats` counts turns and verdicts, but nothing joins the two with the
@@ -158,7 +156,7 @@ section says what the stages are for; it does not approve them in advance.
 
   None of the three gaps gets built ahead of use. The next step is a
   deployment where people ask real questions for a few weeks, through the
-  web UI and the Claude connector, with the three missing numbers read by
+  web UI and the Claude connector, with the three numbers read by
   hand from `GET /api/v1/agent/turns`, the drafts' history and the review
   queue. Whatever turns
   out to be tedious to count by hand is what earns a field in `stats`,

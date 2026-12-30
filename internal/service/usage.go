@@ -95,9 +95,10 @@ func (s *Service) ReportOutcome(ctx context.Context, id, outcome, note string) (
 type unmeasuredKey struct{}
 
 // Unmeasured returns ctx with its reads left out of what the loop
-// measures: no usage event and no miss. A replay of a kept question
-// reads the way an answer does, and counting it would have the
-// measurement inflate the numbers it is measuring (design doc 0146).
+// measures: no usage event and no miss. A dry run
+// of the agent, such as the page asking it to sum up a long conversation,
+// reads the way an answer does and is nobody's question, so counting it
+// would inflate the numbers (design doc 0146).
 func Unmeasured(ctx context.Context) context.Context {
 	return context.WithValue(ctx, unmeasuredKey{}, true)
 }

@@ -116,12 +116,12 @@ ochakai の条件は、三つの層に分かれる。衝突したときにどち
 宣言し、超えたら CI が落ちる。
 
 - REST: 18
-- PARAM: 21
+- PARAM: 20
 - HEADER: 13
 - MCP: 6
 - MCP-BYTES: 10900
 - MCP-BYTES-SLACK: 500
-- CLI: 25
+- CLI: 24
 - FLAG: 28
 - ENV: 18
 - VOCAB: 46
@@ -290,7 +290,7 @@ draft を作って確かめる場所として、経路 1 の 5・6 と serve-ui 
 - `PUT /api/v1/access`
 - `PUT /api/v1/bundle/{path}`
 
-## PARAM (21)
+## PARAM (20)
 
 クエリパラメータの**名前の異なり数**を数える。操作の数だけを数えると、
 操作をパラメータや content type に畳んで減らした分が見えない。`limit` は
@@ -305,7 +305,6 @@ draft を作って確かめる場所として、経路 1 の 5・6 と serve-ui 
 - `files`
 - `fm.{key}`
 - `history`
-- `keep`
 - `limit`
 - `links_to`
 - `note`
@@ -357,7 +356,7 @@ draft を作って確かめる場所として、経路 1 の 5・6 と serve-ui 
 - `report_outcome`
 - `search_concepts`
 
-## CLI (25)
+## CLI (24)
 
 利用者が打つコマンドを数える。CLI は完全性の面なので既定は yes だが、一つの
 機能に対してコマンドは一つにする。`serve` / `serve-ui` / `version` / `help` は
@@ -367,7 +366,6 @@ draft を作って確かめる場所として、経路 1 の 5・6 と serve-ui 
 - `ochakai browse`
 - `ochakai completion`
 - `ochakai delete`
-- `ochakai eval`
 - `ochakai export`
 - `ochakai get`
 - `ochakai import`

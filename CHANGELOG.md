@@ -30,21 +30,28 @@ last entry.
   which the page then requested. An image on another host is now a link,
   and the page's Content-Security-Policy refuses to load one. To show a
   picture in the text, put it in the bundle as a file.
-- **An administrator no longer reads everybody's questions to the agent.**
-  A turn is read by the person who asked. The exception is what they chose
-  to keep for comparison, with the turns that led to that answer: with
-  `keep=true`, `GET /api/v1/agent/turns` answers an administrator with
-  everybody's, which is what `ochakai eval` replays. Without it an
-  administrator reads their own, on the agent's page too, and the box that
-  keeps a question says administrators see it. An `ochakai eval` older
-  than the server replays only the caller's own questions, and a newer one
-  against an older server may find no query to compare; run both at one
-  version.
+- **A turn is read by the person who asked, and by nobody else.** An
+  administrator read everybody's questions to the agent. They now read
+  their own, like everyone else, from the agent's page and from
+  `GET /api/v1/agent/turns`.
 - **A turn no longer holds rows of a query's result.** Where a person ran
   the query the agent proposed, the first 1000 bytes of their next message
   were kept, and after a short query those included the first rows, though
   a turn was said to hold no result. The rows are left out, and a
   migration removes them from the turns already kept.
+
+### Removed
+
+- **BREAKING: questions are no longer kept for comparison, and
+  `ochakai eval` is gone.** With it go the box under 役に立った, `keep` on
+  `GET /api/v1/agent/turns` and in the body of
+  `POST /api/v1/agent/turns/{id}` (both now a 400), and `keep` on a turn. Take `ochakai eval` out of a CI job
+  before upgrading its client. To be told when a golden query stops
+  answering, run the
+  [golden query canary](docs/guides/golden-query-canary.md); nothing
+  replaces the comparison of the agent's answers. A verdict still becomes
+  a report on what the answer read (decision
+  [0174](docs/decisions/0174-questions-are-not-kept-for-comparison.md)).
 
 ### Changed
 

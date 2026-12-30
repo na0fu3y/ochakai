@@ -129,7 +129,7 @@ export function viewAsk() {
           <button type="button" class="btn quiet ask-past-close" popovertarget="ask-past" popovertargetaction="hide" aria-label="これまでの会話を閉じる">閉じる</button>
         </div>
         <div id="ask-past-list"></div>
-        <p class="hint">会話は、ほかの人には表示されません。比較用に追加した質問は、管理者にも見えます。180 日で消えます。</p>
+        <p class="hint">会話は、ほかの人には表示されません。180 日で消えます。</p>
       </nav>
       <div class="ask-main">
         <div class="ask-bar">
@@ -627,11 +627,8 @@ function digestHTML(t) {
 // answer. Either way it becomes their outcome report and verifies
 // nothing. 違っていた names no concept — which one misled the answer is
 // what the agent is then asked to find out, not something to make the
-// person pick from a list of ids. 役に立った may keep the question for
-// comparison: the question and what the answer read become a pair a later
-// answer is measured against, and without it the comparison set never
-// grows from this page (ROADMAP, stage 2). Hidden on a read-only
-// deployment, which refuses reports.
+// person pick from a list of ids. Hidden on a read-only deployment, which
+// refuses reports.
 const VERDICTS = { good: '役に立った', bad: '違っていた' };
 const judged = verdict => `「${VERDICTS[verdict]}」と記録済み`;
 
@@ -639,7 +636,7 @@ function verdictHTML(t, i) {
   const copy = `<button type="button" class="copy-btn inline" data-copy="${esc(t.text)}" data-copy-done="回答をコピーしました。">コピー</button>`;
   if (!t.turn) return `<div class="ask-verdict">${copy}</div>`;
   if (t.verdict) {
-    const done = `<div class="ask-verdict">${copy}<span class="ask-judged">${judged(t.verdict)}${t.kept ? '(比較用の質問に追加しました)' : ''}</span></div>`;
+    const done = `<div class="ask-verdict">${copy}<span class="ask-judged">${judged(t.verdict)}</span></div>`;
     return t.verdict === 'good' || t.diagnosed ? done
       : `${done}<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${work ? ' disabled' : ''}>修正案を作る</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`;
   }
@@ -647,7 +644,6 @@ function verdictHTML(t, i) {
       ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet write-only" data-verdict="${v}" data-i="${i}" aria-expanded="false">${said}</button>`).join('')}
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
-        <label class="check" id="keep-box-${i}"><input type="checkbox" id="keep-${i}" checked> 比較用の質問に追加する(管理者にも見えます)</label>
         <button type="button" class="btn" data-judge data-i="${i}">記録</button>
       </div>
     </div>`;
@@ -661,7 +657,6 @@ function openVerdict(e) {
   box.parentElement.querySelectorAll('[data-verdict].btn').forEach(b => b.setAttribute('aria-expanded', String(!box.hidden && b.dataset.verdict === verdict)));
   if (box.hidden) return;
   $('#note-' + i).placeholder = verdict === 'good' ? '良かった点(任意)' : '違っていた点';
-  $('#keep-box-' + i).hidden = verdict !== 'good';
   box.querySelector('[data-judge]').onclick = judge;
   $('#note-' + i).focus();
 }
@@ -672,12 +667,10 @@ async function judge(e) {
   const t = turns[i];
   const verdict = $('#verdict-' + i).dataset.verdict;
   const body = { verdict, note: $('#note-' + i).value.trim() };
-  if (verdict === 'good' && $('#keep-' + i).checked) body.keep = true;
   btn.disabled = true;
   try {
     await api('/api/v1/agent/turns/' + encodeURIComponent(t.turn), { method: 'POST', body });
     t.verdict = verdict;
-    t.kept = !!body.keep;
     t.note = body.note;
     save();
     toast('記録しました。');

@@ -391,8 +391,8 @@ func TestKeptTurnReadsOnlyWhatTheCallerCanIntegration(t *testing.T) {
 
 // TestTurnsAreReadUnderTheScopeIntegration: where an access policy
 // exists, a caller who does not hold the whole bundle reads only the
-// turns they asked, a page at a time, and so does an administrator until
-// one is kept for comparison (decision 0172).
+// turns they asked, a page at a time, and an administrator reads none of
+// them, judged or not (decision 0174).
 func TestTurnsAreReadUnderTheScopeIntegration(t *testing.T) {
 	f := newAccessFixture(t)
 	var mine []string
@@ -403,14 +403,14 @@ func TestTurnsAreReadUnderTheScopeIntegration(t *testing.T) {
 		}
 		mine = append(mine, turn.ID)
 	}
-	first, err := f.svc.AgentTurnPage(f.readCt, "", false, 2, "")
+	first, err := f.svc.AgentTurnPage(f.readCt, "", 2, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(first.Turns) != 2 || first.Cursor == "" {
 		t.Fatalf("first page = %d turns, cursor %q; want 2 and a cursor", len(first.Turns), first.Cursor)
 	}
-	second, err := f.svc.AgentTurnPage(f.readCt, "", false, 2, first.Cursor)
+	second, err := f.svc.AgentTurnPage(f.readCt, "", 2, first.Cursor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -426,20 +426,14 @@ func TestTurnsAreReadUnderTheScopeIntegration(t *testing.T) {
 	}
 
 	stranger := httpauth.WithActor(context.Background(), domain.Actor{Kind: domain.ActorHuman, Name: "sato@example.co.jp"})
-	if page, err := f.svc.AgentTurnPage(stranger, "", false, 0, ""); err != nil || len(page.Turns) != 0 {
+	if page, err := f.svc.AgentTurnPage(stranger, "", 0, ""); err != nil || len(page.Turns) != 0 {
 		t.Errorf("somebody else's page = %+v, %v; want nothing", page, err)
 	}
-	if _, err := f.svc.JudgeAgentTurn(f.readCt, mine[0], Judgment{Verdict: "good", Keep: true}); err != nil {
+	if _, err := f.svc.JudgeAgentTurn(f.readCt, mine[0], Judgment{Verdict: "good"}); err != nil {
 		t.Fatal(err)
 	}
-	for keep, want := range map[bool]int{false: 0, true: 1} {
-		page, err := f.svc.AgentTurnPage(f.adminCtx, "", keep, 100, "")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(page.Turns) != want {
-			t.Errorf("keep=%v: the administrator reads %d turns, want %d", keep, len(page.Turns), want)
-		}
+	if page, err := f.svc.AgentTurnPage(f.adminCtx, "", 100, ""); err != nil || len(page.Turns) != 0 {
+		t.Errorf("the administrator's page = %+v, %v; want nothing", page, err)
 	}
 }
 

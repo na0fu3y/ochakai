@@ -146,8 +146,7 @@
   設定に保存するのは URL だけで、トークンは保存しない。`ochakai login` は
   作らない。`ochakai whoami` で、接続先、誰として接続しているか、接続
   できるかが分かる。
-- **終了コードは 0 / 1**(`stats --exit-code` と `eval --exit-code` では
-  2 も使う)。
+- **終了コードは 0 / 1**(`stats --exit-code` では 2 も使う)。
 - **`put`・`delete`・`get` は、バンドルの concept とファイルの両方を扱う。**
   concept の住所は `<id>.md`、ファイルはそのパスで、拡張子の無い引数は id
   として読む。書き込みでは、バイト列の内容で concept かファイルかを決める。
