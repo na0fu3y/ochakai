@@ -21,6 +21,16 @@ last entry.
 
 ## [Unreleased]
 
+### Security
+
+- **Opening a page fetches nothing from another host.** The web UI drew an
+  image from any `https:` address a concept's text or the agent's answer
+  named. That told the host who had opened the page, and text written to
+  mislead the agent could have it put query results into such an address,
+  which the page then requested. An image on another host is now a link,
+  and the page's Content-Security-Policy refuses to load one. To show a
+  picture in the text, put it in the bundle as a file.
+
 ### Changed
 
 - **A concept's page is one to read.** Its name, one line that says
