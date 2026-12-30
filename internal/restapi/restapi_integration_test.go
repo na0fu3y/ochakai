@@ -4239,6 +4239,103 @@ func TestABoundedCallerReadsItsOwnRulesIntegration(t *testing.T) {
 	}
 }
 
+// Whether something is at an address outside the caller's scope is itself
+// the boundary (design doc 0109 §4), so every request has to be answered
+// there as it is at an address that holds nothing. Three handlers looked at
+// what the address held before asking whether this caller may know, and
+// chose their refusal by it.
+func TestRESTIntegrationARefusalDoesNotSayWhatIsOutOfScope(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.New(ctx, testdb.Private(t, "restoracle"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.UseBlobStore(s.PostgresBlobs())
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	adminSrv := checkedServer(t, Handler(&service.Service{
+		Store: s, Log: log, Config: &config.Config{Admins: []string{"process:unknown"}},
+	}))
+	boundSrv := checkedServer(t, Handler(&service.Service{
+		Store: s, Log: log, Config: &config.Config{Admins: []string{"human:ops@example.co.jp"}},
+	}))
+	do := func(t *testing.T, base, method, target, body string, header map[string]string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(method, base+"/api/v1"+target, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, string(b)
+	}
+
+	const concept = "---\ntype: Metric\ntitle: x\nstatus: draft\n---\n\nbody\n"
+	for _, dir := range []string{"hidden", "open"} {
+		for _, o := range []struct{ name, mediaType, body string }{
+			{"concept.md", "text/markdown", concept},
+			{"README.md", "text/markdown", "# not a concept\n"},
+			{"data.csv", "application/octet-stream", "a,b\n1,2\n"},
+		} {
+			if code, b := do(t, adminSrv.URL, http.MethodPut, "/bundle/"+dir+"/"+o.name, o.body,
+				map[string]string{"Content-Type": o.mediaType}); code >= 300 {
+				t.Fatalf("seeding %s/%s: %d %s", dir, o.name, code, b)
+			}
+		}
+	}
+	if code, b := do(t, adminSrv.URL, http.MethodPut, "/access",
+		`{"rules":[{"prefix":"open","principal":"*","may_write":true}]}`,
+		map[string]string{"Content-Type": "application/json"}); code != http.StatusOK {
+		t.Fatalf("PUT /access: %d %s", code, b)
+	}
+
+	archive := map[string]string{"Accept": "application/gzip"}
+	stale := map[string]string{"If-Match": `"` + strings.Repeat("0", 64) + `"`}
+	for _, tc := range []struct {
+		name, method, query string
+		header              map[string]string
+		// visible is what the README.md answers inside the scope, so the
+		// request is known to be one whose answer depends on what is there.
+		visible int
+	}{
+		{"an archive", http.MethodGet, "", archive, http.StatusConflict},
+		{"a history longer than a concept's may be", http.MethodGet, "?history&limit=500", nil, http.StatusOK},
+		{"a delete with a precondition", http.MethodDelete, "", stale, http.StatusBadRequest},
+		{"a delete with a note", http.MethodDelete, "?note=why", nil, http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if code, b := do(t, boundSrv.URL, tc.method, "/bundle/open/README.md"+tc.query, "", tc.header); code != tc.visible {
+				t.Errorf("inside the scope: %d %s, want %d", code, b, tc.visible)
+			}
+			for ext, names := range map[string][]string{
+				".md": {"concept", "README"}, ".csv": {"data"},
+			} {
+				wantCode, wantBody := do(t, boundSrv.URL, tc.method, "/bundle/hidden/nothing"+ext+tc.query, "", tc.header)
+				for _, name := range names {
+					code, b := do(t, boundSrv.URL, tc.method, "/bundle/hidden/"+name+ext+tc.query, "", tc.header)
+					if b = strings.ReplaceAll(b, "hidden/"+name, "hidden/nothing"); code != wantCode || b != wantBody {
+						t.Errorf("hidden/%s%s answers %d %s\nan address that holds nothing answers %d %s",
+							name, ext, code, b, wantCode, wantBody)
+					}
+				}
+			}
+		})
+	}
+}
+
 // Design doc 0127: an archive of a subtree says it is one, in the two
 // places its reader meets it — the name it arrives under, and the root
 // index.md inside it. Before this, a subtree and a whole base were the
