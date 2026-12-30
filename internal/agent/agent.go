@@ -15,12 +15,14 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"google.golang.org/genai"
+
 	"github.com/na0fu3y/ochakai/internal/domain"
-	"github.com/na0fu3y/ochakai/internal/llm"
 	"github.com/na0fu3y/ochakai/internal/okf"
 	"github.com/na0fu3y/ochakai/internal/service"
 	"github.com/na0fu3y/ochakai/internal/store"
@@ -174,7 +176,7 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	// It may write drafts unless the deployment writes nothing: a
 	// read-only one answers but does not write (0142 §5), and the tool is
 	// left out rather than offered and refused.
-	sys, all := system+systemSQL, append(append([]llm.Tool(nil), tools...), proposeSQL)
+	sys, all := system+systemSQL, append(slices.Clone(tools), proposeSQL)
 	switch {
 	case dryRun:
 		sys += systemDryRun
@@ -189,59 +191,25 @@ func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bo
 	// something was checked is only as good as its date: on a real run it
 	// wrote "as of 2024-05-15" for a count taken on 2026-09-25.
 	sys += "\n\n今日は " + now().UTC().Format("2006-01-02") + "(UTC)である。確かめた日付を書くときは、この日付を使う。"
-	req := llm.Request{System: sys, Contents: contents, Tools: all}
-	retried := false
-	for range maxRounds {
-		turn, err := svc.Model.Generate(ctx, req)
-		if errors.Is(err, llm.ErrNoAnswer) && !retried {
-			retried = true // the same stumble, reported as no candidate at all
-			continue
-		}
-		if err != nil {
-			return nil, fmt.Errorf("the agent could not answer: %w", err)
-		}
-		calls := turn.Calls()
-		if p := proposal(calls); p != nil {
-			// The turn ends here, whatever else the model asked for in
-			// it: the next step is the person's.
-			text := strings.TrimSpace(turn.Text())
-			if text == "" {
-				text = p.Purpose
-			}
-			return &Answer{Text: text, Read: r.read, SQL: p, Drafts: r.drafts, Revisions: r.revisions}, nil
-		}
-		if len(calls) == 0 {
-			text := strings.TrimSpace(turn.Text())
-			if text == "" {
-				// A turn with neither text nor a call is the model
-				// stumbling, not answering (seen on a real run after
-				// reading a job log): ask once more before failing the
-				// person's question with it.
-				if !retried {
-					retried = true
-					continue
-				}
-				return nil, fmt.Errorf("the agent could not answer (finish reason %q): %w", turn.FinishReason, llm.ErrNoAnswer)
-			}
-			// A query written into the text instead of proposed runs
-			// nowhere, and a conversation with automatic runs agreed
-			// stops at it. The model does this after seeing its own
-			// earlier proposals, which travel back in its messages as
-			// fenced SQL; the answer is read as the proposal it meant.
-			if p, rest := sqlInText(text); p != nil {
-				return &Answer{Text: rest, Read: r.read, SQL: p, Drafts: r.drafts, Revisions: r.revisions}, nil
-			}
-			return &Answer{Text: text, Read: r.read, Drafts: r.drafts, Revisions: r.revisions}, nil
-		}
-		answers := make([]llm.Part, 0, len(calls))
-		for _, c := range calls {
-			answers = append(answers, llm.Part{FunctionResponse: &llm.FunctionResponse{
-				Name: c.Name, Response: r.call(ctx, c),
-			}})
-		}
-		req.Contents = append(req.Contents, turn.Content, llm.Content{Role: "user", Parts: answers})
+	turn, err := r.converse(ctx, sys, contents, all)
+	if err != nil {
+		return nil, err
 	}
-	return nil, fmt.Errorf("the agent did not finish within %d rounds of reading", maxRounds)
+	ans := &Answer{Text: textOf(turn), Read: r.read, Drafts: r.drafts, Revisions: r.revisions}
+	if p, _ := proposal(turn); p != nil {
+		ans.SQL = p
+		if ans.Text == "" {
+			ans.Text = p.Purpose
+		}
+		return ans, nil
+	}
+	// A query written into the text instead of proposed runs nowhere, and
+	// a conversation with automatic runs agreed stops at it. The model
+	// does this after seeing its own earlier proposals, which travel back
+	// in its messages as fenced SQL; the answer is read as the proposal it
+	// meant.
+	ans.SQL, ans.Text = sqlInText(ans.Text)
+	return ans, nil
 }
 
 // now is the clock the system prompt reads today's date from; a variable
@@ -270,22 +238,27 @@ func sqlInText(text string) (*Proposal, string) {
 	return &Proposal{Query: q, Purpose: rest}, rest
 }
 
-// proposal is the first propose_sql call in a turn, or nil. A call with
-// no query is not a proposal; the model is told so by the loop going on.
-func proposal(calls []llm.FunctionCall) *Proposal {
-	for _, c := range calls {
-		if c.Name != proposeSQL.Name {
+// proposal is the first propose_sql call in a turn, read and as it was
+// called, or nil. A call with no query is not a proposal; the model is
+// told so by the loop going on.
+func proposal(turn *genai.Content) (*Proposal, *genai.FunctionCall) {
+	if turn == nil {
+		return nil, nil
+	}
+	for _, p := range turn.Parts {
+		c := p.FunctionCall
+		if c == nil || c.Name != proposeSQL.Name {
 			continue
 		}
 		a := args(c.Args)
 		if q := a.str("query"); q != "" {
-			return &Proposal{Query: q, Purpose: a.str("purpose")}
+			return &Proposal{Query: q, Purpose: a.str("purpose")}, c
 		}
 	}
-	return nil
+	return nil, nil
 }
 
-func validate(msgs []Message) ([]llm.Content, error) {
+func validate(msgs []Message) ([]*genai.Content, error) {
 	if len(msgs) == 0 {
 		return nil, service.Invalidf("messages is empty: send at least the question")
 	}
@@ -293,14 +266,14 @@ func validate(msgs []Message) ([]llm.Content, error) {
 		return nil, service.Invalidf("messages has %d turns; at most %d — start a new conversation", len(msgs), maxMessages)
 	}
 	total := 0
-	contents := make([]llm.Content, 0, len(msgs))
+	contents := make([]*genai.Content, 0, len(msgs))
 	for i, m := range msgs {
 		role := ""
 		switch m.Role {
 		case "user":
-			role = "user"
+			role = genai.RoleUser
 		case "agent":
-			role = "model"
+			role = genai.RoleModel
 		default:
 			return nil, service.Invalidf("messages[%d].role is %q; it is user or agent", i, m.Role)
 		}
@@ -308,7 +281,7 @@ func validate(msgs []Message) ([]llm.Content, error) {
 			return nil, service.Invalidf("messages[%d].text is empty", i)
 		}
 		total += len(m.Text)
-		contents = append(contents, llm.Content{Role: role, Parts: []llm.Part{{Text: m.Text}}})
+		contents = append(contents, &genai.Content{Role: role, Parts: []*genai.Part{{Text: m.Text}}})
 	}
 	if total > maxTextBytes {
 		return nil, service.Invalidf("messages carry %d bytes of text; at most %d", total, maxTextBytes)
@@ -334,8 +307,8 @@ type run struct {
 // failure is an answer too — the model can recover from "not found" by
 // searching again — so errors travel as {"error": ...} rather than ending
 // the turn.
-func (r *run) call(ctx context.Context, c llm.FunctionCall) map[string]any {
-	out, err := r.dispatch(ctx, c)
+func (r *run) call(ctx context.Context, name string, a args) map[string]any {
+	out, err := r.dispatch(ctx, name, a)
 	if err != nil {
 		return map[string]any{"error": err.Error()}
 	}
@@ -353,9 +326,8 @@ func (r *run) call(ctx context.Context, c llm.FunctionCall) map[string]any {
 	return map[string]any{"result": v}
 }
 
-func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
-	a := args(c.Args)
-	switch c.Name {
+func (r *run) dispatch(ctx context.Context, name string, a args) (any, error) {
+	switch name {
 	case "search_concepts":
 		q := a.str("query")
 		if q == "" {
@@ -394,6 +366,8 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		return r.writeDraft(ctx, a.str("id"), a.str("document"))
 	case "propose_revision":
 		return r.proposeRevision(ctx, a.str("id"), a.str("document"))
+	case "propose_sql":
+		return nil, errors.New("propose_sql needs a query") // with one, the turn ends there
 	case "read_log":
 		doc, err := r.svc.LogDocument(ctx, a.str("prefix"), a.int("limit", 200))
 		if err != nil {
@@ -401,7 +375,7 @@ func (r *run) dispatch(ctx context.Context, c llm.FunctionCall) (any, error) {
 		}
 		return map[string]string{"log": string(doc)}, nil
 	}
-	return nil, fmt.Errorf("no tool named %q", c.Name)
+	return nil, fmt.Errorf("no tool named %q", name)
 }
 
 // get reads one concept as the person who asked, and notes it as read.

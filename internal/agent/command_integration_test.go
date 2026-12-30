@@ -8,10 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/genai"
+
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/httpauth"
-	"github.com/na0fu3y/ochakai/internal/llm"
+	"github.com/na0fu3y/ochakai/internal/llm/llmtest"
 	"github.com/na0fu3y/ochakai/internal/service"
 	"github.com/na0fu3y/ochakai/internal/store"
 	"github.com/na0fu3y/ochakai/internal/testdb"
@@ -29,7 +31,7 @@ func TestASlashCommandCallsAConfirmedSkillIntegration(t *testing.T) {
 	if err := s.Migrate(ctx, 0); err != nil {
 		t.Fatal(err)
 	}
-	m := &scripted{}
+	m := &llmtest.Script{}
 	svc := &service.Service{Store: s, Model: m, Log: slog.New(slog.DiscardHandler), Config: &config.Config{Version: "v9"}}
 	ns := testdb.Unique(t, "agentit-command-")
 	asker := domain.Actor{Kind: domain.ActorHuman, Name: ns + "@example.com"}
@@ -55,8 +57,8 @@ func TestASlashCommandCallsAConfirmedSkillIntegration(t *testing.T) {
 	create(ns+"/b/"+twice, domain.TypeSkills, domain.StatusStable, true)
 	create(ns+"/"+retired, domain.TypeSkills, domain.StatusDeprecated, false)
 
-	ask := func(msgs ...string) (*Answer, []llm.Content, error) {
-		m.seen, m.turns = nil, []*llm.Turn{text("答え")}
+	ask := func(msgs ...string) (*Answer, []*genai.Content, error) {
+		m.Seen, m.Turns = nil, []*genai.Content{text("答え")}
 		var conv []Message
 		for i, text := range msgs {
 			conv = append(conv, Message{Role: []string{"user", "agent"}[i%2], Text: text})
@@ -65,10 +67,10 @@ func TestASlashCommandCallsAConfirmedSkillIntegration(t *testing.T) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return ans, m.seen[0].Contents, nil
+		return ans, m.Seen[0].Contents, nil
 	}
-	handed := func(c llm.Content, id string) bool {
-		return slices.ContainsFunc(c.Parts[1:], func(p llm.Part) bool { return strings.Contains(p.Text, "手順書 "+id) })
+	handed := func(c *genai.Content, id string) bool {
+		return slices.ContainsFunc(c.Parts[1:], func(p *genai.Part) bool { return strings.Contains(p.Text, "手順書 "+id) })
 	}
 
 	for _, name := range []string{closing, ns + "/" + closing, ns + "/" + closing + ".md"} {
@@ -105,7 +107,7 @@ func TestASlashCommandCallsAConfirmedSkillIntegration(t *testing.T) {
 		if _, ok := errors.AsType[*service.InvalidInputError](err); !ok || !strings.Contains(err.Error(), says) {
 			t.Errorf("/%s: err = %v, want invalid input saying %q", name, err, says)
 		}
-		if len(m.seen) != 0 {
+		if len(m.Seen) != 0 {
 			t.Errorf("/%s: the model was called for a command that was refused", name)
 		}
 	}

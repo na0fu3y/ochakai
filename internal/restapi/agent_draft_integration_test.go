@@ -1,39 +1,18 @@
 package restapi
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
 	"testing"
 
+	"google.golang.org/genai"
+
 	"github.com/na0fu3y/ochakai/internal/domain"
-	"github.com/na0fu3y/ochakai/internal/llm"
+	"github.com/na0fu3y/ochakai/internal/llm/llmtest"
 	"github.com/na0fu3y/ochakai/internal/testdb"
 )
-
-// script answers each Generate with the next turn it was given and
-// keeps what the model was handed back, so a test can read the tool
-// results the agent saw.
-type script struct {
-	turns []*llm.Turn
-	seen  []llm.Request
-}
-
-func (s *script) Name() string { return "script" }
-
-func (s *script) Generate(_ context.Context, req llm.Request) (*llm.Turn, error) {
-	s.seen = append(s.seen, req)
-	t := s.turns[0]
-	s.turns = s.turns[1:]
-	return t, nil
-}
-
-func modelCall(name string, a map[string]any) *llm.Turn {
-	return &llm.Turn{Content: llm.Content{Role: "model", Parts: []llm.Part{
-		{FunctionCall: &llm.FunctionCall{Name: name, Args: a}}}}}
-}
 
 // TestRESTIntegrationAgentWritesADraft walks the agent's one write
 // (design doc 0142 §3) through the wire: the draft is created as the
@@ -52,11 +31,11 @@ func TestRESTIntegrationAgentWritesADraft(t *testing.T) {
 	removeEntries(t, srv, taken, fresh)
 
 	doc := "---\ntype: Metric\ntitle: 粗利\n---\n売上から原価を引いたもの。[売上](/" + taken + ".md) を元にする。\n"
-	m := &script{turns: []*llm.Turn{
-		modelCall("write_draft", map[string]any{"id": taken, "document": doc}),
-		modelCall("write_draft", map[string]any{"id": fresh, "document": "---\ntype: Metric\nstatus: stable\n---\nx\n"}),
-		modelCall("write_draft", map[string]any{"id": fresh, "document": doc}),
-		{Content: llm.Content{Role: "model", Parts: []llm.Part{{Text: "粗利の draft を書きました"}}}},
+	m := &llmtest.Script{Turns: []*genai.Content{
+		llmtest.Call("write_draft", map[string]any{"id": taken, "document": doc}),
+		llmtest.Call("write_draft", map[string]any{"id": fresh, "document": "---\ntype: Metric\nstatus: stable\n---\nx\n"}),
+		llmtest.Call("write_draft", map[string]any{"id": fresh, "document": doc}),
+		llmtest.Text("粗利の draft を書きました"),
 	}}
 	svc.Model = m
 
@@ -85,7 +64,7 @@ func TestRESTIntegrationAgentWritesADraft(t *testing.T) {
 
 	// What the model was told for the two refused writes.
 	for i, want := range []string{"already", "drafts only"} {
-		got := m.seen[i+1].Contents[len(m.seen[i+1].Contents)-1].Parts[0].FunctionResponse.Response
+		got := m.Seen[i+1].Contents[len(m.Seen[i+1].Contents)-1].Parts[0].FunctionResponse.Response
 		if e, _ := got["error"].(string); !strings.Contains(e, want) {
 			t.Errorf("write %d handed back %v, want an error containing %q", i+1, got, want)
 		}

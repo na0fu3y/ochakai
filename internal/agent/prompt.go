@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/na0fu3y/ochakai/internal/llm"
+import "google.golang.org/genai"
 
 // system is what the agent holds for every call. It is the product's
 // rules said to the model; the service enforces the ones that matter
@@ -110,10 +110,10 @@ const systemNoDraft = `
 
 // writeDraft is the agent's one write: a new draft, never a replacement
 // (design doc 0142 §3). What it may write is the asker's scope.
-var writeDraft = llm.Tool{
+var writeDraft = &genai.FunctionDeclaration{
 	Name:        "write_draft",
 	Description: "新しい concept を draft として書く。id が空いているときだけ書け、在る concept は書き換えない。記録は「ochakai のエージェントが、問うた人の代わりに」で、人が確かめるまで unverified である。",
-	Parameters: object(map[string]any{
+	Parameters: object(map[string]*genai.Schema{
 		"id":       str("置き場所のパス(例: metrics/gross-margin)。一緒に読まれるべきものの隣に置く"),
 		"document": str("OKF の文書: YAML frontmatter(type は必須。title、description、synonyms、sources。status は書かないか draft)と、markdown の本文。Attested Computation は runtime と、本文の # Computation に SQL を持つ"),
 	}, "id", "document"),
@@ -121,20 +121,20 @@ var writeDraft = llm.Tool{
 
 // proposeRevision proposes a change to a draft nobody has ruled on; the
 // person applies it (design doc 0149).
-var proposeRevision = llm.Tool{
+var proposeRevision = &genai.FunctionDeclaration{
 	Name:        "propose_revision",
 	Description: "まだ誰も裁定していない draft(status: draft)の次の版を、文書まるごと提案する。書き込みはしない — 問うた人が差分を読んで適用したときだけ、あなたの名前で書かれる。空の description を埋める、注意書きを足す、synonyms を足すときに使う。裁定された concept には使えない。",
-	Parameters: object(map[string]any{
+	Parameters: object(map[string]*genai.Schema{
 		"id":       str("直す draft の id"),
 		"document": str("その draft の次の版の OKF 文書まるごと(get_concept で読んだものから、変えないところはそのまま写す)。status は書かないか draft"),
 	}, "id", "document"),
 }
 
 // proposeSQL asks the person to run a query. Nothing is executed by calling it (design doc 0142 §4).
-var proposeSQL = llm.Tool{
+var proposeSQL = &genai.FunctionDeclaration{
 	Name:        "propose_sql",
 	Description: "BigQuery の SQL を一つ、問うた人に実行してもらうよう提案する。呼ぶとこの応答は終わり、人が自分の権限で実行するかを決める。実行されれば結果が次のメッセージで届く。",
-	Parameters: object(map[string]any{
+	Parameters: object(map[string]*genai.Schema{
 		"query":   str("読むだけの SELECT。テーブルは完全修飾名"),
 		"purpose": str("何を確かめる SQL か、どの concept に沿ったか(一、二文)"),
 	}, "query", "purpose"),
@@ -143,11 +143,11 @@ var proposeSQL = llm.Tool{
 // tools are the reads the agent may make. Each is a service call made as
 // the person who asked, so an access policy narrows the agent exactly as
 // it narrows them (design doc 0109).
-var tools = []llm.Tool{
+var tools = []*genai.FunctionDeclaration{
 	{
 		Name:        "search_concepts",
 		Description: "ナレッジを検索する。人に確かめられた concept が上に来る。順位なので limit で終わる。",
-		Parameters: object(map[string]any{
+		Parameters: object(map[string]*genai.Schema{
 			"query": str("探す語や問い"),
 			"type":  str("型で絞る(例: Metric, Skill, Attested Computation)"),
 			"limit": integer("最大件数(既定 8)"),
@@ -156,7 +156,7 @@ var tools = []llm.Tool{
 	{
 		Name:        "list_concepts",
 		Description: "レビューのフィードを並べる。usage(よく読まれる順。status=draft で下書きのキュー)、failed(失敗報告の多い順)、stale_after(期限切れ)、verified_at(検証の古い順)。",
-		Parameters: object(map[string]any{
+		Parameters: object(map[string]*genai.Schema{
 			"sort":   str("usage | failed | stale_after | verified_at"),
 			"status": str("draft | stable | deprecated で絞る"),
 			"type":   str("型で絞る"),
@@ -166,22 +166,22 @@ var tools = []llm.Tool{
 	{
 		Name:        "get_concept",
 		Description: "concept を一件、OKF の文書として読む。provenance と trust、linked_from(この concept を指す concept)が付く。",
-		Parameters:  object(map[string]any{"id": str("concept の id(パス)")}, "id"),
+		Parameters:  object(map[string]*genai.Schema{"id": str("concept の id(パス)")}, "id"),
 	},
 	{
 		Name:        "get_stats",
 		Description: "ナレッジベース全体の数: 四つのキューの長さ、窓の中の検証と結果報告、そして misses.queries(どの concept の言葉にも一致しなかった問い、多い順)。",
-		Parameters:  object(map[string]any{"days": integer("窓の日数(既定 30、最大 180)")}),
+		Parameters:  object(map[string]*genai.Schema{"days": integer("窓の日数(既定 30、最大 180)")}),
 	},
 	{
 		Name:        "get_usage",
 		Description: "concept 一件の利用回数と、結果報告に添えられた note(新しい順に最大 10 件)。",
-		Parameters:  object(map[string]any{"id": str("concept の id")}, "id"),
+		Parameters:  object(map[string]*genai.Schema{"id": str("concept の id")}, "id"),
 	},
 	{
 		Name:        "list_turns",
 		Description: "このエージェントが答えた問いの記録を新しい順に並べる: 最初の問い、読んだ concept、提案した SQL、人の判定(good / bad)と一言、責められた concept。頼んだ人が訊いた分だけ。",
-		Parameters: object(map[string]any{
+		Parameters: object(map[string]*genai.Schema{
 			"verdict": str("good | bad で絞る(省くと全部)"),
 			"limit":   integer("最大件数(既定 30、最大 100)"),
 		}),
@@ -189,23 +189,21 @@ var tools = []llm.Tool{
 	{
 		Name:        "read_log",
 		Description: "パスの下の更新履歴を OKF の log.md として読む。却下とその理由もここに載る。",
-		Parameters: object(map[string]any{
+		Parameters: object(map[string]*genai.Schema{
 			"prefix": str("パス(省くと全体)"),
 			"limit":  integer("最大 concept 数(既定 200)"),
 		}),
 	},
 }
 
-func object(props map[string]any, required ...string) map[string]any {
-	o := map[string]any{"type": "OBJECT", "properties": props}
-	if len(required) > 0 {
-		o["required"] = required
-	}
-	return o
+func object(props map[string]*genai.Schema, required ...string) *genai.Schema {
+	return &genai.Schema{Type: genai.TypeObject, Properties: props, Required: required}
 }
 
-func str(desc string) map[string]any { return map[string]any{"type": "STRING", "description": desc} }
+func str(desc string) *genai.Schema {
+	return &genai.Schema{Type: genai.TypeString, Description: desc}
+}
 
-func integer(desc string) map[string]any {
-	return map[string]any{"type": "INTEGER", "description": desc}
+func integer(desc string) *genai.Schema {
+	return &genai.Schema{Type: genai.TypeInteger, Description: desc}
 }

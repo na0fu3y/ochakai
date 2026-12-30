@@ -390,9 +390,7 @@ func agentModel(ctx context.Context, cfg *config.Config, log *slog.Logger) (llm.
 	}
 	probe, cancel := context.WithTimeout(ctx, agentProbeTimeout)
 	defer cancel()
-	if _, err := m.Generate(probe, llm.Request{
-		Contents: []llm.Content{{Role: "user", Parts: []llm.Part{{Text: "ochakai"}}}},
-	}); err != nil {
+	if err := llm.Probe(probe, m); err != nil {
 		if credentialProblem(err) {
 			return nil, fmt.Errorf("OCHAKAI_AGENT: the Google credentials could not be used to call %s — this is the credential, not the model or its permissions. On a laptop run `gcloud auth application-default login`; on Cloud Run check the service account: %w",
 				a.Model, err)

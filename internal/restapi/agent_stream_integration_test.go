@@ -4,32 +4,38 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/na0fu3y/ochakai/internal/llm"
+	"google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
+
+	"github.com/na0fu3y/ochakai/internal/llm/llmtest"
 	"github.com/na0fu3y/ochakai/internal/testdb"
 )
 
 // waiting is a script whose last round waits until it is let go, so a
 // test can see what had arrived before the answer was ready.
 type waiting struct {
-	script
+	llmtest.Script
 	last chan error
 }
 
-func (m *waiting) Generate(ctx context.Context, req llm.Request) (*llm.Turn, error) {
-	if len(m.turns) > 0 {
-		return m.script.Generate(ctx, req)
+func (m *waiting) GenerateContent(ctx context.Context, req *model.LLMRequest, stream bool) iter.Seq2[*model.LLMResponse, error] {
+	if len(m.Turns) > 0 {
+		return m.Script.GenerateContent(ctx, req, stream)
 	}
-	select {
-	case err := <-m.last:
-		return nil, err
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	return func(yield func(*model.LLMResponse, error) bool) {
+		select {
+		case err := <-m.last:
+			yield(nil, err)
+		case <-ctx.Done():
+			yield(nil, ctx.Err())
+		}
 	}
 }
 
@@ -46,12 +52,12 @@ func TestRESTIntegrationAgentStreamsItsSteps(t *testing.T) {
 	resp.Body.Close()
 	removeEntries(t, srv, id, fresh)
 
-	m := &waiting{last: make(chan error), turns: []*llm.Turn{
-		modelCall("search_concepts", map[string]any{"query": "売上"}),
-		modelCall("get_concept", map[string]any{"id": root + "/no-such"}),
-		modelCall("get_concept", map[string]any{"id": id}),
-		modelCall("get_concept", map[string]any{"id": id}),
-		modelCall("write_draft", map[string]any{"id": fresh, "document": "---\ntype: Metric\n---\nx\n"}),
+	m := &waiting{last: make(chan error), Turns: []*genai.Content{
+		llmtest.Call("search_concepts", map[string]any{"query": "売上"}),
+		llmtest.Call("get_concept", map[string]any{"id": root + "/no-such"}),
+		llmtest.Call("get_concept", map[string]any{"id": id}),
+		llmtest.Call("get_concept", map[string]any{"id": id}),
+		llmtest.Call("write_draft", map[string]any{"id": fresh, "document": "---\ntype: Metric\n---\nx\n"}),
 	}}
 	svc.Model = m
 

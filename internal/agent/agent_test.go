@@ -11,39 +11,16 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"google.golang.org/genai"
+
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/llm"
+	"github.com/na0fu3y/ochakai/internal/llm/llmtest"
 	"github.com/na0fu3y/ochakai/internal/service"
 )
 
-// scripted answers each Generate with the next turn it was given, and
-// records the requests it saw.
-type scripted struct {
-	turns []*llm.Turn
-	seen  []llm.Request
-}
-
-func (s *scripted) Name() string { return "scripted" }
-
-func (s *scripted) Generate(_ context.Context, req llm.Request) (*llm.Turn, error) {
-	s.seen = append(s.seen, req)
-	if len(s.turns) == 0 {
-		return nil, errors.New("script ran out")
-	}
-	t := s.turns[0]
-	s.turns = s.turns[1:]
-	return t, nil
-}
-
-func text(s string) *llm.Turn {
-	return &llm.Turn{Content: llm.Content{Role: "model", Parts: []llm.Part{{Text: s}}}}
-}
-
-func call(name string, a map[string]any) *llm.Turn {
-	return &llm.Turn{Content: llm.Content{Role: "model", Parts: []llm.Part{
-		{FunctionCall: &llm.FunctionCall{Name: name, Args: a}}}}}
-}
+var text, call = llmtest.Text, llmtest.Call
 
 func TestADeploymentWithoutAModelSaysSo(t *testing.T) {
 	_, err := Run(context.Background(), &service.Service{}, []Message{{Role: "user", Text: "hi"}}, false)
@@ -54,7 +31,7 @@ func TestADeploymentWithoutAModelSaysSo(t *testing.T) {
 }
 
 func TestMessagesAreChecked(t *testing.T) {
-	svc := &service.Service{Model: &scripted{}}
+	svc := &service.Service{Model: &llmtest.Script{}}
 	for name, msgs := range map[string][]Message{
 		"empty":      nil,
 		"bad role":   {{Role: "system", Text: "x"}},
@@ -71,7 +48,7 @@ func TestMessagesAreChecked(t *testing.T) {
 }
 
 func TestTheConversationReachesTheModelWithItsRoles(t *testing.T) {
-	m := &scripted{turns: []*llm.Turn{text("答え")}}
+	m := &llmtest.Script{Turns: []*genai.Content{text("答え")}}
 	ans, err := Run(context.Background(), &service.Service{Model: m}, []Message{
 		{Role: "user", Text: "売上は?"}, {Role: "agent", Text: "どの期間?"}, {Role: "user", Text: "先月"},
 	}, false)
@@ -81,11 +58,11 @@ func TestTheConversationReachesTheModelWithItsRoles(t *testing.T) {
 	if ans.Text != "答え" || len(ans.Read) != 0 {
 		t.Errorf("answer = %+v", ans)
 	}
-	got := m.seen[0].Contents
+	got := m.Seen[0].Contents
 	if len(got) != 3 || got[0].Role != "user" || got[1].Role != "model" || got[2].Role != "user" {
 		t.Errorf("roles = %+v", got)
 	}
-	if m.seen[0].System == "" || len(m.seen[0].Tools) == 0 {
+	if m.Seen[0].System == "" || len(m.Seen[0].Tools) == 0 {
 		t.Error("the model was not handed the system instruction and the tools")
 	}
 }
@@ -93,12 +70,12 @@ func TestTheConversationReachesTheModelWithItsRoles(t *testing.T) {
 // A tool the model misnames is an answer it can recover from, not the end
 // of the turn; the answer goes back as a function response.
 func TestAToolFailureGoesBackToTheModel(t *testing.T) {
-	m := &scripted{turns: []*llm.Turn{call("drop_table", nil), call("search_concepts", map[string]any{}), text("ok")}}
+	m := &llmtest.Script{Turns: []*genai.Content{call("drop_table", nil), call("search_concepts", map[string]any{}), text("ok")}}
 	if _, err := Run(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false); err != nil {
 		t.Fatal(err)
 	}
-	for i, want := range []string{`no tool named "drop_table"`, "needs a query"} {
-		last := m.seen[i+1].Contents[len(m.seen[i+1].Contents)-1]
+	for i, want := range []string{"drop_table", "needs a query"} {
+		last := m.Seen[i+1].Contents[len(m.Seen[i+1].Contents)-1]
 		resp := last.Parts[0].FunctionResponse
 		if last.Role != "user" || resp == nil || !strings.Contains(resp.Response["error"].(string), want) {
 			t.Errorf("round %d: handed back %+v, want an error containing %q", i+1, last, want)
@@ -120,11 +97,11 @@ func TestNoReadWrites(t *testing.T) {
 }
 
 func TestALoopingModelIsStopped(t *testing.T) {
-	turns := make([]*llm.Turn, maxRounds+1)
+	turns := make([]*genai.Content, maxRounds+1)
 	for i := range turns {
 		turns[i] = call("no_such_tool", nil)
 	}
-	_, err := Run(context.Background(), &service.Service{Model: &scripted{turns: turns}}, []Message{{Role: "user", Text: "q"}}, false)
+	_, err := Run(context.Background(), &service.Service{Model: &llmtest.Script{Turns: turns}}, []Message{{Role: "user", Text: "q"}}, false)
 	if err == nil || !strings.Contains(err.Error(), "rounds") {
 		t.Errorf("err = %v, want the round limit", err)
 	}
@@ -188,7 +165,7 @@ func TestARevisionMayNotDropAColumn(t *testing.T) {
 // not what lets the agent make one.
 func TestAProposalEndsTheTurn(t *testing.T) {
 	svc := &service.Service{}
-	m := &scripted{turns: []*llm.Turn{call("propose_sql", map[string]any{"query": "SELECT 1", "purpose": "確かめる"})}}
+	m := &llmtest.Script{Turns: []*genai.Content{call("propose_sql", map[string]any{"query": "SELECT 1", "purpose": "確かめる"})}}
 	svc.Model = m
 	ans, err := Run(context.Background(), svc, []Message{{Role: "user", Text: "q"}}, false)
 	if err != nil {
@@ -197,7 +174,7 @@ func TestAProposalEndsTheTurn(t *testing.T) {
 	if ans.SQL == nil || ans.SQL.Query != "SELECT 1" || ans.Text != "確かめる" {
 		t.Errorf("answer = %+v", ans)
 	}
-	if !strings.Contains(m.seen[0].System, "propose_sql") {
+	if !strings.Contains(m.Seen[0].System, "propose_sql") {
 		t.Error("the model was not told it may propose SQL")
 	}
 }
@@ -207,16 +184,16 @@ func TestAProposalEndsTheTurn(t *testing.T) {
 // answer instead.
 func TestAReadOnlyDeploymentOffersNoWrite(t *testing.T) {
 	for _, readOnly := range []bool{false, true} {
-		m := &scripted{turns: []*llm.Turn{text("ok")}}
+		m := &llmtest.Script{Turns: []*genai.Content{text("ok")}}
 		svc := &service.Service{Model: m, Config: &config.Config{ReadOnly: readOnly}}
 		if _, err := Run(context.Background(), svc, []Message{{Role: "user", Text: "q"}}, false); err != nil {
 			t.Fatal(err)
 		}
-		offered := slices.ContainsFunc(m.seen[0].Tools, func(tl llm.Tool) bool { return tl.Name == writeDraft.Name })
+		offered := slices.Contains(m.Seen[0].Tools, writeDraft.Name)
 		if offered == readOnly {
 			t.Errorf("read-only %v: write_draft offered = %v", readOnly, offered)
 		}
-		if told := strings.Contains(m.seen[0].System, "このデプロイではできない"); told != readOnly {
+		if told := strings.Contains(m.Seen[0].System, "このデプロイではできない"); told != readOnly {
 			t.Errorf("read-only %v: told it cannot write = %v", readOnly, told)
 		}
 	}
@@ -225,7 +202,7 @@ func TestAReadOnlyDeploymentOffersNoWrite(t *testing.T) {
 // What the model is handed back for a write that cannot happen: the
 // refusal, so it can say so, and nothing in drafts.
 func TestAWriteThatCannotHappenIsAnAnswer(t *testing.T) {
-	m := &scripted{turns: []*llm.Turn{
+	m := &llmtest.Script{Turns: []*genai.Content{
 		call("write_draft", map[string]any{"id": "a/b"}),
 		call("write_draft", map[string]any{"id": "a/b", "document": "---\ntype: Metric\nstatus: deprecated\n---\nx\n"}),
 		call("write_draft", map[string]any{"id": "a/b", "document": "---\ntype: Skill\n---\nx\n"}),
@@ -236,7 +213,7 @@ func TestAWriteThatCannotHappenIsAnAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, want := range []string{"needs an id and a document", "drafts only", "does not write a Skill"} {
-		resp := m.seen[i+1].Contents[len(m.seen[i+1].Contents)-1].Parts[0].FunctionResponse
+		resp := m.Seen[i+1].Contents[len(m.Seen[i+1].Contents)-1].Parts[0].FunctionResponse
 		if e, _ := resp.Response["error"].(string); !strings.Contains(e, want) {
 			t.Errorf("write %d handed back %v, want %q", i+1, resp.Response, want)
 		}
@@ -247,7 +224,7 @@ func TestAWriteThatCannotHappenIsAnAnswer(t *testing.T) {
 }
 
 func TestADryRunWritesNothing(t *testing.T) {
-	m := &scripted{turns: []*llm.Turn{text("答え")}}
+	m := &llmtest.Script{Turns: []*genai.Content{text("答え")}}
 	svc := &service.Service{Model: m, Config: &config.Config{}}
 	ans, err := Run(context.Background(), svc, []Message{{Role: "user", Text: "q"}}, true)
 	if err != nil {
@@ -256,15 +233,13 @@ func TestADryRunWritesNothing(t *testing.T) {
 	if ans.Turn != "" {
 		t.Errorf("a dry run kept turn %q", ans.Turn)
 	}
-	for _, tool := range m.seen[0].Tools {
-		if tool.Name == writeDraft.Name {
-			t.Error("a dry run was offered write_draft: it would queue drafts for a person")
-		}
+	if slices.Contains(m.Seen[0].Tools, writeDraft.Name) {
+		t.Error("a dry run was offered write_draft: it would queue drafts for a person")
 	}
-	if !slices.ContainsFunc(m.seen[0].Tools, func(tl llm.Tool) bool { return tl.Name == proposeSQL.Name }) {
+	if !slices.Contains(m.Seen[0].Tools, proposeSQL.Name) {
 		t.Error("a dry run must still propose SQL: it answers as it otherwise would")
 	}
-	if !strings.Contains(m.seen[0].System, "何も書き込まれない") {
+	if !strings.Contains(m.Seen[0].System, "何も書き込まれない") {
 		t.Error("the model was not told nothing is written")
 	}
 }
@@ -273,7 +248,7 @@ func TestADryRunWritesNothing(t *testing.T) {
 // the proposal (a real run stopped there with automatic runs agreed);
 // anything that is not a read stays text.
 func TestSQLWrittenInTheAnswerIsReadAsTheProposal(t *testing.T) {
-	m := &scripted{turns: []*llm.Turn{text("status の分布を確かめる\n\n```sql\nSELECT status, COUNT(*) FROM `p.d.orders` GROUP BY status\n```")}}
+	m := &llmtest.Script{Turns: []*genai.Content{text("status の分布を確かめる\n\n```sql\nSELECT status, COUNT(*) FROM `p.d.orders` GROUP BY status\n```")}}
 	ans, err := Run(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false)
 	if err != nil {
 		t.Fatal(err)
@@ -292,26 +267,26 @@ func TestSQLWrittenInTheAnswerIsReadAsTheProposal(t *testing.T) {
 func TestTheModelIsToldTodaysDate(t *testing.T) {
 	defer func(f func() time.Time) { now = f }(now)
 	now = func() time.Time { return time.Date(2026, 9, 25, 12, 0, 0, 0, time.UTC) }
-	m := &scripted{turns: []*llm.Turn{text("答え")}}
+	m := &llmtest.Script{Turns: []*genai.Content{text("答え")}}
 	if _, err := Run(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(m.seen[0].System, "今日は 2026-09-25") {
+	if !strings.Contains(m.Seen[0].System, "今日は 2026-09-25") {
 		t.Error("the system prompt does not carry today's date")
 	}
 }
 
 // An empty turn is asked again once before it fails the question.
 func TestAnEmptyTurnIsAskedAgainOnce(t *testing.T) {
-	empty := &llm.Turn{Content: llm.Content{Role: "model"}}
-	m := &scripted{turns: []*llm.Turn{empty, text("答え")}}
+	empty := &genai.Content{Role: "model"}
+	m := &llmtest.Script{Turns: []*genai.Content{empty, text("答え")}}
 	ans, err := Run(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false)
 	if err != nil || ans.Text != "答え" {
 		t.Fatalf("ans = %+v, err = %v", ans, err)
 	}
-	m = &scripted{turns: []*llm.Turn{empty, empty}}
+	m = &llmtest.Script{Turns: []*genai.Content{empty, empty}}
 	if _, err := Run(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false); !errors.Is(err, llm.ErrNoAnswer) {
-		t.Errorf("two empty turns: err = %v, want ErrNoAnswer", err)
+		t.Errorf("two empty Turns: err = %v, want ErrNoAnswer", err)
 	}
 }
 
