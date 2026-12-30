@@ -38,6 +38,13 @@ be checking nothing, which is what #1142 found in the browser smoke, where
 a missing pair of parentheses had made several checks true of any page.
 Commits inside a branch may be red; what merges may not.
 
+What merges may be unfinished, though. When work takes several pull
+requests, the first says what is still missing under `### Unfinished` in
+the changelog's `## [Unreleased]`, and the last takes the line out. It is
+for what must not ship as it stands, not for ideas: while a line is there,
+`main` cannot be released, and `TestNothingUnfinishedIsReleased` stops the
+PR that tries.
+
 One command before opening a PR, and it is the one CI runs:
 
 ```sh
@@ -825,6 +832,14 @@ thing, so the prep PR is green only once all three have moved.
 
 While the major version is 0, a release with any **BREAKING** entry takes
 the minor, not the patch.
+
+An `### Unfinished` line turns this PR red: finish the work or take it
+out first. Moving the line up into the fresh `Unreleased` does not help,
+because the code would ship all the same, and the tag's own run refuses
+it. A fix that cannot wait goes out without `main`, as 0.36.0 and 0.37.0
+did: one commit on top of the last release's tag, holding the fix and
+the version bumps, then merged with `main` in the branch the PR is
+opened from. The tag goes on that commit rather than on the merge.
 
 **2. Tag the merged commit.** Annotated, and the message is the release
 notes — that is the repo's habit, and Japanese is fine there even though

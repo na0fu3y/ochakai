@@ -31,6 +31,20 @@ Then decide the number. While the major version is 0:
 Check CI is green on `main` before starting. Do not prepare a release on
 top of a red main.
 
+Then look for `### Unfinished` under `## [Unreleased]`. If it is there,
+`main` cannot be released: ask whether to finish the work or take it out.
+Never delete the line, or move it into the fresh `Unreleased`, to get a
+green PR. A fix that cannot wait goes out from the last tag instead:
+
+```bash
+git switch -c claude/<topic> v<prev>
+# one commit: the fix, and the five version files of step 1
+git merge origin/main   # keep main's Unreleased above the new section
+```
+
+Open the PR from that branch and merge it with a merge commit. In step 2,
+tag the one commit, not `origin/main`.
+
 ## 1. The preparation PR
 
 Branch off `origin/main`. Five files carry a version number.
