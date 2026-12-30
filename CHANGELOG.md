@@ -21,16 +21,6 @@ last entry.
 
 ## [Unreleased]
 
-### Fixed
-
-- **A refusal no longer tells a caller what is outside their grant.** On a
-  deployment with an access policy, asking for the archive of a path the
-  caller may not read answered 409 when a concept or a file was there and
-  404 when nothing was; a history with a large `limit`, and a delete with
-  `If-Match` or a `note`, differed in the same way for a file. Whoever
-  guessed a path could learn that it was in use, though not what it held.
-  All of them now answer as they do where there is nothing.
-
 ### Changed
 
 - **A concept's page is one to read.** Its name, one line that says
@@ -89,6 +79,16 @@ last entry.
 - **A field left just before pressing 保存 is saved.** The editor sent the
   document without waiting for the last field to reach it, so that change
   could be lost.
+
+### Fixed
+
+- **A refusal no longer tells a caller what is outside their grant.** On a
+  deployment with an access policy, asking for the archive of a path the
+  caller may not read answered 409 when a concept or a file was there and
+  404 when nothing was; a history with a large `limit`, and a delete with
+  `If-Match` or a `note`, differed in the same way for a file. Whoever
+  guessed a path could learn that it was in use, though not what it held.
+  All of them now answer as they do where there is nothing.
 
 ## [0.35.4] - 2026-12-30
 
