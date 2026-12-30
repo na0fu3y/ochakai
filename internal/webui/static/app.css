@@ -1091,10 +1091,37 @@ body:not(.bounded) .bounded-only { display: none !important; }
 .seed-form .hint { margin: 0 0 var(--s8); font-size: var(--t13); }
 .seed-form .btn { align-self: flex-start; }
 p:is(.seed-lead, .seed-off) { max-width: var(--measure); }
-/* The conversation stands in the middle of the page, in a column of a
+/* The earlier conversations, the one going on, and what it stands on,
+   side by side where there is room. The tree would be a fourth column and
+   is put away, as it is beside the review queue. */
+.shell:has(.ask-page) { grid-template-columns: minmax(0, 1fr); }
+.shell:has(.ask-page) :is(.sidebar, .side-resize), body:has(.ask-page) #side-toggle { display: none; }
+main:has(> .ask-page) { max-width: none; padding: 0; }
+.ask-main { min-width: 0; }
+/* A drawer over the page, opened from the row above the conversation. */
+#ask-past { position: fixed; inset: 0 var(--s64) 0 0; width: auto; max-width: var(--w384); height: auto; margin: 0; padding: var(--s8); overflow-y: auto; overscroll-behavior: contain; border: 0; background: var(--panel); color: inherit; font-size: var(--t14); }
+#ask-past:popover-open { display: flex; flex-direction: column; }
+#ask-past::backdrop { background: var(--shade); }
+.ask-past-head { display: flex; justify-content: space-between; }
+#ask-past .btn.quiet:hover { background: var(--pick); }
+:is(.ask-past-head, .ask-bar) .btn { gap: var(--s8); font-weight: 600; color: var(--ink); }
+#ask-past h2 { margin: var(--s16) 0 var(--s4); padding: 0 var(--s12); color: var(--sub); font-size: var(--t13); }
+#ask-past ul { list-style: none; margin: 0; padding: 0; }
+#ask-past li button { display: block; width: 100%; min-height: var(--tap); padding: var(--s8) var(--s12); border: var(--hair) solid transparent; border-radius: var(--r12); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#ask-past li button:hover { background: var(--pick); }
+#ask-past li button[aria-current] { background: var(--raised); border-color: var(--line); font-weight: 600; }
+/* A question can be a page long; the row is for telling it from others. */
+#ask-past .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+#ask-past .w { display: block; color: var(--sub); font-size: var(--t13); font-weight: 400; }
+#ask-past select { width: 100%; margin-top: var(--s8); }
+#ask-past .hint { margin: 0; padding: var(--s16) var(--s12) 0; font-size: var(--t13); }
+#ask-past > .hint { margin-top: auto; padding-bottom: var(--s8); }
+.ask-bar { display: flex; flex-wrap: wrap; justify-content: space-between; padding: var(--s4); border-bottom: var(--hair) solid var(--line); }
+/* The conversation stands in the middle of what is left, in a column of a
    document's width, with the box at its foot. */
-main:has(.ask-chat) { padding-bottom: 0; }
-.ask-chat { max-width: var(--measure); margin: 0 auto; min-width: 0; }
+.ask-chat { display: flex; flex-direction: column; max-width: calc(var(--measure) + 2 * var(--margin)); min-width: 0; min-height: calc(100vh - var(--top) - var(--s64)); margin: 0 auto; padding: var(--s8) var(--margin) 0; }
+#ask-turns { min-width: 0; padding-bottom: var(--s24); }
+#ask-turns:focus { outline: none; }
 .ask-turn { margin: var(--s24) 0; }
 /* Two voices, told apart by side and ground: the person's in a bubble,
    the agent's as the page's own text, which is what there is most of. */
@@ -1103,46 +1130,56 @@ main:has(.ask-chat) { padding-bottom: 0; }
 .ask-now { min-height: calc(100vh - var(--top) - 3 * var(--s64)); scroll-margin-top: calc(var(--top) + var(--s8)); }
 .ask-now > .ask-turn:first-child { margin-top: var(--s8); }
 .ask-meta > * { margin: var(--s16) 0 0; }
+#ask-again { margin-top: var(--s12); }
 #ask-pending { display: flex; align-items: center; gap: var(--s12); color: var(--sub); margin: var(--s24) 0; }
 .ask-dot { width: var(--s12); height: var(--s12); flex-shrink: 0; border-radius: 50%; background: var(--fill); animation: loading-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ask-dot { animation: none; } }
 #ask-steps > * + * { margin-top: var(--s16); }
-/* An empty conversation: the box halfway down, with what to ask over it
-   and questions to start from under it. */
-.ask-chat.empty-chat { display: flex; flex-direction: column; justify-content: center; min-height: calc(100vh - var(--top) - 3 * var(--s64)); }
-.empty-chat #ask-turns { text-align: center; margin-bottom: var(--s16); }
-.empty-chat .ask-form { position: relative; }
-.empty-chat .ask-foot { min-height: 0; }
-.ask-hello { font-size: var(--t24); font-weight: 600; line-height: var(--lh-title); margin: 0 0 var(--s8); }
-#ask-examples { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s8); min-height: var(--tap); margin-top: var(--s8); }
-#ask-examples .btn { border-color: var(--line); border-radius: var(--r24); padding: var(--s4) var(--s16); white-space: normal; text-align: left; }
+/* An empty conversation: what to ask, and questions to start from. */
+.empty-chat #ask-turns { padding: var(--s64) 0 var(--s16); }
+.ask-hello { font-size: var(--t24); font-weight: 600; line-height: var(--lh-title); margin: 0; }
+#ask-examples { margin-bottom: var(--s32); }
+#ask-examples button { display: block; width: 100%; padding: var(--s16) 0; border: 0; border-bottom: var(--hair) solid var(--line); background: none; color: inherit; font: inherit; font-size: var(--t16); font-weight: 600; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#ask-examples button:hover { color: var(--link); }
 /* What the answer was written from, each with its own stamp. */
-.cited { list-style: none; margin: var(--s8) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--w256)), 1fr)); gap: var(--s8); }
-.cited li { display: flex; align-items: center; gap: var(--s12); min-width: 0; padding: var(--s8) var(--s12); border: var(--hair) solid var(--line); border-radius: var(--r12); }
+.cited { list-style: none; margin: var(--s4) 0 0; padding: 0; }
+.cited li { display: flex; align-items: center; gap: var(--s12); min-width: 0; min-height: calc(var(--tap) + var(--s12)); padding: var(--s8) var(--s12); border-bottom: var(--hair) solid var(--line); }
 .cited li > div { min-width: 0; line-height: var(--lh-title); }
 .cited .stamp { margin-block: 0; flex-shrink: 0; }
 .cited .title { color: inherit; font-weight: 600; margin-right: var(--s4); text-decoration-line: none; }
 .cited .title:hover { text-decoration-line: underline; }
 .cited .meta { display: block; color: var(--sub); font-size: var(--t13); }
-@container (min-width: 56rem) {
+@container (min-width: 60rem) {
+  .ask-page { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; }
+  #ask-past { display: flex; flex-direction: column; position: sticky; inset: var(--top) auto auto; height: calc(100vh - var(--top)); max-width: none; border-right: var(--hair) solid var(--line); }
+  :is(.ask-bar, .ask-past-close) { display: none; }
+  .ask-chat { min-height: calc(100vh - var(--top)); }
+}
+@container (min-width: 72rem) {
   /* Displayed though empty, which is how the page knows a row can open
      beside the conversation rather than lead away from it. */
   .ask-cols > .reading { display: block; }
   .ask-cols .cited li { cursor: pointer; }
   .ask-cols .cited li:hover { background: var(--panel); }
-  .ask-cols .cited li:has([aria-current]) { background: var(--pick); border-color: var(--edge); }
-  .ask-cols.open { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: var(--s32); align-items: start; }
+  .ask-cols .cited li:has([aria-current]) { background: var(--pick); }
+  .ask-cols.open { display: grid; grid-template-columns: minmax(0, 1fr) var(--w384); align-items: start; }
   .ask-cols.open > .ask-chat { width: 100%; }
-  .ask-cols.open > .reading { position: sticky; top: calc(var(--top) + var(--s16)); max-height: calc(100vh - var(--top) - var(--s32)); overflow-y: auto; border: var(--hair) solid var(--line); border-radius: var(--r16); padding: var(--s16) var(--s24) var(--s24); }
+  .ask-cols.open > .reading { position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto; padding: var(--s16); background: var(--panel); border-left: var(--hair) solid var(--line); }
 }
+.ask-sheet { padding: var(--s8) var(--s24) var(--s24); background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r16); }
+.ask-sheet .toolbar .btn { margin-right: calc(-1 * var(--s12)); }
+/* A query that is no longer waiting: there to be checked, not read. */
+.ask-sql { padding: 0 var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r12); font-size: var(--t14); }
+.ask-sql > summary { font-weight: 600; }
+.ask-sql > pre { margin: 0 0 var(--s16); }
 /* What waits for the person: a query to run, a change to apply. */
 .ask-proposal, .ask-revision { border: var(--hair) solid var(--line); border-radius: var(--r12); padding: var(--s16); }
 .ask-proposal textarea { font-family: var(--mono); margin: var(--s8) 0; }
 .ask-proposal .toolbar { margin: 0; }
 .ask-verdict { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; }
 .ask-meta > .ask-verdict { margin-top: var(--s8); margin-left: calc(-1 * var(--s8)); }
-.ask-verdict > :is(.copy-btn.inline, .btn) { min-width: var(--tap); min-height: var(--tap); padding: 0; justify-content: center; }
-.ask-judged { display: inline-flex; align-items: center; gap: var(--s4); color: var(--sub); font-size: var(--t13); }
+.ask-verdict > :is(.copy-btn.inline, .btn) { min-height: var(--tap); padding: 0 var(--s8); font-size: var(--t14); font-weight: 600; }
+.ask-judged { color: var(--sub); font-size: var(--t13); }
 .ask-verdict-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s8) var(--s16); align-items: center; justify-content: space-between; margin-left: var(--s8); }
 .ask-ico { width: var(--s16); height: var(--s16); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ask-ico .solid { fill: currentColor; stroke: none; }
@@ -1173,7 +1210,7 @@ main:has(.ask-chat) { padding-bottom: 0; }
 .chart .bar.s4, .swatch.s4 { fill: var(--series-4); background: var(--series-4); }
 .chart-legend { display: flex; flex-wrap: wrap; gap: var(--s4) var(--s16); font-size: var(--t13); margin-bottom: var(--s4); }
 .swatch { display: inline-block; width: var(--s12); height: var(--s12); margin-right: var(--s4); vertical-align: middle; border-radius: var(--r4); }
-.ask-form { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding-bottom: var(--s8); }
+.ask-form { position: sticky; bottom: 0; margin-top: auto; z-index: 2; background: var(--bg); padding-bottom: var(--s8); }
 /* One field to the eye: the words, and under them what can be done with
    them. It takes the focus ring for the text in it. */
 .ask-box { border: var(--hair) solid var(--edge); border-radius: var(--r24); background: var(--bg); padding: var(--s8); }
@@ -1182,8 +1219,8 @@ main:has(.ask-chat) { padding-bottom: 0; }
 .ask-box textarea { display: block; border: 0; outline: none; background: none; resize: none; font-size: var(--t16); padding: var(--s4) var(--s8); max-height: var(--w256); }
 .ask-tools { display: flex; align-items: center; gap: var(--s4); margin-top: var(--s4); }
 .ask-tools .btn.quiet { border-radius: var(--r16); }
-:is(.ask-tools, .ask-foot) .grow { flex: 1; }
-.ask-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s16); min-height: var(--tap); padding: 0 var(--s8) 0 var(--s16); color: var(--sub); font-size: var(--t13); }
+.ask-tools .grow { flex: 1; }
+.ask-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s16); min-height: var(--s32); padding: 0 var(--s8) 0 var(--s16); color: var(--sub); font-size: var(--t13); }
 /* A touch keyboard's Enter starts a line, so the page does not say it sends. */
 @media (pointer: coarse), (max-width: 37.49em) { .ask-keys { display: none; } }
 /* The Skills a slash lists: over the box, or under it where there is more room. */

@@ -98,6 +98,15 @@ last entry.
   top navigation for the tab beside each directory, and a caller the
   policy bounds has that tab too. The table of every rule at once is gone
   from the page; `ochakai access -f` replaces the whole document.
+- **The agent's page lists the conversations before this one.** They
+  stand in a column on the left, by day, from the turns the server
+  already kept: what was asked, the SQL proposed or run, what was read
+  and the verdict. The answers' text was never kept, so an old
+  conversation is asked again rather than resumed. A person sees their
+  own, an administrator everybody's. The verdict is given in words,
+  役に立った and 違っていた, in place of 👍 and 👎; SQL that has run is
+  folded under the answer; and what an answer read opens beside the
+  conversation from about 72rem of width, up from 56rem.
 
 ### Fixed
 
@@ -108,6 +117,8 @@ last entry.
   `If-Match` or a `note`, differed in the same way for a file. Whoever
   guessed a path could learn that it was in use, though not what it held.
   All of them now answer as they do where there is nothing.
+- **A verdict the server refuses can be sent again.** On the agent's page
+  a failed 記録 left its button disabled and said nothing.
 
 ## [0.35.4] - 2026-12-30
 

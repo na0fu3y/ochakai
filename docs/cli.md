@@ -231,9 +231,9 @@ Examples:
 ```
 Usage: ochakai eval [flags]
 
-Replay the questions people kept for comparison (a 👍 with "use this
-question for comparison") against this deployment's agent, and say for
-each whether the answer still stands: whether the replay read the
+Replay the questions people kept for comparison (an answer
+marked 役に立った with 比較用の質問に追加する) against this
+deployment's agent, and say for each whether the answer still stands: whether the replay read the
 concepts the kept answer read, and whether its query returned the same
 rows as the kept answer's query.
 
