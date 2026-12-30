@@ -368,6 +368,12 @@ concept の id が書いてあれば、その id は読める(0109 §4.1)。
   発行したトークンも通ってしまう。
 - **記録される名前。** 発行者が verified とした email があれば人として、無ければ
   `sub` を process として記録する。
+- **発行者が Google・GitHub Actions・GitLab.com なら、機械は名前で許可する。**
+  この三つは、誰のサービスアカウントや CI のジョブにも、頼まれたとおりの audience で
+  トークンを出す。`OCHAKAI_DELEGATING_CALLERS` か `OCHAKAI_ADMINS` に書いて
+  いない機械は 401 になる。email の無い JWT も機械とみなす。どちらの権限も渡したくない機械には、Cloud Run IAM で
+  守るデプロイを呼ばせる。ほかにも、契約者の誰にでも好きな audience でトークンを
+  出す発行者は、ここに設定しない。
 - **検索は字句検索だけになる。** メタデータサーバーが無いので、埋め込みは自動では
   有効にならない。埋め込みに使えるのは Vertex AI だけである。
 - **併用できない設定。** `OCHAKAI_MODE=dev`・`public`・`sandbox` は identity を

@@ -120,6 +120,81 @@ last entry.
 - **A verdict the server refuses can be sent again.** On the agent's page
   a failed 記録 left its button disabled and said nothing.
 
+## [0.36.0] - 2026-12-30
+
+### Security
+
+- **A deployment whose issuer is Google no longer admits service accounts
+  it was not told about.** With `OCHAKAI_OIDC_ISSUER=https://accounts.google.com`,
+  which is what the guide for the Claude connector sets, a service account
+  in any Google Cloud project could get a token for that deployment's
+  audience and was let in as `process:<its email>`: to read and write
+  everything where there is no access policy, and what `*` is granted
+  where there is one. The "Internal" consent screen did not stop it,
+  because a service account never passes one. Every release from 0.21.0
+  is affected in this configuration; a deployment without
+  `OCHAKAI_OIDC_ISSUER` is not. Such a caller now gets a 401 unless
+  `OCHAKAI_DELEGATING_CALLERS` or `OCHAKAI_ADMINS` names it, and the same
+  holds for GitHub Actions and GitLab.com as issuers. **BREAKING** for a
+  machine of your own that calls such a deployment: name it there, or have
+  it call a service that Cloud Run IAM guards. People who sign in are not
+  affected, unless their token is a JWT without a verified email.
+
+  `OCHAKAI_DELEGATING_CALLERS` takes the bare name, and lets the machine
+  write under other people's names. `OCHAKAI_ADMINS` takes
+  `process:<name>`, and makes it an administrator. The name is the email,
+  or the token's `sub` when it has none.
+
+  A Google token that carries a person's email is now taken for a
+  machine's unless an OAuth client asked for it (`azp`): a service account
+  may be able to ask in the name of a user of its own Workspace. We have
+  not seen that work.
+
+  To see whether one got in, start with the request log, which has a line
+  for every request that was let in. On a service only people sign in to,
+  no line should say `actor` is `process`. Before 0.26.3 every `/mcp`
+  line says so, a person's too:
+
+  ```sh
+  gcloud logging read 'resource.type="cloud_run_revision"
+    AND resource.labels.service_name="<the service with OCHAKAI_OIDC_ISSUER>"
+    AND (jsonPayload.message="request" OR jsonPayload.msg="request")
+    AND jsonPayload.actor="process"' \
+    --project=<project> --freshness=30d \
+    --format='table(timestamp,jsonPayload.method,jsonPayload.route,jsonPayload.status,jsonPayload.bytes)'
+  ```
+
+  Cloud Logging keeps these for 30 days unless you set it longer, and they
+  carry no name. The database has the names, for less: fetched concepts
+  and searches for 180 days, and writes until the concept is purged, which
+  leaves only who purged it. An archive, a listing or a file that was read
+  leaves nothing there, so an empty answer does not say that nobody read
+  the base:
+
+  ```sql
+  WITH seen AS (
+    SELECT actor_kind AS kind, actor_name AS name, event AS what, at FROM knowledge_event
+    UNION ALL
+    SELECT actor_kind, actor_name, 'search_miss', at FROM search_miss
+    UNION ALL
+    SELECT changed_by_kind, changed_by_name, 'write: ' || change, changed_at FROM knowledge_revision
+    UNION ALL
+    SELECT purged_by_kind, purged_by_name, 'purge', purged_at FROM knowledge_purge
+  )
+  SELECT kind, name, what, count(*), min(at) AS first, max(at) AS last
+    FROM seen GROUP BY 1, 2, 3 ORDER BY 1 DESC, 2, 3;
+  ```
+
+  Look for a name you do not recognise, a person's from another domain
+  too. A bare number is a caller whose token left its email out, most
+  often a service account. A purge you did not make is a reason to look at
+  the log for that time.
+
+  Until you upgrade, remove `allUsers` from the service, which also stops
+  the Claude connector. Or, from 0.24.1, write an access policy with no
+  rule for `*`: it applies to every service on that database, and each of
+  them needs `OCHAKAI_ADMINS` to start.
+
 ## [0.35.4] - 2026-12-30
 
 ### Added
@@ -9216,7 +9291,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...v0.36.0
 [0.35.4]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...v0.35.4
 [0.35.3]: https://github.com/na0fu3y/ochakai/compare/v0.35.2...v0.35.3
 [0.35.2]: https://github.com/na0fu3y/ochakai/compare/v0.35.1...v0.35.2
