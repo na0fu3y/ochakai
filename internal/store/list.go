@@ -337,21 +337,29 @@ func (s *Store) ListByFailed(ctx context.Context, f Filter, after *After, limit 
 // pastExpiry, and for edited the trust filter's own standingVerification),
 // so a queue's depth cannot come to mean something other than the queue.
 //
+// Concepts is the four predicates in one OR, because an entry in two
+// queues is one thing to look at: the web UI merges the queues into one
+// list, and the sum of the depths is longer than that list.
+//
 // The filter is the same one the feeds take, so a count is scoped by
 // prefix the way the listings are: a team asks about its own subtree.
 func (s *Store) QueueCounts(ctx context.Context, f Filter) (domain.QueueCounts, error) {
 	where, args := f.buildWhere("k.")
+	const draft = `k.status = 'draft'`
+	failed, expired := unansweredFailure("k"), pastExpiry("k.")
+	edited := anyVerification("k.") + ` AND NOT ` + standingVerification("k.", "")
 	q := fmt.Sprintf(`
 		SELECT
-			count(*) FILTER (WHERE k.status = 'draft'),
-			count(*) FILTER (WHERE `+unansweredFailure("k")+`),
-			count(*) FILTER (WHERE `+pastExpiry("k.")+`),
-			count(*) FILTER (WHERE `+anyVerification("k.")+` AND NOT `+standingVerification("k.", "")+`)
+			count(*) FILTER (WHERE `+draft+`),
+			count(*) FILTER (WHERE `+failed+`),
+			count(*) FILTER (WHERE `+expired+`),
+			count(*) FILTER (WHERE `+edited+`),
+			count(*) FILTER (WHERE (`+draft+`) OR (`+failed+`) OR (`+expired+`) OR (`+edited+`))
 		FROM object k`+usageLateral+`
 		WHERE %[1]s`, where)
 	var c domain.QueueCounts
 	err := s.pool.QueryRow(ctx, q, args...).
-		Scan(&c.Drafts, &c.Failed, &c.StaleAfter, &c.Edited)
+		Scan(&c.Drafts, &c.Failed, &c.StaleAfter, &c.Edited, &c.Concepts)
 	return c, err
 }
 

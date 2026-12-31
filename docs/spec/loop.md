@@ -145,7 +145,7 @@
 | いまの状態 | 窓の中 |
 |---|---|
 | `concepts.total` / `.status` / `.trust` | `concepts.created` |
-| `queues.drafts` / `.failed` / `.stale_after` / `.edited` | `review.verifications` / `review.weekly` |
+| `queues.drafts` / `.failed` / `.stale_after` / `.edited` / `.concepts` | `review.verifications` / `review.weekly` |
 | `misses.recording` | `outcomes.worked` / `.failed` / `misses.count` / `.queries` |
 | | `agent.turns.count` / `.good` / `.bad` |
 
@@ -156,6 +156,10 @@
   利用のイベントとミスの数である。上の数は、この分だけ実際より少ない。範囲
   では絞らない。
 - キューの数は、そのキューを一覧するフィードと同じ述語で数える。
+- `queues.concepts` は、四つのキューのどれかに入っている concept の数である。
+  期限の切れた draft のように二つに入るものも一つと数えるので、四つの数の
+  合計とは一致しない。Web UI の「確認」の件数はこれで、一覧の行数と同じに
+  なる。CLI は `--json` で出す。
 - `status` と `trust` は語彙の全値を 0 込みで返す。
 - `review.weekly` は、検証の台帳から数えた、今日から遡る 7 日ずつ 8 本
   (古い順)。まだ誰も検証していないベースでは返さない。Web UI の

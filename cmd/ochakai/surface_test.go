@@ -1204,6 +1204,10 @@ func terraformOutputFiles(t *testing.T) []string {
 // other case — one thing wearing two names — and it is now impossible to
 // reintroduce quietly, because a queue key that is not a sort shows up
 // here as a word.
+//
+// `concepts` is not a queue: it is how many concepts the four hold
+// between them, under the name `stats` already gives its other counts of
+// concepts.
 func queueWordsToLearn(t *testing.T) []string {
 	t.Helper()
 	sorts := map[string]bool{}
@@ -1212,7 +1216,7 @@ func queueWordsToLearn(t *testing.T) []string {
 	}
 	var out []string
 	for _, key := range jsonFieldNames(t, domain.QueueCounts{}) {
-		if !sorts[key] {
+		if !sorts[key] && key != "concepts" {
 			out = append(out, key)
 		}
 	}

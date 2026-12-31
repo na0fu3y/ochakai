@@ -809,11 +809,11 @@ func cmdStats(ctx context.Context, args []string) error {
 }
 
 // pendingWork turns "somebody owes a review" into an exit status a
-// scheduler can watch: 2 while a queue is holding something, 0 when the
-// three are empty. An error is still 1, so an unreachable server cannot
+// scheduler can watch: 2 while a queue is holding something, 0 when
+// they are all empty. An error is still 1, so an unreachable server cannot
 // be read as nothing to do (design doc 0049).
 func pendingWork(q domain.QueueCounts, asked bool) error {
-	if asked && q.Total() > 0 {
+	if asked && q.Waiting() {
 		return errWorkPending
 	}
 	return nil
