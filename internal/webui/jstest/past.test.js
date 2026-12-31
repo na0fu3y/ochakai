@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { conversations, dayOf } from '../static/js/past.js';
+import { begins, conversations, dayOf, resumed } from '../static/js/past.js';
+import { outbound } from '../static/js/digest.js';
+import { asFailure } from '../static/js/sql.js';
 
 let n = 0;
 const turn = (asked, latest = asked, more = {}) => ({
@@ -35,6 +37,49 @@ test('a conversation cut by the page starts where it can', () => {
 
 test('what another agent kept is not a conversation of this page', () => {
   assert.deepEqual(conversations([turn('a', 'a', { producer: 'claude-code/2' }), turn('b', 'b', { producer: undefined })]), []);
+});
+
+const job = { project: 'p', location: 'US', id: 'job_1', at: '2026-12-01T05:20:00Z' };
+const saved = () => {
+  const c = { conversation: 'A' };
+  return conversations([
+    turn('粗利は？', '粗利は？', { ...c, answer: '確かめます。', proposed_sql: 'SELECT x', read: ['metrics/margin'] }),
+    turn('粗利は？', asFailure('SELECT x', new Error('Unrecognized name: x')), { ...c, answer: '直しました。', proposed_sql: 'SELECT 1' }),
+    turn('粗利は？', '実行 SQL(1.0 KB 読み取り)\n\n```sql\nSELECT 1\n```', { ...c, answer: '1 です。', job, verdict: 'bad', note: '違う' }),
+    turn('粗利は？', 'この回答は誤っています: 違う\n原因を調べて', { ...c, answer: '調べました。' }),
+  ].reverse())[0];
+};
+
+test('a conversation taken up again reads as it did, without the rows', () => {
+  const turns = resumed(saved());
+  assert.deepEqual(turns.map(t => t.role), ['user', 'agent', 'user', 'agent', 'user', 'agent', 'user', 'agent']);
+  assert.deepEqual(turns[1].sql, { query: 'SELECT x' });
+  assert.equal(turns[2].sqlFailed, true);
+  assert.equal(turns[2].error, 'Unrecognized name: x');
+  assert.deepEqual(turns[4].rowless, { query: 'SELECT 1', job });
+  assert.equal(turns[5].verdict, 'bad');
+  assert.equal(turns[5].diagnosed, true);
+  assert.equal(turns[3].diagnosed, false);
+  const sent = outbound(turns);
+  assert.equal(sent[1].text, '確かめます。\n\n```sql\nSELECT x\n```');
+  assert.match(sent[4].text, /SELECT 1[\s\S]*結果: 会話を再開したため[\s\S]*2026-12-01 05:20 UTC に実行済み/);
+  assert.equal(sent[4].result, false, 'there is nothing in it to fold');
+});
+
+test('what this page still holds of it is taken as it is, with its results', () => {
+  const c = saved(), ids = c.turns.map(t => t.id);
+  const res = { role: 'user', text: '結果あり', sqlResult: true, res: {} }, ans = { role: 'agent', text: '1 です。', turn: ids[2] };
+  const turns = resumed(c, [{ role: 'user', text: '粗利は？' }, { role: 'agent', text: '確かめます。', turn: ids[0] }, res, ans]);
+  assert.equal(turns.length, 8);
+  assert.equal(turns[4], res);
+  assert.equal(turns[5], ans);
+});
+
+test('a conversation whose first turn was not kept still opens with its question', () => {
+  const c = conversations([turn('粗利は？', '月ごとに', { conversation: 'A', answer: 'はい' })])[0];
+  assert.equal(begins(c), false);
+  assert.deepEqual(resumed(c).map(t => t.text), ['粗利は？', '月ごとに', 'はい']);
+  assert.equal(begins({ asked: '長い質', turns: [{ latest: '長い質問' }] }), true, 'asked is cut where the question is long');
 });
 
 test('the heading is the day in the reader\'s calendar', () => {

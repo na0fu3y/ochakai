@@ -1107,9 +1107,10 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 :is(.ask-past-head, .ask-bar) .btn { gap: var(--s8); font-weight: 600; color: var(--ink); }
 #ask-past h2 { margin: var(--s16) 0 var(--s4); padding: 0 var(--s12); color: var(--sub); font-size: var(--t13); }
 #ask-past ul { list-style: none; margin: 0; padding: 0; }
-#ask-past li button { display: block; width: 100%; min-height: var(--tap); padding: var(--s8) var(--s12); border: var(--hair) solid transparent; border-radius: var(--r12); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-#ask-past li button:hover { background: var(--pick); }
-#ask-past li button[aria-current] { background: var(--raised); border-color: var(--line); font-weight: 600; }
+#ask-past [data-past] { display: block; width: 100%; min-height: var(--tap); padding: var(--s8) var(--s12); border: var(--hair) solid transparent; border-radius: var(--r12); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#ask-past [data-past]:hover { background: var(--pick); }
+#ask-past [data-past][aria-current] { background: var(--raised); border-color: var(--line); font-weight: 600; }
+#ask-past [data-delete] { font-size: var(--t13); }
 /* A question can be a page long; the row is for telling it from others. */
 #ask-past .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 #ask-past .hint { margin: 0; padding: var(--s16) var(--s12) 0; font-size: var(--t13); }
@@ -1128,7 +1129,7 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 .ask-now { min-height: calc(100vh - var(--top) - 3 * var(--s64)); scroll-margin-top: calc(var(--top) + var(--s8)); }
 .ask-now > .ask-turn:first-child { margin-top: var(--s8); }
 .ask-meta > * { margin: var(--s16) 0 0; }
-.ask-past-acts { margin: var(--s12) 0 0; }
+.ask-past-acts, .ask-result > .btn { margin: var(--s12) 0 0; }
 #ask-pending { display: flex; align-items: center; gap: var(--s12); color: var(--sub); margin: var(--s24) 0; }
 .ask-dot { width: var(--s12); height: var(--s12); flex-shrink: 0; border-radius: 50%; background: var(--fill); animation: loading-breathe 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ask-dot { animation: none; } }

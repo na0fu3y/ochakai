@@ -4,9 +4,14 @@
 // the message it answered: which conversation it belongs to is read from
 // the order the turns came in.
 
+import { errorIn, queryIn, withoutRows } from './sql.js';
+
 // The producer this deployment's own agent signs its turns with. A turn
 // some other agent kept was not a conversation on this page.
 const OWN = 'ochakai/';
+
+// What the page writes for a person who asks why an answer was wrong.
+export const DIAGNOSE = 'この回答は誤っています';
 
 // conversations folds turns, newest first as the API lists them, into
 // conversations, the one spoken in last first: {asked, at, turns},
@@ -30,6 +35,37 @@ export function conversations(turns) {
     c.at = t.at;
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+// begins is whether the first of a conversation's turns is here. asked is
+// cut where a question is long.
+export const begins = c => c.turns[0].latest.startsWith(c.asked);
+
+// resumed is a conversation as the page holds one it is having, so that it
+// goes on from its last answer. A result's rows were not kept: the query
+// says so to the agent, and names the job they can be read from. held is
+// the same conversation as this page had it, whose exchanges are taken as
+// they are: they still have their results.
+export function resumed(c, held = []) {
+  const out = begins(c) ? [] : [{ role: 'user', text: c.asked }];
+  c.turns.forEach((t, i) => {
+    const had = held.findIndex(h => h.turn === t.id);
+    if (had > 0) { out.push(held[had - 1], held[had]); return; }
+    const next = c.turns[i + 1]?.latest || '';
+    out.push(message(t), {
+      role: 'agent', text: t.answer || '', read: t.read || [], drafts: t.drafts || [], revisions: t.revisions || [],
+      sql: t.proposed_sql ? { query: t.proposed_sql } : null, turn: t.id, conversation: t.conversation, at: t.at,
+      verdict: t.verdict, note: t.note, diagnosed: next.startsWith(DIAGNOSE),
+    });
+  });
+  return out;
+}
+
+function message({ latest, job }) {
+  const ran = queryIn(latest);
+  if (!ran) return { role: 'user', text: latest };
+  if (ran.failed) return { role: 'user', text: latest, sqlFailed: true, error: errorIn(latest), query: ran.query };
+  return { role: 'user', text: withoutRows(latest, job), sqlResult: true, rowless: { query: ran.query, job } };
 }
 
 // dayOf is the heading a conversation stands under, with the year where it

@@ -6,7 +6,7 @@
 // The summary is kept on the agent's turn it reaches (turn.digest), so
 // there is one list to save and one to end.
 
-import { fold } from './sql.js';
+import { fold, MAX_CONVERSATION_BYTES } from './sql.js';
 
 // The server refuses a conversation longer than this (internal/agent).
 export const MAX_TURNS = 40;
@@ -42,7 +42,7 @@ const digested = turns => turns.findLastIndex(t => t.digest);
 const message = t => ({
   role: t.role,
   text: t.sql ? `${t.text}\n\n\`\`\`sql\n${t.sql.query}\n\`\`\`` : t.text,
-  result: !!t.sqlResult,
+  result: !!t.sqlResult && !t.rowless,
 });
 
 // outbound is the conversation as it is sent. The opening question stays
@@ -66,16 +66,28 @@ const fits = turns => {
   return msgs.length <= MAX_TURNS && size(fold(msgs, ROOM)) <= ROOM;
 };
 
-// digestAt is the turn a summary should reach before turns can be sent,
-// or -1: the conversation fits, or no summary would make it fit and the
-// server's own refusal is the better answer.
+// asks is whether the summary of turns can be asked for in one call.
+const asks = turns => {
+  const msgs = [...outbound(turns), { role: 'user', text: ASK }];
+  return msgs.length <= MAX_TURNS && size(fold(msgs)) <= MAX_CONVERSATION_BYTES;
+};
+
+const summarised = (turns, at) => turns.map((t, i) => (i === at ? { ...t, digest: 'x'.repeat(DIGEST_BYTES) } : t));
+
+// digestAt is the turn the next summary should reach before turns can be
+// sent, or -1: the conversation fits, or no summary would make it fit and
+// the server's own refusal is the better answer. A conversation taken up
+// again can be longer than one call summarises; it is then summarised a
+// stretch at a time, each summary starting from the one before it.
 export function digestAt(turns) {
   if (fits(turns)) return -1;
+  const from = digested(turns);
+  const last = turns.slice(0, -1).findLastIndex(t => t.role === 'agent');
+  if (last <= from || !fits(summarised(turns, last))) return -1;
+  let at = -1;
   for (const kept of KEPT) {
-    // The summary is asked for in one more message, which has to fit too.
-    const at = turns.slice(0, -kept).findLastIndex((t, i) => t.role === 'agent' && outbound(turns.slice(0, i + 1)).length < MAX_TURNS);
-    if (at <= digested(turns)) continue;
-    if (fits(turns.map((t, i) => (i === at ? { ...t, digest: 'x'.repeat(DIGEST_BYTES) } : t)))) return at;
+    at = turns.slice(0, -kept).findLastIndex((t, i) => i > from && t.role === 'agent' && asks(turns.slice(0, i + 1)));
+    if (at >= 0 && fits(summarised(turns, at))) return at;
   }
-  return -1;
+  return at;
 }
