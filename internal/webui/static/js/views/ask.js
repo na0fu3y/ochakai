@@ -38,7 +38,7 @@ import { esc } from '../escape.js';
 import { conceptURL, displayTitle, entryHash, failed, fmtDateTime, trustOf } from '../format.js';
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
-import { statusWord } from '../marks.js';
+import { setAside, statusWord } from '../marks.js';
 import { mentionAt, placeMention } from '../mention.js';
 import { begins, conversations, dayOf, DIAGNOSE, resumed } from '../past.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
@@ -266,7 +266,7 @@ async function offerExamples() {
   try {
     hits = (await api(`/api/v1/search?sort=usage&type=Metric&type=${encodeURIComponent('Glossary Term')}&limit=${EXAMPLES}`)).hits || [];
   } catch { return; } // the page is whole without them
-  out.innerHTML = hits.map(h => `<button type="button">${
+  out.innerHTML = setAside(hits).current.map(h => `<button type="button">${
     esc(h.type === 'Metric' ? `${displayTitle(h)}の定義と集計条件は？` : `${displayTitle(h)}とは？`)}</button>`).join('');
   out.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
     $('#ask-text').value = b.textContent;

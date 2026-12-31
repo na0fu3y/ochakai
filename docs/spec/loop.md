@@ -69,7 +69,8 @@
   `**Reject**` として出る。理由は参考情報で、書き込みを止めるものではなく、
   却下された id には書き直せる。例外は MCP で、検証済みか deprecated だった
   concept の id には書けない([faces.md](faces.md))。却下された concept は
-  検索にも一覧にも出ない。
+  検索にも一覧にも出ない。`deprecated` にはならない。使われなくなった知識を、
+  読める形で残すときは、却下せず `deprecated` に編集する。
 - **status は裁定ではない。** draft / stable / deprecated は内容の段階で、
   書き手が書く。MCP から書いた文書に status が無ければ、draft として書く。
   draft が stable になるのは、書き手が編集したときか、draft が検証された

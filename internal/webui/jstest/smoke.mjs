@@ -358,6 +358,17 @@ try {
     await waitFor(`${countOf('#view .code-panel pre')} === 1 && ${countOf('#view .md pre')} === 1
       && ${textOf('#view')}.includes('from_month') && ${textOf('#view')}.includes('渡す値')`), shown);
 
+  // What nobody should use is out of the list's way but counted, and its
+  // page says why: the reason is in the document, not in the summary the
+  // page starts from.
+  await go('#/dir/computations');
+  await check('a directory folds what is deprecated under one line',
+    await waitFor(`${textOf('#view details.retired:not([open]) summary')}.replace(/\\s+/g, ' ').includes('非推奨 1 件')`), shown);
+  await go('#/k/computations/monthly-bookings');
+  await check('a deprecated concept says why, and leads to what replaced it',
+    await waitFor(`${textOf('#view')}.includes('非推奨です。') && ${textOf('#view')}.includes('配達完了ベースになった')
+      && ${textOf('#view')}.includes('後継のナレッジを見る')`), shown);
+
   await go('#/review');
   await check('the review queue renders', await waitFor(`${textOf('#view')}.length > 100`), shown);
   // Only a route the top nav names has a current item — a directory page
@@ -368,7 +379,7 @@ try {
   // text are drawn only once it is there to be ruled on.
   await check('what is waiting is listed, with the text and the acts of one of them',
     await waitFor(`${countOf('#review-list a[data-id]')} > 0 && ${countOf('#review-list a[aria-current]')} === 1
-      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-reject')} === 1`), shown);
+      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-delete')} === 1`), shown);
 
   await go('#/review/stats');
   // Eight weeks of review as one shape (design doc 0095). Drawn as

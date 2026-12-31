@@ -1,5 +1,5 @@
 // The questions the page asks before it acts: a yes/no before an act
-// that is hard to take back, and the reason a reject records. They were
+// that is hard to take back, and the reason a deletion records. They were
 // window.confirm() and window.prompt(). An embedded browser refuses
 // prompt() outright ("prompt() is not supported") and answers confirm()
 // with false without showing anything — so a delete, a move or leaving
@@ -14,19 +14,27 @@ import { $ } from './dom.js';
 // is answered: one answer is one act.
 let pending = null;
 
+// INSTEAD is the answer of somebody who took the other way the dialog
+// offered.
+export const INSTEAD = Symbol('instead');
+
 // ask shows the dialog and resolves to the note (trimmed) when note is
-// set, true when it is not, or null when the person backed out
-// (キャンセル, Esc, or a click on the backdrop).
-function ask({ title, message, ok, note = false, placeholder = '', danger = false }) {
+// set, true when it is not, INSTEAD, or null when the person backed out
+// (キャンセル, Esc, or a click on the backdrop). A note that is optional
+// may come back empty.
+function ask({ title, message, ok, note = false, optional = false, placeholder = '', danger = false, instead = '' }) {
   pending?.(null);
   const d = $('#ask-dialog');
   const form = $('#ask-form');
   const text = $('#ask-note');
   const cancel = $('#ask-cancel');
+  const other = $('#ask-instead');
   $('#ask-title').textContent = title;
   $('#ask-message').textContent = message;
   $('#ask-ok').textContent = ok;
   $('#ask-ok').classList.toggle('danger', danger);
+  other.hidden = !instead;
+  other.textContent = instead;
   text.hidden = !note;
   text.value = '';
   text.placeholder = placeholder;
@@ -38,6 +46,7 @@ function ask({ title, message, ok, note = false, placeholder = '', danger = fals
       d.removeEventListener('cancel', onEsc);
       form.removeEventListener('submit', onSubmit);
       cancel.removeEventListener('click', onCancel);
+      other.removeEventListener('click', onInstead);
       text.removeEventListener('keydown', onKey);
       d.removeEventListener('click', onBackdrop);
       if (d.open) d.close();
@@ -47,10 +56,11 @@ function ask({ title, message, ok, note = false, placeholder = '', danger = fals
       e.preventDefault();
       if (!note) { done(true); return; }
       const v = text.value.trim();
-      if (!v) { text.focus(); return; }
+      if (!v && !optional) { text.focus(); return; }
       done(v);
     };
     const onCancel = () => done(null);
+    const onInstead = () => done(INSTEAD);
     // Esc: cancel fires as the key is handled, where close is queued and
     // can arrive after the next ask has begun.
     const onEsc = e => { e.preventDefault(); done(null); };
@@ -64,6 +74,7 @@ function ask({ title, message, ok, note = false, placeholder = '', danger = fals
     d.addEventListener('cancel', onEsc);
     form.addEventListener('submit', onSubmit);
     cancel.addEventListener('click', onCancel);
+    other.addEventListener('click', onInstead);
     text.addEventListener('keydown', onKey);
     d.addEventListener('click', onBackdrop);
   });
@@ -74,14 +85,34 @@ export async function askConfirm(title, message, ok, { danger = false } = {}) {
   return (await ask({ title, message, ok, danger })) === true;
 }
 
-// askRejectNote resolves to the reason a reject records, trimmed, or null.
-export function askRejectNote(id) {
+// The two ways a concept stops being used, each saying what becomes of it:
+// deleting, which takes the page away, and deprecating, which keeps it.
+const DEPRECATE = '削除せずに非推奨にする';
+export const DELETE_REASON = '誤っている点と、正しい情報の参照先(任意)';
+
+// askDelete resolves to the reason, '' for none, INSTEAD, or null. A
+// deletion with a reason is what the wire and log.md call a rejection
+// (design doc 0135); here it is the same act under the same word.
+export function askDelete(id, { published = false } = {}) {
   return ask({
-    title: '却下の理由',
-    message: `${id} を却下します。一覧と検索結果に表示されなくなり、理由は履歴に残ります。`,
-    ok: '却下する',
+    title: '削除しますか？',
+    message: `${id} は一覧にも検索結果にも表示されなくなります。履歴は、理由と一緒に残ります。`,
+    ok: '削除する',
     danger: true,
     note: true,
-    placeholder: '誤っている点と、正しい情報の参照先',
+    optional: true,
+    placeholder: DELETE_REASON,
+    instead: published ? DEPRECATE : '',
+  });
+}
+
+export function askDeprecate(id) {
+  return ask({
+    title: '非推奨にしますか？',
+    message: `${id} の画面と検索結果に deprecated と表示し、一覧では「非推奨」に畳みます。内容は消えません。`,
+    ok: '非推奨にする',
+    note: true,
+    optional: true,
+    placeholder: '理由と、代わりに使うナレッジ(任意)',
   });
 }

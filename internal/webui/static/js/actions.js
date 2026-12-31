@@ -121,7 +121,7 @@ export async function movePrefixEntry(from, to) {
       // concepts end up (design doc 0135 §6). The server refuses it too;
       // refusing here keeps the gesture from looking like it worked.
       if ((to + '/').startsWith(from + '/')) return;
-      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\nディレクトリ内のナレッジとファイルをすべて移動します。却下済みと削除済みのナレッジも含まれます。`, '移動する')) {
+      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\nディレクトリ内のナレッジとファイルをすべて移動します。削除済みのナレッジも含まれます。`, '移動する')) {
         movePrefixEntry(from, to);
       }
       return;
@@ -132,22 +132,17 @@ export async function movePrefixEntry(from, to) {
   });
 }
 
-// Apply a status transition (full-replacement PUT), prompting for a
-// status_note when the transition needs a recorded reason. Returns true on
-// success, false if the user cancelled the note prompt. Throws on API
-// failure so callers can toast it. Shared by the detail view and the
-// review queue; the entry may be a full Knowledge or a SearchHit (which
-// embeds one), since both carry the writable fields.
-export async function applyStatus(id, status) {
+// Apply a status transition, with the reason for it where one was given:
+// a full-replacement PUT. Throws on API failure so callers can toast it.
+export async function applyStatus(id, status, note = '') {
   // Read the document, change the one line, write it back. The read is
   // what makes this safe: the page never holds the whole entry, only the
   // projection, so anything assembled from what it holds would be missing
   // the rest of the document.
   const v = await api(conceptURL(id));
   await api(conceptURL(id), {
-    method: 'PUT', doc: withStatus(v.document || '', status),
+    method: 'PUT', doc: withStatus(v.document || '', status, note),
   });
-  return true;
 }
 
 // The two rulings a curator makes. Verifying has its own endpoint and is
@@ -225,28 +220,28 @@ export async function recordVerify(h, version, document_, on = {}) {
   on.sent?.(ruled);
 }
 
-export async function recordReject(h, note, on = {}) {
+export async function recordDelete(h, note, on = {}) {
   const name = `「${displayTitle(h)}」`;
   try {
-    await rejectEntry(h.id, note);
+    await deleteEntry(h.id, note);
   } catch (e) {
-    toast(failed(`${name}を却下できませんでした`, e), 10000);
+    toast(failed(`${name}を削除できませんでした`, e), 10000);
     on.failed?.(e);
     return;
   }
-  toast(`${name}を却下しました。`);
+  toast(`${name}を削除しました。`);
   refreshTree();
   on.sent?.();
 }
 
-// Rejecting removes the concept and puts the reason on the revision that
-// recorded the removal: a rejection is a deletion (design doc 0135), so
-// what a curator turned down is gone from every listing rather than
-// hidden in one, and the reason travels as an OKF SPEC §9 log entry.
+// Deleting removes the concept and puts the reason, where there is one, on
+// the revision that recorded the removal: what a curator turned down is
+// gone from every listing rather than hidden in one, and the reason
+// travels as an OKF SPEC §9 log entry (design doc 0135).
 // It blocks nothing — the id is writable again, MCP included (0135 §3) —
 // so the history is where the next writer meets the ruling.
-export async function rejectEntry(id, note) {
-  await api(conceptURL(id) + '?note=' + encodeURIComponent(note), { method: 'DELETE' });
+export async function deleteEntry(id, note = '') {
+  await api(conceptURL(id) + (note ? '?note=' + encodeURIComponent(note) : ''), { method: 'DELETE' });
   refreshQueues();
   return true;
 }

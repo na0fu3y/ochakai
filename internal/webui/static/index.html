@@ -151,6 +151,7 @@
     <p class="hint" id="ask-message"></p>
     <textarea id="ask-note" rows="4" aria-labelledby="ask-title" hidden></textarea>
     <div class="dialog-actions">
+      <button type="button" class="btn quiet" id="ask-instead" hidden></button>
       <button type="button" class="btn" id="ask-cancel">キャンセル</button>
       <!-- No type attribute: a button in a form submits by default, and
            the explicit one is how webui_test.go finds the editor's save. -->

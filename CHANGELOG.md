@@ -73,6 +73,16 @@ last entry.
   sidebar folds it to a strip that keeps the three icons and the count of
   what waits. On a phone it is a drawer that ☰ in the header opens, with
   the same count on ☰.
+- **What is deprecated steps aside, and deleting has one name.**
+  The home page, a directory and the tree fold their deprecated concepts
+  under 非推奨 at the end; search still answers with them, labelled. A
+  deprecated concept's page now shows why, from `x-ochakai-status-note`,
+  which it never did, and leads to the concept its `superseded_by` names.
+  Rejecting was always a deletion with a reason, so the web UI no longer
+  says 却下: there is 削除 everywhere, it asks for a reason and does not
+  insist on one, and it offers to deprecate a published concept instead.
+  `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
+  with a reason is still recorded there as a rejection.
 
 ### Security
 
@@ -153,7 +163,7 @@ last entry.
 - **確認 takes the place of レビュー: one list of what waits for a
   person.** Drafts, failed reports, expired concepts and ones changed
   since they were verified are one list beside the text of the one being
-  ruled on, with the acts under it and a key for each (J, K, V, R, E). On
+  ruled on, with the acts under it and a key for each (J, K, V, D, E). On
   a phone it is one text at a time. The queues keep their addresses, and
   the numbers moved to 利用状況 (`#/review/stats`).
 - **Verifying no longer asks first.** 検証 is recorded when it is pressed,

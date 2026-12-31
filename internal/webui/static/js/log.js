@@ -8,13 +8,16 @@ import { esc } from './escape.js';
 import { actorStr, fmtDate, fmtDateTime, fmtTime, idPath } from './format.js';
 import { smallStamp } from './stamp.js';
 
-const isRuling = change => change === 'verify' || change === 'reject';
+// A deletion is a reject on the wire where it was given a reason. Both are
+// the one act here.
+const isDeletion = change => change === 'delete' || change === 'reject';
+const isRuling = change => change === 'verify' || isDeletion(change);
 
 // What the rows can be narrowed to. A word this page does not know is a
 // change and not a ruling.
 export const LOG_KINDS = [
   { key: 'all', label: 'すべて', has: () => true },
-  { key: 'rulings', label: '検証と却下', has: r => isRuling(r.change) },
+  { key: 'rulings', label: '検証と削除', has: r => isRuling(r.change) },
   { key: 'changes', label: '作成と変更', has: r => !isRuling(r.change) },
 ];
 
@@ -22,7 +25,7 @@ export const LOG_KINDS = [
 // on the wire: a word that is not here is shown as it came. The last two
 // are on old rows only, from when a file was recorded on its concept.
 const TO_CONCEPT = {
-  create: 'を作成', update: 'を更新', verify: 'を検証', reject: 'を却下', delete: 'を削除', move: 'を移動',
+  create: 'を作成', update: 'を更新', verify: 'を検証', reject: 'を削除', delete: 'を削除', move: 'を移動',
   add_file: 'にファイルを追加', remove_file: 'からファイルを削除',
 };
 const TO_FILE = { create: 'を追加', update: 'を更新', delete: 'を削除', move: 'を移動' };
@@ -44,7 +47,7 @@ export const whoStr = r => actorStr(r.changed_by) || '不明なユーザー';
 // the text's ink. The words beside it say the same.
 export function changeMark(r) {
   if (r.change === 'verify') return smallStamp(isJob(r) ? 'machine-confirmed' : 'human-reviewed');
-  if (r.change === 'reject') {
+  if (isDeletion(r.change)) {
     return '<svg class="stamp" viewBox="0 0 28 28" aria-hidden="true"><path d="M8 8l12 12M20 8L8 20" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   }
   return '';

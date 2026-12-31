@@ -38,3 +38,19 @@ export function treeMark(h) {
   const [name, title] = kind === 'unverified' ? ['未検証', 'まだ誰も検証していません'] : [h.status, h.status];
   return `<span class="mark ${kind}" role="img" aria-label="${esc(name)}" title="${esc(title)}">${markSVG(kind)}</span>`;
 }
+
+// setAside takes the deprecated concepts out of a list: they are kept to be
+// read back, not to be picked, so among the others they are in the way. A
+// search still answers with them, since whoever typed the name wants that one.
+export function setAside(concepts) {
+  const old = c => c.status === 'deprecated';
+  return { current: (concepts || []).filter(c => !old(c)), retired: (concepts || []).filter(old) };
+}
+
+// retiredHTML is where they go: under one line at the end of the list they
+// came out of, with how many there are, closed until somebody opens it.
+// The tree brings the marker its other rows open with.
+export function retiredHTML(retired, rows, marker = '') {
+  return retired.length
+    ? `<details class="retired"><summary>${marker}非推奨 <span class="count">${retired.length} 件</span></summary>${rows}</details>` : '';
+}

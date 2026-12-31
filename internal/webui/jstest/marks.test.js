@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { statusWord, treeMark } from '../static/js/marks.js';
+import { retiredHTML, setAside, statusWord, treeMark } from '../static/js/marks.js';
 
 const concept = (status, trust) => ({ id: 'a/b', status, trust });
 const kind = html => html.match(/class="mark ([\w-]+)/)?.[1] || '';
@@ -37,4 +37,15 @@ test('a status in words carries the mark the tree has for it', () => {
   const shape = html => html.match(/<svg .*<\/svg>/)[0];
   assert.equal(shape(statusWord('draft')), shape(treeMark(concept('draft', 'unverified'))));
   assert.match(statusWord('draft'), /<\/svg>draft<\/span>/);
+});
+
+test('a list sets the deprecated ones aside, and says how many', () => {
+  const [stable, old, draft] = [concept('stable', 'unverified'), concept('deprecated', 'human-reviewed'), concept('draft', 'unverified')];
+  const { current, retired } = setAside([stable, old, draft]);
+  assert.deepEqual(current, [stable, draft]);
+  assert.deepEqual(retired, [old]);
+  assert.deepEqual(setAside(undefined), { current: [], retired: [] });
+  assert.equal(retiredHTML([], '<ul></ul>'), '');
+  // Closed until somebody asks, with the count in the line that opens it.
+  assert.match(retiredHTML(retired, '<i>row</i>'), /^<details class="retired"><summary>非推奨.*1 件.*<\/summary><i>row<\/i><\/details>$/);
 });

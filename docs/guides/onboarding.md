@@ -62,7 +62,7 @@
 |---|---|---|
 | 質問する人 | エージェントに質問し、答えを使う。書き戻しはエージェントがする | Claude Code などの MCP クライアント、または `ochakai search` / `get` |
 | 書く人 | draft を書く。テーブルの注意書き、golden query、Insight | エージェント経由の `put_concept`、または `ochakai put` / Web UI の編集 |
-| 裁定する人 | 検証するか、理由を付けて却下する | Web UI の「確認」、または `ochakai verify` / `ochakai delete --note` |
+| 裁定する人 | 検証するか、理由を付けて削除する(却下) | Web UI の「確認」、または `ochakai verify` / `ochakai delete --note` |
 
 先に決めておくのは、裁定する人である。検証は、その人の名前で台帳に残る。検索の
 順位が上がるのは、この台帳に検証がある concept だけである
