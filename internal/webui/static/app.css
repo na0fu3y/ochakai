@@ -179,7 +179,6 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 .brand { display: flex; align-items: center; gap: var(--s8); min-height: var(--tap); font-weight: 600; font-size: var(--t16); white-space: nowrap; }
 .bowl { height: var(--s24); width: auto; fill: var(--brand); flex-shrink: 0; }
 .bowl-line { stroke: var(--head); stroke-width: 2.5; }
-#menu .bowl-line { stroke: var(--bg); }
 .brandline { display: flex; align-items: center; gap: var(--s8); }
 /* Which build is answering, beside the name it is answering as. */
 .ver { font-size: var(--t13); white-space: nowrap; }
@@ -187,12 +186,11 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
    alone: it is why a page may behave unlike its server. */
 .ver.differs { font-weight: 600; }
 /* Only --ink is written on the bar. It is one row at every width, so what
-   sticks under it can count on --top. Where it is narrow
+   sticks under it and the drawer can count on --top. Where it is narrow
    the builds' disagreement gives way before the field does; the title has
    it whole. */
 @media (max-width: 52.49em) {
   .topbar { gap: var(--s8); padding: 0 var(--margin) 0 var(--s4); }
-  .menu-top { padding-left: var(--s4); }
   .brandline { min-width: var(--tap); }
   .brand { min-width: var(--tap); justify-content: center; }
   .ver:not(.differs) { display: none; }
@@ -204,29 +202,12 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
 .icon-btn:hover { background: var(--pick); }
 :is(.icon-btn, .sections) svg { width: var(--s16); height: var(--s16); flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .icon-btn svg { width: var(--t20); height: var(--t20); }
-/* As near the name as in the menu, which has the two in the same places. */
-#menu-open { margin-right: calc(-1 * var(--s16)); }
-@media (max-width: 52.49em) { #menu-open { margin-right: 0; } }
-/* How much is waiting, over the corner of the button that leads to it. */
-.menu-count { position: absolute; left: 55%; top: 0; padding: 0 var(--s4); border-radius: var(--r8); background: var(--ink); color: var(--bg); font-size: var(--t13); font-weight: 600; line-height: var(--lh-head); font-variant-numeric: tabular-nums; }
-
-/* ---- the menu: the places to be ----
-   Over the page and its bar, from the window's corner, with the button
-   that closes it exactly where the one that opened it was. */
-#menu {
-  position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; width: min(var(--w336), 86vw); height: 100%; max-width: none; max-height: none;
-  border: 0; border-radius: 0 var(--r16) var(--r16) 0; background: var(--bg);
-}
-#menu[open] { display: flex; flex-direction: column; }
-#menu .side-body { border-top: var(--hair) solid var(--line); overscroll-behavior: contain; }
-.menu-top { display: flex; align-items: center; gap: var(--s8); flex: none; height: var(--top); padding: 0 var(--s16); border-bottom: var(--hair) solid var(--line); }
-.sections { flex: none; padding: var(--s8); }
-.sections a { display: flex; align-items: center; gap: var(--s16); min-height: calc(var(--tap) + var(--s8)); padding: 0 var(--s12); border-radius: var(--r8); }
-.sections a:hover { background: var(--panel); }
-.sections a.active { background: var(--pick); font-weight: 600; }
-/* Absent rather than zero when there is nothing: a number that is always
+/* Only where the sidebar is a drawer. */
+@media (min-width: 52.5em) { #side-open { display: none; } }
+/* How much is waiting, over the corner of the mark that leads to it.
+   Absent rather than zero when there is nothing: a number that is always
    there stops being read. */
-.sections .waiting { margin-left: auto; font-size: var(--t13); font-weight: 400; }
+:is(#open-waiting, .side-collapsed .waiting) { position: absolute; left: 55%; top: 0; padding: 0 var(--s4); border-radius: var(--r8); background: var(--ink); color: var(--bg); font-size: var(--t13); font-weight: 600; line-height: var(--lh-head); }
 
 /* ---- quick open (Ctrl+K) and dialogs ---- */
 .palette-btn {
@@ -291,10 +272,10 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
   display: grid; --side-col: clamp(var(--w192), var(--side-w, var(--w256)), min(var(--w544), 45vw));
   grid-template-columns: var(--side-col) minmax(0, 1fr); position: relative; min-height: calc(100vh - var(--top));
 }
-/* Collapsed for reading room, it is a strip with the button that brings it
-   back; the choice persists (sidebar.js). */
+/* Collapsed for reading room, it is a strip with the places' icons and
+   the button that brings it back; the choice persists (sidebar.js). */
 .shell.side-collapsed { grid-template-columns: max-content minmax(0, 1fr); }
-.shell.side-collapsed :is(.side-name, .side-body, .side-resize) { display: none; }
+.shell.side-collapsed :is(.side-body, .side-resize) { display: none; }
 /* The handle rides the sidebar's right edge for the shell's full height.
    Wide enough to be grabbed; visible only on hover or mid-drag. */
 .side-resize { position: absolute; top: 0; bottom: 0; left: calc(var(--side-col) - var(--s4)); width: var(--s8); cursor: col-resize; touch-action: none; }
@@ -306,23 +287,41 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
   display: flex; flex-direction: column; position: sticky; top: var(--top); height: calc(100vh - var(--top));
   border-right: var(--hair) solid var(--line); background: var(--panel);
 }
-/* The place's name stays put; what the place is walked by scrolls under
-   it. */
-.side-top { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--s8) var(--s8) var(--s4) var(--s16); }
+/* The places to be stay put; what the place is walked by scrolls under
+   them. */
+.side-top { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--s8) var(--s8) 0 var(--s16); }
+.sections { flex: none; padding: 0 var(--s8) var(--s8); border-bottom: var(--hair) solid var(--line); }
+.sections a { position: relative; display: flex; align-items: center; gap: var(--s12); min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
+.sections a:hover { background: var(--pick); }
+.sections a.active { background: var(--pick); font-weight: 600; }
+.shell:not(.side-collapsed) .sections .waiting { margin-left: auto; font-size: var(--t13); font-weight: 400; }
 .side-collapsed .side-top { padding-left: var(--s8); }
-.side-name { min-width: 0; font-size: var(--t16); font-weight: 600; }
+.side-collapsed .side-top .lbl { display: none; }
+.side-collapsed .sections { border-bottom: 0; }
+.side-collapsed .sections a { width: var(--tap); padding: 0; justify-content: center; }
+/* Still the row's name to who hears it. */
+.side-collapsed .sections .name { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); }
 .side-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s8) var(--s8) var(--s32); }
 .filterbar > summary::-webkit-details-marker { display: none; }
 .filterbar > summary::before { content: '▸'; color: var(--sub); margin-right: var(--s8); }
 .filterbar[open] > summary::before { content: '▾'; }
 .side-head { display: flex; align-items: center; margin-bottom: var(--s4); }
-.side-head .lbl { padding-left: var(--s8); color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-head .lbl { padding-left: var(--s8); }
+.sidebar .lbl { color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-head .btn { min-width: var(--tap); padding: 0; border-color: transparent; background: none; }
 .side-head .btn:hover { background: var(--pick); }
-/* Where there is no room for a column, the menu has what was in it. */
+/* Where there is no room for a column it is a drawer over the page, under
+   the bar whose button opens and closes it. The shade beside it is the
+   shell's own, so that a press on it reaches the shell and closes the
+   drawer. */
 @media (max-width: 52.49em) {
-  .shell, .shell.side-collapsed { display: block; min-height: 0; }
-  .sidebar, .side-resize { display: none; }
+  .side-resize, .side-top { display: none; }
+  .shell { display: block; min-height: 0; }
+  .shell .sidebar { display: none; }
+  .shell.side-open .sidebar { display: flex; position: fixed; inset: var(--top) 14% 0 0; height: auto; max-width: var(--w384); z-index: 20; }
+  .sections { padding-top: var(--s8); }
+  .side-body { overscroll-behavior: contain; }
+  .shell.side-open::before { content: ''; position: fixed; inset: var(--top) 0 0; z-index: 15; background: var(--shade); }
 }
 /* A container, so what stands beside a document answers to the pane and
    not to the window: the sidebar's width is the reader's to drag. */

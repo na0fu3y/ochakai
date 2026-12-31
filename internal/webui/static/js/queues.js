@@ -1,5 +1,5 @@
-// How much work is waiting, on the menu's row that leads to it and on the
-// button that opens the menu (design doc 0049). Refreshed at boot and after everything that empties a queue.
+// How much work is waiting, on the row that leads to it and on the
+// button that opens the drawer that row is in (design doc 0049). Refreshed at boot and after everything that empties a queue.
 
 import { api } from './api.js';
 import { $ } from './dom.js';
@@ -25,11 +25,11 @@ export async function refreshQueues() {
     ? waiting.drafts + waiting.failed + waiting.stale_after + (waiting.edited || 0)
     : 0;
   const said = total ? `未処理 ${total} 件(下書き ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・検証後に変更あり ${waiting.edited || 0})` : '';
-  for (const badge of [$('#nav-waiting'), $('#menu-waiting')]) {
+  for (const badge of [$('#nav-waiting'), $('#open-waiting')]) {
     badge.textContent = total;
     badge.hidden = !total;
   }
-  $('#nav-waiting').title = said;
+  $('#sections [data-route="review"]').title = said || '確認';
   // The button's title is also what a screen reader says after its name.
-  $('#menu-open').title = said ? `メニュー: ${said}` : 'メニュー';
+  $('#side-open').title = said ? `メニュー: ${said}` : 'メニュー';
 }
