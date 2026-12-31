@@ -162,6 +162,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   const bodyEl = $('#e-body');
   const fields = $('#fm-fields');
   let dirty = false;
+  let stamped = false; // put on here, and not saved
   // What #e-doc held when the fields last agreed with it. A hand
   // edit is anything that moves it away from this, and it is what the
   // fields have to be redrawn from — a field showing a value the text no
@@ -493,10 +494,13 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   await inOrder(readBack);
   const opened = docEl.value;
 
-  $('#editor').addEventListener('input', () => { dirty = true; });
+  $('#editor').addEventListener('input', ev => {
+    if (ev.target.id === 'e-verify') stamped = ev.target.checked;
+    else dirty = true;
+  });
   // The router asks before a link in the page leaves this, and warns
   // before the tab does; it forgets the question on the next route.
-  setUnsaved(() => dirty);
+  setUnsaved(() => dirty || stamped);
 
   $('#editor').addEventListener('submit', ev => { ev.preventDefault(); save(); });
 
@@ -541,7 +545,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       const saved = await api(conceptURL(entryId), {
         method: 'PUT', doc: document_, onlyIfAbsent: !editing || deleted, ifMatch: version,
       });
-      dirty = false;
+      dirty = stamped = false;
       if (verify) {
         try {
           await verifyEntry(entryId, saved.etag);
