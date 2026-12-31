@@ -448,6 +448,15 @@ try {
       b.click();
       return document.querySelector('#ask-text').value === b.textContent
         && !document.querySelector('#ask-send').disabled; })()`), shown);
+  // Only the newest answer shows what judges it; an earlier one's is there
+  // for the pointer and the keyboard.
+  await evalJS(`sessionStorage.setItem('ochakai.ask', JSON.stringify(['smoke-1', 'smoke-2'].flatMap(turn =>
+    [{ role: 'user', text: '質問' }, { role: 'agent', text: '答え', turn }]))); location.reload()`);
+  const judges = `[...document.querySelectorAll('.ask-verdict')].map(v => getComputedStyle(v).opacity).join()`;
+  await check('the newest answer offers a verdict, an earlier one on focus',
+    await waitFor(`${judges} === '0,1'`)
+      && await evalJS(`(document.querySelector('[aria-label="この回答は役に立った"]').focus(), ${judges}) === '1,1'`), shown);
+  await evalJS(`sessionStorage.removeItem('ochakai.ask'); location.reload()`);
 
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);

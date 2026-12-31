@@ -32,7 +32,7 @@
     { "type": "/", "into": "エージェントへの質問" }, { "shot": "ask-skills" },
     { "type": "売上は @", "into": "エージェントへの質問" }, { "shot": "ask-mention" },
     { "click": "メニューを開く", "on": "narrow" }, { "shot": "ask-conversations", "on": "narrow" },
-    { "click": "先月のキャンセル率は？" }, { "shot": "ask-resumed" },
+    { "click": "先月のキャンセル率は？" }, { "shot": "ask-resumed" }, { "click": "この回答は違っていた" }, { "shot": "ask-verdict" },
     { "click": "メニューを開く", "on": "narrow" }, { "shot": "ask-chosen", "on": "narrow" },
     { "click": "「先月のキャンセル率は？」の操作" }, { "shot": "ask-chosen-menu" }, { "click": "会話を削除" }, { "shot": "ask-delete" }, { "click": "キャンセル" },
     { "click": "先月の売上は？" }, { "shot": "ask-past" },

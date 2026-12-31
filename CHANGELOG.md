@@ -56,9 +56,10 @@ last entry.
 ### Changed
 
 - **The agent's page says less and points at what it means.** The proposed
-  SQL carries one line instead of four, 役に立った and 違っていた say that
-  they judge the answer, and the answer's コピー button and the note under
-  the list of conversations are gone. 会話を削除 moved into a ⋯ menu on
+  SQL carries one line instead of four, and the answer's コピー button and
+  the note under the list of conversations are gone. 役に立った and
+  違っていた are two small thumbs, named as judging the answer; an earlier
+  answer shows them under the pointer or on keyboard focus. 会話を削除 moved into a ⋯ menu on
   each conversation's row, so one can be deleted without opening it.
 - **たずねる on a concept attaches the concept.** The question used to start
   with its title, which the agent then had to search for; it now starts

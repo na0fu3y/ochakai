@@ -65,6 +65,7 @@ const icon = body => `<svg class="ask-ico" viewBox="0 0 16 16" aria-hidden="true
 const UP = icon('<path d="M8 13V3.5M4 7.5l4-4 4 4"/>');
 const SQUARE = icon('<rect class="solid" x="4" y="4" width="8" height="8" rx="1.5"/>');
 const PLUS = icon('<path d="M8 3v10M3 8h10"/>');
+const THUMB = '<path d="M5.5 7v6.5h6.1a1.4 1.4 0 0 0 1.4-1.1l.8-3.7A1.4 1.4 0 0 0 12.4 7H9.3l.5-2.7a1.5 1.5 0 0 0-2.8-.9L5.5 7zM5.5 7H2.5v6.5h3"/>';
 
 // A conversation the page holds: {turns, auto, work, box, placed}. auto is whether
 // the person agreed to automatic runs in it, and box what is typed and not
@@ -748,24 +749,27 @@ function digestHTML(t) {
 }
 
 // The verdict of the person who asked (design doc 0142 §3), once per
-// answer, and the row says that the answer is what it judges. Either way it becomes their outcome report and verifies
-// nothing. 違っていた names no concept — which one misled the answer is
+// answer, and each mark's name says that the answer is what it judges.
+// The newest answer shows the marks; an earlier one has them for the
+// pointer and the keyboard, so that a long conversation is not a column of
+// them. Either way it becomes their outcome report and verifies nothing. 違っていた names no concept — which one misled the answer is
 // what the agent is then asked to find out, not something to make the
 // person pick from a list of ids. Hidden on a read-only deployment, which
 // refuses reports.
 const VERDICTS = { good: '役に立った', bad: '違っていた' };
+const THUMBS = { good: icon(THUMB), bad: icon(`<g transform="rotate(180 8 8)">${THUMB}</g>`) };
 const judged = verdict => `この回答は「${VERDICTS[verdict]}」と記録済み`;
 
 function verdictHTML(t, i) {
   if (!t.turn) return '';
   if (t.verdict) {
-    const done = `<div class="ask-verdict"><span class="ask-judged">${judged(t.verdict)}</span></div>`;
+    const done = `<div class="ask-verdict"><span class="ask-judged">${THUMBS[t.verdict]}${judged(t.verdict)}</span></div>`;
     return t.verdict === 'good' || t.diagnosed ? done
       : `${done}<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${now.work ? ' disabled' : ''}>修正案を作る</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`;
   }
-  return `<div class="ask-verdict write-only" role="group" aria-label="この回答への評価">
-      <span class="ask-judged">この回答は</span>
-      ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet" data-verdict="${v}" data-i="${i}" aria-expanded="false">${said}</button>`).join('')}
+  const earlier = i < now.turns.findLastIndex(u => u.turn);
+  return `<div class="ask-verdict write-only${earlier ? ' earlier' : ''}" role="group" aria-label="この回答への評価">
+      ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet round" data-verdict="${v}" data-i="${i}" title="この回答は${said}" aria-label="この回答は${said}" aria-expanded="false">${THUMBS[v]}</button>`).join('')}
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
         <button type="button" class="btn" data-judge data-i="${i}">記録</button>
@@ -780,7 +784,7 @@ function openVerdict(e) {
   box.dataset.verdict = verdict;
   box.parentElement.querySelectorAll('[data-verdict].btn').forEach(b => b.setAttribute('aria-expanded', String(!box.hidden && b.dataset.verdict === verdict)));
   if (box.hidden) return;
-  $('#note-' + i).placeholder = verdict === 'good' ? '良かった点(任意)' : '違っていた点';
+  $('#note-' + i).placeholder = `この回答の${verdict === 'good' ? '良かった点(任意)' : '違っていた点'}`;
   box.querySelector('[data-judge]').onclick = judge;
   $('#note-' + i).focus();
 }
