@@ -21,6 +21,8 @@ last entry.
 
 ## [Unreleased]
 
+## [0.38.0] - 2027-01-01
+
 ### Added
 
 - **A conversation with the agent is kept, and the person who asked can
@@ -63,77 +65,11 @@ last entry.
   rule sent without the key means what `may_write` says, so a policy file
   from before keeps its meaning. **Upgrade the CLI before you narrow
   anybody to 編集.** An older one drops the key it does not know, and
-  sending back a policy it read gives verifying to every editor again
+  sending back a policy it read gives verifying to every editor again.
+  **Change no access while a server of 0.37 or earlier still runs on the
+  same database**, during the rollout or after going back to one: it
+  saves every rule without verifying, and has to be corrected by hand
   (decision [0177](docs/decisions/0177-verifying-is-its-own-grant.md)).
-
-### Changed
-
-- **The agent's page says less and points at what it means.** The proposed
-  SQL carries one line instead of four, and the answer's コピー button and
-  the note under the list of conversations are gone. 役に立った and
-  違っていた are two small thumbs, named as judging the answer; an earlier
-  answer shows them under the pointer or on keyboard focus. 会話を削除 moved into a ⋯ menu on
-  each conversation's row, so one can be deleted without opening it.
-- **たずねる on a concept attaches the concept.** The question used to start
-  with its title, which the agent then had to search for; it now starts
-  with `@` and the id, in a new conversation.
-- **Every page of the web UI has the same sidebar, and the header is one
-  row.** ナレッジ, 確認 and エージェント moved from tabs in the header to
-  the top of the sidebar, and under them stands what the page chooses
-  from: the directories, the kinds of review, or the conversations. The
-  three had columns of three widths, and 確認 had no way back to the tree;
-  there is now one width, dragged once for all of them. A button in the
-  sidebar folds it to a strip that keeps the three icons and the count of
-  what waits. On a phone it is a drawer that ☰ in the header opens, with
-  the same count on ☰.
-- **What is deprecated steps aside, and deleting has one name.**
-  The home page, a directory and the tree fold their deprecated concepts
-  under 非推奨 at the end; search still answers with them, labelled. A
-  deprecated concept's page now shows why, from `x-ochakai-status-note`,
-  which it never did, and leads to the concept its `superseded_by` names.
-  Rejecting was always a deletion with a reason, so the web UI, the manual
-  and the agent's prompt no longer say 却下: there is 削除 everywhere, the
-  web UI asks for a reason and does not
-  insist on one, and it offers to deprecate a published concept instead.
-  `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
-  with a reason is still recorded there as a rejection.
-- **The number beside 確認 is the number of concepts in its list.** It
-  added up the four queues, so a draft past its `stale_after` counted
-  twice and the list came out shorter than the number. `queues` in
-  `GET /api/v1/stats` has a new `concepts`, which counts each one once;
-  the four depths beside it are unchanged.
-
-### Security
-
-- **Opening a page fetches nothing from another host.** The web UI drew an
-  image from any `https:` address a concept's text or the agent's answer
-  named. That told the host who had opened the page, and text written to
-  mislead the agent could have it put query results into such an address,
-  which the page then requested. An image on another host is now a link,
-  and the page's Content-Security-Policy refuses to load one. To show a
-  picture in the text, put it in the bundle as a file.
-- **A turn is read by the person who asked, and by nobody else.** An
-  administrator read everybody's questions to the agent. They now read
-  their own, like everyone else, from the agent's page and from
-  `GET /api/v1/agent/turns`.
-- **A turn no longer holds rows of a query's result.** Where a person ran
-  the query the agent proposed, the first 1000 bytes of their next message
-  were kept, and after a short query those included the first rows, though
-  a turn was said to hold no result. The rows are left out, and a
-  migration removes them from the turns already kept.
-
-### Removed
-
-- **BREAKING: questions are no longer kept for comparison, and
-  `ochakai eval` is gone.** With it go the box under 役に立った, `keep` on
-  `GET /api/v1/agent/turns` and in the body of
-  `POST /api/v1/agent/turns/{id}` (both now a 400), and `keep` on a turn. Take `ochakai eval` out of a CI job
-  before upgrading its client. To be told when a golden query stops
-  answering, run the
-  [golden query canary](docs/guides/golden-query-canary.md); nothing
-  replaces the comparison of the agent's answers. A verdict still becomes
-  a report on what the answer read (decision
-  [0174](docs/decisions/0174-questions-are-not-kept-for-comparison.md)).
 
 ### Changed
 
@@ -147,7 +83,7 @@ last entry.
   each cited source beside the paragraph that cites it and what links
   here underneath. The tabs are gone: history, files, sources and links,
   usage and reports, the record and the OKF document are under ⋯ at the
-  right end of the path, with verify, reject, move, delete and the
+  right end of the path, with verify, move, delete and the
   status, and beside たずねる and 編集. That is where a directory has what
   can be done with it, and on a wide window it stays there while the text
   scrolls.
@@ -178,7 +114,7 @@ last entry.
   directory are gone from it. Looking a name up is the field in the top
   bar, on every page; the search page, the BigQuery import and the export
   moved under ⋯ beside the page's path, where a directory also has ＋ to
-  write in it. In the top bar ナレッジ takes the place of 検索.
+  write in it. ナレッジ takes the place of 検索 in the navigation.
 - **確認 takes the place of レビュー: one list of what waits for a
   person.** Drafts, failed reports, expired concepts and ones changed
   since they were verified are one list beside the text of the one being
@@ -218,12 +154,57 @@ last entry.
 - **The agent's page lists the conversations before this one.** They
   stand in a column on the left, by day, from the turns the server
   already kept: what was asked, the SQL proposed or run, what was read
-  and the verdict. The answers' text was never kept, so an old
-  conversation is asked again rather than resumed. A person sees their
-  own. The verdict is given in words,
-  役に立った and 違っていた, in place of 👍 and 👎; SQL that has run is
+  and the verdict. A person sees their own. SQL that has run is
   folded under the answer; and what an answer read opens beside the
   conversation from about 72rem of width, up from 56rem.
+- **The agent's page says less and points at what it means.** The proposed
+  SQL carries one line instead of four, and the answer's コピー button and
+  the note under the list of conversations are gone. 役に立った and
+  違っていた are two small thumbs, named as judging the answer; an earlier
+  answer shows them under the pointer or on keyboard focus. 会話を削除 is in
+  a ⋯ menu on each conversation's row, so one can be deleted without
+  opening it.
+- **たずねる on a concept attaches the concept.** The question used to start
+  with its title, which the agent then had to search for; it now starts
+  with `@` and the id, in a new conversation.
+- **Every page of the web UI has the same sidebar, and the header is one
+  row.** ナレッジ, 確認 and エージェント moved from tabs in the header to
+  the top of the sidebar, and under them stands what the page chooses
+  from: the directories, the kinds of review, or the conversations. The
+  three had columns of three widths, and 確認 had no way back to the tree;
+  there is now one width, dragged once for all of them. A button in the
+  sidebar folds it to a strip that keeps the three icons and the count of
+  what waits. On a phone it is a drawer that ☰ in the header opens, with
+  the same count on ☰.
+- **What is deprecated steps aside, and deleting has one name.**
+  The home page, a directory and the tree fold their deprecated concepts
+  under 非推奨 at the end; search still answers with them, labelled. A
+  deprecated concept's page now shows why, from `x-ochakai-status-note`,
+  which it never did, and leads to the concept its `superseded_by` names.
+  Rejecting was always a deletion with a reason, so the web UI, the manual
+  and the agent's prompt no longer say 却下: there is 削除 everywhere, and
+  the web UI asks for a reason, does not insist on one, and offers to
+  deprecate a published concept instead.
+  `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
+  with a reason is still recorded there as a rejection.
+- **The number beside 確認 is the number of concepts in its list.** It
+  added up the four queues, so a draft past its `stale_after` counted
+  twice and the list came out shorter than the number. `queues` in
+  `GET /api/v1/stats` has a new `concepts`, which counts each one once;
+  the four depths beside it are unchanged.
+
+### Removed
+
+- **BREAKING: questions are no longer kept for comparison, and
+  `ochakai eval` is gone.** With it go the box under 役に立った, `keep` on
+  `GET /api/v1/agent/turns` and in the body of
+  `POST /api/v1/agent/turns/{id}` (both now a 400), and `keep` on a turn. Take `ochakai eval` out of a CI job
+  before upgrading its client. To be told when a golden query stops
+  answering, run the
+  [golden query canary](docs/guides/golden-query-canary.md); nothing
+  replaces the comparison of the agent's answers. A verdict still becomes
+  a report on what the answer read (decision
+  [0174](docs/decisions/0174-questions-are-not-kept-for-comparison.md)).
 
 ### Fixed
 
@@ -236,6 +217,25 @@ last entry.
   All of them now answer as they do where there is nothing.
 - **A verdict the server refuses can be sent again.** On the agent's page
   a failed 記録 left its button disabled and said nothing.
+
+### Security
+
+- **Opening a page fetches nothing from another host.** The web UI drew an
+  image from any `https:` address a concept's text or the agent's answer
+  named. That told the host who had opened the page, and text written to
+  mislead the agent could have it put query results into such an address,
+  which the page then requested. An image on another host is now a link,
+  and the page's Content-Security-Policy refuses to load one. To show a
+  picture in the text, put it in the bundle as a file.
+- **A turn is read by the person who asked, and by nobody else.** An
+  administrator read everybody's questions to the agent. They now read
+  their own, like everyone else, from the agent's page and from
+  `GET /api/v1/agent/turns`.
+- **A turn no longer holds rows of a query's result.** Where a person ran
+  the query the agent proposed, the first 1000 bytes of their next message
+  were kept, and after a short query those included the first rows, though
+  a turn was said to hold no result. The rows are left out, and a
+  migration removes them from the turns already kept.
 
 ## [0.37.0] - 2026-12-30
 
@@ -9432,7 +9432,8 @@ worth naming: SQL injection in `compile_sql` through undeclared field
 pass-through, fixed in 0.8.0 — v0.7.0 and earlier are affected. Details
 are in git history.
 
-[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/na0fu3y/ochakai/compare/v0.38.0...HEAD
+[0.38.0]: https://github.com/na0fu3y/ochakai/compare/v0.37.0...v0.38.0
 [0.37.0]: https://github.com/na0fu3y/ochakai/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/na0fu3y/ochakai/compare/v0.35.4...v0.36.0
 [0.35.4]: https://github.com/na0fu3y/ochakai/compare/v0.35.3...v0.35.4
