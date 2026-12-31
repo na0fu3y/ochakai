@@ -464,7 +464,7 @@ try {
     await waitFor(`document.querySelector('#e-stamp')?.hidden === false && !document.querySelector('#e-verify').checked`), shown);
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);
-  await check('and no stamp for a new concept', await evalJS(`document.querySelector('#e-stamp').hidden`), shown);
+  await check('and no stamp for a new concept', await waitFor(`document.querySelector('#e-stamp')?.hidden === true`), shown);
   // The fields are drawn from the server's read of the document (design
   // doc 0130), so their arrival is the round trip landing.
   await check('the frontmatter is offered as fields',
