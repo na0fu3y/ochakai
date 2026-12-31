@@ -58,7 +58,7 @@ notes:
 - The mechanical list was not triaged: under 12px fired on the page's
   base small size at every stop, and under 24px on every tree row.
   Either raise the bar to what a person would act on or drop them.
-- Ruling steps (検証, 却下) are the person's. Write them in the task as
+- Ruling steps (検証, 削除) are the person's. Write them in the task as
   the person's step and walk around them.
 - An evaluator trusts the outline over the screenshot. A harness defect
   becomes a confident finding, so a finding about a missing name gets

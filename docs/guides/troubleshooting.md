@@ -91,8 +91,8 @@ teams/growth`)、フィルタも無ければ全件が並ぶ。
   `verified` に出るのは、いまの内容に対する検証だけである。
   `ochakai list verified_at --trust unverified` で、こうした concept が先頭に
   並ぶ。内容を確かめて verify し直す。
-- *保存されているはずの語が何にもマッチしない。* 削除された concept(却下
-  されたものも含む)は、既定の検索に出ない。`--status` を付けると、さらに
+- *保存されているはずの語が何にもマッチしない。* 削除された concept は、
+  既定の検索に出ない。`--status` を付けると、さらに
   絞り込まれる。concept が無いと決める前に、フィルタを外して検索する。
 - *embeddings は on なのにランキングが変わらない。* ベクトルは concept を
   書いたときに作られるので、on にする前からある concept には無い。
@@ -111,8 +111,8 @@ embeddings を併用した検索(hybrid)のあいだでは比べられない。�
 id の concept が削除済みなら、書き込むと、それまでの履歴を残したまま復活する。
 ただし、削除前に verified か deprecated だった concept は、MCP からは復活
 できない。人の判断が記録された場所を、新しい draft で置き換えないためである。
-REST と CLI からは復活できる。却下も削除の一種なので、同じ規則に従う。draft の
-まま却下された concept の id には、MCP からも書ける(設計ドキュメント
+REST と CLI からは復活できる。draft のまま削除された concept の
+id には、MCP からも書ける(設計ドキュメント
 [0135](../spec/loop.md#裁定と-trust))。
 
 **`put --if-match` で 404。** `--if-match` は既存の concept を置き換えるときに

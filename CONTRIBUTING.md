@@ -619,8 +619,9 @@ reviewer has to.
   Three or more conditions make a list or a table.
 - **At most one bold phrase in a section**, for what is costly to miss.
 - **Ordinary words.** 質問 or 検索語, not 問い; 接続できる, not 届く;
-  指定する, not 名指す. 「裁定」 means verify and reject together; when it
-  is one of them, write 検証 or 却下.
+  指定する, not 名指す. 「裁定」 means verifying and deleting with a reason,
+  together; when it is one of them, write 検証 or 削除. 却下 is not used:
+  where the reason matters, write 理由を付けて削除する.
 - **Ordinary means ordinary in that work.** Where the people who do the
   job already have a word, use it: 権限, 参照回数, 集計, 絞り込み,
   ログイン. A softer native word put in its place (できること, 使われた数,
@@ -648,7 +649,7 @@ and one tooltip both at once.
 | Prose, banners, hints | ですます |
 | Toasts, `confirm`, `prompt`, error banners | ですます, one sentence |
 | Buttons, tabs, column headings, badges, labels | 体言止め, ~8 characters |
-| A dialog's confirming button | 〜する, naming the act (「削除する」「却下する」) |
+| A dialog's confirming button | 〜する, naming the act (「削除する」「移動する」) |
 | `title` | ですます, one sentence, no 。, under 40 characters |
 | `aria-label` | 体言止め — it is the control's *name*, not a description |
 

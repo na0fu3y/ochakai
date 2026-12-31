@@ -156,12 +156,12 @@ Anthropic では役に立たず、Snowflake では役に立った。測った対
 
 | 比較対象 | 相手にあるもの | 相手に無いもの | ochakai との関係 |
 |---|---|---|---|
-| [Google Cloud Knowledge Catalog](https://cloud.google.com/products/knowledge-catalog)(旧 Dataplex) | 同じ Google Cloud の IAM、用意するものが無いこと、自動収集、lineage、品質、用語集、Gemini が生成する説明と example query、Context API とリモート MCP | 人の検証を中心にした流れ、却下の理由の記録、OKF での丸ごとの書き出し、一つのテーブルに二つ目の読み方を並べること | 同じ雲で重なる([くわしく](#google-cloud-knowledge-catalog旧-dataplex)) |
+| [Google Cloud Knowledge Catalog](https://cloud.google.com/products/knowledge-catalog)(旧 Dataplex) | 同じ Google Cloud の IAM、用意するものが無いこと、自動収集、lineage、品質、用語集、Gemini が生成する説明と example query、Context API とリモート MCP | 人の検証を中心にした流れ、削除の理由の記録、OKF での丸ごとの書き出し、一つのテーブルに二つ目の読み方を並べること | 同じ雲で重なる([くわしく](#google-cloud-knowledge-catalog旧-dataplex)) |
 | ウェアハウス native の semantic layer(dbt MCP、Cube、Lightdash、Snowflake Semantic Views、Databricks Metric Views)と、その標準([Apache Ossie](https://github.com/apache/ossie)、旧 OSI) | メトリクス定義、ディメンション、コンパイルされた SQL。Snowflake には Business Ontology(owner、承認状態、用語集。public preview 前)もある | 数字の解釈、書き戻し、ウェアハウスをまたぐナレッジ、未承認のものをそう示して配ること、誰がいつ確認したかの記録 | 両立([くわしく](#ウェアハウス-native-の-semantic-layer)) |
 | 「コンテキスト層」になったカタログ(OpenMetadata、DataHub、Atlan) | 技術メタデータ、リネージ、オーナーシップ、大規模な収集 | キュレーションの部分が OSS であること(解釈とレビューは有料版にあることが多い) | 両立。既に運用しているなら ochakai の代わりになる([くわしく](#コンテキスト層としてのカタログ)) |
 | エージェントのメモリ層(mem0、Zep / Graphiti、Letta、[MemPalace](https://github.com/mempalace/mempalace)、[remnic](https://github.com/joshuaswarren/remnic)) | ユーザーごと・エージェントごとの記憶、自動抽出・自動注入、チームでの共有。MemPalace は書き込みに LLM を使わない。Letta のメモリは git 管理の markdown + frontmatter。remnic には人の承認、provenance、訂正のループがある | 認証された呼び出し元の名前が残る検証の記録、secret を置かないこと(remnic は bearer token) | 両立([くわしく](#エージェントのメモリ層)) |
 | 自分の文書に対する RAG | ほかの目的で書かれた文書の断片 | レビュー済みの主張という単位、provenance、エージェントによる書き戻し | 両立([くわしく](#自分の文書に対する-rag)) |
-| データエージェント製品([Genie One / Ontology / Agents](https://www.databricks.com/blog/introducing-genie-one-genie-ontology-and-genie-agents)、Cortex Agents + [Cortex Sense](https://www.snowflake.com/en/blog/enterprise-ai-agents-grounded-context/)、[BigQuery Conversational Analytics](https://docs.cloud.google.com/gemini/docs/conversational-analytics-api/data-agent-system-instructions)、[Hex Threads](https://learn.hex.tech/docs/explore-data/threads)) | 完成したエージェント。チャートと表、Slack / Teams / モバイル、スケジュールと外部への操作、初日から使える自動収集の文脈、検証済みクエリ | 人の検証の記録に基づく根拠、却下の理由、OKF での丸ごとの書き出し、ほかのクライアントに同じ中身を配ること | 競合する。いまは ochakai が機能で劣る([くわしく](#データエージェント製品)) |
+| データエージェント製品([Genie One / Ontology / Agents](https://www.databricks.com/blog/introducing-genie-one-genie-ontology-and-genie-agents)、Cortex Agents + [Cortex Sense](https://www.snowflake.com/en/blog/enterprise-ai-agents-grounded-context/)、[BigQuery Conversational Analytics](https://docs.cloud.google.com/gemini/docs/conversational-analytics-api/data-agent-system-instructions)、[Hex Threads](https://learn.hex.tech/docs/explore-data/threads)) | 完成したエージェント。チャートと表、Slack / Teams / モバイル、スケジュールと外部への操作、初日から使える自動収集の文脈、検証済みクエリ | 人の検証の記録に基づく根拠、削除の理由、OKF での丸ごとの書き出し、ほかのクライアントに同じ中身を配ること | 競合する。いまは ochakai が機能で劣る([くわしく](#データエージェント製品)) |
 | 日本で比べられるもの(BigQuery の会話型分析、primeNumber COMETA、Quollio、DataCurrent OwnSight Agent、Markdown 用語集を Claude Code に読ませる社内の運用) | 東京での保存と処理、承認した集計を「認証済み」にする流れ、国内の伴走と日本語の解説、用意するものが無いこと | 誰がいつ確かめたかの記録、配るときに検証の状態を示すこと、OKF での丸ごとの書き出し、自分で動かせる OSS | 代わりになるものと、ochakai の需要を示すものの両方がある([くわしく](#日本で比べられるもの)) |
 | FDE 型オントロジー([Palantir Foundry Ontology](https://www.palantir.com/docs/foundry/ontology/overview)) | 組織のデジタルツイン。オブジェクトとリンク、Action と write-back、ライブデータへの接続、プラットフォーム内のガバナンス | プラットフォームの外への持ち出し、FDE 無しの立ち上げ、テナントごとの安価なセルフホスト | 目指すものは同じで、導入の仕方が違う([くわしく](#fde-型オントロジー)) |
 | OSS の「Palantir 代替」([semantica](https://github.com/semantica-agi/semantica)) | 数十ソースの取り込みと自動抽出、複数種類のグラフ・ベクトルストア、OWL/SHACL、PROV-O、エージェントの決定の因果記録、セルフホスト | 人の検証を中心にした流れ(decision の記録は検証ではない)、secret を置かないこと、単一形式での往復、キュレーションで保つ小ささ | 使う言葉は重なるが、やることが違う([くわしく](#oss-のpalantir-代替)) |
@@ -183,9 +183,9 @@ Anthropic では役に立たず、Snowflake では役に立った。測った対
   [0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md)、
   [0141](spec/loop.md))。検証していない
   ものも、そうと分かる形で配る。
-- **却下の理由。** 却下した concept は削除され、理由がリビジョンと `log.md`
-  に残る。次に書く人は理由を読めるが、同じ提案をもう一度書くことは止めない
-  ([0135](spec/loop.md#裁定と-trust)、[ループ](loop.md))。
+- **削除の理由。** 誤りと判断した concept は理由を付けて削除し、理由は
+  リビジョンと `log.md` に残る。次に書く人は理由を読めるが、同じ提案をもう一度
+  書くことは止めない([0135](spec/loop.md#裁定と-trust)、[ループ](loop.md))。
 - **丸ごとの書き出し。** ナレッジはすべて OKF のバンドルとして書き出せ、
   そのまま読み込める(P2、P3)。同じ中身を、Claude Code、ホストされた MCP
   エージェント、CI に同じ API で配る。
@@ -226,7 +226,7 @@ Knowledge Catalog だけである。
 - **起点。** Knowledge Catalog では機械が生成し、data steward が「AI が
   生成したメタデータをレビューし、キュレーションし、昇格させる」(use case の
   言葉)。ochakai では、人か、人の検証を待つ draft を書くエージェントが
-  始める。誰がいつ確かめたかの記録と却下の理由も残る
+  始める。誰がいつ確かめたかの記録と削除の理由も残る
   ([共通の違い](#比較))。監査ログは、この記録の代わりにならない。
 - **書き出し。** Knowledge Catalog のメタデータは Cloud Storage に export して
   BigQuery から読める。ただし形式はカタログ独自で、丸ごと読み込み直せる OKF
@@ -252,7 +252,7 @@ aspect と、`verified` / `stale_after` / `generated` / `attester` / `sources` /
 写すだけで、カタログ自身は検証せず、操作した人の identity も記録しない。
 ochakai も、Knowledge Catalog から来た `verified` を検証とは扱わず、import で
 `x-ochakai-received` に入れる(0009 §3.2、0046 §2.2)。OKF への書き戻し、
-レビューキュー、却下、outcome の報告は、発表の記事に書かれていない。
+レビューキュー、理由を付けた削除、outcome の報告は、発表の記事に書かれていない。
 
 2026-12-21 には変更履歴が Preview で入った
 ([Metadata change history](https://docs.cloud.google.com/knowledge-catalog/docs/about-change-history)、
@@ -262,8 +262,8 @@ ochakai も、Knowledge Catalog から来た `verified` を検証とは扱わず
 | | Knowledge Catalog | ochakai |
 |---|---|---|
 | 保持期間 | 30 日で固定 | 期限なし |
-| 残るもの | 欄ごとの差分 | 版ごとの文書全体と、却下の理由 |
-| 変更の理由を書く欄 | 無い | 却下には理由が残る |
+| 残るもの | 欄ごとの差分 | 版ごとの文書全体と、削除の理由 |
+| 変更の理由を書く欄 | 無い | 削除には理由を付けられる |
 | 絞り込み | 著者、時刻 | 著者では絞り込めない |
 | 差し戻し | コンソールから欄の単位で | 文書の単位で。編集画面で読んでから保存する |
 | 対象外 | 用語集 | — |
@@ -280,7 +280,7 @@ ochakai と比べ直すのは、verified queries が Preview を出て、次の�
 そろったときである。
 
 1. カタログ自身が、検証を行為者の identity で記録する。
-2. 却下が理由ごと残る。
+2. 認めなかったものが、理由と一緒に残る。
 3. 丸ごと OKF に戻せる。
 
 そうなれば、BigQuery だけを使うチームは Google Cloud の中で足りる。ochakai を
@@ -350,8 +350,8 @@ public preview は「soon」で、まだ使えない。2026-11-04 に確かめ�
 
 - **未承認のものの扱い。** Business Ontology は配らない。ochakai は、検証の
   状態と来歴を付けて配る。
-- **履歴と却下の理由。** 発表にあるのは owner と承認状態という、いまの状態
-  までである。誰がいつ承認したかの履歴と、却下の理由には触れていない。
+- **履歴と、認めなかった理由。** 発表にあるのは owner と承認状態という、いまの状態
+  までである。誰がいつ承認したかの履歴と、認めなかった理由には触れていない。
 - **承認の書き出し。** Ossie と RDF で concept・定義・関係を出し入れできるが、
   owner と承認状態が含まれるかは書かれていない。Ossie を見直す条件は、これでは
   満たされない。
@@ -528,14 +528,14 @@ ochakai だけの特徴ではない。どの製品にも見当たらないのは
 
 - **根拠の検証が記録で分かる。** ochakai のエージェントの答えには、根拠の
   concept と、それを人が確かめたかどうかが付く。エージェントは提案するだけで、
-  検証も却下もしない(0142 §3)。信頼の段が上がるのは、人が検証したときと、人が
+  検証も削除もしない(0142 §3)。信頼の段が上がるのは、人が検証したときと、人が
   委任した確認ジョブが検証したときだけである([共通の違い](#比較))。Genie と
   Cortex Sense では、どの読み方を使うかを機械の順位で決める。例外は Business
   Ontology で承認された定義がある用語だが、その承認で決まるのは配るかどうか
   だけで、検証の記録から信頼の段を示すものではない。
 - **間違いの直し方が残る。** 答えに「違っていた」と一言を付けると、失敗の結果報告として
   棚卸しの対象になる。続けて「修正案を作る」を押すと、エージェントが原因を
-  挙げ、直した draft を書く。採用するかどうかは人が決め、却下すれば理由が残る
+  挙げ、直した draft を書く。採用するかどうかは人が決め、採用せずに削除するときは理由を残せる
   ([ループ](loop.md))。
 - **中身を丸ごと書き出せる。** ナレッジは OKF v0.3 のバンドルで書き出し、
   読み込める(0075 §1)。ほかのエージェントも同じナレッジを読み、質問と回答
@@ -799,7 +799,7 @@ okfcli v0.5.0 の `validate` と okf-skills の §11 conformance checker に通�
     から古い記憶を見つけ、置き換えに人の承認を求め、古いほうを superseded と
     して残す。
 
-却下の理由と検証の記録を残すことは、もう ochakai だけの特徴ではない。
+認めなかった理由と検証の記録を残すことは、もう ochakai だけの特徴ではない。
 
 **ochakai との違いは次のとおり。**
 
@@ -809,7 +809,7 @@ okfcli v0.5.0 の `validate` と okf-skills の §11 conformance checker に通�
   検証は、認証された呼び出し元についてインスタンスが記録したもので、文書からは
   読み込まない([共通の違い](#比較))。この記録から信頼の段を決め、検証を
   損なう上書きを拒否し、最後の確認から時間がたった concept をフィードに出す。
-- **ループ(G4)。** 却下の理由は KL4A が、失敗から訂正に戻す流れは remnic が
+- **ループ(G4)。** 認めなかった理由の記録は KL4A が、失敗から訂正に戻す流れは remnic が
   備えている。違いとして残るのは計測である。ochakai では、利用回数、検証の
   古さ、concept を使って間違いだったという結果報告、答えの無かった質問が
   分かる([ループ](loop.md)、[0141](spec/loop.md))。
@@ -857,7 +857,7 @@ OKF の規格のまわりでは、ochakai と違う答えを採る動きがあ�
 
   | 提案 | 内容 | ochakai の答え |
   |---|---|---|
-  | [#13](https://github.com/GoogleCloudPlatform/open-knowledge-format/issues/13) | `verified` の反対(見て、成り立たないと判断した)を記録する `refuted` | 却下は削除で、理由は `log.md` とリビジョンに残る。再提案は止めない([0135](spec/loop.md#裁定と-trust)) |
+  | [#13](https://github.com/GoogleCloudPlatform/open-knowledge-format/issues/13) | `verified` の反対(見て、成り立たないと判断した)を記録する `refuted` | 理由を付けて削除し、理由は `log.md` とリビジョンに残る。再提案は止めない([0135](spec/loop.md#裁定と-trust)) |
   | [#15](https://github.com/GoogleCloudPlatform/open-knowledge-format/issues/15) | ほかのバンドルから取り込んだ concept を、元の `verified` を自分のものにせずに再発行する `imported` | 持ち込まれた `verified` は `x-ochakai-received` に分け、検証の記録にはこのインスタンスで観測したものだけを残す([0009](spec/okf.md#provenance-はインスタンスのものである)) |
   | #16、#22 | 型付きの関係。#22 はその上に、`supersedes` と `contested_by` を query のときにどう扱うかを足す | 関係の種類は本文に書く(0136 §2) |
 
@@ -915,7 +915,7 @@ OKF の規格のまわりでは、ochakai と違う答えを採る動きがあ�
 エントリの resource に入る。それ以外のキーは `extra` に `[path, value]` の対で
 保存され、`pull.ts` が元の形に戻す。40 文書とも、往復で値も本文も変わらな
 かった。frontmatter の無い 22 文書はバイト単位で同じだったので、`log.md` に
-ある却下の理由も文章として渡る。残る 18 は、YAML の引用符、キーの順、行の
+ある削除の理由も文章として渡る。残る 18 は、YAML の引用符、キーの順、行の
 折り方だけが違った。
 
 問題は二つあった。
@@ -1062,7 +1062,7 @@ LLM Wiki でコンパイルした結果は、OKF で ochakai に入れられる�
   (0145 §1)。
 - **Google Cloud には純正の Knowledge Catalog がある。** 同じ IAM で動き、
   用意するものが無く、収集は自動で、MCP もある。ochakai にはプロジェクトと
-  Postgres、月 $10 ほどの費用、セットアップが要る。人の検証、却下の理由、OKF の
+  Postgres、月 $10 ほどの費用、セットアップが要る。人の検証、削除の理由、OKF の
   書き出しのどれも要らないなら、ochakai を選ぶ理由は無い。
 - **AWS には Data Wiki がある。**
   [Data Wiki](https://github.com/aws-samples/sample-okf-llm-wiki)
@@ -1115,7 +1115,7 @@ LLM Wiki でコンパイルした結果は、OKF で ochakai に入れられる�
 | データが一つのプラットフォームに収まっていて、Slack、モバイル、スケジュールで使えるエージェントが明日から要り、どの読み方を採るかを機械の順位に任せてよい | そのプラットフォームのエージェント(Genie、Cortex Agents、Conversational Analytics)。いまの ochakai より完成している |
 | BigQuery だけを使う日本のチームで、検証済みクエリを東京で処理して明日から使いたく、誰が確かめたかの記録も書き出しも要らない | BigQuery の会話型分析 |
 | オントロジーは欲しいが、プラットフォームと FDE は買いたくなく、Action と write-back の実行はエージェントに任せられる | ochakai |
-| エージェントと人が複数いて、足りないのが誰かが確かめたナレッジ(使ってよいクエリ、数字の意味、既に試して却下したもの) | ochakai |
+| エージェントと人が複数いて、足りないのが誰かが確かめたナレッジ(使ってよいクエリ、数字の意味、既に試して採用しなかったもの) | ochakai |
 
 ochakai を選ぶ場合、推奨の構成は Google Cloud で動かす。自分のエージェントが
 あれば、そのエージェントから ochakai を使う。無ければ、ochakai のエージェントを
@@ -1137,7 +1137,7 @@ ochakai を選ぶ場合、推奨の構成は Google Cloud で動かす。自分�
   高かったから」では足りなくなったとき。** 自動で集めた文脈で分かるのは、
   選んだときの重みまでである。人が確かめたかどうかは、検証の記録が要る。
 - **ナレッジの書き手が二人を超えたとき。** 検証の記録、書いた人の identity、
-  却下の理由、並行する書き込みの制御は、一人なら要らないが、二人目からは毎日
+  削除の理由、並行する書き込みの制御は、一人なら要らないが、二人目からは毎日
   要る。
 - **監査で「この数字の根拠クエリを誰がいつ確かめたか」と聞かれたとき。**
   ベンダーの verified フラグだけでは答えられない。

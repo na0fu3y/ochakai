@@ -50,7 +50,7 @@ verified and one failure reported.
 - **Start** `#/review`
 - **Success** The concept is gone from the queue, and the reason is
   recorded.
-- **Shortest** 4: open the draft, 却下, type the reason, confirm.
+- **Shortest** 4: open the draft, 削除, type the reason, confirm.
 
 ### curator-handles-a-failure
 

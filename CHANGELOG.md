@@ -95,7 +95,8 @@ last entry.
   says 却下: there is 削除 everywhere, it asks for a reason and does not
   insist on one, and it offers to deprecate a published concept instead.
   `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
-  with a reason is still recorded there as a rejection.
+  with a reason is still recorded there as a rejection. The manual, the
+  example triage skill and the agent's own prompt say 削除 as well.
 
 ### Security
 

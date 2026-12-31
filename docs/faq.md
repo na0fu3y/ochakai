@@ -87,8 +87,8 @@ REST、CLI、Web UI からなら編集できる。MCP で断るのは、ほか�
 上書きしないための `If-Match` を送る方法が無いためである(0145 §6、0030)。
 
 verified か deprecated だった concept は、削除したあとも `put_concept` では
-同じ id に書けない。却下も削除の一種なので、同じ規則に従う。draft のまま
-却下された concept の id には、MCP からも書ける(設計ドキュメント 0135 §3)。
+同じ id に書けない。draft のまま削除された concept の id には、MCP からも
+書ける(設計ドキュメント 0135 §3)。
 REST と CLI では、どの id にも書ける。
 
 ### エージェントは検証できるか

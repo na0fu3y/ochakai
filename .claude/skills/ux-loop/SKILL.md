@@ -87,7 +87,7 @@ of what came before agree with real users far more than isolated
 screens do (§2), so keep a task's stops together.
 
 Rulings are the person's, here as everywhere: an agent session cannot
-press 検証 or 却下, and the harness refuses it. Walk up to the ruling,
+press 検証 or 削除, and the harness refuses it. Walk up to the ruling,
 take the stop, and leave the step itself to the person.
 
 An agent that succeeds proves little — it is more competent than the

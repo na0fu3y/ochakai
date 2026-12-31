@@ -65,7 +65,7 @@ ochakai stats --json            # .misses.queries: 言葉が一致しなかっ�
 ochakai list failed --json      # 失敗報告に誰も答えていない concept
 ochakai usage <id> --json       # failed の各 concept について、報告に添えられた note
 ochakai list usage --status draft --limit 50 --json   # 既にある下書き — 同じものを書かない
-ochakai log --limit 200         # 最近の却下とその理由 — 一度却下された案を繰り返さない
+ochakai log --limit 200         # 最近の削除とその理由(**Reject** の行)— 一度削除された案を繰り返さない
 ```
 
 `.misses.recording` が false か `.misses.withheld` が true なら、misses は
@@ -154,7 +154,7 @@ done < questions.txt > run-parent.txt
    比べる。
 5. 通過しなかったら元に戻す。既存の concept への編集なら、あなたが読んだ
    前の本文を `put_concept` で書き戻す。新しい draft は MCP から消せない
-   ので、§6 の「却下を勧めるもの」に、どの問いの何を押し出したかを添えて
+   ので、§6 の「削除を勧めるもの」に、どの問いの何を押し出したかを添えて
    置く。
 
 検索は verified を上に置くので、draft は本来より下に出る。**比較は候補を
@@ -167,7 +167,7 @@ done < questions.txt > run-parent.txt
 1. **裁定してほしいもの**(通過したもの、最大 5 件)— id、層、仮説、
    根拠(中身なら SQL と観測、文書に拠るなら原文の引用)、比較の差分、束ねた問いと回数。読む人が
    確かめるべき一点を一行で。
-2. **却下を勧めるもの** — 比較を通らなかった draft と、その理由。
+2. **削除を勧めるもの** — 比較を通らなかった draft と、その理由。
 3. **人の編集が要るもの** — 検証済み concept に足す語、長い concept の分割案。
 4. **根拠待ち** — 何を確かめれば書けるか。
 5. **所見** — 構造の不足、ochakai 自身への所見。

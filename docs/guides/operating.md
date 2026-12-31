@@ -176,7 +176,7 @@ import は、**すべての concept に作成者として表示されても構�
 
 アラートや保存クエリに使えるメッセージを次の表に挙げる。ほとんどは、機能が
 落ちたまま動き続けていることを知らせる warning である。例外は四つで、
-export の失敗は `Error`、最後の行の三つ(検証・却下・破棄)はエラーではない
+export の失敗は `Error`、最後の行の三つ(検証・理由を付けた削除・破棄)はエラーではない
 監査ログである。レベルで絞り込むときは、この四つに注意する。
 
 | メッセージ | 意味 |
@@ -189,7 +189,7 @@ export の失敗は `Error`、最後の行の三つ(検証・却下・破棄)は
 | `attachment embedding failed; attachment remains findable by name` / `storing attachment embedding failed` | 同じことがファイルで起きた。API では 0064 でファイルと呼ぶようになったが、ログの文言は *attachment* のままである |
 | `backlink lookup failed` | ある concept の backlink がレスポンスから欠けている |
 | `export truncated after the response began` | export が途中で失敗した。**クライアントが受け取ったファイルは、完全なバックアップではない。** クライアント側では気づかないことがある |
-| `knowledge verified` / `knowledge rejected` / `knowledge purged` | エラーではない。誰が検証・却下・破棄したかの監査ログである |
+| `knowledge verified` / `knowledge rejected` / `knowledge purged` | エラーではない。誰が検証したか、理由を付けて削除したか、破棄したかの監査ログである |
 
 動いているインスタンスで何が有効かは、起動時のログを見ると早い。
 
@@ -938,7 +938,7 @@ curl やスクリプトからこの URL を呼ぶときは注意が要る。`--i
 `OCHAKAI_MODE=sandbox` は、誰でも匿名で書けて、中身が定期的に消えるデプロイの
 ための設定である(設計ドキュメント
 [0087](../spec/deployment.md))。下の公開デモは
-read-only なので、draft を書き、人が検証か却下をし、結果を報告する
+read-only なので、draft を書き、人が検証するか削除し、結果を報告する
 という流れは試せない。それを試してもらうときに使う。
 
 **中身を元に戻す処理は、ochakai には無い。自分で用意する。** Cloud Scheduler

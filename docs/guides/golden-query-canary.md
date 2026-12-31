@@ -95,8 +95,8 @@ import では検証済みにならないので、`ochakai verify` で検証す�
 - 理由を書いた `x-ochakai-status-note` を付けて、`status: deprecated` を提案する
 
 人が provenance を見て判断し、concept が誤りだと分かったら
-`ochakai delete <id> --note "…"` で却下する。理由は履歴に残り、その id には
-あとからまた書ける(設計ドキュメント 0135 §3)。検証や却下は、Web UI、CLI、REST
+`ochakai delete <id> --note "…"` で、理由を付けて削除する。理由は履歴に残り、その id には
+あとからまた書ける(設計ドキュメント 0135 §3)。検証や削除は、Web UI、CLI、REST
 から行う。
 
 エージェントがカナリアを動かしている場合、検証済み concept の上書きと status の

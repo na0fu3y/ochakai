@@ -66,7 +66,7 @@ concept とファイルをどこに置き、どう指定し、どう動かすか
   の無い markdown ファイル(README.md など)のどちらか一つだけを置ける。
   他方で上書きしようとすると 409 になる([okf.md](okf.md))。
 - **`DELETE` はソフト削除で、`?purge=true` は元に戻せない破棄である。**
-  `DELETE` に `note` を添えると、却下として記録する([faces.md](faces.md))。
+  `DELETE` に `note` を添えると、理由を付けた削除として記録する([faces.md](faces.md))。
 
 ### ディレクトリを読む
 
