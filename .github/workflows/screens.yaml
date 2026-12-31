@@ -1,8 +1,8 @@
 # What a pull request does to the web UI, as pictures in the pull
 # request: the build before the change and the build after it are walked
 # over the same screens (internal/webui/jstest/screens.json), and the
-# shots that differ are posted side by side in one comment, replaced on
-# every push. A diff of app.css does not say what a page looks like, and
+# shots that differ are posted in one comment, cut to what changed and
+# marked, and replaced on every push. A diff of app.css does not say what a page looks like, and
 # asking each author to take the pictures is asking for the step that
 # gets skipped (CONTRIBUTING.md, "Screens in a pull request").
 #
