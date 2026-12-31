@@ -48,11 +48,11 @@
 </head>
 <body>
 <header class="topbar">
-  <button id="side-toggle" title="サイドバーを開閉" aria-label="サイドバーを開閉">☰</button>
+  <button id="side-toggle" title="サイドバーを開閉" aria-label="サイドバーを開閉" aria-controls="sidebar">☰</button>
   <!-- The name, and the build answering as it. One flex item rather than
        two, because the topbar's own gap is the distance between
        controls: at that distance the version reads as belonging to the
-       tabs on its other side. -->
+       field on its other side. -->
   <span class="brandline">
     <a class="brand" href="#/"><svg class="bowl" aria-hidden="true" viewBox="52 18 96 124" width="19" height="24"><path d="M56,90 A44,44 0 0 0 144,90 Z"/><path d="M87,128 L113,128 L110,139 L90,139 Z"/><circle cx="107" cy="73" r="4"/><circle cx="96" cy="56" r="6.4"/><circle cx="104" cy="33" r="10.4"/><path class="bowl-line" d="M60,98 H140"/></svg><span class="brand-name">ochakai</span></a>
     <!-- Which ochakai this is. Written by api.js out of the same
@@ -68,26 +68,32 @@
        that looks like the field it opens: palette.js draws the list, and
        swaps the hint to ⌘K where the keyboard has one. -->
   <button id="palette-btn" class="palette-btn"><svg class="ico" aria-hidden="true" viewBox="0 0 16 16" width="15" height="15"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>見出し語を引く</span><kbd aria-hidden="true">Ctrl+K</kbd></button>
-  <nav class="topnav" id="topnav" aria-label="メインナビゲーション">
-    <a href="#/" data-route="home">ナレッジ</a><a href="#/review" data-route="review">確認<span class="waiting" id="nav-waiting" hidden></span></a>
-    <!-- エージェント is the deployment's own agent (design doc 0142): off
-         by default, so the tab is drawn only where stats says it answers. -->
-    <a href="#/ask" data-route="ask" class="agent-only">エージェント</a>
-  </nav>
 </header>
 <div class="shell" id="shell">
-  <aside class="sidebar">
-    <details id="side-details">
-      <summary>ナレッジツリー</summary>
-      <div class="side-head">
-        <span class="lbl">ナレッジ</span>
-        <button class="btn" id="tree-refresh" title="再読み込み" aria-label="再読み込み">↻</button>
-        <a class="btn write-only" href="#/new" title="ナレッジを作成" aria-label="ナレッジを作成">＋</a>
+  <!-- One sidebar on every page: the three places to be, and under them
+       what the place on screen is walked by. The tree is ナレッジ's and
+       is kept while another place is shown; the review queues and the
+       conversations are written into #side-view by their own views. -->
+  <aside class="sidebar" id="sidebar" aria-label="サイドバー">
+    <nav class="sections" id="sections" aria-label="メインナビゲーション">
+      <a href="#/" data-route="home">ナレッジ</a><a href="#/review" data-route="review">確認<span class="waiting" id="nav-waiting" hidden></span></a>
+      <!-- エージェント is the deployment's own agent (design doc 0142): off
+           by default, so the row is drawn only where stats says it answers. -->
+      <a href="#/ask" data-route="ask" class="agent-only">エージェント</a>
+    </nav>
+    <div class="side-body">
+      <div id="side-tree">
+        <div class="side-head">
+          <span class="lbl">ディレクトリ</span>
+          <button class="btn" id="tree-refresh" title="再読み込み" aria-label="再読み込み">↻</button>
+          <a class="btn write-only" href="#/new" title="ナレッジを作成" aria-label="ナレッジを作成">＋</a>
+        </div>
+        <div id="tree" class="browse"><div class="loading" role="status" aria-label="読み込み中"><span></span><span></span><span></span></div></div>
       </div>
-      <div id="tree" class="browse"><div class="loading" role="status" aria-label="読み込み中"><span></span><span></span><span></span></div></div>
-    </details>
+      <div id="side-view"></div>
+    </div>
   </aside>
-  <!-- The divider between tree and content is draggable: the tree holds
+  <!-- The divider between sidebar and content is draggable: the tree holds
        names the user chose, so no fixed width can be right for every
        bundle. Absolutely positioned, so the grid still has exactly two
        cells. Pointer-only by design — the default width needs no

@@ -24,7 +24,7 @@
 // read, the proposal's controls, the verdict — comes after the answer in
 // frames and smaller type, never as more of its text.
 //
-// Beside it stand the conversations before this one, from the turns the
+// In the sidebar stand the conversations before this one, from the turns the
 // server keeps (decision 0176): what was asked, read, run and answered,
 // and never a result's rows. Choosing one takes it up again where it
 // ended. The person who asked deletes one here.
@@ -41,6 +41,7 @@ import { md } from '../markdown.js';
 import { mentionAt, placeMention } from '../mention.js';
 import { begins, conversations, dayOf, DIAGNOSE, resumed } from '../past.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
+import { closeDrawer } from '../sidebar.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
@@ -64,7 +65,6 @@ const icon = body => `<svg class="ask-ico" viewBox="0 0 16 16" aria-hidden="true
 const UP = icon('<path d="M8 13V3.5M4 7.5l4-4 4 4"/>');
 const SQUARE = icon('<rect class="solid" x="4" y="4" width="8" height="8" rx="1.5"/>');
 const PLUS = icon('<path d="M8 3v10M3 8h10"/>');
-const LIST = icon('<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>');
 
 // A conversation the page holds: {turns, auto, work, box, placed}. auto is whether
 // the person agreed to automatic runs in it, and box what is typed and not
@@ -131,45 +131,40 @@ function setAuto(on) {
 const nameOf = it => it.turns.findLast(t => t.conversation)?.conversation;
 
 export function viewAsk() {
+  $('#side-view').innerHTML = `
+    <nav id="ask-past" aria-label="これまでの会話">
+      <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
+      <div id="ask-past-list"></div>
+    </nav>`;
   view.innerHTML = `
     <h1 class="sr-only">エージェント</h1>
     <div class="ask-page">
-      <nav id="ask-past" popover aria-label="これまでの会話">
-        <div class="ask-past-head">
-          <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
-          <button type="button" class="btn quiet ask-past-close" popovertarget="ask-past" popovertargetaction="hide" aria-label="これまでの会話を閉じる">閉じる</button>
-        </div>
-        <div id="ask-past-list"></div>
-      </nav>
-      <div class="ask-main">
-        <div class="ask-bar">
-          <button type="button" class="btn quiet" popovertarget="ask-past">${LIST}これまでの会話</button>
-          <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
-        </div>
-        <div class="ask-cols">
-          <div class="ask-chat">
-            <div id="ask-turns" tabindex="-1"></div>
-            <div id="ask-examples"></div>
-            <div class="ask-form">
-              <div id="ask-menu" hidden></div>
-              <div class="ask-box">
-                <textarea id="ask-text" rows="1" placeholder="質問を入力" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
-                <div class="ask-tools">
-                  <button type="button" id="ask-at" class="btn quiet" aria-label="ナレッジを添付" title="ナレッジを質問に添付します"><span class="mono" aria-hidden="true">@</span> ナレッジ</button>
-                  <button type="button" id="ask-slash" class="btn quiet" aria-label="手順を呼び出す" title="検証済みの手順(Skill)を呼び出します"><span class="mono" aria-hidden="true">/</span> 手順</button>
-                  <span class="grow"></span>
-                  <button type="button" id="ask-stop" class="btn round" aria-label="停止" title="停止(Esc)" hidden>${SQUARE}</button>
-                  <button type="button" id="ask-send" class="btn primary round" aria-label="送信" title="送信(Enter)">${UP}</button>
-                </div>
-              </div>
-              <div class="ask-foot">
-                <span class="ask-keys">Enter で送信、Shift + Enter で改行</span>
-                <span id="ask-auto-state"></span>
+      <div class="ask-bar">
+        <button type="button" class="btn quiet" data-new>${PLUS}新しい会話</button>
+      </div>
+      <div class="ask-cols">
+        <div class="ask-chat">
+          <div id="ask-turns" tabindex="-1"></div>
+          <div id="ask-examples"></div>
+          <div class="ask-form">
+            <div id="ask-menu" hidden></div>
+            <div class="ask-box">
+              <textarea id="ask-text" rows="1" placeholder="質問を入力" aria-label="エージェントへの質問" aria-controls="ask-menu" aria-autocomplete="list"></textarea>
+              <div class="ask-tools">
+                <button type="button" id="ask-at" class="btn quiet" aria-label="ナレッジを添付" title="ナレッジを質問に添付します"><span class="mono" aria-hidden="true">@</span> ナレッジ</button>
+                <button type="button" id="ask-slash" class="btn quiet" aria-label="手順を呼び出す" title="検証済みの手順(Skill)を呼び出します"><span class="mono" aria-hidden="true">/</span> 手順</button>
+                <span class="grow"></span>
+                <button type="button" id="ask-stop" class="btn round" aria-label="停止" title="停止(Esc)" hidden>${SQUARE}</button>
+                <button type="button" id="ask-send" class="btn primary round" aria-label="送信" title="送信(Enter)">${UP}</button>
               </div>
             </div>
+            <div class="ask-foot">
+              <span class="ask-keys">Enter で送信、Shift + Enter で改行</span>
+              <span id="ask-auto-state"></span>
+            </div>
           </div>
-          <aside id="ask-panel" class="reading" tabindex="-1" aria-label="参照したナレッジ"></aside>
         </div>
+        <aside id="ask-panel" class="reading" tabindex="-1" aria-label="参照したナレッジ"></aside>
       </div>
     </div>`;
   // Not a form submit: asking writes nothing, so it stays available on a
@@ -405,8 +400,7 @@ function turnTo(it, reading = null) {
   save();
   $('#ask-text').value = now.box;
   closeMenu();
-  const nav = $('#ask-past');
-  if (nav.matches(':popover-open')) nav.hidePopover();
+  closeDrawer();
   show('');
   draw();
 }

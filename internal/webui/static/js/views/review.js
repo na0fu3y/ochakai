@@ -76,20 +76,33 @@ function ordered(items) {
   ];
 }
 
+// drawSide writes the sidebar of 確認 and of 利用状況: the kinds of work
+// waiting, that page, and the path both are narrowed to. at is the row
+// the page on screen is.
+//
 // The directories the tree has loaded are offered as completions, and
 // the scope is typed as a path rather than picked from a fixed menu:
 // which prefixes mean a team is the base's own business.
-export const scopeField = () => `<label class="check queue-scope">対象のパス
-    <input type="text" id="loop-prefix" list="loop-dirs" placeholder="全体" aria-label="対象のパス"
-           title="このパスにあるナレッジだけを表示し、集計します(例: teams/growth)"
-           value="${esc(review.prefix)}"></label>
-  <datalist id="loop-dirs">${knownDirs().map(p => `<option value="${esc(p)}">`).join('')}</datalist>`;
-
-export function onScope(redraw) {
+export function drawSide(at, redraw) {
+  const row = (key, hash, label) => `<li><a href="${hash}"${key === at ? ' aria-current="page"' : ''}>${label}${
+    QUEUES[key] ? `<span class="n" data-count="${key}"></span>` : ''}</a></li>`;
+  $('#side-view').innerHTML = `
+    <nav class="review-side" aria-label="確認待ちの種類"><ul>
+      ${row('', '#/review', 'すべて')}
+      ${Object.entries(QUEUES).map(([key, q]) => row(key, q.hash, q.label)).join('')}
+      ${row('stats', '#/review/stats', '利用状況')}
+    </ul></nav>
+    <label class="queue-scope">対象のパス
+      <input type="text" id="loop-prefix" list="loop-dirs" placeholder="全体"
+             title="このパスにあるナレッジだけを表示し、集計します(例: teams/growth)"
+             value="${esc(review.prefix)}"></label>
+    <datalist id="loop-dirs">${knownDirs().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+    ${at === 'stats' ? '' : '<div id="review-numbers"></div>'}`;
   $('#loop-prefix').addEventListener('input', e => {
     review.prefix = e.target.value.replace(/^\/+|\/+$/g, '').trim();
-    debounce(redraw, 250);
+    debounce(() => { redraw(); loadCounts(); }, 250);
   });
+  loadCounts();
 }
 
 export function viewReview(queue = '') {
@@ -97,22 +110,9 @@ export function viewReview(queue = '') {
   review.items = [];
   review.cursors = {};
   current = null;
-  const tab = (key, hash, label) => {
-    const here = key === queue;
-    return `<li><a href="${hash}"${here ? ' aria-current="page"' : ''}>${label}<span class="n" data-count="${key}"></span></a></li>`;
-  };
   view.innerHTML = `
     <div class="review">
       <h1 class="sr-only">確認</h1>
-      <div class="review-side">
-        <nav aria-label="確認待ちの種類"><ul>
-          ${tab('', '#/review', 'すべて')}
-          ${Object.entries(QUEUES).map(([key, q]) => tab(key, q.hash, q.label)).join('')}
-        </ul></nav>
-        ${scopeField()}
-        <div id="review-numbers"></div>
-        <p><a href="#/review/stats">利用状況</a></p>
-      </div>
       <section class="review-list" id="review-list" aria-label="確認待ちの一覧">${LOADING}</section>
       <div class="review-doc">
         <div class="review-pos" id="review-pos" hidden></div>
@@ -120,10 +120,9 @@ export function viewReview(queue = '') {
         <div class="review-bar" id="review-bar" hidden></div>
       </div>
     </div>`;
-  onScope(() => { load(); loadCounts(); });
+  drawSide(queue, load);
   $('.review').addEventListener('click', onClick);
   load();
-  loadCounts();
 }
 
 const here = () => $('#review-read');
@@ -136,9 +135,10 @@ async function loadCounts() {
   try {
     s = await api('/api/v1/stats' + (review.prefix ? '?prefix=' + encodeURIComponent(review.prefix) : ''));
   } catch { return; } // the queue itself says what is waiting
-  const out = $('#review-numbers');
-  if (my !== loadCounts._seq || !out) return;
+  if (my !== loadCounts._seq || !$('.review-side')) return;
   for (const [key, q] of Object.entries(QUEUES)) $(`.review-side [data-count="${key}"]`).textContent = s.queues?.[q.count] ?? '';
+  const out = $('#review-numbers');
+  if (!out) return; // 利用状況 has them in the page
   const missed = s.misses?.recording && !s.misses?.withheld ? s.misses.count ?? 0 : '–';
   out.innerHTML = `<h2>直近 ${s.window_days} 日</h2><dl>
     <dt>検証</dt><dd>${s.review?.verifications ?? 0}</dd>
@@ -222,7 +222,7 @@ function drawList(error = '') {
   const list = visible();
   const banner = error ? `<div class="error-banner" role="alert">${esc(error)}</div>` : '';
   if (!list.length) {
-    out.innerHTML = banner || '<p class="review-order">確認待ちはありません。</p>';
+    out.innerHTML = banner; // the text beside it says that nothing waits
     return;
   }
   const days = list.map(it => it.h.usage?.recent?.days).find(Boolean);
@@ -235,6 +235,11 @@ function drawList(error = '') {
     + (more() ? '<p class="review-more"><button type="button" class="btn" data-more>さらに読み込む</button></p>' : '');
   markOpen();
 }
+
+// The path is said with the count and in place of it: where the sidebar is
+// a drawer, the field that narrows the list is not on screen.
+const within = () => (review.prefix ? `${esc(review.prefix)} の ` : '');
+const nothing = () => (review.prefix ? `${esc(review.prefix)} に確認待ちはありません。` : '確認待ちはありません。');
 
 function rowHTML(it) {
   const { h } = it, u = h.usage || {};
@@ -276,7 +281,7 @@ function markOpen() {
   const list = visible(), at = list.findIndex(it => it.h.id === review.open);
   const pos = $('#review-pos');
   pos.hidden = at < 0;
-  pos.innerHTML = at < 0 ? '' : `<span>${list.length} 件${more() ? '以上' : ''}中 ${at + 1} 件目</span>${steps(at, list.length)}`;
+  pos.innerHTML = at < 0 ? '' : `<span>${within()}${list.length} 件${more() ? '以上' : ''}中 ${at + 1} 件目</span>${steps(at, list.length)}`;
 }
 
 const steps = (at, n) => `<button type="button" class="btn quiet" data-step="-1" aria-label="前のナレッジ"${at > 0 ? '' : ' disabled'}>前<kbd aria-hidden="true">K</kbd></button>
@@ -292,7 +297,7 @@ async function openItem(item, chosen = false) {
   review.open = item ? item.h.id : '';
   markOpen();
   $('#review-bar').hidden = true;
-  read.innerHTML = item ? LOADING : `<div class="empty">確認待ちはありません。</div>`;
+  read.innerHTML = item ? LOADING : `<div class="empty">${nothing()}</div>`;
   if (chosen) {
     read.focus({ preventScroll: true });
     read.scrollIntoView({ block: 'start' });

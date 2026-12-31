@@ -4,8 +4,9 @@
 // modules have finished evaluating.
 
 import { askConfirm } from './dialog.js';
-import { $, view } from './dom.js';
+import { view } from './dom.js';
 import { parseKPath } from './format.js';
+import { closeDrawer, showSection } from './sidebar.js';
 import { markTreeSelection } from './tree.js';
 import { viewAsk } from './views/ask.js';
 import { viewDetail } from './views/detail.js';
@@ -69,21 +70,11 @@ export function route() {
   unsaved = null;
   route._current = hash || '#/';
   const [head, ...rest] = hash.replace(/^#\/?/, '').split('/');
-  document.querySelectorAll('#topnav a').forEach(a => {
-    a.classList.remove('active');
-    a.removeAttribute('aria-current');
-  });
-  // aria-current beside the class: the colour says "you are here" to a
-  // reader who can see it, and nothing said it to one who cannot.
-  const mark = (r, current = 'page') => {
-    const a = document.querySelector(`#topnav a[data-route="${r}"]`);
-    if (a) { a.classList.add('active'); a.setAttribute('aria-current', current); }
-  };
   // Everything that is not one of the others is under ナレッジ: a concept,
-  // a directory, the editor, a search. "true" rather than "page" there,
-  // since the link leads to the home page and not to this one.
-  const elsewhere = ['review', 'ask'].includes(head) || (head === 'search' && QUEUES.includes(rest[0]));
-  if (!elsewhere) mark('home', head ? 'true' : 'page');
+  // a directory, the editor, a search.
+  const queue = head === 'search' && QUEUES.includes(rest[0]);
+  showSection(head === 'ask' ? 'ask' : head === 'review' || queue ? 'review' : 'home',
+    queue || (head === 'review' ? rest[0] !== 'stats' : head === 'ask' || !head));
   if (head === 'k' && rest.length >= 1) {
     // A concept, and optionally one heading inside it: the route is
     // split before anything is decoded, because the separator is the
@@ -112,11 +103,9 @@ export function route() {
     location.replace('#/');
     return;
   } else if (head === 'review') {
-    mark('review', rest[0] === 'stats' ? 'true' : 'page');
     if (rest[0] === 'stats') viewStats();
     else viewReview(rest[0] === 'drafts' ? 'drafts' : '');
   } else if (head === 'ask') {
-    mark('ask');
     viewAsk();
   } else if (head === 'seed') {
     // Seeding from BigQuery (design doc 0148). No tab: it is the first
@@ -135,10 +124,9 @@ export function route() {
     // says who may read the policy, and the server says it again on every
     // call.
     viewDir(rest[0] === 'in' ? rest.slice(1).map(decodeURIComponent).join('/').replace(/^\/+|\/+$/g, '') : '', 'access');
-  } else if (head === 'search' && QUEUES.includes(rest[0])) {
+  } else if (queue) {
     // These were feeds of the search view, and their addresses are what
     // people and the manual have linked to.
-    mark('review');
     viewReview(rest[0]);
   } else if (head === 'search') {
     // #/search/verification-age lists by the day of the last
@@ -176,12 +164,9 @@ export function route() {
     viewHome();
   }
   markTreeSelection();
-  // On a narrow screen the sidebar is a disclosure that sits above the
-  // view in the document. Left open across a navigation, it kept the new
-  // content a screenful below the tap that asked for it — so a tap on a
-  // tree entry looked like it did nothing. Navigating is the moment the
-  // tree has served its purpose; close it, like a drawer.
-  if (matchMedia('(max-width: 52.49em)').matches) $('#side-details').open = false;
+  // Left open across a navigation, the drawer covered the page the tap in
+  // it had asked for.
+  closeDrawer();
   // A navigation replaced the main region in place. Focus follows it, so
   // the next Tab continues inside the new view and a screen reader reads
   // it out — but not on the first render, where the browser has just

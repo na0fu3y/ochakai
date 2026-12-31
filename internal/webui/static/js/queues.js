@@ -1,12 +1,12 @@
-// How much work is waiting, on the tab that leads to it (design doc
-// 0049). Refreshed at boot and after everything that empties a queue.
+// How much work is waiting, on the sidebar's row that leads to it (design
+// doc 0049). Refreshed at boot and after everything that empties a queue.
 
 import { api } from './api.js';
 import { $ } from './dom.js';
 
 // How much work the four queues hold, as one call rather than four
 // listings (design doc 0049). The web UI is where the reviewing happens,
-// so the count belongs on the tab that leads to it: a queue going quiet
+// so the count belongs on the row that leads to it: a queue going quiet
 // and a queue being empty look identical until somebody opens it.
 //
 // Refreshed at boot, when the review queue is opened, and after every
