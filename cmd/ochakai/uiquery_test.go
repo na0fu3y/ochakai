@@ -170,7 +170,7 @@ func TestUIRunsQueriesOnlyWhenItCan(t *testing.T) {
 		{nil, `<meta name="ochakai-runs-queries" content="">`},
 		{queryTokens, `<meta name="ochakai-runs-queries" content="proxy">`},
 	} {
-		h, err := uiHandler("http://ochakai.internal", nil, c.queries)
+		h, err := uiHandler("http://ochakai.internal", nil, c.queries, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -180,12 +180,42 @@ func TestUIRunsQueriesOnlyWhenItCan(t *testing.T) {
 			t.Errorf("page does not carry %s", c.want)
 		}
 	}
-	h, _ := uiHandler("http://ochakai.internal", nil, queryTokens)
+	h, _ := uiHandler("http://ochakai.internal", nil, queryTokens, "")
 	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1:8098/bigquery/v2/projects/billing/queries", strings.NewReader(`{"query":"SELECT 1"}`))
 	req.Header.Set("Sec-Fetch-Site", "cross-site")
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusForbidden || len(f.calls) != 0 {
 		t.Errorf("a cross-site query: status %d, calls %v", rec.Code, f.calls)
+	}
+}
+
+// The page is told the project gcloud is set to, so a person whose
+// operator named none finds the field filled in. A changed project moves
+// the ETag: the page is revalidated, and an unchanged validator would keep
+// the old one on screen.
+func TestUITellsThePageTheProjectGcloudIsSetTo(t *testing.T) {
+	get := func(project string) (body, etag string) {
+		h, err := uiHandler("http://ochakai.internal", nil, queryTokens, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8098/", nil))
+		return rec.Body.String(), rec.Header().Get("ETag")
+	}
+	body, one := get(`my-project`)
+	if want := `<meta name="ochakai-billing-project" content="my-project">`; !strings.Contains(body, want) {
+		t.Errorf("page does not carry %s", want)
+	}
+	body, two := get("")
+	if want := `<meta name="ochakai-billing-project" content="">`; !strings.Contains(body, want) {
+		t.Errorf("page does not carry %s", want)
+	}
+	if one == two {
+		t.Error("two projects share an ETag, so the page is served out of cache with the old one")
+	}
+	if body, _ = get(`"><script>alert(1)</script>`); strings.Contains(body, "<script>alert(1)</script>") {
+		t.Error("the project reaches the page as markup")
 	}
 }

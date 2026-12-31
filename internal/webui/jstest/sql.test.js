@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { asFailure, asMessage, beforeIn, errorIn, fold, queryIn, reread } from '../static/js/sql.js';
+import { SCAN_CAP, asFailure, asMessage, beforeIn, billingProject, errorIn, fold, queryIn, rememberProject, reread } from '../static/js/sql.js';
 
 const bytes = msgs => msgs.reduce((n, m) => n + new TextEncoder().encode(m.text).length, 0);
 
@@ -111,4 +111,36 @@ test('the server can tell where the rows begin, to leave them out of the turn it
   const text = asMessage('SELECT 1', { fields: ['x'], rows: [['1']], total: 1, bytes: 1024 });
   assert.ok(text.startsWith('実行 SQL('));
   assert.equal(text.split('\n```\n\n結果(').length, 2);
+});
+
+// store stands in for the browser's localStorage.
+function store() {
+  const m = new Map();
+  globalThis.localStorage = { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) };
+}
+
+test('a query is billed to the operator\'s project, then the person\'s, then gcloud\'s', () => {
+  store();
+  assert.equal(billingProject('', ''), '');
+  assert.equal(billingProject('', 'from-gcloud'), 'from-gcloud');
+  rememberProject('typed', 'from-gcloud');
+  assert.equal(billingProject('', 'from-gcloud'), 'typed');
+  assert.equal(billingProject('operator', 'from-gcloud'), 'operator');
+});
+
+test('a project gcloud already names is not remembered, so a change there is followed', () => {
+  store();
+  rememberProject('typed', 'from-gcloud');
+  rememberProject('from-gcloud', 'from-gcloud');
+  assert.equal(billingProject('', 'gcloud-changed'), 'gcloud-changed');
+});
+
+test('a browser that stores nothing still has a project to offer', () => {
+  globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() { throw new Error('blocked'); } };
+  rememberProject('typed', '');
+  assert.equal(billingProject('', 'from-gcloud'), 'from-gcloud');
+});
+
+test('the cap is said without a decimal nobody needs', () => {
+  assert.equal(SCAN_CAP, '10 GB');
 });

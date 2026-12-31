@@ -63,7 +63,7 @@ Docker だけで済ませるなら、compose のコンテナに入っている�
 | `OCHAKAI_EMBEDDINGS` | セマンティック検索の埋め込み。`on`、`off`、または Vertex AI のモデル resource name。[くわしく](#埋め込み) | `on`。Google Cloud 上なら有効になり、それ以外では字句検索だけになる |
 | `OCHAKAI_AGENT` | このデプロイのデータエージェントが使うモデル。[くわしく](#データエージェント) | エージェントは off |
 | `OCHAKAI_OAUTH_CLIENT_ID` | チームの Web UI(`serve-ui`)で、利用者が本人の権限で BigQuery を読むための OAuth クライアント ID。[くわしく](#web-ui-から-bigquery-を使う) | チームの Web UI は提案された SQL を表示するだけになる。利用者が自分で実行し、結果を貼る |
-| `OCHAKAI_BIGQUERY_PROJECT` | Web UI が BigQuery を使うときに課金するプロジェクトの ID。読めない綴りは起動エラー。[くわしく](#web-ui-から-bigquery-を使う) | 利用者が画面で自分のプロジェクトを書く |
+| `OCHAKAI_BIGQUERY_PROJECT` | Web UI が BigQuery を使うときに課金するプロジェクトの ID。読めない綴りは起動エラー。[くわしく](#web-ui-から-bigquery-を使う) | 利用者が画面で選ぶ。`ochakai ui` では gcloud のプロジェクトが初めから入る |
 | `OCHAKAI_ADMINS` | 管理者のカンマ区切りの一覧。`human:<name>`、`process:<name>`、または `*`(認証済みの全員)。読めない綴りは起動エラー。[くわしく](#管理者) | 空。認可は無い。アクセスポリシーがすでにあれば起動しない |
 | `OCHAKAI_DELEGATING_CALLERS` | 利用者の名前を転送してよい呼び出し元のカンマ区切りの一覧。`process:` などの kind は付けない(付けると起動エラー)。`*` で認証済みの全員。[くわしく](#記録される名前) | 空。転送は受け付けない |
 | `OCHAKAI_PRODUCER` | `ochakai` CLI 専用。CLI を動かしているソフトウェアを `<producer>/<version>` の形で書く。例: `claude-code/2026.07`。[くわしく](#記録される名前) | 何も送らない |
@@ -219,7 +219,7 @@ Web クライアント ID(`<number>-<id>.apps.googleusercontent.com`)を書く(0
 ページのメモリにだけあり、サーバーには送られない。
 
 チームの Web UI が SQL を実行するのは、提案を読んだ人が「実行」を押したときか、
-「以後の SQL も確かめずに実行する」に同意したあとである。同意は会話ごとに要り、
+「この会話では、次から自動で実行」に同意したあとである。同意は会話ごとに要り、
 会話が終われば消える。人が何も書かないまま続けて実行できるのは 6 本までで、
 一回の課金の上限は 10 GiB である。
 
@@ -228,8 +228,10 @@ Web クライアント ID(`<number>-<id>.apps.googleusercontent.com`)を書く(0
 - 設定すると、全員がそのプロジェクトで実行し、課金プロジェクトの欄は画面に
   出ない。利用者に要るのは、そのプロジェクトで BigQuery のジョブを作る権限
   (`roles/bigquery.jobUser`)と、読むデータへの読み取り権限だけである。
-- 設定しなければ、実行のたびに欄が出て、利用者が自分のプロジェクトを書く。書いた
-  値はブラウザごとに保存される。
+- 設定しなければ、課金先の欄が出て、利用者が自分のプロジェクトを書く。書いた
+  値はブラウザごとに保存され、次からは初めから入っている。`ochakai ui` では、
+  まだ何も書いていなければ、gcloud に設定されているプロジェクト
+  (`gcloud config set project <ID>`)が入っている。
 - `OCHAKAI_AGENT` が無くても設定できる。値は `stats` の
   `agent.bigquery_project` としてページに渡り、エージェントが off でも載る。
 

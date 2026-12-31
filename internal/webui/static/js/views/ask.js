@@ -29,7 +29,7 @@
 // and never a result's rows. Choosing one takes it up again where it
 // ended. The person who asked deletes one here.
 
-import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
+import { AGENT_CLIENT, AGENT_PROJECT, PROXY_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { citedRow, confirmedBy, tierMark } from '../cards.js';
 import { ASK, digestAt, outbound } from '../digest.js';
 import { askConfirm } from '../dialog.js';
@@ -45,7 +45,7 @@ import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
 import { statusClass } from '../vocab.js';
-import { asFailure, asMessage, fmtBytes, fold, hasToken, MAX_BYTES_BILLED, PROJECT_KEY, queryIn, reread, run, signIn } from '../sql.js';
+import { asFailure, asMessage, billingProject, fmtBytes, fold, hasToken, queryIn, rememberProject, reread, run, SCAN_CAP, signIn } from '../sql.js';
 
 const KEY = 'ochakai.ask';
 // Whether the person agreed to automatic runs in that conversation.
@@ -66,9 +66,9 @@ const SQUARE = icon('<rect class="solid" x="4" y="4" width="8" height="8" rx="1.
 const PLUS = icon('<path d="M8 3v10M3 8h10"/>');
 const LIST = icon('<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>');
 
-// A conversation the page holds: {turns, auto, work, box}. auto is whether
+// A conversation the page holds: {turns, auto, work, box, placed}. auto is whether
 // the person agreed to automatic runs in it, and box what is typed and not
-// sent. work is what it waits for: {kind, start, ctl, search, read,
+// sent, and placed what another page wrote there. work is what it waits for: {kind, start, ctl, search, read,
 // drafts}, or null. The last three are what the agent has done so far: the
 // queries it searched for and the ids it read and wrote. kind is 'read'
 // while the agent answers, 'digest' while it summarises, 'run' while the
@@ -140,7 +140,6 @@ export function viewAsk() {
           <button type="button" class="btn quiet ask-past-close" popovertarget="ask-past" popovertargetaction="hide" aria-label="これまでの会話を閉じる">閉じる</button>
         </div>
         <div id="ask-past-list"></div>
-        <p class="hint">会話は、ほかの人には表示されません。削除するまで残ります。</p>
       </nav>
       <div class="ask-main">
         <div class="ask-bar">
@@ -192,14 +191,23 @@ export function viewAsk() {
     turnTo(unsaid()); $('#ask-text').focus();
   }));
   $('#ask-past-list').addEventListener('click', pickPast);
-  // A request another view wrote for the person (the import's "fill the
-  // descriptions with the agent"), placed in the box rather than sent:
-  // the person reads it, changes it, and sends it.
+  // A request another view wrote for the person (a concept attached, the
+  // import's "fill the descriptions with the agent"), placed in the box
+  // rather than sent: the person reads it, changes it, and sends it. It
+  // starts a conversation of its own, over nothing the person typed.
   try {
     const pre = sessionStorage.getItem('ochakai.ask.prefill');
-    if (pre) { now.box = pre; past = null; sessionStorage.removeItem('ochakai.ask.prefill'); }
+    if (pre) {
+      sessionStorage.removeItem('ochakai.ask.prefill');
+      now = [...held].find(it => !it.turns.length && !it.work && (!it.box.trim() || it.box === it.placed)) || fresh();
+      now.box = now.placed = pre;
+      held.add(now);
+      past = null;
+      save();
+    }
   } catch { /* nothing to place */ }
   box.value = now.box;
+  box.setSelectionRange(box.value.length, box.value.length);
   $('#ask-turns').addEventListener('click', pick);
   known.clear();
   open = '';
@@ -317,7 +325,8 @@ const isShown = c => (past ? !c.it && c.turns.at(-1).id === past.turns.at(-1).id
 
 // drawList redraws the conversations, a heading to a day. It is left alone
 // where nothing changed, so that an answer arriving does not take the
-// focus out of it.
+// focus out of it. What can be done with one is behind the ⋯ at its row's
+// end, whether or not it is the one shown.
 function drawList() {
   const el = $('#ask-past-list');
   if (!el) return;
@@ -325,7 +334,7 @@ function drawList() {
   listed().forEach((c, i) => {
     const on = isShown(c), day = dayOf(c.at);
     days.set(day, `${days.get(day) || ''}<li><button type="button" data-past="${i}"${on ? ' aria-current="true"' : ''}><span class="t">${esc(c.asked)}</span></button>${
-      on && lastKept(c) ? '<button type="button" class="btn quiet" data-delete>会話を削除</button>' : ''}</li>`);
+      lastKept(c) ? `<details class="menu"><summary class="btn quiet round" aria-label="${esc(`「${c.asked}」の操作`)}" title="その他">⋯</summary><div class="menu-body"><button type="button" class="danger" data-delete="${i}">会話を削除</button></div></details>` : ''}</li>`);
   });
   const html = [...days].map(([day, rows]) => `<h2>${day}</h2><ul>${rows}</ul>`).join('')
     + (lost ? `<p class="hint" role="alert">${esc(lost)}</p>`
@@ -340,9 +349,15 @@ async function pickPast(e) {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.older !== undefined) { b.disabled = true; loadKept(older); return; }
-  const c = listed().find(b.dataset.delete === undefined ? (_, i) => i === Number(b.dataset.past) : isShown);
+  const c = listed()[Number(b.dataset.delete ?? b.dataset.past)];
   if (!c) return;
-  if (b.dataset.delete !== undefined) { deletePast(c, b); return; }
+  if (b.dataset.delete !== undefined) {
+    const menu = b.closest('details');
+    menu.querySelector('summary').focus(); // where the question gives the focus back
+    menu.open = false;
+    deletePast(c, b);
+    return;
+  }
   if (c.turns && !c.name) {
     turnTo(now, c);
     window.scrollTo(0, 0);
@@ -426,7 +441,7 @@ function pastHTML(c) {
 // or undefined.
 const lastKept = c => (c.turns ? c.turns.at(-1).id : c.it.turns.findLast(t => t.turn)?.turn);
 
-// deletePast deletes the conversation shown. The server takes one turn as
+// deletePast deletes a listed conversation, shown or not. The server takes one turn as
 // naming its whole conversation; turns that name none are deleted one by
 // one.
 async function deletePast(c, btn) {
@@ -739,24 +754,24 @@ function digestHTML(t) {
 }
 
 // The verdict of the person who asked (design doc 0142 §3), once per
-// answer. Either way it becomes their outcome report and verifies
+// answer, and the row says that the answer is what it judges. Either way it becomes their outcome report and verifies
 // nothing. 違っていた names no concept — which one misled the answer is
 // what the agent is then asked to find out, not something to make the
 // person pick from a list of ids. Hidden on a read-only deployment, which
 // refuses reports.
 const VERDICTS = { good: '役に立った', bad: '違っていた' };
-const judged = verdict => `「${VERDICTS[verdict]}」と記録済み`;
+const judged = verdict => `この回答は「${VERDICTS[verdict]}」と記録済み`;
 
 function verdictHTML(t, i) {
-  const copy = `<button type="button" class="copy-btn inline" data-copy="${esc(t.text)}" data-copy-done="回答をコピーしました。">コピー</button>`;
-  if (!t.turn) return `<div class="ask-verdict">${copy}</div>`;
+  if (!t.turn) return '';
   if (t.verdict) {
-    const done = `<div class="ask-verdict">${copy}<span class="ask-judged">${judged(t.verdict)}</span></div>`;
+    const done = `<div class="ask-verdict"><span class="ask-judged">${judged(t.verdict)}</span></div>`;
     return t.verdict === 'good' || t.diagnosed ? done
       : `${done}<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${now.work ? ' disabled' : ''}>修正案を作る</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`;
   }
-  return `<div class="ask-verdict">${copy}
-      ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet write-only" data-verdict="${v}" data-i="${i}" aria-expanded="false">${said}</button>`).join('')}
+  return `<div class="ask-verdict write-only" role="group" aria-label="この回答への評価">
+      <span class="ask-judged">この回答は</span>
+      ${Object.entries(VERDICTS).map(([v, said]) => `<button type="button" class="btn quiet" data-verdict="${v}" data-i="${i}" aria-expanded="false">${said}</button>`).join('')}
       <div class="ask-verdict-form" id="verdict-${i}" hidden>
         <textarea id="note-${i}" rows="2" aria-label="コメント"></textarea>
         <button type="button" class="btn" data-judge data-i="${i}">記録</button>
@@ -825,24 +840,20 @@ function proposalHTML(sql, open, next) {
     return sqlHTML(next?.res || next?.rowless ? { query: (next.res || next.rowless).query } : next?.sqlFailed ? { query: next.query, failed: true } : null, sql.query);
   }
   const why = now.auto ? heldBecause(now) : '';
-  let project = '';
-  try { project = localStorage.getItem(PROJECT_KEY) || ''; } catch { /* asked each time */ }
   const runs = AGENT_CLIENT || PROXY_RUNS;
-  const who = PROXY_RUNS
-    ? 'ochakai ui を起動した Google アカウントの権限で実行します。実行できるのは SELECT だけです。'
-    : '自分の Google アカウントの読み取り権限で実行します。';
   const how = runs
-    ? `${who}${AGENT_PROJECT ? `課金先は ${AGENT_PROJECT}、` : ''}1 回のスキャン量の上限は ${fmtBytes(MAX_BYTES_BILLED)} です。`
-    : 'この環境では、BigQuery への接続が設定されていません。SQL を別の環境で実行し、結果を次のメッセージに貼り付けてください。';
+    ? `自分の Google アカウントの権限で実行します。${AGENT_PROJECT ? `課金先は ${AGENT_PROJECT}、` : ''}スキャン量の上限は ${SCAN_CAP} です。`
+    : 'この環境では SQL を実行できません。別の環境で実行し、結果を次のメッセージに貼り付けてください。';
   return `
     <div class="ask-proposal">
-      <div class="hint">エージェントが SQL を提案しています。${esc(how)}</div>
-      <textarea id="ask-sql" rows="${Math.min(14, sql.query.split('\n').length + 1)}" aria-label="提案された SQL">${esc(sql.query)}</textarea>
+      <label class="ask-proposed" for="ask-sql">提案された SQL</label>
+      <textarea id="ask-sql" rows="${Math.min(14, sql.query.split('\n').length + 1)}">${esc(sql.query)}</textarea>
       ${runs ? `<div class="toolbar">
-        ${AGENT_PROJECT ? '' : `<label class="check">課金先のプロジェクト <input type="text" id="ask-project" value="${esc(project)}" placeholder="my-project"></label>`}
+        ${AGENT_PROJECT ? '' : `<label class="check">課金先 <input type="text" id="ask-project" value="${esc(project())}" placeholder="my-project"></label>`}
         ${now.auto ? '' : '<label class="check"><input type="checkbox" id="ask-auto"> この会話では、次から自動で実行</label>'}
         <button type="button" id="ask-run" class="btn primary">実行</button>
       </div>` : ''}
+      <div class="hint">${esc(how)}</div>
       ${why ? `<div class="hint">${esc(why)}</div>` : ''}
     </div>`;
 }
@@ -871,10 +882,7 @@ function autoRuns({ turns }) {
   return n;
 }
 
-function project() {
-  if (AGENT_PROJECT) return AGENT_PROJECT;
-  try { return localStorage.getItem(PROJECT_KEY) || ''; } catch { return ''; }
-}
+const project = () => billingProject(AGENT_PROJECT, PROXY_PROJECT);
 
 // heldBecause says why a proposal waits for a click although the person
 // agreed to automatic runs, or '' when the page may run it by itself.
@@ -961,7 +969,7 @@ function rowlessHTML({ job, why, gone }, i, again) {
   const at = job ? `${esc(fmtDateTime(job.at))} に実行した SQL の` : '';
   const can = job && (AGENT_CLIENT || PROXY_RUNS);
   const act = gone
-    ? `<div class="hint">もう一度実行すると、現在のデータで集計し、結果を会話の最後に追加します。前の答えは変わりません。課金先は ${esc(project() || job.project)}、1 回のスキャン量の上限は ${fmtBytes(MAX_BYTES_BILLED)} です。</div>
+    ? `<div class="hint">もう一度実行すると、現在のデータで集計し、結果を会話の最後に追加します。前の答えは変わりません。課金先は ${esc(project() || job.project)}、スキャン量の上限は ${SCAN_CAP} です。</div>
       <button type="button" class="btn" data-rerun data-i="${i}"${now.work ? ' disabled' : ''}>もう一度実行</button>`
     : `<button type="button" class="btn" data-reread data-i="${i}">結果を表示</button>`;
   return `<div class="ask-turn ask-result">${again}<div class="hint">${at}結果の表は保存していません。</div>
@@ -1009,9 +1017,7 @@ async function runProposal() {
   const query = $('#ask-sql').value.trim();
   const proj = AGENT_PROJECT || $('#ask-project').value.trim();
   if (!query || !proj) { toast('SQL と課金先のプロジェクトを入力してください。'); return; }
-  if (!AGENT_PROJECT) {
-    try { localStorage.setItem(PROJECT_KEY, proj); } catch { /* remembered for this run only */ }
-  }
+  if (!AGENT_PROJECT) rememberProject(proj, PROXY_PROJECT);
   if ($('#ask-auto')?.checked) setAuto(true);
   const btn = $('#ask-run');
   btn.disabled = true;

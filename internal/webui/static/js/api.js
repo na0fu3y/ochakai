@@ -111,6 +111,9 @@ export let AGENT_CLIENT = '';
 // the keyboard — `ochakai ui` does, and says so in the page's markup;
 // the team web UI does not, and the page signs the person in instead.
 export const PROXY_RUNS = document.querySelector('meta[name="ochakai-runs-queries"]')?.content === 'proxy';
+// The project gcloud is set to there, which the page offers to bill the
+// query to until the person names another. Empty where the proxy runs none.
+export const PROXY_PROJECT = (PROXY_RUNS && document.querySelector('meta[name="ochakai-billing-project"]')?.content) || '';
 // The project such a query is billed to, where the operator named one
 // (OCHAKAI_BIGQUERY_PROJECT). Empty: the person names their own.
 export let AGENT_PROJECT = '';
