@@ -36,8 +36,9 @@ const dismiss = () => { if (closeDrawer()) toggle.focus(); };
 shell.addEventListener('click', e => { if (e.target === shell) dismiss(); }); // the shade
 document.addEventListener('keydown', e => { if (e.key === 'Escape') dismiss(); });
 // A link to the page already on screen moves nothing, so the router does
-// not hear of it.
-$('#sidebar').addEventListener('click', e => { if (e.target.closest('a')) closeDrawer(); });
+// not hear of it. One that did something here instead (tree.js) leaves the
+// drawer open to show it.
+$('#sidebar').addEventListener('click', e => { if (e.target.closest('a') && !e.defaultPrevented) closeDrawer(); });
 toggle.addEventListener('click', () => {
   if (!wide.matches) {
     setDrawer(!isOpen());

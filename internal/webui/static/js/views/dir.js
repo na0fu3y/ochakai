@@ -41,7 +41,7 @@ async function loadDirIndex(container, prefix, emptyText) {
 // done less often. more is what only one of the pages has.
 function placeActs(dir, more = '') {
   const at = dir ? idPath(dir) + '/' : '';
-  return `<a class="btn write-only" href="#/new${at && '/' + at}" title="${dir ? esc(dir) + '/ に' : 'いちばん上の階層に'}ナレッジを作成します">＋ ここに作る</a>
+  return `<a class="btn write-only" href="#/new${at && '/' + at}" title="${dir ? esc(dir) + '/ に' : 'いちばん上の階層に'}作成します">＋ ナレッジを作成</a>
       <details class="menu"><summary class="btn" aria-label="その他" title="その他">⋯</summary><div class="menu-body">
       <a href="#/search${dir && '/in/' + idPath(dir)}">${dir ? 'このディレクトリを検索' : '条件を付けて検索'}</a>${more}
       </div></details>`;

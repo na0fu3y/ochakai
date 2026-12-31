@@ -6,8 +6,9 @@ import { BASE } from './api.js';
 import { esc } from './escape.js';
 import { actorStr, daysSince, dirHash, displayTitle, entryHash, fmtDate, fmtSize, idPath, isVerified, plainSnippet, trustOf } from './format.js';
 import { descHTML } from './markdown.js';
+import { statusWord } from './marks.js';
 import { smallStamp } from './stamp.js';
-import { statusClass, typeLabel } from './vocab.js';
+import { typeLabel } from './vocab.js';
 
 // Image files as small previews on a result card. The metadata
 // rides along on REST hits; the bytes are separate GETs the browser
@@ -118,20 +119,6 @@ export function citedRow(h) {
 export function confirmedBy(h) {
   const c = h.confirmation;
   return c ? `、${actorStr(c.by)} が ${fmtDate(c.at)}に検証` : '';
-}
-
-// The lifecycle beside a title, only when it is not the norm. Words in
-// the state's colour rather than a pill: the tier at the row's end is
-// the row's one mark, and two pills side by side read as equals.
-export function statusWord(status) {
-  return status === 'stable' ? ''
-    : `<span class="status-word ${statusClass(status)}" title="${esc(status)}">${esc(status)}</span>`;
-}
-
-// The same state where a row has no room for the word: the tree.
-export function statusDot(status) {
-  return status === 'stable' ? ''
-    : `<span class="status-dot ${statusClass(status)}" role="img" aria-label="${esc(status)}" title="${esc(status)}"></span>`;
 }
 
 // An entry of the home page's dictionary: the name with its stamp, what

@@ -14,8 +14,8 @@ import { $ } from './dom.js';
 import { esc } from './escape.js';
 import { displayTitle, entryHash, failed } from './format.js';
 import { highlightIn, terms } from './highlight.js';
-import { statusClass } from './vocab.js';
 import { tierMark } from './cards.js';
+import { statusWord } from './marks.js';
 import { debounce, explore, viewExplore } from './views/explore.js';
 
 const dialog = () => $('#palette');
@@ -38,7 +38,7 @@ function render() {
     : `<div ${attrs(i)} data-hit>
          <span class="palette-title">${esc(displayTitle(r.hit))}</span>
          <span class="palette-id mono">${esc(r.hit.id)}</span>
-         ${r.hit.status === 'stable' ? '' : `<span class="badge ${statusClass(r.hit.status)}" title="${esc(r.hit.status)}">${esc(r.hit.status)}</span>`}
+         ${statusWord(r.hit.status)}
          ${tierMark(r.hit)}
        </div>`).join('');
   list.innerHTML = items || `<div class="empty">${q ? '一致するナレッジはありません。' : 'ナレッジはありません。'}</div>`;

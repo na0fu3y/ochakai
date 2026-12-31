@@ -1,7 +1,8 @@
-// The bar at the top of a directory: where it is, and the three things a
-// directory has — what is in it, what happened in it, and who may do what
-// there. All three belong to directories (OKF keeps log.md in one, and a
-// rule is set on one), so a concept's page has no such bar.
+// The bar at the top of a directory and of a concept: where it is, and at
+// the right end what can be done with it. A directory's also has the three
+// things a directory has — what is in it, what happened in it, and who may
+// do what there. All three belong to directories (OKF keeps log.md in one,
+// and a rule is set on one), so a concept's bar has no such tabs.
 
 import { accessHash, crumbTrail, dirHash, logHash } from './format.js';
 
@@ -30,12 +31,17 @@ export function placeBar(dir, tab, { within = false, acts = '' } = {}) {
     const cls = name === 'access' && !here ? ' class="policy-only"' : '';
     return `<a${cls} href="${hash(dir)}"${here ? ` aria-current="${within ? 'true' : 'page'}"` : ''}>${label}</a>`;
   }).join('');
-  return `<div class="place">
+  return bar(trail, acts, `<nav class="place-tabs" aria-label="表示の切り替え">${links}</nav>`);
+}
+
+// conceptBar draws it for a concept, under the name its page has.
+export const conceptBar = (id, name, acts) => bar(crumbTrail(id.split('/').slice(0, -1), name), acts);
+
+const bar = (trail, acts, tabs = '') => `<div class="place">
       <nav class="crumbs" aria-label="場所">${trail}</nav>
       ${acts && `<div class="place-acts">${acts}</div>`}
-      <nav class="place-tabs" aria-label="表示の切り替え">${links}</nav>
+      ${tabs}
     </div>`;
-}
 
 // ofPlace is "<name>の履歴", with the space a Latin name takes.
 export const ofPlace = (name, what) => `${name}${/[!-~]$/.test(name) ? ' ' : ''}の${what}`;
