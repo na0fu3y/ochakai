@@ -357,8 +357,10 @@ way carries the banner — and an アクセス tab beside a directory, because
 dev's anonymous caller reads as an administrator — and the committed ones do not: what
 the pictures are for is the product, and both of those are about the
 machine you happen to be running it on. Remove them from the page before
-capturing — `.dev-note`, `.sandbox-note` and `.policy-only`. Neither of
-the two obvious alternatives works. A crop cannot reach the banner,
+capturing — `.dev-note`, `.sandbox-note` and `.policy-only`, and `.ver`
+with them, because the pictures are taken before the release that ships
+what they show has a number. Neither of the two obvious alternatives to
+removing the banner works. A crop cannot reach the banner,
 which sits inside `.content` below the header rather than being a strip
 across the top, so taking it off takes the navigation with it; and no
 other posture can be shot from here, because the default one asks for an
@@ -396,10 +398,10 @@ a UI change moves them.
 
 | Route | File | Height |
 |---|---|---|
-| `#/review` | `webui-review.png` | 706 |
-| `#/k/metrics/revenue` | `webui-entry.png` | 692 |
-| `#/search/reported-wrong` | `webui-wrong.png` | 360 |
-| `#/` | `webui-tree.png` | 706 |
+| `#/review` | `webui-review.png` | 734 |
+| `#/k/metrics/revenue` | `webui-entry.png` | 840 |
+| `#/search/reported-wrong` | `webui-wrong.png` | 694 |
+| `#/` | `webui-tree.png` | 832 |
 
 Three things have to be forced, or the pictures come out wrong in ways
 that are easy to miss:

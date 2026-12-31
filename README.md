@@ -26,8 +26,8 @@ production it runs on Cloud Run and Cloud SQL.
 [one page in English](docs/en.md)) ·
 [REST API](api/openapi.yaml) · [Changelog](CHANGELOG.md)
 
-![The draft review queue: concepts agents wrote back, waiting for a human
-to verify or reject them](docs/images/webui-review.png)
+![The review queue: what is waiting for a person in a list, and beside it
+the concept being read, with the buttons to delete, edit or verify it](docs/images/webui-review.png)
 
 ## Quick start
 
