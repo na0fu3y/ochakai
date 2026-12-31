@@ -23,6 +23,12 @@ test('the one spoken in last comes first, whenever it began', () => {
   assert.deepEqual(conversations(kept.reverse()).map(c => c.asked), ['粗利は？', '完了率は？']);
 });
 
+test('turns that name their conversation are put together by the name', () => {
+  const a = { conversation: 'A' }, b = { conversation: 'B' };
+  const kept = [turn('粗利は？'), turn('粗利は？', '粗利は？', a), turn('粗利は？', '粗利は？', b), turn('粗利は？', '月ごとに', a), turn('粗利は？', 'カテゴリごとに')];
+  assert.deepEqual(shape(conversations(kept.reverse())), [['粗利は？', 'カテゴリごとに'], ['粗利は？', '月ごとに'], ['粗利は？']]);
+});
+
 test('a conversation cut by the page starts where it can', () => {
   assert.deepEqual(shape(conversations([turn('粗利は？', '月ごとに')])), [['月ごとに']]);
 });
@@ -36,4 +42,5 @@ test('the heading is the day in the reader\'s calendar', () => {
   assert.equal(dayOf(new Date(2026, 11, 30, 0, 5), now), '今日');
   assert.equal(dayOf(new Date(2026, 11, 29, 23, 59), now), '昨日');
   assert.equal(dayOf(new Date(2026, 11, 26, 12), now), '12 月 26 日');
+  assert.equal(dayOf(new Date(2025, 11, 26, 12), now), '2025 年 12 月 26 日');
 });

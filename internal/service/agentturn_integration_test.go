@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
@@ -40,8 +41,8 @@ func TestAgentTurnsAreJudgedByWhoAskedIntegration(t *testing.T) {
 		}
 	}
 
-	good := svc.RecordAgentTurn(askerCtx, "売上は?", "売上は?", ids, "", nil, nil)
-	bad := svc.RecordAgentTurn(askerCtx, "粗利は?", "粗利は?", ids, "SELECT 1", nil, nil)
+	good, _ := svc.RecordAgentTurn(askerCtx, store.NewAgentTurn{Asked: "売上は?", Latest: "売上は?", Read: ids})
+	bad, _ := svc.RecordAgentTurn(askerCtx, store.NewAgentTurn{Asked: "粗利は?", Latest: "粗利は?", Read: ids, SQL: "SELECT 1"})
 	if good == "" || bad == "" {
 		t.Fatal("a turn was not kept")
 	}
@@ -158,7 +159,7 @@ func TestTurnsFromAnyAgentIntegration(t *testing.T) {
 
 	// The deployment's own agent's turns say they are its own, whatever
 	// the caller claimed to be.
-	own := svc.RecordAgentTurn(appCtx, "粗利は?", "粗利は?", ids[:1], "", nil, nil)
+	own, _ := svc.RecordAgentTurn(appCtx, store.NewAgentTurn{Asked: "粗利は?", Latest: "粗利は?", Read: ids[:1]})
 	ownTurn, err := s.AgentTurn(ctx, own)
 	if err != nil {
 		t.Fatal(err)
@@ -227,8 +228,8 @@ func TestAProposedRevisionIsAppliedByWhoAskedIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn := svc.RecordAgentTurn(askerCtx, "orders を説明して", "orders を説明して", []string{id}, "", nil,
-		[]store.TurnRevision{{ID: id, Document: doc, Base: cur.ContentHash}})
+	turn, _ := svc.RecordAgentTurn(askerCtx, store.NewAgentTurn{Asked: "orders を説明して", Latest: "orders を説明して",
+		Read: []string{id}, Revisions: []store.TurnRevision{{ID: id, Document: doc, Base: cur.ContentHash}}})
 	if turn == "" || k.Description == "" {
 		t.Fatal("the turn was not kept, or the revision did not parse")
 	}
@@ -379,4 +380,85 @@ func TestTurnsAreTheAskersAloneIntegration(t *testing.T) {
 		t.Errorf("alice judging her own turn: %v", err)
 	}
 	everyoneReadsTheirOwn("after a good verdict")
+}
+
+// A conversation is its asker's: nobody else goes on with it or deletes
+// it, and one deleted while an answer was being written is not brought
+// back by that answer (decision 0176).
+func TestAConversationIsItsAskersIntegration(t *testing.T) {
+	ctx := context.Background()
+	s, err := store.New(ctx, testdb.URL(t), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Migrate(ctx, 0); err != nil {
+		t.Fatal(err)
+	}
+	svc := &Service{Store: s, Log: slog.New(slog.DiscardHandler)}
+	as := func(who string) context.Context {
+		return httpauth.WithActor(ctx, domain.Actor{Kind: domain.ActorHuman, Name: testdb.Unique(t, who) + "@example.com"})
+	}
+	asker, stranger := as("asker"), as("stranger")
+
+	long := strings.Repeat("売上", 1000)
+	first, conversation := svc.RecordAgentTurn(asker, store.NewAgentTurn{Asked: long, Latest: long, Answer: "答え"})
+	if first == "" || conversation == "" {
+		t.Fatal("the turn was not kept")
+	}
+	// An earlier turn, kept from outside: it has no conversation, and "" is
+	// not the name of one.
+	loose, err := s.RecordAgentTurn(ctx, store.NewAgentTurn{Actor: httpauth.Actor(asker), Asked: "q", Latest: "q"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := s.AgentTurn(ctx, first); err != nil || kept.Latest != long || len(kept.Asked) > maxTurnText {
+		t.Errorf("kept latest of %d bytes and asked of %d (%v); want the message whole and the heading cut", len(kept.Latest), len(kept.Asked), err)
+	}
+
+	if err := svc.CheckConversation(asker, conversation); err != nil {
+		t.Errorf("the asker's own conversation: %v", err)
+	}
+	for name, err := range map[string]error{
+		"a stranger going on with it": svc.CheckConversation(stranger, conversation),
+		"a stranger deleting it":      svc.DeleteAgentTurn(stranger, first),
+		"the conversation of none":    svc.CheckConversation(asker, ""),
+		"an id that is no uuid":       svc.DeleteAgentTurn(asker, "x"),
+	} {
+		if !errors.Is(err, store.ErrNotFound) {
+			t.Errorf("%s: err = %v, want not found", name, err)
+		}
+	}
+
+	if err := svc.DeleteAgentTurn(asker, first); err != nil {
+		t.Fatal(err)
+	}
+	if id, c := svc.RecordAgentTurn(asker, store.NewAgentTurn{Conversation: conversation, Asked: "q", Latest: "q"}); id != "" || c != "" {
+		t.Errorf("an answer brought the deleted conversation back: turn %q in %q", id, c)
+	}
+	if _, err := s.AgentTurn(ctx, loose); err != nil {
+		t.Errorf("a turn of no conversation went with it: %v", err)
+	}
+	if err := svc.DeleteAgentTurn(asker, loose); err != nil {
+		t.Errorf("deleting a turn of no conversation: %v", err)
+	}
+}
+
+func TestCheckTurnJob(t *testing.T) {
+	at := time.Now()
+	for name, tc := range map[string]struct {
+		job *store.TurnJob
+		ok  bool
+	}{
+		"none":        {nil, true},
+		"whole":       {&store.TurnJob{Project: "p", Location: "US", ID: "j", At: at}, true},
+		"no location": {&store.TurnJob{Project: "p", ID: "j", At: at}, true},
+		"no id":       {&store.TurnJob{Project: "p", At: at}, false},
+		"no time":     {&store.TurnJob{Project: "p", ID: "j"}, false},
+		"too long":    {&store.TurnJob{Project: "p", ID: strings.Repeat("j", maxJobField+1), At: at}, false},
+	} {
+		if err := CheckTurnJob(tc.job); (err == nil) != tc.ok {
+			t.Errorf("%s: err = %v, want ok = %v", name, err, tc.ok)
+		}
+	}
 }

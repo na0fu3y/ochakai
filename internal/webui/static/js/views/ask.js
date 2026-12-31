@@ -1,11 +1,10 @@
 // Asking the deployment's own agent (design doc 0142), for the person who
 // has no agent of their own.
 //
-// The page holds the conversation and sends all of it on every turn: the
-// server keeps none (design doc 0145 §0), so there is no session to lose
-// and nothing to clean up. It is kept in sessionStorage so that opening a
-// concept the answer cited and coming back does not end the conversation;
-// closing the tab does, which is the same lifetime a chat window has.
+// The page holds the conversation going on and sends all of it on every
+// turn, so what the agent reads is what the person sees. It is kept in
+// sessionStorage so that opening a concept the answer cited and coming
+// back does not end it; closing the tab does.
 //
 // The agent reads and answers, and may write drafts. It rules on nothing,
 // replaces nothing and runs no SQL — where it proposes a query, the
@@ -26,13 +25,13 @@
 // frames and smaller type, never as more of its text.
 //
 // Beside it stand the conversations before this one, from the turns the
-// server keeps for the verdict (design doc 0144). A turn holds what was
-// asked, read and run, not what was answered, so an old conversation is
-// read back as that and asked again rather than resumed.
+// server keeps (decision 0176): what was asked, read, run and answered,
+// and never a result's rows. The person who asked deletes one here.
 
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { citedRow, confirmedBy, tierMark } from '../cards.js';
 import { ASK, digestAt, outbound } from '../digest.js';
+import { askConfirm } from '../dialog.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { conceptURL, displayTitle, entryHash, failed, trustOf } from '../format.js';
@@ -129,7 +128,7 @@ export function viewAsk() {
           <button type="button" class="btn quiet ask-past-close" popovertarget="ask-past" popovertargetaction="hide" aria-label="これまでの会話を閉じる">閉じる</button>
         </div>
         <div id="ask-past-list"></div>
-        <p class="hint">会話は、ほかの人には表示されません。180 日で消えます。</p>
+        <p class="hint">会話は、ほかの人には表示されません。削除するまで残ります。</p>
       </nav>
       <div class="ask-main">
         <div class="ask-bar">
@@ -290,8 +289,8 @@ async function loadKept(cursor = '') {
 // before is the earlier conversations: all that are loaded but the one
 // going on, which the page holds itself.
 function before() {
-  const now = new Set(turns.map(t => t.turn).filter(Boolean));
-  return conversations(kept || []).filter(c => !c.turns.some(t => now.has(t.id)));
+  const now = new Set(turns.map(t => t.turn).filter(Boolean)), name = conversation();
+  return conversations(kept || []).filter(c => !c.turns.some(t => now.has(t.id) || (name && t.conversation === name)));
 }
 
 // drawList redraws the earlier conversations, a heading to a day. It is
@@ -334,19 +333,49 @@ function turnTo(c) {
 
 // pastHTML is an earlier conversation as far as it was kept. The message a
 // turn answered is a query's result where the page ran one, which is
-// drawn as that query and not as the person's words.
+// drawn as that query and not as the person's words. One kept before a
+// turn named its conversation has no answers, and goes at 180 days.
 function pastHTML(c) {
   const said = text => `<div class="ask-turn ask-user">${esc(text).replace(/\n/g, '<br>')}</div>`;
   const out = c.turns.map((t, i) => {
     const ran = queryIn(t.latest), next = c.turns[i + 1] && queryIn(c.turns[i + 1].latest);
     const verdict = t.verdict ? `<p class="hint">${judged(t.verdict)}${t.note ? `: ${esc(t.note)}` : ''}</p>` : '';
-    return (!i && (ran || t.latest !== t.asked) ? said(t.asked) : '') + (ran ? '' : said(t.latest))
+    return (!i && (ran || !t.latest.startsWith(t.asked)) ? said(t.asked) : '') + (ran ? '' : said(t.latest))
+      + (t.answer ? `<div class="ask-turn ask-agent"><div class="ask-said md">${md(t.answer)}</div></div>` : '')
       + `<div class="ask-turn ask-meta">${!i && ran ? sqlHTML(ran, '', true) : ''}${t.proposed_sql ? sqlHTML(next, t.proposed_sql, true) : ''}${
         readLine(t.read)}${draftLine(t.drafts)}${verdict}</div>`;
   });
+  const left = !c.turns[0].conversation ? '答えの文と結果の表は保存していません。この会話は 180 日で消えます。'
+    : c.turns.some(t => queryIn(t.latest)) ? '結果の表は保存していません。' : '';
   return `${out.join('')}
-    <p class="hint">答えの文と結果の表は保存していません。</p>
-    <button type="button" id="ask-again" class="btn">もう一度たずねる</button>`;
+    ${left ? `<p class="hint">${left}</p>` : ''}
+    <div class="toolbar ask-past-acts"><button type="button" id="ask-again" class="btn">もう一度たずねる</button><button type="button" id="ask-delete" class="btn danger">会話を削除</button></div>`;
+}
+
+// deletePast deletes the conversation being read. The server takes one
+// turn as naming its whole conversation; turns that name none are deleted
+// one by one.
+async function deletePast() {
+  const gone = past, name = gone.turns[0].conversation;
+  if (!await askConfirm('会話を削除しますか？', 'この会話を削除します。元に戻せません。作成した draft と、回答への評価は残ります。', '削除する', { danger: true })) return;
+  const btn = $('#ask-delete');
+  if (btn) btn.disabled = true;
+  try {
+    for (const t of name ? gone.turns.slice(-1) : gone.turns) {
+      try {
+        await api('/api/v1/agent/turns/' + encodeURIComponent(t.id), { method: 'DELETE' });
+      } catch (e) {
+        if (e.code !== 'not_found') throw e; // gone already, from another tab
+      }
+      kept = kept.filter(k => (name ? k.conversation !== name : k.id !== t.id));
+    }
+    toast('会話を削除しました。');
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    toast(failed('会話を削除できませんでした', e), 6000);
+    return;
+  }
+  if (past === gone) turnTo(null); else drawList();
 }
 
 // offer opens the list beside the box while a slash command or an @ is
@@ -557,6 +586,7 @@ function draw() {
     $('.ask-chat').classList.remove('empty-chat');
     $('#ask-examples').hidden = true;
     $('#ask-again').addEventListener('click', () => { const { asked } = past; turnTo(null); giveBack(asked); $('#ask-text').focus(); });
+    $('#ask-delete').addEventListener('click', deletePast);
     learn();
     return;
   }
@@ -1041,6 +1071,12 @@ function wire(msgs) {
   return fold(msgs).map(({ role, text }) => ({ role, text }));
 }
 
+// conversation is the server's name for the one going on, or undefined
+// before its first answer.
+function conversation() {
+  return turns.findLast(t => t.conversation)?.conversation;
+}
+
 // answer asks the agent for the next turn of the conversation as it
 // stands. On failure the last message comes off again: left there, the
 // next send would carry it as history the agent never answered.
@@ -1048,10 +1084,10 @@ async function answer() {
   const mine = turns, ctl = begin('read');
   try {
     await shorten(ctl);
-    const ans = await api('/api/v1/agent', { method: 'POST', signal: ctl.signal, onEvent: (name, data) => note(ctl, name, data), body: { messages: wire(outbound(turns)) } });
+    const ans = await api('/api/v1/agent', { method: 'POST', signal: ctl.signal, onEvent: (name, data) => note(ctl, name, data), body: { messages: wire(outbound(turns)), conversation: conversation(), job: turns.at(-1).res?.job || undefined } });
     end(ctl);
     if (turns !== mine) return true; // a new conversation began meanwhile
-    turns.push({ role: 'agent', text: ans.text, read: ans.read || [], drafts: ans.drafts || [], revisions: ans.revisions || [], sql: ans.sql || null, turn: ans.turn || '' });
+    turns.push({ role: 'agent', text: ans.text, read: ans.read || [], drafts: ans.drafts || [], revisions: ans.revisions || [], sql: ans.sql || null, turn: ans.turn || '', conversation: ans.conversation });
     save();
     draw();
     loadKept();
@@ -1072,6 +1108,7 @@ async function answer() {
     save();
     const left = drafts.length ? `作成済みの draft(${drafts.join('、')})は、確認待ちに残っています。` : '';
     toast(ctl.signal.aborted ? '回答を停止しました。' + (left || '停止前に draft が作成されていた場合は、確認待ちに残っています。')
+      : e.code === 'not_found' && conversation() ? 'この会話は削除されているため、続けられません。「新しい会話」から始めてください。'
       : left + failed(e.digest ? '会話を要約できなかったため、回答を取得できませんでした' : '回答を取得できませんでした', e), 8000);
     draw();
     return false;

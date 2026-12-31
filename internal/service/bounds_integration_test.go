@@ -308,7 +308,7 @@ func TestStatsWindowCountsBackFromNowIntegration(t *testing.T) {
 	if _, err := svc.ReportOutcome(ctx, "metrics/a", domain.EventWorked, ""); err != nil {
 		t.Fatal(err)
 	}
-	if id := svc.RecordAgentTurn(ctx, "q", "q", nil, "", nil, nil); id == "" {
+	if id, _ := svc.RecordAgentTurn(ctx, store.NewAgentTurn{Asked: "q", Latest: "q"}); id == "" {
 		t.Fatal("the turn was not kept")
 	}
 	for _, days := range []int{1, maxStatsWindow} {

@@ -50,6 +50,11 @@ func TestReadOnlyRefusesEveryWrite(t *testing.T) {
 		// caller's own measurement, not a change to the base. Listing
 		// them is a read. Judging one is a report, and is guarded.
 		"RecordAgentTurn": true, "AgentTurns": true, "AgentTurnPage": true,
+		"CheckConversation": true,
+		// What is kept there can be taken back there: the caller deletes
+		// their own conversation, and the base does not change (decision
+		// 0176).
+		"DeleteAgentTurn": true,
 		// Who the agent's drafts are by: a name, not a write. The write
 		// is CreateKeepingCurated, guarded like every other one.
 		"AgentActor": true,

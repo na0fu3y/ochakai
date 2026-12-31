@@ -196,13 +196,22 @@ func TestRawEventsArePrunedAfter180DaysIntegration(t *testing.T) {
 		}
 	}
 	for _, age := range []string{"181 days", "179 days"} {
-		id, err := s.RecordAgentTurn(ctx, actor, "q", "q", nil, "", nil, nil)
+		id, err := s.RecordAgentTurn(ctx, NewAgentTurn{Actor: actor, Asked: "q", Latest: "q"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		if _, err := s.pool.Exec(ctx, `UPDATE agent_turn SET at = now() - $2::interval WHERE id = $1`, id, age); err != nil {
 			t.Fatal(err)
 		}
+	}
+
+	// A conversation is the asker's to delete and has no age (decision 0176).
+	conv, err := s.RecordAgentTurn(ctx, NewAgentTurn{Actor: actor, Conversation: "c", Asked: "q", Latest: "q"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.pool.Exec(ctx, `UPDATE agent_turn SET at = now() - interval '900 days' WHERE id = $1`, conv); err != nil {
+		t.Fatal(err)
 	}
 
 	// Recording the turns pruned already — before they were aged — and a
@@ -214,7 +223,7 @@ func TestRawEventsArePrunedAfter180DaysIntegration(t *testing.T) {
 	}
 	for table, want := range map[string]int{
 		// The recent fetch and the outcome just reported.
-		"knowledge_event": 2, "search_miss": 1, "usage_drop": 1, "agent_turn": 1,
+		"knowledge_event": 2, "search_miss": 1, "usage_drop": 1, "(SELECT * FROM agent_turn WHERE conversation = '') loose": 1,
 	} {
 		var n int
 		if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM `+table).Scan(&n); err != nil {
@@ -230,6 +239,9 @@ func TestRawEventsArePrunedAfter180DaysIntegration(t *testing.T) {
 		if old != 0 {
 			t.Errorf("%s kept %d row(s) older than 180 days", table, old)
 		}
+	}
+	if _, err := s.AgentTurn(ctx, conv); err != nil {
+		t.Errorf("a turn of a conversation went with the prune: %v", err)
 	}
 }
 

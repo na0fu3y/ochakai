@@ -1506,10 +1506,12 @@ paths:
         501.
 
 
-        The caller sends the whole conversation and gets the next reply.
-        **The server keeps no conversation** — a call carries everything
-        it needs, for the reason MCP's transport keeps no session (design
-        doc 0118). The agent reads the knowledge base through the same
+        The caller sends the whole conversation and gets the next reply:
+        the model sees what the call carries and nothing from before.
+        **What was said is kept for the person who asked** (decision
+        0176), under the `conversation` the reply names; a call that sends
+        it back is kept with the rest. Nobody else reads it, and it stays
+        until they delete it. The agent reads the knowledge base through the same
         operations every client calls, **as the caller**: an access
         policy narrows it exactly as it narrows them (design doc 0109).
         The reply cites the concepts it used and whether a person
@@ -1570,7 +1572,7 @@ paths:
           in: query
           description: >
             Answer and write nothing: no draft, no turn kept (so the reply
-            carries no `turn`), and no usage event or miss for what the
+            carries no `conversation` and no `turn`), and no usage event or miss for what the
             agent read (design doc 0146). For a call
             that is not somebody's question: the bundled web UI has a long
             conversation summarized this way. `true` or `false`;
@@ -1578,7 +1580,7 @@ paths:
           schema: { type: boolean, default: false }
       requestBody:
         required: true
-        description: A key outside messages is a 400 naming it (design doc 0064).
+        description: A key outside messages/conversation/job is a 400 naming it (design doc 0064).
         content:
           application/json:
             schema:
@@ -1595,7 +1597,7 @@ paths:
                     client carries on past either limit by sending the
                     first message, a summary of the older ones as an
                     `agent` message, and the newest ones as they are: the
-                    server keeps no conversation, so it shortens none. The
+                    server shortens nothing and adds nothing it kept. The
                     web UI does this, asking for the summary with
                     `dry_run=true`.
                   items:
@@ -1608,6 +1610,19 @@ paths:
                       text:
                         type: string
                         minLength: 1
+                conversation:
+                  type: string
+                  description: >
+                    The `conversation` an earlier reply named, to keep this
+                    turn with it. Omit it to begin one. One that is not the
+                    caller's, or that they deleted, is a 404 before the
+                    model is asked.
+                job:
+                  description: >
+                    The query job whose result the last message carries. It
+                    is kept with the turn in place of the rows; the model
+                    is not told of it and the server never looks it up.
+                  allOf: [{ $ref: "#/components/schemas/TurnJob" }]
             example:
               messages:
                 - { role: user, text: 棚卸しをして、裁定の一枚を出して }
@@ -1645,6 +1660,13 @@ paths:
                       At most five, absent when there are none, and absent
                       too when the turn could not be kept, since a proposal
                       is applied through its turn.
+                  conversation:
+                    type: string
+                    description: >
+                      The conversation this turn was kept in, for the next
+                      call to send back. Absent when there is none to go on
+                      with: a new one that could not be kept, or one the
+                      caller deleted while this was being answered.
                   turn:
                     type: string
                     description: >
@@ -1696,6 +1718,7 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Error" }
         "405": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
@@ -1724,8 +1747,8 @@ paths:
         A value over its bound is a 400, not a cut. Every id in `read` must
         be a concept the caller can read; one that is missing or outside
         the caller's grant is a 400 naming it, the same for both (design
-        doc 0109 §4). A read-only deployment refuses it. Kept for 180 days
-        and not exported, like the agent's own turns.
+        doc 0109 §4). A read-only deployment refuses it. Kept for 180 days,
+        and not exported.
       parameters:
         - $ref: "#/components/parameters/OnBehalfOf"
         - $ref: "#/components/parameters/Producer"
@@ -1778,7 +1801,9 @@ paths:
         bundle (no policy, or a grant at the root) still reads only their
         own. The
         deployment's own agent reads under the same scope (design docs
-        0142 §6, 0144 §4). Turns older than 180 days are gone.
+        0142 §6, 0144 §4). A turn with a
+        `conversation` is there until the caller deletes it; one without is
+        gone after 180 days.
       parameters:
         - name: verdict
           in: query
@@ -1826,7 +1851,7 @@ paths:
 
 
         Once per turn, and only by the person who asked it: anybody else,
-        and a turn past its 180 days, get 404. A read-only
+        and a turn that is gone, get 404. A read-only
         deployment refuses it, as it refuses any report.
       parameters:
         - name: id
@@ -1873,6 +1898,37 @@ paths:
         "405": { $ref: "#/components/responses/Error" }
         "413": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteAgentTurn
+      summary: Delete a conversation with the agent
+      description: >
+        Deletes the turn and every other turn of its `conversation`
+        (decision 0176); a turn with none goes alone. It cannot be undone.
+        Only the person who asked may: anybody else gets the 404 a turn
+        that is not there gets.
+
+
+        **What came of the conversation stays**: the outcome reports a
+        verdict made, the drafts the agent wrote, and the revisions
+        already applied. A revision not applied goes with its turn. A
+        read-only deployment allows this, since it keeps conversations
+        too.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The id of any turn of the conversation.
+        - $ref: "#/components/parameters/OnBehalfOf"
+        - $ref: "#/components/parameters/Producer"
+      responses:
+        "204": { description: Deleted. }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/Error" }
+        "405": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
   /api/v1/agent/turns/{id}/revisions/{concept}:
     post:
       operationId: applyAgentRevision
@@ -1886,8 +1942,8 @@ paths:
         wrote it and the person let it.
 
 
-        Only the person who asked may apply it; anybody else, a turn past
-        its 180 days, and a concept the turn proposed nothing for get 404.
+        Only the person who asked may apply it; anybody else, a turn that
+        is gone, and a concept the turn proposed nothing for get 404.
         The draft must still be a draft nobody has ruled on (a ruling is a
         400 naming it, as `put_concept` refuses one), and still be what
         the agent read: the kept `base` is the write's precondition, so a
@@ -4524,13 +4580,26 @@ components:
             The content hash the proposal was made against. Applying it
             carries this as the write's precondition, so a draft that has
             moved since is a 412 rather than an overwrite.
+    TurnJob:
+      type: object
+      description: >
+        The BigQuery job a query's result is read from, with the permission
+        of the person who ran it. The rows themselves are never kept.
+      required: [project, id, at]
+      properties:
+        project: { type: string, minLength: 1, maxLength: 1024 }
+        location: { type: string, maxLength: 1024 }
+        id: { type: string, minLength: 1, maxLength: 1024 }
+        at: { type: string, format: date-time, description: When the person ran it. }
     AgentTurn:
       type: object
       description: >
-        One kept turn — its shape, not its contents (design docs 0142 §6,
-        0144). What was asked and read, the query proposed, who asked and
-        which agent answered, and the verdict once the person who asked
-        gives one.
+        One kept turn (design docs 0142 §6, 0144). What was asked and read,
+        the query proposed, who asked and which agent answered, and the
+        verdict once the person who asked gives one. A turn of this
+        deployment's own agent also names its `conversation` and holds the
+        answer's text (decision 0176); one kept from outside, or before
+        that, has neither. **A query's result is never here.**
       required: [id, at, by, asked, latest, read]
       properties:
         id: { type: string }
@@ -4552,6 +4621,13 @@ components:
         latest:
           type: string
           description: The message this turn answered, without the rows where it carried a query's result. A turn kept from outside has `asked` here too.
+        conversation:
+          type: string
+          description: The conversation it belongs to. Absent on a turn of none.
+        answer:
+          type: string
+          description: The answer's text as it was given, in markdown. Present with `conversation`.
+        job: { $ref: "#/components/schemas/TurnJob" }
         read: { type: array, items: { type: string } }
         proposed_sql: { type: string }
         drafts:
