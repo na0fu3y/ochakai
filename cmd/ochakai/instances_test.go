@@ -222,11 +222,12 @@ func TestWhoamiSaysWhereABoundedCallerStands(t *testing.T) {
 	for want, mine := range map[string][]domain.AccessRule{
 		"nothing — no rule names this caller": {},
 		"read /":                              {{Prefix: ""}},
-		"read,write,admin finance":            {{Prefix: "finance", MayWrite: true, MayAdmin: true}},
-		"read metrics, tables; read,write drafts; read,write,admin finance": {
-			{Prefix: "finance", MayWrite: true, MayAdmin: true},
+		"read,write,verify,admin finance":     {{Prefix: "finance", MayWrite: true, MayVerify: true, MayAdmin: true}},
+		"read metrics, tables; read,write drafts; read,write,verify sales; read,write,verify,admin finance": {
+			{Prefix: "finance", MayWrite: true, MayVerify: true, MayAdmin: true},
 			{Prefix: "metrics"},
 			{Prefix: "drafts", MayWrite: true},
+			{Prefix: "sales", MayWrite: true, MayVerify: true},
 			{Prefix: "tables"},
 		},
 	} {
@@ -246,7 +247,7 @@ func TestAccessSaysWhoseRulesItPrints(t *testing.T) {
 	t.Setenv("OCHAKAI_URL", "")
 
 	metrics := domain.AccessRule{Prefix: "metrics", Principal: "*"}
-	root := domain.AccessRule{Principal: "human:sato@example.com", MayWrite: true, MayAdmin: true}
+	root := domain.AccessRule{Principal: "human:sato@example.com", MayWrite: true, MayVerify: true, MayAdmin: true}
 	for _, tc := range []struct {
 		name string
 		body apiclient.AccessBody
@@ -255,13 +256,13 @@ func TestAccessSaysWhoseRulesItPrints(t *testing.T) {
 		{"no policy", apiclient.AccessBody{Version: "v1"},
 			"no rules: every caller that reaches this deployment reads and writes everything\nversion\tv1\n"},
 		{"unbounded", apiclient.AccessBody{Version: "v1", Rules: []domain.AccessRule{root}},
-			"/\thuman:sato@example.com\tread,write,admin\nversion\tv1\n"},
+			"/\thuman:sato@example.com\tread,write,verify,admin\nversion\tv1\n"},
 		{"bounded, named by no rule", apiclient.AccessBody{Mine: &[]domain.AccessRule{}},
 			"granted to you: nothing — this caller sees no part of the bundle\nrules you may edit: none\n"},
 		{"bounded, editing nothing", apiclient.AccessBody{Mine: &[]domain.AccessRule{metrics}},
 			"granted to you:\n  metrics\t*\tread\nrules you may edit: none\n"},
 		{"bounded, editing a subtree", apiclient.AccessBody{Version: "v1", Mine: &[]domain.AccessRule{root}, Rules: []domain.AccessRule{metrics}},
-			"granted to you:\n  /\thuman:sato@example.com\tread,write,admin\nrules you may edit:\nmetrics\t*\tread\nversion\tv1\n"},
+			"granted to you:\n  /\thuman:sato@example.com\tread,write,verify,admin\nrules you may edit:\nmetrics\t*\tread\nversion\tv1\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

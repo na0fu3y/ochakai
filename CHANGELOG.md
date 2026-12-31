@@ -52,6 +52,19 @@ last entry.
   billed to.** Where `OCHAKAI_BIGQUERY_PROJECT` is not set, the field no
   longer starts empty: it holds what the person last typed, or else
   gcloud's project.
+- **Verifying is a grant of its own.** A directory is now given in four
+  levels, each including the ones before it: 閲覧, 編集, 承認 and 管理.
+  承認 is `may_verify` in a rule of `/api/v1/access` and of `ochakai access`.
+  It takes verifying, and deleting, purging or moving a concept that was
+  ever verified. Somebody who may only write can still edit a verified
+  concept, which voids its verification, or make it deprecated, and can
+  delete what nobody ever verified. **Nobody loses anything on upgrade**:
+  a migration gives `may_verify` to every rule with `may_write`, and a
+  rule sent without the key means what `may_write` says, so a policy file
+  from before keeps its meaning. **Upgrade the CLI before you narrow
+  anybody to 編集.** An older one drops the key it does not know, and
+  sending back a policy it read gives verifying to every editor again
+  (decision [0177](docs/decisions/0177-verifying-is-its-own-grant.md)).
 
 ### Changed
 

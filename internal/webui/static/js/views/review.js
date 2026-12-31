@@ -21,6 +21,7 @@ import { descHTML, md } from '../markdown.js';
 import { questionsIn, withoutQuestions } from '../questions.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
 import { failedNoteHTML, failedSince } from '../reports.js';
+import { mayRemove, mayVerify } from '../rights.js';
 import { knownDirs } from '../tree.js';
 import { typeLabel } from '../vocab.js';
 import { debounce } from './explore.js';
@@ -322,6 +323,7 @@ async function openItem(item, chosen = false) {
   const { resolveFile, resolveEntry } = resolvers(h.id, h.files);
   read.innerHTML = `
     <div class="read-only-note">読み取り専用のため、検証と削除はできません。</div>
+    ${canVerify(h) ? '' : `<p class="hint write-only">${canDelete(h) ? '検証' : '検証と削除'}には「承認」の権限が必要です。</p>`}
     <p class="reading-path"><span title="型: ${esc(h.type)}">${esc(typeLabel(h.type))}</span> <a class="mono" href="${entryHash(h)}">${esc(h.id)}</a></p>
     <h2>${esc(displayTitle(h))}</h2>
     <p class="meta">${[tierMark(h), h.status === 'draft' ? madeBy(h) : confirmed(h)].filter(Boolean).join(' ')}</p>
@@ -339,6 +341,11 @@ async function openItem(item, chosen = false) {
     <p>この内容からリンクしている、未検証の下書きです。</p>
     <ul>${first.map(d => `<li><a href="${entryHash(d)}" data-id="${esc(d.id)}">${esc(displayTitle(d))}</a></li>`).join('')}</ul>`;
 }
+
+// What this caller's grants let them rule on. The server sends when a
+// concept was last verified whether or not an edit has voided it since.
+const canVerify = h => mayVerify(h.id);
+const canDelete = h => mayRemove(h.id, !!h.verified_at);
 
 function confirmed(h) {
   const c = h.confirmation;
@@ -398,11 +405,11 @@ function drawQuestions() {
     <ol>${questions.map((q, i) => `<li>
       <div class="ask md">${render(q.ask)}</div>
       ${q.why ? `<div class="why md">${render(q.why)}</div>` : ''}
-      <div class="answers">${button(i, 'yes', 'このとおり', 'Y')}${button(i, 'no', '違う', 'N')}</div></li>`).join('')}</ol></section>`;
+      ${canVerify(item.h) ? `<div class="answers">${button(i, 'yes', 'このとおり', 'Y')}${button(i, 'no', '違う', 'N')}</div>` : ''}</li>`).join('')}</ol></section>`;
 }
 
 function answer(i, value) {
-  if (!current?.questions[i]) return;
+  if (!current?.questions[i] || !canVerify(current.item.h)) return;
   answers()[i] = value;
   const had = document.activeElement?.dataset.q !== undefined;
   drawQuestions();
@@ -415,9 +422,11 @@ const toQuestion = () => document.querySelectorAll('#review-questions li')[unans
 
 // What the person can do now. The filled button is the one the concept is
 // waiting for: an edit where a verification would not answer why it is
-// here, or would confirm what the person has just said is wrong.
+// here, or would confirm what the person has just said is wrong, or is
+// not theirs to give. The answers are asked for a verification.
 function acts() {
   const { item, questions } = current;
+  if (!canVerify(item.h)) return { left: 0, wrong: false, edit: true, held: true };
   const given = answers();
   const left = questions.filter((_, i) => !given[i]).length;
   const wrong = questions.some((_, i) => given[i] === 'no');
@@ -426,16 +435,16 @@ function acts() {
 
 function drawBar() {
   const bar = $('#review-bar');
-  const { left, wrong, edit } = acts();
+  const { left, wrong, edit, held } = acts();
   const { h } = current.item;
   const list = visible(), at = list.indexOf(current.item);
   const key = k => `<kbd aria-hidden="true">${k}</kbd>`;
   bar.hidden = false;
   bar.innerHTML = `<div class="review-steps">${steps(at, list.length)}</div>
     <div class="review-acts write-only">
-      <button type="button" class="btn" id="rule-delete" aria-label="削除" aria-expanded="false">削除${key('D')}</button>
+      ${canDelete(h) ? `<button type="button" class="btn" id="rule-delete" aria-label="削除" aria-expanded="false">削除${key('D')}</button>` : ''}
       <button type="button" class="btn${edit ? ' primary' : ''}" id="rule-edit" aria-label="${wrong ? '本文を直す' : '直す'}">${wrong ? '本文を直す' : '直す'}${key('E')}</button>
-      ${wrong ? '' : left
+      ${wrong || held ? '' : left
         ? `<button type="button" class="btn" id="rule-ask">あと ${left} 問</button>`
         : `<button type="button" class="btn${edit ? '' : ' primary'}" id="rule-verify" aria-label="検証する" title="表示中の内容を、検証済みとして記録します">検証する${key('V')}</button>`}
     </div>
@@ -452,14 +461,15 @@ function drawBar() {
 }
 
 function askReason(on) {
+  if (!canDelete(current.item.h)) return;
   $('#review-delete').hidden = !on;
   $('#rule-delete').setAttribute('aria-expanded', String(on));
   $(on ? '#delete-note' : '#rule-delete').focus();
 }
 
 function verify() {
-  const { left, wrong } = acts();
-  if (wrong) return;
+  const { left, wrong, held } = acts();
+  if (wrong || held) return;
   if (left) { toQuestion(); return; }
   const { item, document: text, questions } = current;
   rule(item, on => recordVerify(item.h, item.h.content_hash, questions.length ? withoutQuestions(text) : undefined, on));

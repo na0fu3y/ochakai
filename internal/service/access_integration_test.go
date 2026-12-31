@@ -70,7 +70,7 @@ func newAccessFixture(t *testing.T) *accessFixture {
 	// The policy lands last, so the seeding above runs on the deployment
 	// every existing one is: no rules, no boundary.
 	rules := []domain.AccessRule{
-		{Prefix: f.prefix + "/growth", Principal: domain.PrincipalOf(f.reader), MayWrite: true},
+		{Prefix: f.prefix + "/growth", Principal: domain.PrincipalOf(f.reader), MayWrite: true, MayVerify: true},
 		{Prefix: f.prefix + "/glossary", Principal: domain.AnyPrincipal},
 	}
 	if _, _, err := f.svc.SetPolicy(f.adminCtx, rules, f.admin, nil); err != nil {
@@ -1043,7 +1043,7 @@ func newRootGrantFixture(t *testing.T) *rootGrantFixture {
 	}
 	rules := []domain.AccessRule{
 		{Prefix: "", Principal: domain.AnyPrincipal},
-		{Prefix: "", Principal: domain.PrincipalOf(f.editor), MayWrite: true},
+		{Prefix: "", Principal: domain.PrincipalOf(f.editor), MayWrite: true, MayVerify: true},
 	}
 	if _, _, err := f.svc.SetPolicy(f.admCt, rules, f.admin, nil); err != nil {
 		t.Fatal(err)

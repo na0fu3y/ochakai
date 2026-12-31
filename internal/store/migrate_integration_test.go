@@ -1605,3 +1605,46 @@ func TestMigrationMarkdownFilesLeaveConceptAddresses(t *testing.T) {
 		t.Errorf("%d revision rows left at a concept's address with no concept", orphaned)
 	}
 }
+
+// TestMigrationWritersGoOnVerifying is 0068: every rule that could write
+// could verify, so it still can, and a rule that only reads still only
+// reads.
+func TestMigrationWritersGoOnVerifying(t *testing.T) {
+	ctx := context.Background()
+	s, err := New(ctx, testdb.URL(t), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // rollback is the cleanup
+	for _, q := range []string{
+		`CREATE SCHEMA mig_verify`,
+		`SET LOCAL search_path TO mig_verify`,
+		`CREATE TABLE access_rule (principal text PRIMARY KEY,
+			may_write boolean NOT NULL, may_admin boolean NOT NULL DEFAULT false)`,
+		`INSERT INTO access_rule VALUES ('reader', false, false), ('writer', true, false), ('admin', true, true)`,
+	} {
+		if _, err := tx.Exec(ctx, q); err != nil {
+			t.Fatalf("scratch setup: %v\n%s", err, q)
+		}
+	}
+	sql, err := migrationFS.ReadFile("migrations/0068_verifying_is_its_own_grant.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, string(sql)); err != nil {
+		t.Fatal(err)
+	}
+	var got string
+	if err := tx.QueryRow(ctx,
+		`SELECT string_agg(principal, ',' ORDER BY principal) FROM access_rule WHERE may_verify`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "admin,writer" {
+		t.Errorf("may verify after the migration: %s", got)
+	}
+}

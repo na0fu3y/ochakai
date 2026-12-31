@@ -20,6 +20,7 @@ import { conceptBar } from '../place.js';
 import { questionsIn } from '../questions.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
 import { failedSince } from '../reports.js';
+import { mayRemove, mayVerify } from '../rights.js';
 import { smallStamp } from '../stamp.js';
 import { goneStanding, standingOf, successorOf } from '../standing.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
@@ -74,6 +75,7 @@ const LOOKS = {
 };
 function writeActs(id, standing) {
   return standing.acts.map((act, i) => {
+    if (standing.held?.includes(act)) return '';
     const cls = `btn${standing.ask && i === 0 ? ' primary' : ''}`;
     if (act === 'edit') return editLink(id, cls);
     return RULINGS[act] ? `<button type="button" class="${cls}" data-do="${act}">${RULINGS[act]}</button>` : '';
@@ -276,6 +278,11 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   const tier = trustOf(entry);
   const tags = (entry.tags || []).map(t => `<a href="#/search/tag/${encodeURIComponent(t)}">#${esc(t)}</a>`).join(' ');
   const atts = entry.files || [];
+  // What this caller's grants leave out of the page. A verification stays
+  // in the ledger once an edit has voided it, and still counts here.
+  const canVerify = mayVerify(entry.id);
+  const canRemove = mayRemove(entry.id, !!lastVerification(observed));
+  const held = [canVerify ? '' : 'verify', canRemove ? '' : 'delete'].filter(Boolean);
 
   const paneButton = name => `<button type="button" data-pane="${name}">${PANES[name]}${name === 'files' && atts.length ? `(${atts.length})` : ''}</button>`;
   const doing = `<button type="button" class="btn agent-only" data-do="ask">たずねる</button>
@@ -294,9 +301,9 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
                 ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
               </select>
             </span>
-            <button type="button" data-do="verify">${isVerified(entry) ? '再検証' : '検証'}</button>
-            <button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
-            <button type="button" class="danger" data-do="delete">削除…</button>
+            ${canVerify ? `<button type="button" data-do="verify">${isVerified(entry) ? '再検証' : '検証'}</button>` : ''}
+            ${canRemove ? `<button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
+            <button type="button" class="danger" data-do="delete">削除…</button>` : ''}
           </div>
         </div>
       </details>`;
@@ -334,7 +341,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   const drawStanding = landing => {
     const el = $('#standing');
     if (!el) return;
-    const standing = standingOf(entry, observed, { failed: failures });
+    const standing = { ...standingOf(entry, observed, { failed: failures }), held };
     el.className = `standing ${standing.tone}${standing.confirms ? ' verified-mark' : ''}`;
     el.innerHTML = standingHTML(entry, standing, tier, landing);
   };

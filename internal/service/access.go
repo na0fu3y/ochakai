@@ -45,13 +45,15 @@ type Scope struct {
 	// read and write everything and are the only callers who may run the
 	// operations that take the bundle as a whole (§3).
 	Admin bool
-	// Read and Write are the prefixes granted to this principal. Write
-	// prefixes also appear in Read: writing implies reading.
-	Read  []string
-	Write []string
+	// Read, Write and Verify are the prefixes granted to this principal.
+	// Each also appears in the ones before it: verifying implies writing,
+	// writing implies reading.
+	Read   []string
+	Write  []string
+	Verify []string
 	// Mine are the rules that named this caller — its own principal or
-	// `*` — as the policy holds them. They are what Read, Write and
-	// AdminPrefixes were built from, kept so a caller can be told where
+	// `*` — as the policy holds them. They are what Read, Write, Verify
+	// and AdminPrefixes were built from, kept so a caller can be told where
 	// its own boundary comes from without being shown anybody else's.
 	// nil when there is no policy or the caller is an administrator,
 	// for whom no rule says anything.
@@ -84,6 +86,9 @@ func (sc *Scope) MayRead(id string) bool { return sc.Everything() || under(id, s
 
 // MayWrite reports whether id is inside the caller's write scope.
 func (sc *Scope) MayWrite(id string) bool { return sc.Everything() || under(id, sc.Write) }
+
+// MayVerify reports whether id is inside the caller's verify scope.
+func (sc *Scope) MayVerify(id string) bool { return sc.Everything() || under(id, sc.Verify) }
 
 func under(id string, prefixes []string) bool {
 	for _, p := range prefixes {
@@ -130,6 +135,9 @@ func (s *Service) scope(ctx context.Context) (*Scope, error) {
 		sc.Read = append(sc.Read, r.Prefix)
 		if r.MayWrite {
 			sc.Write = append(sc.Write, r.Prefix)
+		}
+		if r.MayVerify {
+			sc.Verify = append(sc.Verify, r.Prefix)
 		}
 		if r.MayAdmin {
 			sc.AdminPrefixes = append(sc.AdminPrefixes, r.Prefix)
@@ -191,6 +199,43 @@ func mayWriteIn(sc *Scope, id string) error {
 	default:
 		return store.ErrNotFound
 	}
+}
+
+// mayVerifyIn refuses a verification outside the caller's verify scope. A
+// caller who may not write here is told that first, in mayWriteIn's words:
+// the wider refusal is the one that says what to ask for.
+func mayVerifyIn(sc *Scope, id string) error {
+	if err := mayWriteIn(sc, id); err != nil {
+		return err
+	}
+	if !sc.MayVerify(id) {
+		return fmt.Errorf("%w: this caller may write %s and may not verify it", ErrForbidden, id)
+	}
+	return nil
+}
+
+// mayDelete refuses the deletion of a concept that was ever verified by
+// a caller who may write it and not verify it (decision 0177). An edit
+// leaves such a concept in its place, unverified, listed for the people
+// who verify and one restore away; a deletion leaves nothing anybody
+// would come across. So the first is an editor's and the second is not.
+//
+// What it asks is whether the ledger holds a verification, not whether
+// one still stands: emptying the document voids the verification, and a
+// guard that read the tier would open once somebody had done that.
+func (s *Service) mayDelete(ctx context.Context, sc *Scope, id string) error {
+	if sc.MayVerify(id) {
+		return nil
+	}
+	k, err := s.Store.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	if k.Verified() {
+		return fmt.Errorf("%w: %s was verified, so deleting it takes the right to verify there; "+
+			"this caller may still edit it, status: deprecated included", ErrForbidden, id)
+	}
+	return nil
 }
 
 // RequireAdmin gates what is left of the operations that take the

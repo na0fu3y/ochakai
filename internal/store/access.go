@@ -1,5 +1,5 @@
-// Access: the grants that say who may read and write under which
-// directory (design doc 0109, migration 0041). The store keeps rows;
+// Access: the grants that say who may read, write and verify under which
+// directory (design doc 0109, migrations 0041, 0045 and 0068). The store keeps rows;
 // what they mean for one request is the service's question.
 package store
 
@@ -43,7 +43,7 @@ const accessPolicyLockID int64 = 0xacce55
 // (domain.MaxAccessRules) and read once per request that needs it.
 func (s *Store) AccessPolicy(ctx context.Context) (*AccessPolicy, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT prefix, principal, may_write, may_admin, granted_at, granted_by
+		SELECT prefix, principal, may_write, may_verify, may_admin, granted_at, granted_by
 		  FROM access_rule
 		 ORDER BY prefix, principal`)
 	if err != nil {
@@ -53,7 +53,7 @@ func (s *Store) AccessPolicy(ctx context.Context) (*AccessPolicy, error) {
 	p := &AccessPolicy{}
 	for rows.Next() {
 		var r domain.AccessRule
-		if err := rows.Scan(&r.Prefix, &r.Principal, &r.MayWrite, &r.MayAdmin, &r.GrantedAt, &r.GrantedBy); err != nil {
+		if err := rows.Scan(&r.Prefix, &r.Principal, &r.MayWrite, &r.MayVerify, &r.MayAdmin, &r.GrantedAt, &r.GrantedBy); err != nil {
 			return nil, fmt.Errorf("scan access rule: %w", err)
 		}
 		p.Rules = append(p.Rules, r)
@@ -128,8 +128,8 @@ func (s *Store) ReplaceAccessPolicy(ctx context.Context, rules []domain.AccessRu
 		batch := &pgx.Batch{}
 		for _, r := range rules {
 			batch.Queue(`
-				INSERT INTO access_rule (prefix, principal, may_write, may_admin, granted_by)
-				VALUES ($1, $2, $3, $4, $5)`, r.Prefix, r.Principal, r.MayWrite, r.MayAdmin, by.String())
+				INSERT INTO access_rule (prefix, principal, may_write, may_verify, may_admin, granted_by)
+				VALUES ($1, $2, $3, $4, $5, $6)`, r.Prefix, r.Principal, r.MayWrite, r.MayVerify, r.MayAdmin, by.String())
 		}
 		if err := tx.SendBatch(ctx, batch).Close(); err != nil {
 			return fmt.Errorf("write access policy: %w", err)
@@ -145,7 +145,7 @@ func (s *Store) ReplaceAccessPolicy(ctx context.Context, rules []domain.AccessRu
 // precondition is compared against. It reads what AccessPolicy reads;
 // the order does not matter here, because the version imposes its own.
 func accessRulesTx(ctx context.Context, tx pgx.Tx) ([]domain.AccessRule, error) {
-	rows, err := tx.Query(ctx, `SELECT prefix, principal, may_write, may_admin FROM access_rule`)
+	rows, err := tx.Query(ctx, `SELECT prefix, principal, may_write, may_verify, may_admin FROM access_rule`)
 	if err != nil {
 		return nil, fmt.Errorf("read access policy: %w", err)
 	}
@@ -153,7 +153,7 @@ func accessRulesTx(ctx context.Context, tx pgx.Tx) ([]domain.AccessRule, error) 
 	var out []domain.AccessRule
 	for rows.Next() {
 		var r domain.AccessRule
-		if err := rows.Scan(&r.Prefix, &r.Principal, &r.MayWrite, &r.MayAdmin); err != nil {
+		if err := rows.Scan(&r.Prefix, &r.Principal, &r.MayWrite, &r.MayVerify, &r.MayAdmin); err != nil {
 			return nil, fmt.Errorf("scan access rule: %w", err)
 		}
 		out = append(out, r)

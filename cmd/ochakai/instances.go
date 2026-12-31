@@ -329,7 +329,7 @@ func scopeLine(mine []domain.AccessRule) string {
 	if len(mine) == 0 {
 		return "nothing — no rule names this caller"
 	}
-	var read, write, admin []string
+	var read, write, verify, admin []string
 	for _, r := range mine {
 		p := r.Prefix
 		if p == "" {
@@ -338,6 +338,8 @@ func scopeLine(mine []domain.AccessRule) string {
 		switch {
 		case r.MayAdmin:
 			admin = append(admin, p)
+		case r.MayVerify:
+			verify = append(verify, p)
 		case r.MayWrite:
 			write = append(write, p)
 		default:
@@ -351,8 +353,11 @@ func scopeLine(mine []domain.AccessRule) string {
 	if len(write) > 0 {
 		parts = append(parts, "read,write "+strings.Join(write, ", "))
 	}
+	if len(verify) > 0 {
+		parts = append(parts, "read,write,verify "+strings.Join(verify, ", "))
+	}
 	if len(admin) > 0 {
-		parts = append(parts, "read,write,admin "+strings.Join(admin, ", "))
+		parts = append(parts, "read,write,verify,admin "+strings.Join(admin, ", "))
 	}
 	return strings.Join(parts, "; ")
 }

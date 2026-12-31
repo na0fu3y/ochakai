@@ -85,8 +85,12 @@ may edit, if any. With no policy there is nothing to show either way.
 
 Each rule grants one principal — human:<name>, process:<name>, or *
 for every authenticated caller — the right to read under one directory,
-to write there when may_write is true, and to edit the rules under it
-when may_admin is. A may_admin caller reads and replaces only the rules
+to write there when may_write is true, to verify there when may_verify
+is, and to edit the rules under it when may_admin is, each including
+the ones before it. A concept that was ever verified is deleted, purged
+and moved only by somebody who may verify it. A rule that does not say
+may_verify grants it with may_write, as every rule did before the two
+were separate. A may_admin caller reads and replaces only the rules
 at or under the directories it administers; the rest are invisible and
 survive its write. may_admin at the root is refused — who may edit the
 whole policy is what OCHAKAI_ADMINS answers. Prefixes match on segment
