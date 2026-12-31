@@ -190,8 +190,8 @@ try {
   // Asserted on the person the bundle names, who appears nowhere else on
   // the page: the ledger's own line names whoever ran the import.
   await go('#/k/insights/reading-revenue');
-  const opened = t => waitFor(`!!document.querySelector('.dock [data-pane=${json(t)}]')`);
-  const pane = t => evalJS(`document.querySelector('.dock [data-pane=${json(t)}]').click()`);
+  const opened = t => waitFor(`!!document.querySelector('.place [data-pane=${json(t)}]')`);
+  const pane = t => evalJS(`document.querySelector('.place [data-pane=${json(t)}]').click()`);
   const back = () => evalJS(`document.querySelector('.pane-top [data-pane="overview"]').click()`);
   // Asked before the record is opened: it is the page a reader lands on
   // that must not carry the mark.
@@ -316,8 +316,8 @@ try {
     console.log('skip going back to a version: this deployment is read-only');
   } else {
     await go('#/k/metrics/revenue');
-    await waitFor(`!!document.querySelector('.dock a[href="#/log/of/metrics/revenue"]')`);
-    await evalJS(`document.querySelector('.dock a[href="#/log/of/metrics/revenue"]').click()`);
+    await waitFor(`!!document.querySelector('.place a[href="#/log/of/metrics/revenue"]')`);
+    await evalJS(`document.querySelector('.place a[href="#/log/of/metrics/revenue"]').click()`);
     await check('a past version offers a way back to it',
       await waitFor(`${countOf('#view a[href^="#/restore/"]')} > 0`), shown);
     await evalJS(`(() => { const a = [...document.querySelectorAll('#view a[href^="#/restore/"]')].pop();
@@ -458,6 +458,14 @@ try {
     await waitFor(`document.querySelector('#ask-dialog').open && location.hash === '#/new'`), shown);
   await evalJS(`document.querySelector('#ask-form').requestSubmit()`);
   await check('a directory page renders', await waitFor(`${textOf('#view')}.includes('metrics')`), shown);
+  const dirRow = `[...document.querySelectorAll('#tree .node')].find(n => n.dataset.prefix === 'metrics/')`;
+  const isOpen = on => waitFor(`${dirRow}?.querySelector('.twist').getAttribute('aria-expanded') === '${on}'`);
+  await check('and its row in the tree is open', await isOpen(true));
+  await evalJS(`${dirRow}.querySelector('.dir-name').click()`);
+  const closed = await isOpen(false);
+  await evalJS(`${dirRow}.querySelector('.dir-name').click()`);
+  await check('pressed again there, the row closes and opens',
+    closed && await isOpen(true) && await evalJS(`location.hash === '#/dir/metrics'`));
 
   // A navigation replaces the main region in place, so focus has to
   // follow it — otherwise the next Tab continues wherever the last click

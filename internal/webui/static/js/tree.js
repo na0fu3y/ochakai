@@ -2,11 +2,11 @@
 // navigation (design docs 0014, 0016).
 
 import { READ_ONLY, api } from './api.js';
-import { statusDot } from './cards.js';
+import { treeMark } from './marks.js';
 import { descendSingleRoad } from './descend.js';
 import { $, LOADING } from './dom.js';
 import { esc } from './escape.js';
-import { dirHash, displayTitle, failed, idPath, trustOf } from './format.js';
+import { dirHash, displayTitle, failed, idPath } from './format.js';
 
 // The folder view of the ID hierarchy (design docs 0014, 0016) is the
 // primary navigation: a persistent sidebar where the id's segments are
@@ -88,9 +88,10 @@ function walkedFromHTML(prefix) {
 }
 
 // A directory's row is a link to its page from the marker to the far
-// edge, and the marker alone opens and closes it — two controls side by
-// side rather than one inside the other, so each is a thing a keyboard
-// and a screen reader can reach and name.
+// edge: going there opens it, and pressed again there it closes and opens
+// in place. The marker opens and closes it without going anywhere. They
+// are two controls side by side rather than one inside the other, so each
+// is a thing a keyboard and a screen reader can reach and name.
 function nodeHTML(prefix, dir) {
   const open = browse.open.has(prefix);
   // The ＋ prefills the editor's ID with this directory — no retyping the
@@ -129,21 +130,12 @@ function setOpen(d, on) {
 export function levelHTML(res, prefix) {
   const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/', dir)).join('');
   const concepts = (res.concepts || []).map(e => `
-    <a class="tree-entry" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
+    <a class="tree-entry${e.status === 'deprecated' ? ' deprecated' : ''}" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
        title="${esc(e.id)}(${esc(e.status)})">
       <span class="entry-title">${esc(displayTitle(e))}</span>
-      ${rowMark(e)}
+      ${treeMark(e)}
     </a>`).join('');
   return dirs + concepts;
-}
-
-// One mark at a row's end, for what a reader has to know before opening
-// it: a deprecated concept is not for use, and an unverified one is still
-// waiting for somebody. Nothing is drawn where the server sent no trust.
-function rowMark(e) {
-  return e.trust && trustOf(e) === 'unverified' && e.status !== 'deprecated'
-    ? '<span class="ring" role="img" aria-label="未検証" title="まだ誰も検証していません"></span>'
-    : statusDot(e.status);
 }
 
 // wireNodes attaches lazy loading to every not-yet-wired node under
@@ -152,6 +144,14 @@ export function wireNodes(root) {
   root.querySelectorAll('.node:not([data-wired])').forEach(d => {
     d.dataset.wired = '1';
     d.querySelector('.twist').addEventListener('click', () => setOpen(d, !isOpen(d)));
+    d.querySelector('.dir-name').addEventListener('click', e => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a tab or a window of its own
+      if (location.hash.replace(/\/$/, '') !== e.currentTarget.hash.replace(/\/$/, '')) return;
+      e.preventDefault();
+      // The second press of a double click opened nothing by itself, and
+      // must not close what the first one opened.
+      if (e.detail < 2) setOpen(d, !isOpen(d));
+    });
     if (isOpen(d)) loadNode(d);
   });
 }

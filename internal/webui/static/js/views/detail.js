@@ -12,9 +12,11 @@ import { PREVIEW_MAX_BYTES, actorStr, conceptLogHash, conceptURL, crumbTrail, di
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets } from '../links.js';
 import { descHTML, md } from '../markdown.js';
+import { statusWord } from '../marks.js';
 import { mentionText } from '../mention.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
+import { conceptBar } from '../place.js';
 import { questionsIn } from '../questions.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
 import { failedSince } from '../reports.js';
@@ -160,7 +162,7 @@ export async function viewMissing(id) {
       </header>
       <div class="toolbar">
         <button type="button" class="btn" id="missing-search">「${esc(name)}」を検索</button>
-        <a class="btn write-only" href="#/new/${idPath(id)}">ここに作成</a>
+        <a class="btn write-only" href="#/new/${idPath(id)}">ナレッジを作成</a>
       </div>
       <div id="missing-history"></div>
       <div id="missing-near"></div>
@@ -269,17 +271,39 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // read, so the column its notes go in is there from the first draw.
   const cites = code === null && /\[\^[^\]\s]+\]/.test(docBody);
   const tier = trustOf(entry);
-  const segs = entry.id.split('/');
   const tags = (entry.tags || []).map(t => `<a href="#/search/tag/${encodeURIComponent(t)}">#${esc(t)}</a>`).join(' ');
   const atts = entry.files || [];
 
   const paneButton = name => `<button type="button" data-pane="${name}">${PANES[name]}${name === 'files' && atts.length ? `(${atts.length})` : ''}</button>`;
+  const doing = `<button type="button" class="btn agent-only" data-do="ask">たずねる</button>
+      <span class="write-only">${editLink(entry.id, 'btn')}</span>
+      <details class="menu" id="more-menu">
+        <summary class="btn" aria-label="その他" title="その他">⋯</summary>
+        <div class="menu-body">
+          <a href="${conceptLogHash(entry.id)}">履歴</a>
+          ${Object.keys(PANES).filter(name => name !== 'overview').map(paneButton).join('')}
+          <div class="menu-acts write-only">
+            <hr>
+            <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(現在は ${esc(entry.status)})">
+              <span aria-hidden="true">${esc(entry.status)}</span>
+              <select class="write-only" id="act-status" aria-label="ステータス">
+                ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
+                ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </span>
+            <button type="button" data-do="verify">${isVerified(entry) ? '再検証' : '検証'}</button>
+            <button type="button" class="danger" data-do="reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>
+            <button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
+            <button type="button" class="danger" data-do="delete">削除…</button>
+          </div>
+        </div>
+      </details>`;
   view.innerHTML = `
-    <nav class="crumbs" aria-label="場所">${crumbTrail(segs.slice(0, -1), displayTitle(entry))}</nav>
+    ${conceptBar(entry.id, displayTitle(entry), doing)}
     <article class="sheet">
       <header class="sheet-head">
         <p class="kind"><span class="type-name" title="型: ${esc(entry.type)}">${esc(typeLabel(entry.type))}</span><span id="kind-more"></span>
-          ${entry.status === 'stable' ? '' : `<span class="badge ${statusClass(entry.status)}">${esc(entry.status)}</span>`}</p>
+          ${statusWord(entry.status)}</p>
         <h1>${esc(displayTitle(entry))}</h1>
         <section id="standing" aria-label="検証"></section>
         <div id="move-panel" hidden>
@@ -299,32 +323,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         ${tags ? `<p class="tags">${tags}</p>` : ''}
         <div id="linked-sec"></div>
       </footer>
-    </article>
-    <div class="dock">
-      <span class="write-only">${editLink(entry.id, 'btn')}</span>
-      <details class="menu up" id="more-menu">
-        <summary class="btn">その他</summary>
-        <div class="menu-body">
-          <a href="${conceptLogHash(entry.id)}">履歴</a>
-          ${Object.keys(PANES).filter(name => name !== 'overview').map(paneButton).join('')}
-          <div class="menu-acts write-only">
-            <hr>
-            <span class="badge status-pick ${statusClass(entry.status)}" title="ステータスを変更します(現在は ${esc(entry.status)})">
-              <span aria-hidden="true">${esc(entry.status)}</span>
-              <select class="write-only" id="act-status" aria-label="ステータス">
-                ${STATUSES.includes(entry.status) ? '' : `<option value="${esc(entry.status)}" selected disabled>${esc(entry.status)}</option>`}
-                ${STATUSES.map(s => `<option value="${s}" ${s === entry.status ? 'selected' : ''}>${s}</option>`).join('')}
-              </select>
-            </span>
-            <button type="button" data-do="verify">${isVerified(entry) ? '再検証' : '検証'}</button>
-            <button type="button" class="danger" data-do="reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>
-            <button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
-            <button type="button" class="danger" data-do="delete">削除…</button>
-          </div>
-        </div>
-      </details>
-      <button type="button" class="btn agent-only" data-do="ask">たずねる</button>
-    </div>`;
+    </article>`;
 
   // The standing line is drawn from the read, and again when the reports
   // arrive if they say something has gone wrong since.
@@ -900,7 +899,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     if (e.key === 'Enter') moveEntry(entry.id, $('#move-to').value.trim());
   });
 
-  // The sheet and the dock name what they do in data-pane and data-do, so
+  // The sheet and the bar name what they do in data-pane and data-do, so
   // a line drawn again (the standing line, a pane) needs no wiring again.
   const onClick = e => {
     const b = e.target.closest?.('[data-pane], [data-do], .code-more');
@@ -924,5 +923,5 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     }
   };
   $('.sheet').addEventListener('click', onClick);
-  $('.dock').addEventListener('click', onClick);
+  $('.place').addEventListener('click', onClick);
 }

@@ -419,7 +419,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .row-meta { display: flex; flex-wrap: wrap; gap: 0 var(--s8); color: var(--sub); font-size: var(--t13); }
 .row-meta .row-id { overflow-wrap: anywhere; min-width: 0; }
 .row-meta .row-type { white-space: nowrap; }
-/* A lifecycle that is not the norm, in its colour, as words. */
+/* A lifecycle that is not the norm, in its colour: its mark and its word. */
 .status-word { font-size: var(--t13); white-space: nowrap; color: var(--sub); }
 .status-word.draft { color: var(--draft); }
 .status-word.deprecated { color: var(--old); }
@@ -437,16 +437,20 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .card .thumbs { display: flex; gap: var(--s8); margin-top: var(--s8); flex-wrap: wrap; }
 .card .thumbs img { height: var(--w96); max-width: var(--w192); object-fit: cover; border: var(--hair) solid var(--line); border-radius: var(--r8); }
 
+/* The small ring for a state (marks.js): one box whatever is in
+   it, so that the marks at the ends of the rows stand in a column. */
+.mark { display: grid; flex-shrink: 0; margin-left: auto; color: var(--sub); }
+:is(.mark, .status-word) svg { width: var(--s16); height: var(--s16); }
+.status-word svg { margin-right: var(--s4); vertical-align: text-bottom; }
+.mark.draft { color: var(--draft); }
+.mark.deprecated { color: var(--old); }
+
 /* A state in a word, in its colour. Never a pill: the words carry it. */
 .badge { font-size: var(--t13); color: var(--sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .badge.verified-mark { color: var(--ok); }
 .badge.rejected-mark { color: var(--miss); }
 .badge.deprecated { color: var(--old); }
-/* Content that moved after its newest confirmation. It sits beside the
-   ✓ rather than dimming it, because OKF does not expire a verification
-   on an edit (SPEC §5.2): what the reader needs is both facts at once,
-   and the draft's colour is the one that already means "unsettled". */
-.badge.draft, .badge.edited-mark { color: var(--draft); }
+.badge.draft { color: var(--draft); }
 /* The trust tier (cards.js, tierMark): the word says it, and the stamp
    beside it (stamp.js) repeats it. The stamp is taller than its line and
    gives the difference back, so a row is as tall with one as without. */
@@ -466,7 +470,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
    written (decisions 0166, 0167): it may be long or span lines. Its
    start shows on one line and stops at a width, with the whole value in
    the tooltip — it must not push a row's title off the row. */
-.status-word.other, .badge.other:not(.status-pick), .badge.status-pick.other > span, .type-name {
+.status-word.other, .badge.status-pick.other > span, .type-name {
   display: inline-block; max-width: var(--w256); overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; vertical-align: bottom;
 }
@@ -527,7 +531,8 @@ body.read-only .badge.status-pick::after { content: none; }
 
 /* ---- where a page is ----
    A bar across the pane, on a concept, a directory and the editor alike.
-   A directory's also holds what it has besides its contents (place.js). */
+   It holds what can be done with the thing on the page at its right end,
+   and on a directory also what that has besides its contents (place.js). */
 main:has(> :is(.crumbs, .place):first-child) { max-width: none; padding-top: 0; }
 main:has(> :is(.crumbs, .place):first-child) > :not(.crumbs, .place, .sheet, .dock) { max-width: var(--content); }
 main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margin)) var(--s24); padding: var(--s4) var(--margin); border-bottom: var(--hair) solid var(--line); }
@@ -536,9 +541,15 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 .crumbs a { color: var(--ink); display: inline-flex; align-items: center; min-height: var(--tap); }
 .crumbs > * + *::before { content: '›'; margin: 0 var(--s8); color: var(--sub); }
 /* What can be done here, quieter than where one is. */
-.place-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); margin-left: auto; }
+.place-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s4); margin-left: auto; }
 .place-acts .btn { border-color: transparent; background: none; }
 .place-acts .btn:hover { background: var(--panel); }
+/* In reach however far down the text the reader is. On a phone the bar can
+   take two rows, and the text needs them. */
+@media (min-width: 52.5em) {
+  main > .crumbs, .place { position: sticky; top: var(--top); z-index: 5; background: var(--bg); }
+  :is(#tab-body, #move-to, .md [id]) { scroll-margin-top: calc(var(--top) + var(--s64)); }
+}
 .place-tabs { display: flex; flex-wrap: wrap; border: var(--hair) solid var(--edge); border-radius: var(--r12); padding: var(--s4); gap: var(--s4); }
 :is(.place-tabs, .kinds) button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
 :is(.place-tabs :is(a, button), .kinds button) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
@@ -587,7 +598,7 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 .sheet { width: 100%; max-width: var(--measure); margin-inline: auto; padding: var(--s16) 0 var(--s48); }
 .sheet.wide { max-width: var(--wide); }
 .kind { margin: 0; color: var(--sub); }
-.kind .badge { font-size: inherit; }
+.kind .status-word { font-size: inherit; }
 .sheet-head h1 { margin: var(--s4) 0 var(--s16); font-family: var(--serif); font-size: var(--t32); line-height: var(--lh-head); overflow-wrap: anywhere; }
 @container (min-width: 40rem) {
   .sheet-head h1 { font-size: var(--t52); }
@@ -642,11 +653,11 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .tags a { display: inline-flex; align-items: center; min-height: var(--tap); }
 /* A list under the text, or under another list, is a section of its own. */
 #linked-sec > .section-title, #tab-body .section-title:not(:first-child), #missing-near > .section-title { margin-top: var(--s32); }
-/* What a reader does with the page stays at the foot of the pane, in
-   reach however far down the text they are. */
+/* What finishes the form stays at the foot of the pane, at the form's own
+   right edge, in reach however far down it the person is. */
 .content:has(.dock) { display: flex; flex-direction: column; }
 .content:has(.dock) > main { flex: 1; display: flex; flex-direction: column; padding-bottom: 0; }
-.dock { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: center; gap: var(--s8); margin: auto calc(-1 * var(--margin)) 0; padding: var(--s8) var(--margin); background: var(--bg); border-top: var(--hair) solid var(--line); }
+.dock { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; gap: var(--s8); margin: auto calc(-1 * var(--margin)) 0; padding: var(--s8) max(var(--margin), (100% - var(--content)) / 2 + var(--margin)); background: var(--bg); border-top: var(--hair) solid var(--line); }
 
 /* ---- a concept read beside a list (reading.js) ---- */
 /* The agent's cited rows open one where the pane has room, and lead to
@@ -763,13 +774,12 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 @media (max-width: 37.49em) { .menu-body { right: auto; left: 0; } }
 /* At a right edge, so they open towards what they are in. */
 #ask-past .menu-body { right: 0; left: auto; }
-.place .menu-body { right: 0; left: auto; width: max-content; max-width: min(var(--w336), 100vw - 2 * var(--margin)); }
-.menu.up > .menu-body { top: auto; bottom: calc(100% + var(--s4)); right: auto; left: 50%; transform: translateX(-50%); max-height: calc(100vh - var(--top) - var(--s64)); overflow-y: auto; }
+.place .menu-body { right: 0; left: auto; width: max-content; max-width: min(var(--w336), 100vw - 2 * var(--margin)); max-height: calc(100vh - var(--top) - var(--s64)); overflow-y: auto; }
 .menu-acts { display: flex; flex-direction: column; }
 .menu-acts .badge.status-pick { padding: 0 var(--s12); min-height: var(--tap); font-size: var(--t14); }
 .menu-body a { display: flex; align-items: center; }
 .menu-body :is(a, button) { font: inherit; text-align: left; cursor: pointer; background: none; border: 0; border-radius: var(--r8); min-height: var(--tap); padding: 0 var(--s12); color: var(--ink); white-space: nowrap; }
-.place .menu-body a { white-space: normal; }
+.place .menu-body :is(a, button) { white-space: normal; }
 .menu-body :is(a, button):hover { background: var(--panel); }
 .menu-body button.danger { color: var(--miss); }
 .menu-body hr { border: 0; border-top: var(--hair) solid var(--line); margin: var(--s4) 0; width: 100%; }
@@ -920,14 +930,8 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible)) .count { opacity: 0; }
 .browse .node-new:hover { background: var(--pick); }
 .browse .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Only what is not the norm is flagged, each by a shape of its own: a
-   dot, a bar, a ring, and the dashed ring a stamp has yet to go in. */
-.ring { width: var(--s12); height: var(--s12); margin-left: auto; border: var(--rule) dashed var(--sub); border-radius: 50%; flex-shrink: 0; }
-.status-dot { width: var(--s8); height: var(--s8); border-radius: 50%; flex-shrink: 0; }
-.status-dot.draft { background: var(--draft); }
-.status-dot.deprecated { background: var(--old); height: var(--rule); border-radius: 0; }
-/* A status OKF does not define, shown as written: not stable (SPEC §5.4). */
-.status-dot.other { border: var(--rule) solid var(--sub); }
+/* Not for use any more, so it steps back from the ones that are. */
+.browse .tree-entry.deprecated .entry-title { color: var(--sub); }
 /* Drag-and-drop move targets (directories and the root). */
 .browse .node-row.drop-hover, #tree.drop-hover { outline: var(--rule) solid var(--link); }
 

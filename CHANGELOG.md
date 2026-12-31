@@ -115,8 +115,11 @@ last entry.
   whether it is safe to use and what to do about it, then the text, with
   each cited source beside the paragraph that cites it and what links
   here underneath. The tabs are gone: history, files, sources and links,
-  usage and reports, the record and the OKF document are under その他 at
-  the foot of the page, with verify, reject, move, delete and the status.
+  usage and reports, the record and the OKF document are under ⋯ at the
+  right end of the path, with verify, reject, move, delete and the
+  status, and beside たずねる and 編集. That is where a directory has what
+  can be done with it, and on a wide window it stays there while the text
+  scrolls.
   The line puts first what a reader has to act on: deprecated, reported
   wrong, past its `stale_after`, edited since it was verified. The mark
   beside it is always the tier.
@@ -125,9 +128,11 @@ last entry.
   declared parameters marked, then the values, the runtime, the executor,
   the receipt and the attester. ochakai still runs none of it.
 - **The tree and the path say where a page is.** The tree starts with the
-  whole base and marks what nobody has verified; a concept and a
-  directory open with the path to them. On a narrow screen the tree opens
-  over the page from the ☰ in the top bar.
+  whole base and marks what nobody has verified, and what is a draft or
+  deprecated, each with a ring of its own at the end of the row. A
+  directory's row leads to its page and opens; pressed again there, it
+  closes. A concept and a directory open with the path to them. On a
+  narrow screen the tree opens over the page from the ☰ in the top bar.
 - **A directory has its history.** 内容, 履歴 and アクセス sit beside the
   path of every directory and of the whole base. 履歴 is the directory's
   `log.md` by day, as sentences: who verified, rejected, wrote or removed

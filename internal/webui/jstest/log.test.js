@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LOG_KINDS, byDay, gather, goneFiles, logHTML, revisionSaid } from '../static/js/log.js';
-import { ofPlace, placeBar } from '../static/js/place.js';
+import { conceptBar, ofPlace, placeBar } from '../static/js/place.js';
 
 const suzuki = { kind: 'human', name: 'suzuki@example.jp' };
 const bot = { kind: 'process', name: 'canary' };
@@ -104,6 +104,10 @@ test('the bar says which directory and which page of it', () => {
   // What can be done here comes between the path and the tabs.
   assert.match(placeBar('sales', 'index', { acts: '<b>x</b>' }), /<\/nav>\s*<div class="place-acts"><b>x<\/b><\/div>\s*<nav class="place-tabs"/);
   assert.doesNotMatch(bar, /place-acts/);
+  // A concept's is the same bar without them: they belong to directories.
+  const concept = conceptBar('sales/metrics/revenue', '売上', '<b>x</b>');
+  assert.match(concept, /<a href="#\/dir\/sales\/metrics">metrics<\/a>[\s\S]*<span aria-current="page">売上<\/span>[\s\S]*<div class="place-acts"><b>x<\/b><\/div>/);
+  assert.doesNotMatch(concept, /place-tabs/);
   assert.equal(ofPlace('metrics', '履歴'), 'metrics の履歴');
   assert.equal(ofPlace('売上', '履歴'), '売上の履歴');
 });

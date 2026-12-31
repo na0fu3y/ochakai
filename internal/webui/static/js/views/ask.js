@@ -38,6 +38,7 @@ import { esc } from '../escape.js';
 import { conceptURL, displayTitle, entryHash, failed, fmtDateTime, trustOf } from '../format.js';
 import { diffHTML } from '../diff.js';
 import { md } from '../markdown.js';
+import { statusWord } from '../marks.js';
 import { mentionAt, placeMention } from '../mention.js';
 import { begins, conversations, dayOf, DIAGNOSE, resumed } from '../past.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
@@ -45,7 +46,6 @@ import { closeDrawer } from '../sidebar.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
-import { statusClass } from '../vocab.js';
 import { asFailure, asMessage, billingProject, fmtBytes, fold, hasToken, queryIn, rememberProject, reread, run, SCAN_CAP, signIn } from '../sql.js';
 
 const KEY = 'ochakai.ask';
@@ -527,7 +527,7 @@ function offerConcepts({ word, start }, page) {
   rows = matching(hits, word).slice(0, MAX_OFFERED).map(h => ({
     id: h.id, start,
     html: `<span class="palette-title">${esc(displayTitle(h))}</span>
-      <span class="palette-id mono">${esc(h.id)}</span>${h.status === 'stable' ? '' : `<span class="badge ${statusClass(h.status)}">${esc(h.status)}</span>`}${tierMark(h)}`,
+      <span class="palette-id mono">${esc(h.id)}</span>${statusWord(h.status)}${tierMark(h)}`,
   }));
   // Nothing matches once the sentence goes on after a whole id, so the
   // list closes rather than saying that there is no such concept.
