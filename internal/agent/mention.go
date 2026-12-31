@@ -88,8 +88,8 @@ func mentions(text string) [][]string {
 // asked, so one they may not read is one that is not there, and an @ that
 // names nothing stays the text it is.
 //
-// As with a command, the server keeps no conversation: an earlier
-// message's concepts are read again on each later turn and not counted as
+// As with a command, the model sees only what this call carries: an
+// earlier message's concepts are read again on each later turn and not counted as
 // used again. The newest come first, since the total is bounded.
 func (r *run) attach(ctx context.Context, msgs []Message, contents []*genai.Content) error {
 	attached, lookups := map[string]bool{}, 0

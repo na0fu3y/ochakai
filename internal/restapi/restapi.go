@@ -1286,14 +1286,14 @@ func Handler(svc *service.Service) http.Handler {
 
 	// POST /api/v1/agent — one turn of ochakai's own data agent (design
 	// doc 0142). The caller sends the whole conversation and gets the next
-	// reply, with the concepts the agent read to write it: the server
-	// keeps no conversation, for the reason MCP's transport keeps no
-	// session (design doc 0118). The agent reads as the caller, so an
-	// access policy narrows it exactly as it narrows them.
+	// reply, with the concepts the agent read to write it. What was said is
+	// kept for the caller (decision 0176), and `conversation` says which
+	// one this goes on with; it adds nothing to what the model sees. The
+	// agent reads as the caller, so an access policy narrows it exactly as
+	// it narrows them.
 	//
-	// It writes nothing in this cut, so a read-only deployment answers it
-	// the way it answers frontmatter. A deployment with no agent answers
-	// 501, and says so in stats before anybody asks (agent.enabled).
+	// A read-only deployment answers it the way it answers frontmatter. A
+	// deployment with no agent answers 501, and says so in stats before anybody asks (agent.enabled).
 	mux.HandleFunc("POST /api/v1/agent", func(w http.ResponseWriter, r *http.Request) {
 		if err := rejectUnknownParams(r.URL.Query(), "dry_run"); err != nil {
 			writeError(w, err)
@@ -1307,9 +1307,7 @@ func Handler(svc *service.Service) http.Handler {
 			writeError(w, err)
 			return
 		}
-		var in struct {
-			Messages []agent.Message `json:"messages"`
-		}
+		var in agent.Ask
 		if !readJSON(w, r, &in) {
 			return
 		}
@@ -1322,7 +1320,7 @@ func Handler(svc *service.Service) http.Handler {
 			stream = &eventStream{w: w}
 			step = func(s agent.Step) { stream.send(s.Kind, s) }
 		}
-		ans, err := agent.Watch(r.Context(), svc, in.Messages, dry, step)
+		ans, err := agent.Watch(r.Context(), svc, in, dry, step)
 		if r.Context().Err() != nil {
 			// The person stopped it: nobody reads this response, and it is
 			// not a failure an operator should find among the 500s. 499 is
@@ -1393,12 +1391,6 @@ func Handler(svc *service.Service) http.Handler {
 		writeJSON(w, http.StatusOK, page)
 	})
 
-	// POST /api/v1/agent/turns/{id} — the verdict of the person who asked
-	// on one answer (design doc 0142 §3, §6). It becomes that person's own
-	// outcome reports: good is "worked" for every concept the answer read,
-	// bad is "failed" for the ones they blamed, and neither verifies
-	// anything. Once per turn, and only by the person who asked; anybody
-	// else is told the turn is not there.
 	// POST /api/v1/agent/turns/{id}/revisions/{concept} — apply one
 	// revision the deployment's own agent proposed in that turn to a draft
 	// nobody has ruled on (design doc 0149). No body: what is written is
@@ -1418,6 +1410,27 @@ func Handler(svc *service.Service) http.Handler {
 		writeView(w, k)
 	})
 
+	// DELETE /api/v1/agent/turns/{id} — delete a turn and the rest of its
+	// conversation (decision 0176). Only the person who asked; anybody else
+	// is told the turn is not there.
+	mux.HandleFunc("DELETE /api/v1/agent/turns/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := rejectUnknownParams(r.URL.Query()); err != nil {
+			writeError(w, err)
+			return
+		}
+		if err := svc.DeleteAgentTurn(r.Context(), r.PathValue("id")); err != nil {
+			writeError(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+
+	// POST /api/v1/agent/turns/{id} — the verdict of the person who asked
+	// on one answer (design doc 0142 §3, §6). It becomes that person's own
+	// outcome reports: good is "worked" for every concept the answer read,
+	// bad is "failed" for the ones they blamed, and neither verifies
+	// anything. Once per turn, and only by the person who asked; anybody
+	// else is told the turn is not there.
 	mux.HandleFunc("POST /api/v1/agent/turns/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if err := rejectUnknownParams(r.URL.Query()); err != nil {
 			writeError(w, err)

@@ -28,9 +28,9 @@ import (
 	"github.com/na0fu3y/ochakai/internal/store"
 )
 
-// Message is one turn of the conversation as the caller holds it. The
-// server keeps no conversation: a call carries everything it needs, the
-// rule MCP's transport already follows (design doc 0118).
+// Message is one turn of the conversation as the caller holds it. A call
+// carries everything the model is to see: the server keeps what was said
+// (decision 0176) and never adds to a call from what it kept.
 type Message struct {
 	Role string `json:"role"` // "user" or "agent"
 	Text string `json:"text"`
@@ -44,9 +44,10 @@ type Message struct {
 // person who asked reads it, runs it as themselves if they choose, and
 // sends what came back as their next message.
 //
-// Turn names the kept shape of this turn (design doc 0142 §6), which the
-// person who asked judges with POST /api/v1/agent/turns/{id}. Absent when
-// it could not be kept.
+// Conversation names the conversation this turn was kept in, which the
+// next call sends back to go on with it, and Turn the turn itself, which
+// the person who asked judges with POST /api/v1/agent/turns/{id}. Absent
+// when it could not be kept.
 //
 // Drafts names the concepts the agent wrote in this turn, each a new
 // draft awaiting a person's ruling.
@@ -56,12 +57,24 @@ type Message struct {
 // write: the person who asked applies each one, and the server writes
 // the document kept with the turn (design doc 0149).
 type Answer struct {
-	Text      string               `json:"text"`
-	Read      []string             `json:"read"`
-	SQL       *Proposal            `json:"sql,omitempty"`
-	Drafts    []string             `json:"drafts,omitempty"`
-	Revisions []store.TurnRevision `json:"revisions,omitempty"`
-	Turn      string               `json:"turn,omitempty"`
+	Text         string               `json:"text"`
+	Read         []string             `json:"read"`
+	SQL          *Proposal            `json:"sql,omitempty"`
+	Drafts       []string             `json:"drafts,omitempty"`
+	Revisions    []store.TurnRevision `json:"revisions,omitempty"`
+	Conversation string               `json:"conversation,omitempty"`
+	Turn         string               `json:"turn,omitempty"`
+}
+
+// Ask is one call: the conversation so far, ending with the message to
+// answer.
+type Ask struct {
+	Messages []Message `json:"messages"`
+	// Conversation is the one this goes on with, "" for a new one.
+	Conversation string `json:"conversation"`
+	// Job is the query job whose result the last message carries. It is
+	// kept with the turn, and the model is not told of it.
+	Job *store.TurnJob `json:"job"`
 }
 
 // Proposal is one query the agent asks the person to run.
@@ -90,14 +103,14 @@ const (
 // ErrOff is the answer on a deployment that has no agent.
 var ErrOff = service.Unsupportedf("this deployment has no agent: set OCHAKAI_AGENT to turn it on (design doc 0142)")
 
-// Run answers the last message of msgs, and keeps the turn's shape.
+// Run answers the last message of msgs, and keeps the turn.
 //
 // A dry run answers the same way and writes nothing: no draft, no turn
 // kept, and no usage event or miss for what it read (design doc 0146). The page
 // uses it to have a long conversation summed up: that is no question of
 // the person's, so it must not count as one or queue drafts for review.
 func Run(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool) (*Answer, error) {
-	return Watch(ctx, svc, msgs, dryRun, func(Step) {})
+	return Watch(ctx, svc, Ask{Messages: msgs}, dryRun, func(Step) {})
 }
 
 // Step is one thing the agent did on the way to its answer: Kind is
@@ -110,10 +123,23 @@ type Step struct {
 	ID    string `json:"id,omitempty"`
 }
 
-// Watch is Run, telling step what the agent does as it does it. The
+// Watch is Run, going on with a conversation where the call names one, and
+// telling step what the agent does as it does it. The
 // answer's text is not among the steps: until the last round is in, it may
 // still be asked for again or turn out to be a proposal.
-func Watch(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool, step func(Step)) (*Answer, error) {
+func Watch(ctx context.Context, svc *service.Service, in Ask, dryRun bool, step func(Step)) (*Answer, error) {
+	if svc.Model == nil {
+		return nil, ErrOff
+	}
+	msgs := in.Messages
+	if err := service.CheckTurnJob(in.Job); err != nil {
+		return nil, err
+	}
+	if in.Conversation != "" {
+		if err := svc.CheckConversation(ctx, in.Conversation); err != nil {
+			return nil, err
+		}
+	}
 	if dryRun {
 		ctx = service.Unmeasured(ctx)
 	}
@@ -125,7 +151,10 @@ func Watch(ctx context.Context, svc *service.Service, msgs []Message, dryRun boo
 	if ans.SQL != nil {
 		sql = ans.SQL.Query
 	}
-	ans.Turn = svc.RecordAgentTurn(ctx, firstAsked(msgs), msgs[len(msgs)-1].Text, ans.Read, sql, ans.Drafts, ans.Revisions)
+	ans.Turn, ans.Conversation = svc.RecordAgentTurn(ctx, store.NewAgentTurn{
+		Conversation: in.Conversation,
+		Asked:        firstAsked(msgs), Latest: msgs[len(msgs)-1].Text, Answer: ans.Text, Job: in.Job,
+		Read: ans.Read, SQL: sql, Drafts: ans.Drafts, Revisions: ans.Revisions})
 	if ans.Turn == "" {
 		// A proposal is applied through its turn; one that could not be
 		// kept cannot be applied, so it is not offered as if it could.
@@ -134,8 +163,8 @@ func Watch(ctx context.Context, svc *service.Service, msgs []Message, dryRun boo
 	return ans, nil
 }
 
-// firstAsked is the conversation's opening question — what a comparison
-// set wants, where the latest message may be a query's result.
+// firstAsked is the conversation's opening question, which it is listed
+// under, where the latest message may be a query's result.
 func firstAsked(msgs []Message) string {
 	for _, m := range msgs {
 		if m.Role == "user" {
@@ -146,9 +175,6 @@ func firstAsked(msgs []Message) string {
 }
 
 func answer(ctx context.Context, svc *service.Service, msgs []Message, dryRun bool, step func(Step)) (*Answer, error) {
-	if svc.Model == nil {
-		return nil, ErrOff
-	}
 	contents, err := validate(msgs)
 	if err != nil {
 		return nil, err

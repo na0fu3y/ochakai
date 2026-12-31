@@ -341,6 +341,25 @@ gap	3	arr by segment
 `misses -` と出る。記録するかどうかは `OCHAKAI_RECORD_MISSES` で決まり、
 公開デプロイでは記録しない。
 
+<a id="conversations"></a>
+
+### 離れた人のエージェントとの会話を消す
+
+エージェントとの会話は、質問した本人が消すまで残り、ほかの人は管理者でも
+読めない。組織を離れた人の分は、データベースから、中身を読まずに消す。
+
+```sql
+-- 何件あるかだけを確かめる
+SELECT count(*) FROM agent_turn
+ WHERE actor_kind = 'human' AND actor_name = 'tanaka@example.co.jp';
+
+DELETE FROM agent_turn
+ WHERE actor_kind = 'human' AND actor_name = 'tanaka@example.co.jp';
+```
+
+元には戻せない。その人が書いたナレッジ、検証、結果報告は残る。バックアップに
+入っている分は、バックアップの保持期間が過ぎるまで残る。
+
 <a id="capacity"></a>
 
 ## キャパシティ

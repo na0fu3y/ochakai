@@ -27,7 +27,7 @@ func TestKeptTurnsLoseTheirResultRowsIntegration(t *testing.T) {
 		ran:    ran,
 		"売上は?": "売上は?",
 	} {
-		id, err := s.RecordAgentTurn(ctx, domain.Actor{Kind: domain.ActorHuman, Name: "tanaka"}, "売上は?", latest, nil, "", nil, nil)
+		id, err := s.RecordAgentTurn(ctx, NewAgentTurn{Actor: domain.Actor{Kind: domain.ActorHuman, Name: "tanaka"}, Asked: "売上は?", Latest: latest})
 		if err != nil {
 			t.Fatal(err)
 		}

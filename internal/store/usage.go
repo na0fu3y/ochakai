@@ -297,9 +297,10 @@ func (s *Store) maybePruneEvents(ctx context.Context) {
 		eventRetention.String())
 	_, _ = s.pool.Exec(ctx, `DELETE FROM usage_drop WHERE at < now() - $1::interval`,
 		eventRetention.String())
-	// The agent's turns are measurement like a raw event, and keep to the
-	// same window (design doc 0142 §6).
-	_, _ = s.pool.Exec(ctx, `DELETE FROM agent_turn WHERE at < now() - $1::interval`,
+	// A turn of no conversation is measurement like a raw event, and keeps
+	// to the same window (design doc 0142 §6). A conversation is the
+	// asker's, and stays until they delete it (decision 0176).
+	_, _ = s.pool.Exec(ctx, `DELETE FROM agent_turn WHERE conversation = '' AND at < now() - $1::interval`,
 		eventRetention.String())
 }
 

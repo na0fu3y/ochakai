@@ -1,5 +1,5 @@
-// A conversation longer than the server takes in one call. The server
-// keeps none (design doc 0145 §0), so the page is what shortens it: the
+// A conversation longer than the server takes in one call. The model sees
+// only what a call carries, so the page is what shortens it: the
 // older part goes as a summary the agent wrote, and the recent part as it
 // was. The page keeps the whole conversation and goes on showing it.
 //

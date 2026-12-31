@@ -21,6 +21,20 @@ last entry.
 
 ## [Unreleased]
 
+### Added
+
+- **A conversation with the agent is kept, and the person who asked can
+  delete it.** The agent's page now shows what was answered, not only what
+  was asked, and 会話を削除 removes the whole conversation. `POST
+  /api/v1/agent` answers with a `conversation` to send back with the next
+  message, and takes the BigQuery `job` a result came from; the result's
+  rows are still never kept. `DELETE /api/v1/agent/turns/{id}` is new.
+  **These conversations no longer expire after 180 days**; turns kept
+  before the upgrade, and those of other agents, still do. Nobody but the
+  asker reads them, so [the operating guide](docs/guides/operating.md#conversations)
+  has the SQL that clears a leaver's without reading them (decision
+  [0176](docs/decisions/0176-a-conversation-is-kept-until-its-asker-deletes-it.md)).
+
 ### Security
 
 - **Opening a page fetches nothing from another host.** The web UI drew an

@@ -72,14 +72,18 @@ export function hasToken() {
 // and hands back a job to poll for a slow one. With no token it goes to
 // the same paths on this origin, where `ochakai ui` runs it as the person
 // and adds the credential itself. An aborted signal ends the wait, not the
-// job: cancelling one takes more than the read-only scope.
+// job: cancelling one takes more than the read-only scope. job is where
+// the result can be read from again, in the shape a turn keeps it.
 export async function run(tok, project, query, signal) {
+  const at = new Date().toISOString();
   const { r } = await start(tok, project, query, MAX_ROWS, signal);
+  const ref = r.jobReference;
   const schema = r.schema?.fields || [];
   const fields = schema.map(f => f.name);
   const types = schema.map(f => (f.mode === 'REPEATED' ? 'REPEATED' : f.type));
   const rows = (r.rows || []).map(row => row.f.map((c, i) => cell(c.v, types[i])));
-  return { fields, types, rows, total: Number(r.totalRows || rows.length), bytes: Number(r.totalBytesProcessed || 0) };
+  return { fields, types, rows, total: Number(r.totalRows || rows.length), bytes: Number(r.totalBytesProcessed || 0),
+    job: ref?.jobId ? { project: ref.projectId || project, location: ref.location || '', id: ref.jobId, at } : null };
 }
 
 // runAll is run for a result the page reads whole rather than shows —
@@ -162,8 +166,9 @@ export function asFailure(query, err) {
 }
 
 // queryIn reads the query back out of a message asMessage or asFailure
-// wrote, or null for one a person wrote. A kept turn holds the head of the
-// message only, so the query may be cut; whole says whether it ends.
+// wrote, or null for one a person wrote. A turn kept before conversations
+// were holds the head of the message only, so the query may be cut; whole
+// says whether it ends.
 export function queryIn(text) {
   const m = /^(?:実行 SQL\([^\n]*\)|(実行できませんでした))\n\n```sql\n([\s\S]*?)(\n```|$)/.exec(text);
   return m && { query: m[2], failed: !!m[1], whole: !!m[3] };

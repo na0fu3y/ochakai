@@ -11,7 +11,7 @@ ochakai を使う人が覚え、設定し、読まなければならないもの
 - 読むページ(DOC)
 
 数は `cmd/ochakai/surface_test.go` がビルドと突き合わせ、食い違えば落ちる。
-エンドポイントを一本足すと、`## REST (18)` が `(19)` に変わる。上限の行も
+エンドポイントを一本足すと、`## REST (19)` が `(20)` に変わる。上限の行も
 書き換えないと CI は通らない。数がいつ、なぜ動いたかは、動かした PR と
 [CHANGELOG](../CHANGELOG.md) にある。
 
@@ -115,7 +115,7 @@ ochakai の条件は、三つの層に分かれる。衝突したときにどち
 下の各節にある数は今の大きさで、ここにあるのはその上限である。面ごとに
 宣言し、超えたら CI が落ちる。
 
-- REST: 18
+- REST: 19
 - PARAM: 20
 - HEADER: 13
 - MCP: 6
@@ -265,12 +265,13 @@ draft を作って確かめる場所として、経路 1 の 5・6 と serve-ui 
   ことを求めているが、合計はいまのところ同じである。経路 1 では、質問する
   人の段が 7 から 5 に減り、運用者の段が 6 から 8 に増える。
 
-## REST (18)
+## REST (19)
 
 `/api/v1` の操作を、[api/openapi.yaml](../api/openapi.yaml) からメソッドとパスで
 数える。REST は唯一の契約で、機能はすべて `/api/v1` に載せる
 ([spec/faces.md](spec/faces.md))。
 
+- `DELETE /api/v1/agent/turns/{id}`
 - `DELETE /api/v1/bundle/{path}`
 - `GET /api/v1/access`
 - `GET /api/v1/agent/turns`

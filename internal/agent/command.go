@@ -43,9 +43,9 @@ func commandName(text string) string {
 // person confirmed is followed is checked by the server and not left to
 // the model.
 //
-// The server keeps no conversation, so an earlier command is read again on
-// each later turn: without it a procedure that stops for a query would
-// lose its own text. Only the newest is, since that is the one in force.
+// The model sees only what this call carries, so an earlier command is read
+// again on each later turn: without it a procedure that stops for a query
+// would lose its own text. Only the newest is, since that is the one in force.
 func (r *run) command(ctx context.Context, msgs []Message, contents []*genai.Content) error {
 	for i, msg := range slices.Backward(msgs) {
 		if msg.Role != "user" {

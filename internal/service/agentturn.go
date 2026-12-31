@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"slices"
@@ -15,9 +16,9 @@ import (
 	"github.com/na0fu3y/ochakai/internal/store"
 )
 
-// A turn's texts are cut to this, like a miss's query: they are what the
-// loop reads to see what was asked, not a transcript. A turn kept from
-// outside is refused over it instead (KeepAgentTurn).
+// A turn's opening question is cut to this, like a miss's query: it is the
+// heading a conversation is listed under. A turn kept from outside is
+// refused over it instead (KeepAgentTurn).
 const maxTurnText = 1000
 
 // The other two bounds on a turn kept from outside (design doc 0144 §2).
@@ -26,25 +27,84 @@ const (
 	maxTurnSQL  = 16 << 10
 )
 
-// RecordAgentTurn keeps the shape of one turn the deployment's own agent
-// answered and returns its id (design doc 0142 §6). Like a usage event it
-// is best effort: a turn that could not be kept is logged, and the answer
-// still goes out — an id of "" says there is nothing to judge.
+// maxJobField bounds each name in a job; BigQuery's longest, the job id,
+// is 1,024 characters.
+const maxJobField = 1024
+
+// RecordAgentTurn keeps one turn the deployment's own agent answered and
+// returns its id and its conversation's (decision 0176): t.Conversation
+// continued, or a new one when that is "". Like a usage event it is best
+// effort: a turn that could not be kept is logged, and the answer still
+// goes out — an id of "" says there is nothing to judge, and a
+// conversation of "" that there is none to continue.
 //
 // The producer is this build, whatever the caller sent: the turn says
 // which agent answered, and here that is ochakai's (design doc 0144 §3).
-func (s *Service) RecordAgentTurn(ctx context.Context, asked, latest string, read []string, sql string, drafts []string, revisions []store.TurnRevision) string {
-	actor := httpauth.Actor(ctx)
-	actor.Producer = s.agentProducer()
-	id, err := s.Store.RecordAgentTurn(ctx, actor,
-		cutText(asked, maxTurnText), cutText(withoutResult(latest), maxTurnText), read, sql, drafts, revisions)
-	if err != nil {
-		if s.Log != nil {
-			s.Log.Warn("agent turn not kept", "error", err)
-		}
-		return ""
+func (s *Service) RecordAgentTurn(ctx context.Context, t store.NewAgentTurn) (id, conversation string) {
+	t.Actor = httpauth.Actor(ctx)
+	t.Actor.Producer = s.agentProducer()
+	t.Asked, t.Latest = cutText(t.Asked, maxTurnText), withoutResult(t.Latest)
+	if t.Continues = t.Conversation != ""; !t.Continues {
+		t.Conversation = rand.Text()
 	}
-	return id
+	id, err := s.Store.RecordAgentTurn(ctx, t)
+	switch {
+	case err == nil:
+		return id, t.Conversation
+	case errors.Is(err, store.ErrNotFound):
+		// The person deleted the conversation while this was being
+		// answered. Nothing of it is kept, and that is not a failure.
+		return "", ""
+	}
+	if s.Log != nil {
+		s.Log.Warn("agent turn not kept", "error", err)
+	}
+	if t.Continues {
+		return "", t.Conversation
+	}
+	return "", ""
+}
+
+// CheckConversation refuses a conversation the caller does not have, as
+// one that is not there: somebody else's, one they deleted, one that never
+// was. It is asked before the model is, so nothing is spent on an answer
+// that has no place to go.
+func (s *Service) CheckConversation(ctx context.Context, conversation string) error {
+	ok, err := s.Store.HoldsConversation(ctx, domain.PrincipalOf(httpauth.Actor(ctx)), conversation)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+// CheckTurnJob says whether a job is one a turn can keep. ochakai never
+// looks it up: it holds no BigQuery permission to do that with.
+func CheckTurnJob(j *store.TurnJob) error {
+	if j == nil {
+		return nil
+	}
+	if j.Project == "" || j.ID == "" || j.At.IsZero() {
+		return Invalidf("job needs project, id and at: the BigQuery job the result came from, and when it ran")
+	}
+	for _, v := range []string{j.Project, j.Location, j.ID} {
+		if len(v) > maxJobField {
+			return Invalidf("a name in job exceeds %d bytes", maxJobField)
+		}
+	}
+	return nil
+}
+
+// DeleteAgentTurn deletes a turn of the caller's and the rest of its
+// conversation. What came of them stays: a verdict's outcome reports and
+// the drafts written are the base's, not the conversation's.
+//
+// A read-only deployment allows it. It keeps the conversation there too,
+// and what a person can leave behind they can take back.
+func (s *Service) DeleteAgentTurn(ctx context.Context, id string) error {
+	return s.Store.DeleteAgentTurn(ctx, domain.PrincipalOf(httpauth.Actor(ctx)), id)
 }
 
 // withoutResult is a message without the rows it carries. Where a person
@@ -137,7 +197,8 @@ func (s *Service) KeepAgentTurn(ctx context.Context, in TurnIn) (*store.AgentTur
 			return nil, Invalidf("read names %q, which is not a concept you can read", id)
 		}
 	}
-	id, err := s.Store.RecordAgentTurn(ctx, httpauth.Actor(ctx), in.Asked, in.Asked, read, in.SQL, nil, nil)
+	id, err := s.Store.RecordAgentTurn(ctx, store.NewAgentTurn{
+		Actor: httpauth.Actor(ctx), Asked: in.Asked, Latest: in.Asked, Read: read, SQL: in.SQL})
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +283,9 @@ func (s *Service) JudgeAgentTurn(ctx context.Context, id string, j Judgment) (*J
 }
 
 // AgentTurns lists turns for the agent's own reading: what the caller
-// asked themselves (see AgentTurnPage).
+// asked themselves (see AgentTurnPage). It reads what was asked and how it
+// was judged, so the answers and the length of a message are left out: one
+// long conversation would otherwise take the whole result.
 func (s *Service) AgentTurns(ctx context.Context, verdict string, limit int) ([]store.AgentTurn, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30
@@ -230,6 +293,10 @@ func (s *Service) AgentTurns(ctx context.Context, verdict string, limit int) ([]
 	page, err := s.AgentTurnPage(ctx, verdict, limit, "")
 	if err != nil {
 		return nil, err
+	}
+	for i := range page.Turns {
+		page.Turns[i].Answer = ""
+		page.Turns[i].Latest = cutText(page.Turns[i].Latest, maxTurnText)
 	}
 	return page.Turns, nil
 }

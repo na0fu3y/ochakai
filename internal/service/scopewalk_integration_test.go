@@ -52,7 +52,8 @@ func TestEveryWriteIsRefusedOnARealTargetIntegration(t *testing.T) {
 		// Judging writes the caller's own turn; what it reports goes
 		// through ReportOutcome's read check, which
 		// TestJudgingReportsNothingOutsideTheScopeIntegration holds.
-		"JudgeAgentTurn": "the caller's own turn",
+		"JudgeAgentTurn": "the caller's own turn", "DeleteAgentTurn": "the caller's own turn",
+		"CheckConversation": "read",
 	}
 	// Read-gated by design (0134): a subtree's archive belongs to whoever
 	// may read it, so the readable subtree answers yes.
@@ -86,8 +87,8 @@ func TestEveryWriteIsRefusedOnARealTargetIntegration(t *testing.T) {
 		}
 		// The turn is the reader's own, so it is the scope and not the
 		// asker check that answers (the child: the id may be a tombstone).
-		tg.turn = f.svc.RecordAgentTurn(f.readCt, "q", "a", nil, "", nil,
-			[]store.TurnRevision{{ID: tg.child, Document: revised, Base: cur.ContentHash}})
+		tg.turn, _ = f.svc.RecordAgentTurn(f.readCt, store.NewAgentTurn{Asked: "q", Latest: "q",
+			Revisions: []store.TurnRevision{{ID: tg.child, Document: revised, Base: cur.ContentHash}}})
 		if tg.turn == "" {
 			t.Fatal("the turn was not kept")
 		}
@@ -218,7 +219,7 @@ func TestJudgingReportsNothingOutsideTheScopeIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	turn := f.svc.RecordAgentTurn(f.readCt, "q", "a", []string{f.theirs, f.mine}, "", nil, nil)
+	turn, _ := f.svc.RecordAgentTurn(f.readCt, store.NewAgentTurn{Asked: "q", Latest: "q", Read: []string{f.theirs, f.mine}})
 	if turn == "" {
 		t.Fatal("the turn was not kept")
 	}

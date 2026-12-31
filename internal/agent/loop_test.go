@@ -76,7 +76,7 @@ func TestNothingRunsBesideAProposal(t *testing.T) {
 		call("propose_sql", map[string]any{"query": "SELECT 2"}),
 	)}}
 	var steps []Step
-	ans, err := Watch(context.Background(), &service.Service{Model: m}, []Message{{Role: "user", Text: "q"}}, false,
+	ans, err := Watch(context.Background(), &service.Service{Model: m}, Ask{Messages: []Message{{Role: "user", Text: "q"}}}, false,
 		func(s Step) { steps = append(steps, s) })
 	if err != nil {
 		t.Fatal(err)
