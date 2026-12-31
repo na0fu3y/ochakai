@@ -91,8 +91,9 @@ last entry.
   under 非推奨 at the end; search still answers with them, labelled. A
   deprecated concept's page now shows why, from `x-ochakai-status-note`,
   which it never did, and leads to the concept its `superseded_by` names.
-  Rejecting was always a deletion with a reason, so the web UI no longer
-  says 却下: there is 削除 everywhere, it asks for a reason and does not
+  Rejecting was always a deletion with a reason, so the web UI, the manual
+  and the agent's prompt no longer say 却下: there is 削除 everywhere, the
+  web UI asks for a reason and does not
   insist on one, and it offers to deprecate a published concept instead.
   `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
   with a reason is still recorded there as a rejection.

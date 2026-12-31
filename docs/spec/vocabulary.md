@@ -87,8 +87,8 @@ VOCAB が数える語のうち、書く人と読む人が使うものを挙げ�
   `human-reviewed`([loop.md](loop.md))。
 - **sort**(一覧の並び): `usage` / `verified_at` / `failed` / `stale_after`。
 - **キュー**(`stats` での名前): `drafts` / `failed` / `stale_after` / `edited`。
-- **裁定の ruling**(`POST /api/v1/review/{id}`): `verified`。却下は `note` 付きの
-  削除で、ruling の値ではない。
+- **裁定の ruling**(`POST /api/v1/review/{id}`): `verified`。もう一つの裁定である
+  `note` 付きの削除は、ruling の値ではない。
 - **結果報告**: `worked` / `failed`。
 - **書き込みの plan**: `created` / `updated` / `unchanged`。
 - **リビジョンの change**: `create` / `update` / `delete` / `move` /

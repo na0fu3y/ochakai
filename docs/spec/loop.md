@@ -14,7 +14,7 @@
 ## 裁定と trust
 
 - **裁定は二つ**ある。検証(`POST /api/v1/review/{id}` に `{"ruling":
-  "verified"}`、CLI `ochakai verify`)と、却下(`DELETE` に `note`、CLI
+  "verified"}`、CLI `ochakai verify`)と、理由を付けた削除(`DELETE` に `note`、CLI
   `ochakai delete --note`)である。どちらも REST・CLI・Web UI から行い、
   MCP からはできない。
 - **draft への検証は、それを公開してから記録する**
@@ -37,8 +37,8 @@
   stable と deprecated への検証は、そのときの内容に対するものになる。
 - **検証できるのは、ポリシーのあるデプロイでは「承認」以上を付与された人だけ**
   である([identity.md](identity.md#付与)、[0177](../decisions/0177-verifying-is-its-own-grant.md))。
-  一度でも検証された concept の却下と削除も同じで、一度も検証されていない
-  concept は、書ける人が却下できる。
+  一度でも検証された concept の削除も同じで、一度も検証されていない
+  concept は、書ける人が削除できる。
 - **裁定は一件ずつ行う。** 一度の操作で複数の concept を検証する方法は
   無い([0159](../decisions/0159-a-ruling-is-made-one-concept-at-a-time.md))。
 - **裁定するのは人か、人が委任した確認ジョブ**である
@@ -68,12 +68,12 @@
     ([okf.md](okf.md))、全体は `log.md` と `?history` で読める。
   - 有効な検証があれば、検索で一順位ぶん加点する。**失効や失敗報告で順位を
     下げることはしない。** フィードで上に出すだけである。
-- **却下は削除である。** 理由はリビジョンに載り、`log.md` には
+- **誤りと判断したものは、理由を付けて削除する。** 理由はリビジョンに載り、`log.md` には
   `**Reject**` として出る。理由は参考情報で、書き込みを止めるものではなく、
-  却下された id には書き直せる。例外は MCP で、検証済みか deprecated だった
-  concept の id には書けない([faces.md](faces.md))。却下された concept は
+  削除された id には書き直せる。例外は MCP で、検証済みか deprecated だった
+  concept の id には書けない([faces.md](faces.md))。削除された concept は
   検索にも一覧にも出ない。`deprecated` にはならない。使われなくなった知識を、
-  読める形で残すときは、却下せず `deprecated` に編集する。
+  読める形で残すときは、削除せず `deprecated` に編集する。
 - **status は裁定ではない。** draft / stable / deprecated は内容の段階で、
   書き手が書く。MCP から書いた文書に status が無ければ、draft として書く。
   draft が stable になるのは、書き手が編集したときか、draft が検証された
@@ -83,7 +83,7 @@
 
 | キュー | 一覧 | 空になる条件 |
 |---|---|---|
-| `drafts` | `ochakai list usage --status draft` | verify / 公開する編集 / 削除(却下を含む) |
+| `drafts` | `ochakai list usage --status draft` | verify / 公開する編集 / 削除 |
 | `failed` | `ochakai list failed` | 最後の失敗報告より後の verify |
 | `stale_after` | `ochakai list stale_after` | 書き手が期限を宣言し直す編集 |
 | `edited` | `ochakai list verified_at --trust unverified` | verify / 削除 |
@@ -116,7 +116,7 @@
   受け取る。
   - note は **2000 文字まで**で、Unicode のコードポイントで数える(日本語
     でも英語でも同じ長さを書ける)。超えれば 400 になり、何も記録しない。
-    却下の note も同じ上限である。
+    削除に添える note も同じ上限である。
   - `GET /api/v1/usage/{id}` は、note 付きの報告を新しい順に 10 件まで返す
     (REST・CLI・Web UI の詳細ページ)。
 - 生のイベントは **180 日で刈り**、合計は残す。ほかの窓(90 日、`stats` の

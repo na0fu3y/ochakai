@@ -29,7 +29,7 @@ ochakai の条件は、三つの層に分かれる。衝突したときにどち
 
 | id | 性質 |
 |---|---|
-| P1 | 信頼の段を上げるのは裁定だけで、配るものには必ずいまの段と来歴を付ける。内容はどの経路から変わってもよく、変わればそれまでの検証は失効する。裁定は二つある。人の verify と却下、そして人が委任した確認ジョブ(中身が LLM でもよい)が `process:` として残す確認である。後者は `machine-confirmed` になり、`human-reviewed` には決してならない。誰が裁定したかは台帳に残る([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md)・[architecture](spec/architecture.md)・[loop](spec/loop.md)) |
+| P1 | 信頼の段を上げるのは裁定だけで、配るものには必ずいまの段と来歴を付ける。内容はどの経路から変わってもよく、変わればそれまでの検証は失効する。裁定は二つある。人の検証と理由を付けた削除、そして人が委任した確認ジョブ(中身が LLM でもよい)が `process:` として残す確認である。後者は `machine-confirmed` になり、`human-reviewed` には決してならない。誰が裁定したかは台帳に残る([0160](decisions/0160-ruling-is-a-tier-and-a-delegation.md)・[architecture](spec/architecture.md)・[loop](spec/loop.md)) |
 | P2 | 資産は利用者のものである。丸ごと書き出せ、丸ごと戻せ、求められれば消せる([0009](spec/okf.md#provenance-はインスタンスのものである)・[0031](spec/concurrency.md#削除は二段階である)・[0075](spec/okf.md#バンドルとオブジェクト)) |
 | P3 | 形式は Open Knowledge Format である。保存もワイヤも往復も OKF で、その横に第二の形式を作らない([0075](spec/okf.md#バンドルとオブジェクト))。合わせているのは **v0.3** で、版ではなく**コミット**に固定する(`open-knowledge-format@527e81a`、正典は [compatibility.md](compatibility.md))。v0.2 は公開後に、版番号を変えずに normative な規則を変えた。そのとき二つになった綴りの扱いは [0139](spec/okf.md#日時の書き方) にある。他の形式の定義を読んで draft に写すことは、第二の形式を作ることに当たらない。保存とワイヤと往復は OKF のままである |
 | P4 | クエリは、それを求めた本人の権限を超えない。ochakai はウェアハウスの資格情報を常設しない([architecture](spec/architecture.md)) |

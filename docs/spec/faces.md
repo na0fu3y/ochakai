@@ -52,8 +52,8 @@
 - **一件の取得には `linked_from` が付く。** REST の単読・`get_concept`・
   `ochakai get` の応答に、その concept を本文から指している concept の
   **行**(id・type・title・description・status・trust)が入る。文書は
-  入らない。住所順に 20 件までで、超えた分があることは応答に出ない。却下
-  (削除)された concept は出ない。すべてをページングして読める逆引きは
+  入らない。住所順に 20 件までで、超えた分があることは応答に出ない。
+  削除された concept は出ない。すべてをページングして読める逆引きは
   `links_to=` である。
 - **一覧は検索ではない。**
 
@@ -72,8 +72,8 @@
   `cursor` が無ければ終わりである。カーソルはスナップショットではない。
 - **検証の記録は `POST /api/v1/review/{id}` に
   `{"ruling": "verified"}` を送る一通りだけである**(CLI `ochakai verify`、
-  Web UI の確認)。**却下は削除である。** `DELETE` に `note` を添えると、
-  理由がリビジョンと `log.md` に載る(CLI `ochakai delete --note`)。
+  Web UI の確認)。**誤りと判断したものは、理由を付けて削除する。**
+  `DELETE` に `note` を添えると、理由がリビジョンと `log.md` に載る(CLI `ochakai delete --note`)。
 - stable と deprecated への裁定は、文書も ETag も変えない。draft への
   検証はそれを公開する。`status` の一行だけを `stable` に書き換えてから
   検証を記録するので、ETag が変わる([loop.md](loop.md)、決定

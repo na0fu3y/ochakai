@@ -189,10 +189,10 @@ curl -X PUT "$OCHAKAI_URL/api/v1/bundle/metrics/revenue.md" \
 ときは CHANGELOG に書く。
 
 **iframe には埋め込めない。** ページは `frame-ancestors 'none'` を付けて配信
-され、`?embed=1` のような埋め込み用の表示も無い。検証や却下のボタンを他人の
+され、`?embed=1` のような埋め込み用の表示も無い。検証や削除のボタンを他人の
 ページの枠に入れると、意図しないクリックを誘われるおそれがある
 (clickjacking)。concept の中身を自分の製品に表示したいときは、
-`GET /api/v1/bundle/{path}` で取得して自分の画面に描き、検証や却下をする人は
+`GET /api/v1/bundle/{path}` で取得して自分の画面に描き、検証や削除をする人は
 上のリンクで Web UI に送る。
 
 ## 関連ページ

@@ -583,7 +583,7 @@ curl -s -D - -o /dev/null -X POST $MCP_URL | grep -i www-authenticate
    入れる。各人が「接続」を押し、Google でサインインする。
 5. 書き込みを許すかどうかを決める。読むだけにするなら、このサービスに
    `OCHAKAI_MODE=read-only` を足す。書き込みを許すと、Claude の書き込みは
-   本人の名前で draft として記録され、人が検証か却下をする。
+   本人の名前で draft として記録され、人が検証するか削除する。
 
 **接続できないとき。** Google のサインインのあと読み込み中のまま進まず、
 このサービスのログに Claude からのトークン付きの呼び出しが無いなら、Claude の
