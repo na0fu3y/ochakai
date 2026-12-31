@@ -16,16 +16,15 @@
 import { consoleErrors, findBrowser, launch, reachable, sleep } from './cdp.mjs';
 
 const BASE = (process.argv[2] || 'http://127.0.0.1:8098').replace(/\/+$/, '');
-const PORT = process.env.OCHAKAI_TEST_SMOKE_CDP_PORT || '9222';
 // A missing browser or a server that never came up is a skip on a laptop
 // and a failure in CI, where a silent skip is a green run that tested
 // nothing. CI sets this; nothing else does.
 //
-// Both names sit under OCHAKAI_TEST_, the half of the namespace this
+// The name sits under OCHAKAI_TEST_, the half of the namespace this
 // repository's harness keeps (design doc 0112 §4): a start refuses every
-// other OCHAKAI_ variable it does not read, and the smoke's own two would
-// have stopped the server this file exists to drive the moment somebody
-// exported them a step earlier.
+// other OCHAKAI_ variable it does not read, and one of the smoke's own
+// would have stopped the server this file exists to drive the moment
+// somebody exported it a step earlier.
 const REQUIRED = !!process.env.OCHAKAI_TEST_SMOKE_REQUIRED;
 
 function unavailable(why) {
@@ -39,7 +38,7 @@ if (!await reachable(BASE + '/')) {
   unavailable(`nothing serving the UI at ${BASE} (start \`ochakai ui\`)`);
 }
 
-const { evalJS, events, kill } = await launch(browser, { port: PORT });
+const { evalJS, events, kill } = await launch(browser);
 
 // Every view renders from a fetch, so there is nothing synchronous to
 // wait for — and a fixed sleep is the wrong answer to that. It has to be
@@ -447,6 +446,15 @@ try {
       b.click();
       return document.querySelector('#ask-text').value === b.textContent
         && !document.querySelector('#ask-send').disabled; })()`), shown);
+  // Only the newest answer shows what judges it; an earlier one's is there
+  // for the pointer and the keyboard.
+  await evalJS(`sessionStorage.setItem('ochakai.ask', JSON.stringify(['smoke-1', 'smoke-2'].flatMap(turn =>
+    [{ role: 'user', text: '質問' }, { role: 'agent', text: '答え', turn }]))); location.reload()`);
+  const judges = `[...document.querySelectorAll('.ask-verdict')].map(v => getComputedStyle(v).opacity).join()`;
+  await check('the newest answer offers a verdict, an earlier one on focus',
+    await waitFor(`${judges} === '0,1'`)
+      && await evalJS(`(document.querySelector('[aria-label="この回答は役に立った"]').focus(), ${judges}) === '1,1'`), shown);
+  await evalJS(`sessionStorage.removeItem('ochakai.ask'); location.reload()`);
 
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);

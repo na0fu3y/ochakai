@@ -58,7 +58,7 @@ export async function reachable(url) {
 // first launch on a loaded runner is slower than the old budget, and the
 // job that pays for it is the one that just built the Go binaries.
 // Nothing waits the full minute on a healthy run: the loop ends the
-// moment the port answers.
+// moment the port is printed.
 const launchBudgetMs = 60_000;
 
 // What chromium said, indented under the error, or nothing when it said
@@ -75,7 +75,10 @@ function saidBy(text) {
 // which is exactly the width at which the page switches to its stacked
 // narrow layout — so the layout every reader on a laptop sees would be
 // the one a walk never loaded.
-export async function launch(browser, { port = '9222', width = 1280, height = 900, mobile = false } = {}) {
+// The debugging port is the browser's to choose, and read from what it
+// prints: on a fixed one, a browser an earlier run left behind answers
+// instead of this one.
+export async function launch(browser, { width = 1280, height = 900, mobile = false } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'ochakai-cdp-'));
   // stderr is kept, not discarded. It is where chromium says why it will
   // not start — a missing shared library, a sandbox it cannot use, a
@@ -85,8 +88,13 @@ export async function launch(browser, { port = '9222', width = 1280, height = 90
   // never opened, and every such failure cost a re-run to learn nothing.
   // Bounded, because a browser that is unhappy repeats itself.
   const chrome = spawn(browser, [
-    '--headless=new', '--remote-debugging-port=' + port, '--no-sandbox',
-    '--disable-gpu', '--user-data-dir=' + profile, 'about:blank',
+    '--headless=new', '--remote-debugging-port=0', '--no-sandbox',
+    '--disable-gpu', '--user-data-dir=' + profile,
+    // A CI runner has no mouse, and a page there is told that nothing
+    // hovers; these are a mouse's values, so that the page is the one a
+    // laptop shows. A phone's are left as the emulation sets them.
+    ...(mobile ? [] : ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4']),
+    'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
   let said = '';
@@ -102,9 +110,8 @@ export async function launch(browser, { port = '9222', width = 1280, height = 90
   async function debuggerURL() {
     const step = 250;
     for (let waited = 0; waited < launchBudgetMs; waited += step) {
-      try {
-        return (await (await fetch(`http://127.0.0.1:${port}/json/version`)).json()).webSocketDebuggerUrl;
-      } catch { /* not up yet */ }
+      const url = said.match(/DevTools listening on (ws:\S+)\s/)?.[1];
+      if (url) return url;
       if (exit) {
         throw new Error(`chromium exited before opening its debugging port ` +
           `(${exit.signal ? 'signal ' + exit.signal : 'exit code ' + exit.code})` + saidBy(said));

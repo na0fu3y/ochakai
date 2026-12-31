@@ -1186,8 +1186,11 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 .ask-proposal .hint { margin: var(--s12) 0 0; }
 .ask-verdict { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; }
 .ask-meta > .ask-verdict { margin-top: var(--s8); }
-.ask-verdict > .btn { min-height: var(--tap); padding: 0 var(--s8); font-size: var(--t14); font-weight: 600; }
-.ask-judged { color: var(--sub); font-size: var(--t13); }
+.ask-judged { display: flex; align-items: center; gap: var(--s8); color: var(--sub); font-size: var(--t13); }
+/* Kept in place while unseen, so that nothing moves under the pointer. */
+@media (hover: hover) {
+  .ask-turn:not(:hover) > .ask-meta > .earlier:not(:focus-within, :has([aria-expanded=true])) { opacity: 0; }
+}
 .ask-verdict-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s8) var(--s16); align-items: center; justify-content: flex-end; }
 .ask-ico { width: var(--s16); height: var(--s16); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ask-ico .solid { fill: currentColor; stroke: none; }
