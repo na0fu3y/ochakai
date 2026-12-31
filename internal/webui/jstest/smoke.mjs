@@ -461,6 +461,14 @@ try {
   await go('#/edit/metrics/revenue');
   await check('the editor has a place for the stamp, empty',
     await waitFor(`document.querySelector('#e-stamp')?.hidden === false && !document.querySelector('#e-verify').checked`), shown);
+  // Left on, the stamp has not been recorded, and leaving says so; taken
+  // off again it has changed nothing, and leaving asks nothing.
+  const leave = () => evalJS(`document.querySelector('#e-verify').click(); location.hash = '#/review'`);
+  await leave();
+  await check('a stamp that was not saved is asked about', await waitFor(`!!document.querySelector('dialog[open] #ask-cancel')`), shown);
+  await evalJS(`document.querySelector('#ask-cancel').click()`);
+  await leave();
+  await check('and one taken off again is not', await waitFor(`location.hash === '#/review'`), shown);
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);
   await check('and no stamp for a new concept', await waitFor(`document.querySelector('#e-stamp')?.hidden === true`), shown);
