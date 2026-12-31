@@ -3,21 +3,21 @@ package restapi
 import (
 	"context"
 	"encoding/json"
+	"iter"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/na0fu3y/ochakai/internal/llm"
+	"google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
+
+	"github.com/na0fu3y/ochakai/internal/llm/llmtest"
 	"github.com/na0fu3y/ochakai/internal/service"
 )
 
-type onlyText string
-
-func (onlyText) Name() string { return "only-text" }
-
-func (t onlyText) Generate(context.Context, llm.Request) (*llm.Turn, error) {
-	return &llm.Turn{Content: llm.Content{Role: "model", Parts: []llm.Part{{Text: string(t)}}}}, nil
+func onlyText(s string) *llmtest.Script {
+	return &llmtest.Script{Turns: []*genai.Content{llmtest.Text(s)}}
 }
 
 func postAgent(t *testing.T, svc *service.Service, body string) *httptest.ResponseRecorder {
@@ -33,7 +33,7 @@ func postAgent(t *testing.T, svc *service.Service, body string) *httptest.Respon
 // failure of the server's, so it is not logged as one.
 func TestAgentStoppedByTheCallerIsNotAServerError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	svc := &service.Service{Model: stopping{cancel}}
+	svc := &service.Service{Model: &stopping{leave: cancel}}
 	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/v1/agent",
 		strings.NewReader(`{"messages":[{"role":"user","text":"q"}]}`))
 	req.Header.Set("Content-Type", "application/json")
@@ -45,14 +45,17 @@ func TestAgentStoppedByTheCallerIsNotAServerError(t *testing.T) {
 }
 
 // stopping is a model whose caller leaves while it answers.
-type stopping struct{ leave func() }
+type stopping struct {
+	llmtest.Script
+	leave func()
+}
 
-func (stopping) Name() string { return "stopping" }
-
-func (s stopping) Generate(ctx context.Context, _ llm.Request) (*llm.Turn, error) {
-	s.leave()
-	<-ctx.Done()
-	return nil, ctx.Err()
+func (s *stopping) GenerateContent(ctx context.Context, _ *model.LLMRequest, _ bool) iter.Seq2[*model.LLMResponse, error] {
+	return func(yield func(*model.LLMResponse, error) bool) {
+		s.leave()
+		<-ctx.Done()
+		yield(nil, ctx.Err())
+	}
 }
 
 func TestAgentAnswersTheLastQuestion(t *testing.T) {

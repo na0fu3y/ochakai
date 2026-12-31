@@ -3,59 +3,70 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"google.golang.org/adk/v2/model"
+	"google.golang.org/genai"
 )
 
-func TestEndpointStaysInTheRegion(t *testing.T) {
-	got := endpoint("p", "asia-northeast1", "gemini-x")
-	want := "https://asia-northeast1-aiplatform.googleapis.com/v1/projects/p/locations/asia-northeast1/publishers/google/models/gemini-x:generateContent"
-	if got != want {
-		t.Errorf("endpoint = %s, want %s", got, want)
-	}
-	if got := endpoint("p", "global", "m"); !strings.HasPrefix(got, "https://aiplatform.googleapis.com/") {
-		t.Errorf("global endpoint = %s", got)
-	}
+// answering is Vertex AI saying one thing, and what it was asked.
+type answering struct {
+	status int
+	body   string
+	asked  []*http.Request
+	sent   string
 }
 
-func TestGenerateSendsToolsAndReadsACall(t *testing.T) {
-	var seen generateRequest
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		if err := json.Unmarshal(b, &seen); err != nil {
-			t.Fatal(err)
-		}
-		_, _ = io.WriteString(w, `{"candidates":[{"content":{"role":"model","parts":[
-			{"text":"見てみる"},
-			{"functionCall":{"name":"search_concepts","args":{"query":"売上"}}}]},"finishReason":"STOP"}]}`)
-	}))
-	defer srv.Close()
-	g := newGemini(srv.Client(), srv.URL, "gemini-x")
+func (a *answering) RoundTrip(r *http.Request) (*http.Response, error) {
+	b, _ := io.ReadAll(r.Body)
+	a.asked, a.sent = append(a.asked, r), string(b)
+	return &http.Response{StatusCode: a.status, Status: http.StatusText(a.status), Header: http.Header{},
+		Body: io.NopCloser(strings.NewReader(a.body)), Request: r}, nil
+}
 
-	turn, err := g.Generate(context.Background(), Request{
-		System:   "you are",
-		Contents: []Content{{Role: "user", Parts: []Part{{Text: "売上は?"}}}},
-		Tools:    []Tool{{Name: "search_concepts", Description: "d"}},
-	})
+const ok = `{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]},"finishReason":"STOP"}]}`
+
+func geminiOver(t *testing.T, a *answering, location string) Model {
+	t.Helper()
+	m, err := newGemini(context.Background(), a, "p", location, "gemini-x")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seen.SystemInstruction == nil || seen.SystemInstruction.Parts[0].Text != "you are" {
-		t.Errorf("system instruction not sent: %+v", seen.SystemInstruction)
-	}
-	if len(seen.Tools) != 1 || seen.Tools[0].FunctionDeclarations[0].Name != "search_concepts" {
-		t.Errorf("tools not sent: %+v", seen.Tools)
-	}
-	calls := turn.Calls()
-	if len(calls) != 1 || calls[0].Name != "search_concepts" || calls[0].Args["query"] != "売上" {
-		t.Errorf("calls = %+v", calls)
-	}
-	if turn.Text() != "見てみる" {
-		t.Errorf("text = %q", turn.Text())
+	return m
+}
+
+func question() *model.LLMRequest {
+	return &model.LLMRequest{Contents: []*genai.Content{genai.NewContentFromText("売上は?", genai.RoleUser)}}
+}
+
+// The text goes where the operator chose and as the service identity,
+// whatever the environment holds for the client library.
+func TestTheRequestStaysInTheRegion(t *testing.T) {
+	t.Setenv("GOOGLE_API_KEY", "not-to-be-sent")
+	t.Setenv("GOOGLE_VERTEX_BASE_URL", "https://elsewhere.example/")
+	t.Setenv("GOOGLE_CLOUD_LOCATION", "us-central1")
+	for location, host := range map[string]string{
+		"asia-northeast1": "asia-northeast1-aiplatform.googleapis.com",
+		"global":          "aiplatform.googleapis.com",
+		"us":              "aiplatform.googleapis.com",
+		"eu":              "aiplatform.googleapis.com",
+	} {
+		a := &answering{status: http.StatusOK, body: ok}
+		if err := Probe(context.Background(), geminiOver(t, a, location)); err != nil {
+			t.Fatal(err)
+		}
+		want := "https://" + host + "/v1/projects/p/locations/" + location + "/publishers/google/models/gemini-x:generateContent"
+		if got := a.asked[0].URL.String(); got != want {
+			t.Errorf("%s: asked %s, want %s", location, got, want)
+		}
+		if a.asked[0].Header.Get("x-goog-api-key") != "" {
+			t.Errorf("%s: an API key was sent", location)
+		}
 	}
 }
 
@@ -63,56 +74,65 @@ func TestGenerateRetriesOnlyWhatIsBusy(t *testing.T) {
 	defer func(d time.Duration) { backoff = d }(backoff)
 	backoff = time.Millisecond
 
-	for _, tc := range []struct {
-		status   int
-		attempts int
-	}{
-		{http.StatusTooManyRequests, maxAttempts},
-		{http.StatusServiceUnavailable, maxAttempts},
-		{http.StatusBadRequest, 1},
-		{http.StatusNotFound, 1}, // a model this region does not carry
+	for status, attempts := range map[int]int{
+		http.StatusTooManyRequests:    maxAttempts,
+		http.StatusServiceUnavailable: maxAttempts,
+		http.StatusBadRequest:         1,
+		http.StatusNotFound:           1, // a model this region does not carry
 	} {
-		n := 0
-		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			n++
-			w.WriteHeader(tc.status)
-		}))
-		g := newGemini(srv.Client(), srv.URL, "m")
-		if _, err := g.Generate(context.Background(), Request{}); err == nil {
-			t.Errorf("%d: no error", tc.status)
+		a := &answering{status: status, body: `{"error":{"code":0,"message":"why it failed"}}`}
+		err := Probe(context.Background(), geminiOver(t, a, "global"))
+		if err == nil || !strings.Contains(err.Error(), "why it failed") {
+			t.Errorf("%d: err = %v, want what Vertex AI said", status, err)
 		}
-		if n != tc.attempts {
-			t.Errorf("%d: %d attempts, want %d", tc.status, n, tc.attempts)
+		if len(a.asked) != attempts {
+			t.Errorf("%d: %d attempts, want %d", status, len(a.asked), attempts)
 		}
-		srv.Close()
 	}
 }
 
 func TestGenerateSaysWhenNothingCameBack(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"promptFeedback":{"blockReason":"SAFETY"}}`)
-	}))
-	defer srv.Close()
-	_, err := newGemini(srv.Client(), srv.URL, "m").Generate(context.Background(), Request{})
-	if err == nil || !strings.Contains(err.Error(), "SAFETY") {
-		t.Errorf("err = %v", err)
+	for body, want := range map[string]string{
+		`{"promptFeedback":{"blockReason":"SAFETY"}}`: "SAFETY",
+		`{}`: "no answer",
+	} {
+		_, err := Generate(context.Background(), geminiOver(t, &answering{status: http.StatusOK, body: body}, "global"), question())
+		if !errors.Is(err, ErrNoAnswer) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v", body, err)
+		}
+	}
+	// A candidate that ran out of room says why it stopped; the model is
+	// there, so this is no failure of the probe's.
+	m := geminiOver(t, &answering{status: http.StatusOK, body: `{"candidates":[{"finishReason":"MAX_TOKENS"}]}`}, "global")
+	resp, err := Generate(context.Background(), m, question())
+	if err != nil || resp.FinishReason != genai.FinishReasonMaxTokens {
+		t.Errorf("resp = %+v, err = %v", resp, err)
 	}
 }
 
 // A thinking model refuses a function call handed back without the
 // signature it attached, so the signature survives the round trip.
 func TestAThoughtSignatureTravelsBack(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = io.WriteString(w, `{"candidates":[{"content":{"role":"model","parts":[
-			{"functionCall":{"name":"get_concept","args":{"id":"x"}},"thoughtSignature":"sig=="}]}}]}`)
-	}))
-	defer srv.Close()
-	turn, err := newGemini(srv.Client(), srv.URL, "m").Generate(context.Background(), Request{})
+	a := &answering{status: http.StatusOK, body: `{"candidates":[{"content":{"role":"model","parts":[
+		{"functionCall":{"name":"get_concept","args":{"id":"x"}},"thoughtSignature":"c2ln"}]}}]}`}
+	m := geminiOver(t, a, "global")
+	req := question()
+	resp, err := Generate(context.Background(), m, req)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, _ := json.Marshal(turn.Content)
-	if !strings.Contains(string(b), `"thoughtSignature":"sig=="`) {
-		t.Errorf("the signature was dropped: %s", b)
+	req.Contents = append(req.Contents, resp.Content,
+		genai.NewContentFromFunctionResponse("get_concept", map[string]any{"result": "x"}, genai.RoleUser))
+	if _, err := Generate(context.Background(), m, req); err != nil {
+		t.Fatal(err)
+	}
+	var sent struct {
+		Contents []struct{ Parts []map[string]any }
+	}
+	if err := json.Unmarshal([]byte(a.sent), &sent); err != nil {
+		t.Fatal(err)
+	}
+	if len(sent.Contents) != 3 || sent.Contents[1].Parts[0]["thoughtSignature"] != "c2ln" {
+		t.Errorf("the signature was dropped: %s", a.sent)
 	}
 }

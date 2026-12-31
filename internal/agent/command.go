@@ -3,11 +3,13 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"unicode"
 
+	"google.golang.org/genai"
+
 	"github.com/na0fu3y/ochakai/internal/domain"
-	"github.com/na0fu3y/ochakai/internal/llm"
 	"github.com/na0fu3y/ochakai/internal/service"
 	"github.com/na0fu3y/ochakai/internal/store"
 )
@@ -44,12 +46,12 @@ func commandName(text string) string {
 // The server keeps no conversation, so an earlier command is read again on
 // each later turn: without it a procedure that stops for a query would
 // lose its own text. Only the newest is, since that is the one in force.
-func (r *run) command(ctx context.Context, msgs []Message, contents []llm.Content) error {
-	for i := len(msgs) - 1; i >= 0; i-- {
-		if msgs[i].Role != "user" {
+func (r *run) command(ctx context.Context, msgs []Message, contents []*genai.Content) error {
+	for i, msg := range slices.Backward(msgs) {
+		if msg.Role != "user" {
 			continue
 		}
-		name := commandName(msgs[i].Text)
+		name := commandName(msg.Text)
 		if name == "" {
 			continue
 		}
@@ -78,7 +80,7 @@ func (r *run) command(ctx context.Context, msgs []Message, contents []llm.Conten
 				return err
 			}
 		}
-		contents[i].Parts = append(contents[i].Parts, llm.Part{Text: part})
+		contents[i].Parts = append(contents[i].Parts, &genai.Part{Text: part})
 		return nil
 	}
 	return nil

@@ -55,6 +55,11 @@ last entry.
 
 ### Changed
 
+- **The agent runs on the Agent Development Kit.** The loop that asks the
+  model and runs its tools was ochakai's own. What the agent may read,
+  write and propose is unchanged, and so are the API, the settings and the
+  permissions it needs. The binary grows by about 5.5 MB, and calls to
+  Vertex AI carry the kit's name in a label and a header.
 - **A concept's page is one to read.** Its name, one line that says
   whether it is safe to use and what to do about it, then the text, with
   each cited source beside the paragraph that cites it and what links

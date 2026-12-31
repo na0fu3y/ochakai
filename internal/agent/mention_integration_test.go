@@ -9,10 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/genai"
+
 	"github.com/na0fu3y/ochakai/internal/config"
 	"github.com/na0fu3y/ochakai/internal/domain"
 	"github.com/na0fu3y/ochakai/internal/httpauth"
-	"github.com/na0fu3y/ochakai/internal/llm"
+	"github.com/na0fu3y/ochakai/internal/llm/llmtest"
 	"github.com/na0fu3y/ochakai/internal/service"
 	"github.com/na0fu3y/ochakai/internal/store"
 	"github.com/na0fu3y/ochakai/internal/testdb"
@@ -30,7 +32,7 @@ func TestAnAtAttachesAConceptIntegration(t *testing.T) {
 	if err := s.Migrate(ctx, 0); err != nil {
 		t.Fatal(err)
 	}
-	m := &scripted{}
+	m := &llmtest.Script{}
 	svc := &service.Service{Store: s, Model: m, Log: slog.New(slog.DiscardHandler), Config: &config.Config{Version: "v9"}}
 	asker := domain.Actor{Kind: domain.ActorHuman, Name: "sato@example.com"}
 	ctx = httpauth.WithActor(ctx, asker)
@@ -55,19 +57,19 @@ func TestAnAtAttachesAConceptIntegration(t *testing.T) {
 		create(fmt.Sprintf("many/m%d", i), domain.TypeMetrics, domain.StatusDraft, false)
 	}
 
-	ask := func(msgs ...string) (*Answer, llm.Request, error) {
-		m.seen, m.turns = nil, []*llm.Turn{text("答え")}
+	ask := func(msgs ...string) (*Answer, llmtest.Request, error) {
+		m.Seen, m.Turns = nil, []*genai.Content{text("答え")}
 		var conv []Message
 		for i, text := range msgs {
 			conv = append(conv, Message{Role: []string{"user", "agent"}[i%2], Text: text})
 		}
 		ans, err := Run(ctx, svc, conv, false)
 		if err != nil {
-			return nil, llm.Request{}, err
+			return nil, llmtest.Request{}, err
 		}
-		return ans, m.seen[0], nil
+		return ans, m.Seen[0], nil
 	}
-	handed := func(c llm.Content) (ids []string) {
+	handed := func(c *genai.Content) (ids []string) {
 		for _, p := range c.Parts[1:] {
 			_, rest, _ := strings.Cut(p.Text, "本文 ")
 			id, _, _ := strings.Cut(rest, " 終わり")
