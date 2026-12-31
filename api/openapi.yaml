@@ -1255,6 +1255,13 @@ paths:
         way it is without the parameter. A 404 there would say a file was
         gone while it was still being served.
 
+        **Where an access policy exists, removing a concept that was ever
+        verified takes `may_verify`**, with a note, without one and as a
+        purge, and is a 403 to a caller who may only write (decision
+        0177). It reads the ledger rather than the tier, so emptying the
+        document first changes nothing. A concept nobody ever verified,
+        and a file, take `may_write`.
+
         **`If-Match` is honored on a concept** (design doc 0064, the same
         precondition PUT already took, design doc 0030): a stale version
         is a 412 and nothing is deleted. It is not honored on `purge=true`
@@ -2006,7 +2013,10 @@ paths:
         the destination, and everything that links at the concept. When
         one of them is outside, the move is refused whole rather than
         performed without the rewrites it may not make (design doc
-        0129).
+        0129). A concept that was ever verified takes `may_verify` at
+        both ends besides: moving voids the verification, and the
+        people who verify at the old address may not read the new one
+        (decision 0177).
 
 
         **With from_prefix/to_prefix it moves a directory instead**, and
@@ -2206,6 +2216,10 @@ paths:
         one more row by the same caller and changes no tier, while a
         draft's first verification publishes it and the retry is a 412
         telling the client to read again.
+
+        **Where an access policy exists, a ruling takes `may_verify`**
+        over the concept, and is a 403 to a caller who may only write it
+        (decision 0177).
 
         Not an MCP tool: rulings stay off that surface (design doc 0076),
         and a person's ruling is the judgment the write-back loop turns
@@ -2524,8 +2538,10 @@ paths:
       summary: Who may read and write under which directory
       description: >
         The access policy: one rule per grant, saying that a principal may
-        read under a directory and — when `may_write` — write there too
-        (design doc 0109).
+        read under a directory and — when `may_write` — write there too, when
+        `may_verify` verify there, and when `may_admin` edit the rules
+        there (design doc 0109, decision 0177). Each includes the ones
+        before it.
 
 
         ochakai holds no authorization by default, and a deployment that
@@ -2556,7 +2572,10 @@ paths:
         **404 rather than 403**: whether something exists at an address is
         the boundary itself. A write to a directory the caller may read
         but not write is a 403, which says nothing they did not already
-        know.
+        know. So is a verification by a caller who may write and not
+        verify, and the deletion, purge or move of a concept that was
+        ever verified: an edit leaves such a concept in its place for the
+        people who verify to come across, and those three do not.
       responses:
         "200":
           description: The policy as stored.
@@ -2570,24 +2589,27 @@ paths:
                 twoTeams:
                   summary: GET /api/v1/access
                   description: >
-                    Two teams that curate their own subtree, a company
-                    glossary everybody reads, and an application that
-                    writes nowhere.
+                    A team lead who verifies what is written about sales,
+                    an editor who writes about growth without verifying it,
+                    and a company glossary everybody reads.
                   value:
                     rules:
                       - prefix: glossary
                         principal: "*"
                         may_write: false
+                        may_verify: false
                         granted_at: "2026-08-14T09:12:00Z"
                         granted_by: human:ops@example.co.jp
                       - prefix: teams/growth
                         principal: human:tanaka@example.co.jp
                         may_write: true
+                        may_verify: false
                         granted_at: "2026-08-14T09:12:00Z"
                         granted_by: human:ops@example.co.jp
                       - prefix: teams/sales
                         principal: human:sato@example.co.jp
                         may_write: true
+                        may_verify: true
                         granted_at: "2026-08-14T09:12:00Z"
                         granted_by: human:ops@example.co.jp
                     version: 6c2b0f1e9a3d5c7b8e4f0a1d2c3b4a59687766554433221100ffeeddccbbaa99
@@ -2603,11 +2625,13 @@ paths:
                       - prefix: glossary
                         principal: "*"
                         may_write: false
+                        may_verify: false
                         granted_at: "2026-08-14T09:12:00Z"
                         granted_by: human:ops@example.co.jp
                       - prefix: teams/growth
                         principal: human:tanaka@example.co.jp
                         may_write: true
+                        may_verify: false
                         granted_at: "2026-08-14T09:12:00Z"
                         granted_by: human:ops@example.co.jp
     put:
@@ -3280,6 +3304,21 @@ components:
             caller that could change a concept it cannot read would be
             writing blind, and the If-Match read it needs to do that
             safely would be the thing refused.
+        may_verify:
+          type: boolean
+          description: >
+            Grants verifying what is under the prefix, and deleting,
+            purging and moving what was ever verified there; a move asks
+            it of both ends (decision 0177). Implies `may_write`, because
+            verifying a draft publishes it.
+
+
+            **Left out, it is what `may_write` says.** Writing was
+            verifying until the two were separate, and a policy document
+            from before then keeps its meaning. Responses always spell it
+            out, so a client that reads the policy, edits it and sends it
+            back carries the key along — one that drops keys it does not
+            know grants verifying to every editor it sends.
         may_admin:
           type: boolean
           description: >
@@ -3287,7 +3326,7 @@ components:
             for one subtree, delegated to whoever runs it, so that
             placing a boundary for one team is not an operation that can
             also remove every other team's (design doc 0124). Implies
-            `may_write`, which implies reading.
+            `may_verify`, which implies writing and reading.
 
 
             A caller holding it reads and replaces only the rules at or

@@ -35,14 +35,17 @@
   記録しない([concurrency.md](concurrency.md))。draft では、その版が公開
   する編集の前提条件になり、違えば公開もしない。`If-Match` を付けなければ、
   stable と deprecated への検証は、そのときの内容に対するものになる。
+- **検証できるのは、ポリシーのあるデプロイでは「承認」以上を付与された人だけ**
+  である([identity.md](identity.md#付与)、[0177](../decisions/0177-verifying-is-its-own-grant.md))。
+  一度でも検証された concept の却下と削除も同じで、一度も検証されていない
+  concept は、書ける人が却下できる。
 - **裁定は一件ずつ行う。** 一度の操作で複数の concept を検証する方法は
   無い([0159](../decisions/0159-a-ruling-is-made-one-concept-at-a-time.md))。
 - **裁定するのは人か、人が委任した確認ジョブ**である
   ([0160](../decisions/0160-ruling-is-a-tier-and-a-delegation.md))。
   - 委任するには、人がジョブの `process:` の身元を用意し、付与表
-    ([identity.md](identity.md))で書き込める範囲を決める。検証には編集と
-    同じ書き込みの付与が要るので、その範囲がジョブの確認できる範囲に
-    なる。
+    ([identity.md](identity.md))で検証できる範囲(`may_verify`)を決める。
+    その範囲がジョブの確認できる範囲になる。
   - ジョブの中身は CI の canary でも LLM でもよい。どちらの検証も
     `machine-confirmed` と読まれ、`human-reviewed` には決してならない。
   - `via` で人の名前を付けたジョブの検証は、その人の検証として記録される

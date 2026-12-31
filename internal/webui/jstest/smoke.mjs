@@ -439,7 +439,7 @@ try {
   await evalJS(`(() => { const n = document.querySelector('#access-name');
     n.value = 'sato@example.co.jp'; n.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await check('what a save changes is said before it',
-    await waitFor(`${textOf('#access-changes')}.includes('編集 → 閲覧')`), shown);
+    await waitFor(`${textOf('#access-changes')}.includes('承認 → 閲覧')`), shown);
   await evalJS(`document.querySelector('#access-cancel').click()`);
   await check('the window closes without saving', await waitFor(`!document.querySelector('#access-edit').open`), shown);
 

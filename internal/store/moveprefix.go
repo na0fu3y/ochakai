@@ -18,6 +18,16 @@ import (
 	"github.com/na0fu3y/ochakai/internal/domain"
 )
 
+// AnyVerifiedUnder reports whether a live concept in a directory was ever
+// verified, whether or not an edit has since voided it.
+func (s *Store) AnyVerifiedUnder(ctx context.Context, prefix string) (bool, error) {
+	var found bool
+	err := s.pool.QueryRow(ctx,
+		`SELECT EXISTS (SELECT 1 FROM knowledge_verification v JOIN object o ON o.id = v.id
+		   WHERE o.deleted_at IS NULL AND starts_with(o.id, $1 || '/'))`, prefix).Scan(&found)
+	return found, err
+}
+
 // MovePrefix moves every object addressed under oldPrefix to newPrefix and
 // returns how many it moved. Concepts move with everything keyed by their
 // ids — revisions, the verification and rejection ledgers, usage, events,

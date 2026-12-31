@@ -14,6 +14,7 @@ import { md } from '../markdown.js';
 import { questionsIn, withoutQuestions } from '../questions.js';
 import { refreshQueues } from '../queues.js';
 import { resolvers } from '../reading.js';
+import { mayVerify } from '../rights.js';
 import { route, setUnsaved } from '../router.js';
 import { smallStamp } from '../stamp.js';
 import { refreshTree } from '../tree.js';
@@ -233,7 +234,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   // and takes off a stamp put on before it.
   function drawActs() {
     const { questions } = questionsIn(splitDocument(docEl.value)[1]);
-    const can = editing && !rev && questions.every(q => given.get(q.ask));
+    const can = editing && !rev && mayVerify(entryID) && questions.every(q => given.get(q.ask));
     $('#e-stamp').hidden = !can;
     if (!can) $('#e-verify').checked = false;
     if (wrong.length) $('#wrong-goes').hidden = !(can && questions.length);

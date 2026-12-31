@@ -4228,6 +4228,11 @@ func TestABoundedCallerReadsItsOwnRulesIntegration(t *testing.T) {
 		if r.Principal == "human:hr@example.co.jp" {
 			t.Errorf("a bounded caller was shown somebody else's row: %v", r)
 		}
+		// The document above does not say may_verify, which reads as what
+		// may_write says (decision 0177).
+		if r.MayVerify != r.MayWrite {
+			t.Errorf("a rule written without may_verify came back as %+v", r)
+		}
 	}
 
 	whole := read(adminSrv)
@@ -4620,5 +4625,60 @@ func TestRESTIntegrationAgentTurns(t *testing.T) {
 		if status, b := post("/api/v1/agent/turns", body, ""); status != http.StatusBadRequest {
 			t.Errorf("%s: keep = %d, want 400: %s", name, status, b)
 		}
+	}
+}
+
+// Decision 0177 over the wire: a rule that says may_verify false makes an
+// editor, whose ruling is a 403 that says which right is missing.
+func TestAccessEditorMayNotRuleIntegration(t *testing.T) {
+	s, err := store.New(context.Background(), testdb.Private(t, "restacledit"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Close)
+	if err := s.Migrate(context.Background(), 0); err != nil {
+		t.Fatal(err)
+	}
+	server := func(admin string) *httptest.Server {
+		return checkedServer(t, Handler(&service.Service{
+			Store:  s,
+			Log:    slog.New(slog.NewTextHandler(os.Stderr, nil)),
+			Config: &config.Config{Admins: []string{admin}},
+		}))
+	}
+	// This server names nobody, so the caller is process:unknown.
+	adminSrv, editorSrv := server("process:unknown"), server("human:ops@example.co.jp")
+	send := func(srv *httptest.Server, method, path, contentType, doc string) (int, string) {
+		t.Helper()
+		req, err := http.NewRequest(method, srv.URL+path, strings.NewReader(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", contentType)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return resp.StatusCode, string(b)
+	}
+	if code, b := send(adminSrv, http.MethodPut, "/api/v1/access", "application/json",
+		`{"rules":[{"prefix":"growth","principal":"process:unknown","may_write":true,"may_verify":false}]}`); code != http.StatusOK {
+		t.Fatalf("PUT /api/v1/access: %d %s", code, b)
+	}
+	if _, b := send(editorSrv, http.MethodGet, "/api/v1/access", "", ""); !strings.Contains(b, `"may_verify":false`) {
+		t.Errorf("an editor's own row does not say may_verify: %s", b)
+	}
+	if code, b := send(editorSrv, http.MethodPut, "/api/v1/bundle/growth/arr.md", "text/markdown",
+		"---\ntype: Metric\ntitle: ARR\n---\n\nbody\n"); code/100 != 2 {
+		t.Fatalf("an editor writing: %d %s", code, b)
+	}
+	if code, b := send(editorSrv, http.MethodPost, "/api/v1/review/growth/arr", "application/json",
+		`{"ruling":"verified"}`); code != http.StatusForbidden || !strings.Contains(b, "may not verify") {
+		t.Errorf("an editor's ruling answered %d %s, want 403 naming the right", code, b)
 	}
 }

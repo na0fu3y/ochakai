@@ -162,8 +162,8 @@ Cloud Run のサービス一つと、同じ Cloud SQL インスタンスの中�
 
 そのときは、ディレクトリごとに権限を付ける([0109](spec/identity.md#認可-ディレクトリの閲覧者と編集者))。
 `ochakai access` で今の設定を表示し、`-f` で置き換える。設定の一行は「この
-principal は、このディレクトリ以下を読める(`may_write` なら書ける)」という
-意味で、拒否の規則は無い。`sales` は `sales/orders` に当たり、
+principal は、このディレクトリ以下を読める」という意味で、`may_write` なら書け、
+`may_verify` なら検証もできる。拒否の規則は無い。`sales` は `sales/orders` に当たり、
 `sales-legacy/orders` には当たらない。管理者は `OCHAKAI_ADMINS` に書く。
 
 設定が一行も無いあいだは、接続できる人全員が読み書きできる。最初の一行を

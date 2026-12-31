@@ -37,6 +37,9 @@ export function validateRules(list) {
     if (r.may_write !== undefined && typeof r.may_write !== 'boolean') {
       throw rowError(n, `ルール ${n} の may_write が true / false ではありません。`);
     }
+    if (r.may_verify !== undefined && typeof r.may_verify !== 'boolean') {
+      throw rowError(n, `ルール ${n} の may_verify が true / false ではありません。`);
+    }
     if (r.may_admin !== undefined && typeof r.may_admin !== 'boolean') {
       throw rowError(n, `ルール ${n} の may_admin が true / false ではありません。`);
     }
@@ -46,8 +49,10 @@ export function validateRules(list) {
     const rule = {
       prefix: trimPrefix(raw),
       principal: r.principal.trim(),
-      // may_admin implies may_write, the way may_write implies reading.
-      may_write: r.may_write === true || r.may_admin === true,
+      // Each power implies the ones before it, the way may_write implies
+      // reading.
+      may_write: rank(levelOf(r)) >= rank('write'),
+      may_verify: rank(levelOf(r)) >= rank('verify'),
       ...(r.may_admin === true ? { may_admin: true } : {}),
     };
     const key = rule.prefix + '\u0000' + rule.principal;
@@ -114,13 +119,18 @@ export function joinPrincipal(kind, name) {
 // it from what it was handed, and a function that does can be held by
 // a test the way validateRules is.
 
-// The three powers in containment order: writing includes reading,
-// administering includes writing. The index is the rank.
-export const LEVELS = ['read', 'write', 'admin'];
-export const LEVEL_LABELS = { read: '閲覧', write: '編集', admin: '管理' };
+// The four powers in containment order: writing includes reading,
+// verifying includes writing, administering includes verifying. The index
+// is the rank.
+export const LEVELS = ['read', 'write', 'verify', 'admin'];
+export const LEVEL_LABELS = { read: '閲覧', write: '編集', verify: '承認', admin: '管理' };
 
+// A rule that does not say may_verify is read as the server reads one:
+// whoever writes there verifies.
 export function levelOf(rule) {
-  return rule.may_admin === true ? 'admin' : (rule.may_write === true ? 'write' : 'read');
+  if (rule.may_admin === true) return 'admin';
+  if ((rule.may_verify ?? rule.may_write) === true) return 'verify';
+  return rule.may_write === true ? 'write' : 'read';
 }
 
 function rank(level) { return LEVELS.indexOf(level); }
@@ -217,7 +227,10 @@ export function replaceAt(rules, dir, rows) {
 export function withGrant(rules, dir, principal, level) {
   const { here } = aroundDir(rules, dir);
   const at = here.findIndex(r => r.principal === principal);
-  const row = level ? [{ prefix: trimPrefix(dir), principal, may_write: level !== 'read', ...(level === 'admin' ? { may_admin: true } : {}) }] : [];
+  const row = level ? [{
+    prefix: trimPrefix(dir), principal, may_write: rank(level) >= rank('write'), may_verify: rank(level) >= rank('verify'),
+    ...(level === 'admin' ? { may_admin: true } : {}),
+  }] : [];
   const i = at < 0 ? here.length : at;
   return replaceAt(rules, dir, [...here.slice(0, i), ...row, ...here.slice(i).filter(r => r.principal !== principal)]);
 }
@@ -229,12 +242,15 @@ export function started(rules, mine = undefined) {
   return rules.length || mine !== undefined ? rules : withGrant([], '', ANY_PRINCIPAL, 'read');
 }
 
-// mayAdminister says whether this caller may replace the rules on a
-// directory: nothing bounds them (mine is absent), or a rule that names
-// them hands them the subtree it is in (design doc 0124).
-export function mayAdminister(mine, dir) {
-  return mine === undefined || mine.some(r => r.may_admin === true && covers(r.prefix || '', dir));
+// may says whether this caller has a power at a path: nothing bounds them
+// (mine is absent), or a rule that names them gives as much there.
+export function may(mine, level, path) {
+  return mine === undefined || mine.some(r => rank(levelOf(r)) >= rank(level) && covers(r.prefix || '', path));
 }
+
+// mayAdminister says whether this caller may replace the rules on a
+// directory (design doc 0124).
+export function mayAdminister(mine, dir) { return may(mine, 'admin', dir); }
 
 // diffEffective says what a save changes, as the people it changes it
 // for would put it: at which directories a principal gains or loses
@@ -269,9 +285,10 @@ const spaced = name => `${/^[!-~]/.test(name) ? ' ' : ''}${name}${/[!-~]$/.test(
 const whoName = principal => principal === ANY_PRINCIPAL ? '全員' : splitPrincipal(principal).name;
 const whereName = dir => trimPrefix(dir) || 'ナレッジ全体';
 
-// With no rules everybody reads and writes everything, which is what the
-// first rule takes away and the removal of the last one gives back.
-const OPEN = [{ prefix: '', principal: ANY_PRINCIPAL, may_write: true }];
+// With no rules everybody reads, writes and verifies everything, which is
+// what the first rule takes away and the removal of the last one gives
+// back.
+const OPEN = [{ prefix: '', principal: ANY_PRINCIPAL, may_write: true, may_verify: true }];
 
 // changeLines says what a save changes: { crossing, lines }. crossing is
 // 'closes' where the save makes the first rule and 'opens' where it
@@ -298,7 +315,7 @@ export function changeLines(before, after, known = [], mine = undefined) {
   return { crossing, lines };
 }
 
-const CAN = { read: '閲覧できます', write: '編集できます', admin: '管理できます' };
+const CAN = { read: '閲覧できます', write: '編集できます', verify: '承認できます', admin: '管理できます' };
 
 // standingLine answers what one principal may do at a directory, and which
 // grant says so: the nearest of those that give as much. partial is a

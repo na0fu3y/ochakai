@@ -8,14 +8,16 @@ package domain
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 )
 
-// AccessRule is one grant: principal may read under Prefix, and may
-// write there when MayWrite. There is no deny rule — see migration
+// AccessRule is one grant: principal may read under Prefix, write there
+// when MayWrite, verify when MayVerify, and edit the rules when MayAdmin,
+// each including the ones before it. There is no deny rule — see migration
 // 0041 for why the table holds grants only.
 type AccessRule struct {
 	// Prefix is a bundle path with no trailing slash, or "" for the
@@ -33,12 +35,20 @@ type AccessRule struct {
 	// would be writing blind, and the read it would need to do the job
 	// safely (If-Match) would be the thing refused.
 	MayWrite bool `json:"may_write"`
+	// MayVerify grants verifying what is under Prefix, and with it the
+	// two acts that take a verified concept away from where it was
+	// verified: deleting it and moving it (decision 0177). It implies
+	// MayWrite, because verifying a draft publishes it, which is an edit
+	// (decision 0157). Always spelled out on the wire: a rule without the
+	// key is one written before it existed (UnmarshalJSON).
+	MayVerify bool `json:"may_verify"`
 	// MayAdmin lets this principal edit the rules under Prefix — the
 	// grants for one subtree, delegated to whoever runs it, so that
 	// placing a boundary for a new team is not an operation that can
 	// also remove every other team's (design doc 0124). It implies
-	// MayWrite, which implies reading: administering a directory you
-	// cannot read is the blind write MayWrite's own comment refuses.
+	// MayVerify, which implies writing and reading: administering a
+	// directory you cannot read is the blind write MayWrite's own comment
+	// refuses.
 	//
 	// **Never at the root.** "Who may edit the whole policy" is the one
 	// answer that cannot live inside the policy, because whoever holds it
@@ -50,6 +60,27 @@ type AccessRule struct {
 
 	GrantedAt time.Time `json:"granted_at,omitzero"`
 	GrantedBy string    `json:"granted_by,omitempty"`
+}
+
+// UnmarshalJSON reads a rule that does not say may_verify as granting it
+// with may_write. Writing was verifying until the two were separate, so a
+// policy kept in version control from before then goes on meaning what it
+// meant, instead of taking verification from everybody it names the next
+// time it is applied (decision 0177).
+func (r *AccessRule) UnmarshalJSON(data []byte) error {
+	type plain AccessRule
+	in := struct {
+		*plain
+		MayVerify *bool `json:"may_verify"`
+	}{plain: (*plain)(r)}
+	if err := json.Unmarshal(data, &in); err != nil {
+		return err
+	}
+	r.MayVerify = r.MayWrite
+	if in.MayVerify != nil {
+		r.MayVerify = *in.MayVerify
+	}
+	return nil
 }
 
 // AnyPrincipal is the wildcard that matches every authenticated caller.
@@ -122,11 +153,10 @@ func ValidateAccessRules(rules []AccessRule) ([]AccessRule, error) {
 					"where whoever holds it can grant themselves anything: name %q in OCHAKAI_ADMINS instead "+
 					"(design doc 0109 §3)", r.Principal)
 		}
-		if r.MayAdmin && !r.MayWrite {
-			// Fixed rather than refused: the pair has one reading, and a
-			// caller that asked for the wider of the two meant it.
-			r.MayWrite = true
-		}
+		// Fixed rather than refused: a pair has one reading, and a caller
+		// that asked for the wider of the two meant it.
+		r.MayVerify = r.MayVerify || r.MayAdmin
+		r.MayWrite = r.MayWrite || r.MayVerify
 		if !ValidPrincipal(r.Principal) {
 			return nil, fmt.Errorf("invalid principal %q: spell it human:<name>, process:<name>, or %q",
 				r.Principal, AnyPrincipal)
@@ -190,8 +220,13 @@ func AccessPolicyVersion(rules []AccessRule) string {
 			// this field existed, so no stored policy's version moved
 			// when it was added.
 			write = "rwa"
-		case r.MayWrite:
+		case r.MayVerify:
+			// What a writing rule granted before may_verify existed, so
+			// it keeps the spelling it had and the narrower level takes
+			// the new one: the upgrade moves no stored policy's version.
 			write = "rw"
+		case r.MayWrite:
+			write = "w"
 		}
 		fmt.Fprintf(h, "%s\x00%s\x00%s\n", r.Prefix, r.Principal, write)
 	}

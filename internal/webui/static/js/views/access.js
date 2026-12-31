@@ -1,4 +1,4 @@
-// Who may read and write in a directory (design doc 0109), on the page of
+// Who may read, write and verify in a directory (design doc 0109), on the page of
 // that directory; the whole base is the one with no name.
 //
 // A page lists what holds there: the grants placed on it, the ones it
@@ -26,6 +26,7 @@ import {
   ACTOR_KINDS, ANY_PRINCIPAL, LEVELS, LEVEL_LABELS, aroundDir, changeLines, joinPrincipal, levelOf,
   mayAdminister, principalsOf, splitPrincipal, standingLine, started, validPrincipal, withGrant,
 } from '../policy.js';
+import { setMine } from '../rights.js';
 import { knownDirs } from '../tree.js';
 
 // The アクセス tab is absent until the deployment answers for it. The
@@ -39,6 +40,7 @@ import { knownDirs } from '../tree.js';
 export async function markAccessTab() {
   try {
     const got = await api('/api/v1/access');
+    setMine(got.mine);
     // `mine` is present exactly when a policy bounds this caller. Its
     // absence half-decides the bundle's archive: the root export is an
     // administrator's (design doc 0134). The other half is the
@@ -56,6 +58,7 @@ export async function markAccessTab() {
 async function readPolicy(box) {
   try {
     const got = await api('/api/v1/access');
+    setMine(got.mine); // a save here can have changed it
     return { rules: got.rules || [], version: got.version, mine: got.mine };
   } catch (e) {
     if (box.isConnected) {
@@ -112,11 +115,14 @@ function grantsTable(rows, place, { dir = null, editable = false, edit = () => f
 const HELP = `<details class="access-help">
       <summary>権限の仕組み</summary>
       <ul>
-        <li>「編集」には閲覧が、「管理」には閲覧と編集が含まれます。「管理」を付与すると、そのディレクトリ以下のアクセスも付与できます。</li>
+        <li>権限は「閲覧」「編集」「承認」「管理」の順に広くなり、広い権限には狭い権限がすべて含まれます。</li>
+        <li>「編集」があると、ナレッジを作成、編集できます。検証はできません。一度も検証されていないナレッジは、却下、削除、移動もできます。</li>
+        <li>「承認」があると、ナレッジを検証できます。一度でも検証されたナレッジを却下、削除、移動できるのは、「承認」以上の権限があるユーザーだけです。</li>
+        <li>「管理」があると、そのディレクトリ以下のアクセスを付与できます。</li>
         <li>上位のディレクトリの権限は、下位のディレクトリに継承されます。下位で権限を弱めることはできません。</li>
         <li>権限のないディレクトリは、一覧にも検索結果にも表示されません。アクセスを拒否する設定はありません。</li>
         <li>権限はディレクトリ単位で適用されます。<code>sales</code> の権限は <code>sales/orders</code> に適用され、<code>sales-legacy</code> には適用されません。</li>
-        <li>ナレッジ全体の管理者は、環境変数 <code>OCHAKAI_ADMINS</code> で設定します。この管理者は、ここに名前がなくてもすべてを閲覧、編集できます。全体の集計、エクスポート、ディレクトリの移動は、この管理者だけが実行できます。</li>
+        <li>ナレッジ全体の管理者は、環境変数 <code>OCHAKAI_ADMINS</code> で設定します。この管理者は、ここに名前がなくてもすべての操作ができます。全体の集計、エクスポート、ディレクトリの移動は、この管理者だけが実行できます。</li>
         <li>閲覧できるナレッジの本文に他のナレッジのパスが書かれている場合、閲覧権限がなくてもそのパスは表示されます。</li>
       </ul>
     </details>`;
@@ -136,7 +142,7 @@ export async function loadDirAccess(box, dir) {
   // The first rule closes every directory without one, so it is not
   // offered from the page of one of them.
   if (open && dir) {
-    box.innerHTML = `<div class="empty">制限はありません。接続できる全員が、すべてのナレッジを閲覧、編集できます。
+    box.innerHTML = `<div class="empty">制限はありません。接続できる全員が、すべてのナレッジを閲覧、編集、検証できます。
       <br>制限を始めるには、<a href="${accessHash('')}">ナレッジ全体のアクセス</a>で最初の権限を付与してください。</div>`;
     return;
   }
@@ -147,7 +153,7 @@ export async function loadDirAccess(box, dir) {
 
   box.innerHTML = `
     ${FROZEN}
-    ${open ? '<p class="access-answer">制限はありません。接続できる全員が、すべてのナレッジを閲覧、編集できます。</p>' : ''}
+    ${open ? '<p class="access-answer">制限はありません。接続できる全員が、すべてのナレッジを閲覧、編集、検証できます。</p>' : ''}
     ${can && !open ? `<div class="access-tools">
       <div class="access-who"><label for="access-who">ユーザーで確かめる</label>
         <input type="text" id="access-who" list="access-principals" placeholder="sato@example.co.jp" autocomplete="off">
@@ -205,8 +211,8 @@ export async function loadDirAccess(box, dir) {
 // ---- Giving, changing and taking away one grant ----
 
 const CROSSINGS = {
-  closes: 'アクセスの制限が始まり、編集には権限の付与が必要になります。「全員」にナレッジ全体の閲覧も付与されるため、表示されなくなるナレッジはありません。',
-  opens: '最後の権限のため、アクセスの制限がなくなります。接続できる全員が、すべてのナレッジを閲覧、編集できるようになります。',
+  closes: 'アクセスの制限が始まり、編集と検証には権限の付与が必要になります。「全員」にナレッジ全体の閲覧も付与されるため、表示されなくなるナレッジはありません。',
+  opens: '最後の権限のため、アクセスの制限がなくなります。接続できる全員が、すべてのナレッジを閲覧、編集、検証できるようになります。',
 };
 
 // openGrant opens the window for a new grant, or for old, one already

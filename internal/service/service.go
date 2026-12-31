@@ -651,6 +651,10 @@ func (s *Service) RefuseIfRevivingCurated(ctx context.Context, id string) error 
 // docs 0030, 0064): non-nil, the delete lands only if the concept still
 // has that version. A rejection can therefore name the version it read,
 // which the ruling face never could.
+//
+// Where a policy exists, a concept nobody ever verified is deleted by
+// whoever may write it, and one that was by whoever may verify it
+// (mayDelete).
 func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifMatch *string, note string) error {
 	if err := s.readOnly(); err != nil {
 		return err
@@ -659,7 +663,14 @@ func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifM
 		return Invalidf("rejection note exceeds %d characters", maxRejectionNote)
 	}
 	id = domain.Normalize(id)
-	if err := s.mayWrite(ctx, id); err != nil {
+	sc, err := s.scope(ctx)
+	if err != nil {
+		return err
+	}
+	if err := mayWriteIn(sc, id); err != nil {
+		return err
+	}
+	if err := s.mayDelete(ctx, sc, id); err != nil {
 		return err
 	}
 	if err := s.Store.SoftDelete(ctx, id, actor, ifMatch, note); err != nil {
@@ -691,12 +702,11 @@ func (s *Service) Delete(ctx context.Context, id string, actor domain.Actor, ifM
 // unverified. A stable or deprecated concept is not edited: its status
 // and its ETag stay put.
 //
-// There is no promotion restriction: anyone who may write the concept
-// may verify it, and the ledger records who did — trust is judged from
-// provenance rather than gated on a role (design doc 0065 §1). Where a
-// deployment has drawn a write boundary, that boundary is the one this
-// follows too (design doc 0109 §4): a ruling is a change to the ledger
-// of a concept, so it takes the same grant an edit takes.
+// With no policy there is no promotion restriction: whoever reaches the
+// deployment may verify, and the ledger records who did — trust is judged
+// from provenance rather than gated on a role (design doc 0065 §1). Where
+// a policy exists, verifying takes a grant of its own, may_verify, which
+// includes writing (decision 0177).
 //
 // Not an MCP tool. Verification is the human ruling the write-back loop
 // turns on; an agent that finds a concept wrong reports the outcome or
@@ -719,7 +729,11 @@ func (s *Service) Verify(ctx context.Context, id string, actor domain.Actor, ifM
 		return nil, err
 	}
 	id = domain.Normalize(id)
-	if err := s.mayWrite(ctx, id); err != nil {
+	sc, err := s.scope(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := mayVerifyIn(sc, id); err != nil {
 		return nil, err
 	}
 	published, err := s.publishDraft(ctx, id, actor, ifMatch)
@@ -796,17 +810,33 @@ func (s *Service) publishDraft(ctx context.Context, id string, actor domain.Acto
 // Which surface exposes it is not the same as who can reach it: on a
 // deployment with no access policy, any caller that reaches the REST API
 // can purge, and on one with a policy it takes a write grant over the id
-// (design doc 0109). The actor is therefore recorded twice over: in
-// knowledge_purge, the one table a purge does not touch, and in the log.
-// An operation that leaves no trace has no place in a product whose
-// value is provenance.
+// (design doc 0109), or a verify grant where the tombstone was ever
+// verified (decision 0177): a purge takes the verifications with it. The
+// actor is therefore recorded twice over: in knowledge_purge, the one
+// table a purge does not touch, and in the log. An operation that leaves
+// no trace has no place in a product whose value is provenance.
 func (s *Service) Purge(ctx context.Context, id string, actor domain.Actor) error {
 	if err := s.readOnly(); err != nil {
 		return err
 	}
 	id = domain.Normalize(id)
-	if err := s.mayWrite(ctx, id); err != nil {
+	sc, err := s.scope(ctx)
+	if err != nil {
 		return err
+	}
+	if err := mayWriteIn(sc, id); err != nil {
+		return err
+	}
+	if !sc.MayVerify(id) {
+		// A live concept is not found here and is the store's to refuse:
+		// it is not deleted yet, whoever asks.
+		k, err := s.Store.GetTombstone(ctx, id)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+		if err == nil && k.Verified() {
+			return fmt.Errorf("%w: %s was verified, so purging it takes the right to verify there", ErrForbidden, id)
+		}
 	}
 	if err := s.Store.Purge(ctx, id, actor); err != nil {
 		return err
@@ -863,6 +893,20 @@ func (s *Service) Move(ctx context.Context, id, newID string, actor domain.Actor
 	}
 	if newID == id {
 		return s.Store.Get(ctx, id)
+	}
+	// Moving voids a verification, and leaving a directory is what deleting
+	// would have been there: whoever verifies at the old address may not
+	// read the new one. So a concept that was ever verified asks both ends
+	// (decision 0177).
+	if !sc.MayVerify(id) || !sc.MayVerify(newID) {
+		k, err := s.Store.Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if k.Verified() {
+			return nil, fmt.Errorf("%w: %s was verified, so moving it to %s takes the right to verify at both",
+				ErrForbidden, id, newID)
+		}
 	}
 	// nil is unbounded, so a scoped caller is given a list that is empty
 	// rather than absent when they hold no write grant at all. That case
@@ -1084,6 +1128,17 @@ func (s *Service) MovePrefix(ctx context.Context, oldPrefix, newPrefix string, a
 	// shape every other write on this surface takes (design doc 0109 §4).
 	if domain.Under(to, from) {
 		return 0, Invalidf("%s is inside %s: a directory cannot move into itself", to, from)
+	}
+	// The one-concept rule over whatever the directory holds (Move).
+	if !sc.MayVerify(from) || !sc.MayVerify(to) {
+		verified, err := s.Store.AnyVerifiedUnder(ctx, from)
+		if err != nil {
+			return 0, err
+		}
+		if verified {
+			return 0, fmt.Errorf("%w: %s holds concepts that were verified, and moving them to %s takes the right "+
+				"to verify at both", ErrForbidden, from, to)
+		}
 	}
 	var within []string
 	if !sc.Everything() {
