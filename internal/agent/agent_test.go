@@ -196,7 +196,7 @@ func TestAReadOnlyDeploymentOffersNoWrite(t *testing.T) {
 		if told := strings.Contains(m.Seen[0].System, "このデプロイではできない"); told != readOnly {
 			t.Errorf("read-only %v: told it cannot write = %v", readOnly, told)
 		}
-		if !strings.HasPrefix(m.seen[0].System, system+systemSQL) {
+		if !strings.HasPrefix(m.Seen[0].System, system+systemSQL) {
 			t.Errorf("read-only %v: the rules for answering are gone from the system prompt", readOnly)
 		}
 	}
@@ -245,7 +245,7 @@ func TestADryRunWritesNothing(t *testing.T) {
 	if !strings.Contains(m.Seen[0].System, "何も書き込まれない") {
 		t.Error("the model was not told nothing is written")
 	}
-	if !strings.HasPrefix(m.seen[0].System, system+systemSQL) {
+	if !strings.HasPrefix(m.Seen[0].System, system+systemSQL) {
 		t.Error("a dry run was told only that nothing is written: it answers by the same rules")
 	}
 }
