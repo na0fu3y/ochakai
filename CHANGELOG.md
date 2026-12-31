@@ -96,6 +96,11 @@ last entry.
   insist on one, and it offers to deprecate a published concept instead.
   `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
   with a reason is still recorded there as a rejection.
+- **The number beside 確認 is the number of concepts in its list.** It
+  added up the four queues, so a draft past its `stale_after` counted
+  twice and the list came out shorter than the number. `queues` in
+  `GET /api/v1/stats` has a new `concepts`, which counts each one once;
+  the four depths beside it are unchanged.
 
 ### Security
 

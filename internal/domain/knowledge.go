@@ -665,12 +665,17 @@ type QueueCounts struct {
 	Failed     int64 `json:"failed"`
 	StaleAfter int64 `json:"stale_after"`
 	Edited     int64 `json:"edited"`
+	// Concepts is how many entries are in at least one queue. An entry
+	// can sit in more than one, so it is not the sum of the four: it is
+	// the length of the one list a reviewer works through.
+	Concepts int64 `json:"concepts"`
 }
 
-// Total is how much work is waiting across all the queues. An entry
-// can sit in more than one, so this counts places in queues rather than
-// distinct entries — which is what a reviewer works through anyway.
-func (q QueueCounts) Total() int64 { return q.Drafts + q.Failed + q.StaleAfter + q.Edited }
+// Waiting reports whether any queue holds something. It asks the four
+// rather than Concepts, which a server from before the field leaves out.
+func (q QueueCounts) Waiting() bool {
+	return q.Drafts > 0 || q.Failed > 0 || q.StaleAfter > 0 || q.Edited > 0
+}
 
 // Usage aggregates how often a knowledge entry was actually used, and
 // how often users reported it worked or failed.

@@ -2787,6 +2787,7 @@ paths:
                       failed: 4
                       stale_after: 2
                       edited: 3
+                      concepts: 38
                     review:
                       verifications: 7
                     outcomes:
@@ -4323,7 +4324,14 @@ components:
             tier reads unverified (design doc 0141 §2.4) — GET
             /api/v1/search?sort=verified_at&trust=unverified, where they
             precede the never-verified tail. Verifying takes one out.
-      required: [drafts, failed, stale_after, edited]
+        concepts:
+          type: integer
+          description: >
+            Concepts in at least one of the four, each counted once. A
+            concept can be in more than one queue — a draft past its
+            stale_after is in two — so this is not their sum. It is not a
+            queue, and no single sort lists it.
+      required: [drafts, failed, stale_after, edited, concepts]
     SearchHit:
       description: >
         One search or listing result: the projection plus what ranked it.

@@ -3784,8 +3784,9 @@ func TestIntegrationQueueCounts(t *testing.T) {
 	// Edited counts verified-broken: its verification is backdated to
 	// before the content's own change time, so it does not stand for the
 	// current content (design doc 0138) — the same entry sits in two
-	// queues, which Total() counts as two places to work.
-	want := domain.QueueCounts{Drafts: 2, Failed: 2, StaleAfter: 1, Edited: 1}
+	// queues, and so does draft-failed. Concepts counts each of them
+	// once: draft-idle, draft-failed, verified-broken, expired.
+	want := domain.QueueCounts{Drafts: 2, Failed: 2, StaleAfter: 1, Edited: 1, Concepts: 4}
 	if got != want {
 		t.Errorf("QueueCounts = %+v, want %+v", got, want)
 	}
@@ -3808,6 +3809,17 @@ func TestIntegrationQueueCounts(t *testing.T) {
 		int64(len(expired)) != got.StaleAfter {
 		t.Errorf("counts %+v disagree with the feeds (%d drafts, %d reported wrong, %d past expiry)",
 			got, len(drafts), len(reported), len(expired))
+	}
+
+	waiting := map[string]bool{broken: true} // the edited queue's one
+	for _, h := range append(drafts, reported...) {
+		waiting[h.ID] = true
+	}
+	for _, k := range expired {
+		waiting[k.ID] = true
+	}
+	if int64(len(waiting)) != got.Concepts {
+		t.Errorf("Concepts = %d, but the feeds list %d different concepts", got.Concepts, len(waiting))
 	}
 }
 

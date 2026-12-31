@@ -21,10 +21,12 @@ export async function refreshQueues() {
   } catch {
     waiting = null; // a nudge that cannot load must not become an error banner
   }
+  // A concept in two queues is one row of the list, so the number is not
+  // the sum of the four. A server from before `concepts` sends only those.
   const total = waiting
-    ? waiting.drafts + waiting.failed + waiting.stale_after + (waiting.edited || 0)
+    ? waiting.concepts ?? waiting.drafts + waiting.failed + waiting.stale_after + (waiting.edited || 0)
     : 0;
-  const said = total ? `未処理 ${total} 件(下書き ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・検証後に変更あり ${waiting.edited || 0})` : '';
+  const said = total ? `未処理 ${total} 件(うち下書き ${waiting.drafts}・失敗の報告 ${waiting.failed}・期限切れ ${waiting.stale_after}・検証後に変更あり ${waiting.edited || 0})` : '';
   for (const badge of [$('#nav-waiting'), $('#open-waiting')]) {
     badge.textContent = total;
     badge.hidden = !total;
