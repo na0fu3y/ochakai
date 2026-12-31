@@ -33,11 +33,25 @@ test('a step the new build does not answer to is reported once', () => {
 });
 
 test('the comment shows both sides, and says so when there is nothing to show', () => {
-  const some = comment([{ key: 'home-desktop', before: true, after: true },
+  const some = comment([{ key: 'home-desktop', before: true, after: true, marked: true },
     { key: 'home-narrow', before: false, after: true }], 30, []);
   assert.match(some, /2 of 30 shots differ/);
-  assert.match(some, /\{\{IMAGES\}\}\/home-desktop-before\.png/);
+  assert.match(some, /<a href="\{\{IMAGES\}\}\/home-desktop-before\.png"><img src="\{\{IMAGES\}\}\/home-desktop-before-marked\.png"/);
+  assert.match(some, /<img src="\{\{IMAGES\}\}\/home-narrow-after\.png"/);
   assert.match(some, /<details><summary>Narrow layout \(1\)/);
   assert.match(some, /not captured/);
   assert.match(comment([], 30, []), /None of the 30 shots differs/);
+});
+
+test('a shot with nothing new in it is named, not shown', () => {
+  const said = comment([{ key: 'home-desktop', before: true, after: true, marked: true },
+    { key: 'review-desktop', before: true, after: true, repeat: true }], 30, []);
+  assert.doesNotMatch(said, /#### review/);
+  assert.match(said, /\[review\]\(\{\{IMAGES\}\}\/review-desktop-after\.png\)/);
+});
+
+test('a picture too wide to share a row gets one of its own', () => {
+  const said = wide => comment([{ key: 'home-desktop', before: true, after: true, marked: true, wide }], 30, []);
+  assert.match(said(false), /\| Before \| After \|/);
+  assert.match(said(true), /\| Before \|\n[^]*\| After \|\n/);
 });

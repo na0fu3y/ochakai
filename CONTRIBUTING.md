@@ -719,6 +719,14 @@ behind it, and keeps one comment on the pull request showing the shots
 that differ, wide and narrow. Nothing differs, no comment. It is there
 to be looked at, not passed: a changed screen is not a failure.
 
+Each picture is cut to what changed, with the change in pink; a picture
+opens the whole shot. What only moved is not marked, unless nothing else
+in the shot changed, and then it is blue. A change is shown in the first
+shot that has it, so a new link in the header is one picture, and the
+other pages it is on are named in a line. `shots.mjs` decides this by
+comparing the things drawn on the page, wherever they stand, rather than
+the pixels.
+
 What it can show is what the walk reaches. When a change adds a screen,
 a tab or a state, add the steps that reach it to `screens.json` in the
 same pull request — a click or a field is named by the words on the

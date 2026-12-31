@@ -4,10 +4,10 @@
 //
 //   node internal/webui/jstest/screens.mjs <before> <after> <outdir>
 //
-// The outdir gets the two sides of every shot that differs and a
-// comment.md that lays them out, with IMAGES standing where the address
-// of the images goes — the `screens` workflow knows it only once it has
-// pushed them.
+// The outdir gets the two sides of every shot that differs, the same two
+// cut to what changed and marked (shots.mjs), and a comment.md that lays
+// them out, with IMAGES standing where the address of the images goes —
+// the `screens` workflow knows it only once it has pushed them.
 //
 // Compared as bytes, not by a threshold: one Chrome on one machine draws
 // one page one way, and the workflow gives both sides the same rows in
@@ -17,6 +17,7 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { compare, cutFor, decode, encode, marksOf, show } from './shots.mjs';
 
 export const IMAGES = '{{IMAGES}}';
 
@@ -44,27 +45,61 @@ export function brokenSteps(text) {
     .filter(l => /^step \d+.*(: nothing named | threw: )/.test(l)))];
 }
 
-const pair = s => `| Before | After |\n|---|---|\n| ${['before', 'after'].map(side => s[side]
-  ? `<a href="${IMAGES}/${s.key}-${side}.png"><img src="${IMAGES}/${s.key}-${side}.png" alt="${s.key}, ${side}"></a>`
-  : 'not captured').join(' | ')} |`;
+const picture = (s, side) => s[side]
+  ? `<a href="${IMAGES}/${s.key}-${side}.png"><img src="${IMAGES}/${s.key}-${side}${s.marked ? '-marked' : ''}.png" alt="${s.key}, ${side}"></a>`
+  : 'not captured';
+const pair = s => s.wide
+  ? `| Before |\n|---|\n| ${picture(s, 'before')} |\n\n| After |\n|---|\n| ${picture(s, 'after')} |`
+  : `| Before | After |\n|---|---|\n| ${picture(s, 'before')} | ${picture(s, 'after')} |`;
+const named = s => s.key.replace(/-(desktop|narrow)$/, '');
+
+// The shots of one width: what each adds, and then the names of those that
+// only repeat a change already shown.
+function sections(shots) {
+  const repeats = shots.filter(s => s.repeat);
+  return [
+    ...shots.filter(s => !s.repeat).map(s => `#### ${named(s)}\n\n${pair(s)}`),
+    ...(repeats.length ? [`Nothing but changes already marked above: ${repeats
+      .map(s => `[${named(s)}](${IMAGES}/${s.key}-after.png)`).join(', ')}.`] : []),
+  ];
+}
 
 export function comment(changed, total, broken) {
   const wide = changed.filter(s => s.key.endsWith('-desktop'));
   const narrow = changed.filter(s => s.key.endsWith('-narrow'));
-  const section = s => `#### ${s.key.replace(/-(desktop|narrow)$/, '')}\n\n${pair(s)}`;
   return [
     '### Screens',
     changed.length
       ? `${changed.length} of ${total} shots differ from the base branch.`
       : `None of the ${total} shots differs from the base branch.`,
-    ...wide.map(section),
+    ...(changed.some(s => s.marked) ? ['Pink is what changed, in the first shot that has it; blue is what only moved. '
+      + 'A grey band is rows left out. A picture opens the whole shot.'] : []),
+    ...sections(wide),
     ...(narrow.length
-      ? [`<details><summary>Narrow layout (${narrow.length})</summary>`, ...narrow.map(section), '</details>'] : []),
+      ? [`<details><summary>Narrow layout (${narrow.length})</summary>`, ...sections(narrow), '</details>'] : []),
     ...(broken.length
       ? ['Steps in `internal/webui/jstest/screens.json` that this build no longer answers to:',
         '```\n' + broken.join('\n') + '\n```'] : []),
     'A state missing here is a step missing from `internal/webui/jstest/screens.json`.',
   ].join('\n\n') + '\n';
+}
+
+// The width, in the shot's own pixels, past which two pictures side by side
+// are too small to read in a comment.
+const SHARED_ROW = 1400;
+
+function mark(s, before, after, seen, out) {
+  const [was, is] = [decode(before), decode(after)];
+  const marks = marksOf(compare(was, is), seen);
+  if (!marks) { s.repeat = true; return; }
+  const both = [...marks.before, ...marks.after];
+  for (const [side, shot] of [['before', was], ['after', is]]) {
+    // A side with nothing to mark shows the same place on its page.
+    const cut = cutFor(shot, marks[side].length ? marks[side] : both, both);
+    s.wide = cut.x1 - cut.x0 + 1 > SHARED_ROW;
+    writeFileSync(join(out, `${s.key}-${side}-marked.png`), encode(show(shot, marks[side], cut, marks.moved)));
+  }
+  s.marked = true;
 }
 
 function main([beforeDir, afterDir, out]) {
@@ -82,7 +117,9 @@ function main([beforeDir, afterDir, out]) {
   const changed = changedShots(bytes(before), bytes(after));
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
+  const seen = { desktop: new Set(), narrow: new Set() };
   for (const s of changed) {
+    if (s.before && s.after) mark(s, before.get(s.key).bytes, after.get(s.key).bytes, seen[s.key.split('-').pop()], out);
     if (s.before) copyFileSync(before.get(s.key).path, join(out, `${s.key}-before.png`));
     if (s.after) copyFileSync(after.get(s.key).path, join(out, `${s.key}-after.png`));
   }
