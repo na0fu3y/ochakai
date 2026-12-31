@@ -351,7 +351,7 @@ try {
   // Only a route the top nav names has a current item — a directory page
   // is under neither tab, and marking one would be a lie.
   await check('the current tab says so to a reader who cannot see it',
-    await waitFor(`!!document.querySelector('#topnav a[data-route="review"][aria-current="page"]')`), shown);
+    await waitFor(`!!document.querySelector('#sections a[data-route="review"][aria-current="page"]')`), shown);
   // The list and the text beside it are two reads, and the acts under the
   // text are drawn only once it is there to be ruled on.
   await check('what is waiting is listed, with the text and the acts of one of them',

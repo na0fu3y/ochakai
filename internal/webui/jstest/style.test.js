@@ -58,7 +58,7 @@ test('there are three breakpoints, and scripts use the same ones', () => {
 
 test('every variable is declared and used', () => {
   const declared = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
-  declared.add('--side-w'); // main.js writes the dragged width
+  declared.add('--side-w'); // sidebar.js writes the dragged width
   const used = new Set([...(css + js).matchAll(/var\((--[\w-]+)/g)].map(m => m[1]));
   assert.deepEqual([...used].filter(v => !declared.has(v)), []);
   assert.deepEqual([...declared].filter(v => !used.has(v)), []);

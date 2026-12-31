@@ -9,7 +9,7 @@ import { esc } from '../escape.js';
 import { entryHash, failed } from '../format.js';
 import { md } from '../markdown.js';
 import { explore } from './explore.js';
-import { onScope, review, scopeField } from './review.js';
+import { drawSide, review } from './review.js';
 
 // The windows the flow numbers can be asked about — `days` on the stats
 // call, whose default is the 30 this page opens with. 180 is the
@@ -21,13 +21,12 @@ export const STATS_WINDOWS = [7, 30, 90, 180];
 
 export function viewStats() {
   view.innerHTML = `
-    <p class="home-links"><a href="#/review">確認へ戻る</a></p>
     <div class="toolbar">
       <h1 class="section-title flush">利用状況</h1>
       <label class="check nowrap"><span class="sr-only">集計期間</span>
         <select id="loop-days" aria-label="集計期間">${STATS_WINDOWS.map(d =>
           `<option value="${d}"${d === review.days ? ' selected' : ''}>直近 ${d} 日</option>`).join('')}</select></label>
-      ${scopeField()}
+      <span id="loop-scope" class="hint"></span>
     </div>
     <div id="loop-stats"></div>
     <div class="agent-only" id="triage">
@@ -37,7 +36,7 @@ export function viewStats() {
       <div id="triage-out"></div>
     </div>`;
   $('#loop-days').addEventListener('change', e => { review.days = Number(e.target.value); loadLoopStats(); });
-  onScope(loadLoopStats);
+  drawSide('stats', loadLoopStats);
   $('#triage-run').addEventListener('click', runTriage);
   loadLoopStats();
 }
@@ -45,8 +44,8 @@ export function viewStats() {
 // The agent's take on the loop, on the page where the person who rules
 // already is (design doc 0142 §3). It follows the triage procedure the
 // base itself holds — as a Skill a person has reviewed — and hands back
-// one page; nothing it says has touched the base. The scope control
-// above narrows it the way it narrows the numbers.
+// one page; nothing it says has touched the base. The path in
+// the sidebar narrows it the way it narrows the numbers.
 async function runTriage() {
   const btn = $('#triage-run'), out = $('#triage-out');
   btn.disabled = true;
@@ -111,6 +110,7 @@ function sparkline(weeks) {
 export async function loadLoopStats() {
   const out = $('#loop-stats');
   if (!out) return;
+  $('#loop-scope').textContent = review.prefix ? `対象: ${review.prefix}` : '';
   // The window and the scope are both parameters the stats call already
   // takes, so asking a narrower question adds nothing to the wire. days
   // is sent only when it is not the server's own default, which keeps
