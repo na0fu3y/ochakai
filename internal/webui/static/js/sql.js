@@ -178,18 +178,22 @@ function cell(v, type) {
 // the rows as tab-separated text the agent can read. The project is not
 // said — it bills the query and changes nothing the agent reads from it.
 // When it ran is, because a conversation can be taken up again on another
-// day, with data that has moved since.
-export function asMessage(query, res) {
+// day, with data that has moved since. before is when the same query ran
+// earlier, for one run again because that result is gone: it stands in the
+// heading, which the server keeps, and what to make of it after the rows.
+export function asMessage(query, res, before) {
   let table = [res.fields.join('\t'), ...res.rows.map(r => r.join('\t'))].join('\n');
   let cut = res.rows.length < res.total;
   if (table.length > MAX_CHARS) { table = table.slice(0, MAX_CHARS); cut = true; }
-  return `実行 SQL(${res.job ? `${ranAt(res.job)} に実行、` : ''}${fmtBytes(res.bytes)} 読み取り)\n\n`
+  return `実行 SQL(${res.job ? `${ranAt(res.job)} に実行、` : ''}${before ? `前回は ${utc(before)} に実行、` : ''}${fmtBytes(res.bytes)} 読み取り)\n\n`
     + '```sql\n' + query + '\n```\n\n'
-    + `結果(全 ${res.total} 行${cut ? '、先頭だけ' : ''}):\n\n` + '```\n' + table + '\n```';
+    + `結果(全 ${res.total} 行${cut ? '、先頭だけ' : ''}):\n\n` + '```\n' + table + '\n```'
+    + (before ? `\n\nこの SQL は、前回の結果が残っていないため、もう一度実行したものです。前の答えの数字は、前回(${utc(before)})の時点のものです。今回の結果と比べ、違いがあれば、両方の数字を実行日時と並べて答えてください。前回の数字が会話に無ければ、比べられないと答えてください。` : '');
 }
 
-// ranAt is in UTC, as the date the agent is told is.
-const ranAt = job => `${new Date(job.at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+// utc is a time as the agent is told one: in UTC, as today's date is.
+const utc = at => `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+const ranAt = job => utc(job.at);
 
 // withoutRows is a query that ran in a conversation taken up again, as
 // the message goes back to the agent: the turn kept the query and not its
@@ -199,9 +203,10 @@ export function withoutRows(text, job) {
 }
 
 // asFailure is a query that did not run, as the person's next message:
-// the SQL and what BigQuery said, so the agent can correct it.
-export function asFailure(query, err) {
-  return '実行できませんでした\n\n```sql\n' + query + '\n```\n\nエラー: ' + err.message;
+// the SQL and what BigQuery said, so the agent can correct it. before is
+// as asMessage takes it.
+export function asFailure(query, err, before) {
+  return `実行できませんでした${before ? `(前回は ${utc(before)} に実行)` : ''}\n\n` + '```sql\n' + query + '\n```\n\nエラー: ' + err.message;
 }
 
 // queryIn reads the query back out of a message asMessage or asFailure
@@ -209,8 +214,15 @@ export function asFailure(query, err) {
 // were holds the head of the message only, so the query may be cut; whole
 // says whether it ends.
 export function queryIn(text) {
-  const m = /^(?:実行 SQL\([^\n]*\)|(実行できませんでした))\n\n```sql\n([\s\S]*?)(\n```|$)/.exec(text);
+  const m = /^(?:実行 SQL\([^\n]*\)|(実行できませんでした)(?:\([^\n]*\))?)\n\n```sql\n([\s\S]*?)(\n```|$)/.exec(text);
   return m && { query: m[2], failed: !!m[1], whole: !!m[3] };
+}
+
+// beforeIn is when the query had run before, in a message about one run
+// again, or ''.
+export function beforeIn(text) {
+  const m = /^(?:実行 SQL|実行できませんでした)\([^\n]*前回は (\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC に実行/.exec(text);
+  return m ? `${m[1]}T${m[2]}:00Z` : '';
 }
 
 // errorIn is what BigQuery said in a message asFailure wrote.

@@ -129,7 +129,10 @@ jobs:
               'キャンセル率の定義は、ナレッジにありません。注文のうち `Cancelled` の割合として、次の SQL で確かめます。', NULL::jsonb),
             (interval '2 seconds', E'実行 SQL(1.2 MB 読み取り)\n\n```sql\nSELECT ROUND(COUNTIF(status = \'Cancelled\') / COUNT(*), 3) AS cancel_rate\nFROM `bigquery-public-data.thelook_ecommerce.orders`\n```',
               ARRAY['metrics/revenue'], '', '先月のキャンセル率は **14.9%** です。',
-              '{"project": "screens", "location": "US", "id": "job_screens", "at": "2026-12-01T05:20:00Z"}'::jsonb)
+              '{"project": "screens", "location": "US", "id": "job_screens", "at": "2026-12-01T05:20:00Z"}'::jsonb),
+            (interval '3 seconds', E'実行 SQL(2026-12-30 01:10 UTC に実行、前回は 2026-12-01 05:20 UTC に実行、1.2 MB 読み取り)\n\n```sql\nSELECT ROUND(COUNTIF(status = \'Cancelled\') / COUNT(*), 3) AS cancel_rate\nFROM `bigquery-public-data.thelook_ecommerce.orders`\n```',
+              ARRAY['metrics/revenue'], '', '前回(2026-12-01 05:20 UTC)は **14.9%**、今回(2026-12-30 01:10 UTC)は **15.1%** です。前回のあとに加わった注文で変わっています。',
+              '{"project": "screens", "location": "US", "id": "job_screens_again", "at": "2026-12-30T01:10:00Z"}'::jsonb)
           ) t (after, latest, read_ids, proposed_sql, answer, job);
           SQL
           stop "$server"

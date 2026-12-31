@@ -42,6 +42,12 @@ last entry.
   shown and when each ran. Starting or choosing another conversation no
   longer stops an answer being waited for. Conversations from before the
   upgrade have no answers to go on from and can still only be read.
+- **A query whose result BigQuery no longer has can be run again from the
+  conversation.** Where 結果を表示 finds nothing, もう一度実行 runs the same
+  SQL as the person, under the same byte cap. The earlier answer is left as
+  it was: the new result joins the end of the conversation with the times of
+  both runs, and the agent is asked to set the numbers side by side where
+  they differ.
 
 ### Security
 

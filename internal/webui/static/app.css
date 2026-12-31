@@ -1171,6 +1171,7 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 .ask-sql { padding: 0 var(--s16); border: var(--hair) solid var(--line); border-radius: var(--r12); font-size: var(--t14); }
 .ask-sql > summary { font-weight: 600; }
 .ask-sql > pre { margin: 0 0 var(--s16); }
+.ask-result > .ask-sql { margin: var(--s12) 0; }
 /* What waits for the person: a query to run, a change to apply. */
 .ask-proposal, .ask-revision { border: var(--hair) solid var(--line); border-radius: var(--r12); padding: var(--s16); }
 .ask-proposal textarea { font-family: var(--mono); margin: var(--s8) 0; }

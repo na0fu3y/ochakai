@@ -689,9 +689,10 @@ function draw() {
   if (pending) {
     out.push(`<div id="ask-pending"><span class="ask-dot" aria-hidden="true"></span><span id="ask-wait">${PENDING[pending]}</span></div><div id="ask-steps">${stepsHTML(work)}</div>`);
   }
-  // The newest exchange, from the person's own last words on, is as tall
-  // as the window: what comes while they wait has room to appear in.
-  const from = Math.max(0, turns.findLastIndex(t => t.role === 'user' && !t.sqlResult && !t.sqlFailed));
+  // The newest exchange, from the person's own last words or the query they
+  // ran again on, is as tall as the window: what comes while they wait has
+  // room to appear in.
+  const from = Math.max(0, turns.findLastIndex(t => t.role === 'user' && (t.before || (!t.sqlResult && !t.sqlFailed))));
   el.innerHTML = out.length
     ? `${out.slice(0, from).join('')}<div class="ask-now">${out.slice(from).join('')}</div>`
     : '<p class="ask-hello">何を調べますか</p>';
@@ -709,6 +710,7 @@ function draw() {
   $('#ask-run')?.addEventListener('click', runProposal);
   $('#ask-retry')?.addEventListener('click', () => answer(now));
   document.querySelectorAll('[data-reread]').forEach(b => b.addEventListener('click', showResult));
+  document.querySelectorAll('[data-rerun]').forEach(b => b.addEventListener('click', runAgain));
   document.querySelectorAll('[data-verdict]').forEach(b => b.addEventListener('click', openVerdict));
   document.querySelectorAll('[data-diagnose]').forEach(b => b.addEventListener('click', diagnose));
   document.querySelectorAll('[data-rev-diff]').forEach(d => d.addEventListener('toggle', showRevisionDiff));
@@ -819,6 +821,7 @@ async function diagnose(e) {
 // back says which SQL actually ran.
 function proposalHTML(sql, open, next) {
   if (!open) {
+    if (next?.before) next = null; // an earlier query run again, not this one
     return sqlHTML(next?.res || next?.rowless ? { query: (next.res || next.rowless).query } : next?.sqlFailed ? { query: next.query, failed: true } : null, sql.query);
   }
   const why = now.auto ? heldBecause(now) : '';
@@ -895,15 +898,18 @@ async function autoRun(it) {
 // execute runs one query and hands what came back to the agent. A query
 // BigQuery refused goes back too, as the person's next message: the
 // agent reads the error and corrects the SQL. Only a sign-in that failed
-// stops here — that is the page's problem, not the query's.
-async function execute(it, query, proj) {
+// stops here — that is the page's problem, not the query's. before is when
+// the query ran earlier, for one run again from further up the page.
+async function execute(it, query, proj, before = '') {
   const from = it.turns.length;
   const tok = PROXY_RUNS ? null : await signIn(AGENT_CLIENT);
   if (!held.has(it) || it.turns.length !== from || it.work) return; // the conversation went on during the sign-in
   const ctl = begin(it, 'run');
+  const shown = () => it === now && !past;
+  if (before && shown()) $('#ask-pending')?.scrollIntoView({ block: 'center' });
   try {
     const res = await run(tok, proj, query, ctl.signal);
-    it.turns.push({ role: 'user', text: asMessage(query, res), sqlResult: true, res: { query, ...res } });
+    it.turns.push({ role: 'user', text: asMessage(query, res, before), before, sqlResult: true, res: { query, ...res } });
   } catch (e) {
     end(it, ctl);
     if (ctl.signal.aborted) {
@@ -911,23 +917,28 @@ async function execute(it, query, proj) {
       drawIf(it);
       // The proposal is drawn as the agent wrote it; the person may have
       // edited what was run.
-      if (it === now && !past && $('#ask-sql')) $('#ask-sql').value = query;
+      if (!before && shown() && $('#ask-sql')) $('#ask-sql').value = query;
       toast('SQL の結果を待つのをやめました。BigQuery では実行が続き、課金される場合があります。', 8000);
       return;
     }
-    it.turns.push({ role: 'user', text: asFailure(query, e), sqlFailed: true, error: e.message, query });
+    it.turns.push({ role: 'user', text: asFailure(query, e, before), before, sqlFailed: true, error: e.message, query });
   }
   save();
-  await answer(it);
+  const answered = answer(it);
+  if (before && shown()) toNewest();
+  await answered;
 }
 
 // resultHTML draws what a query returned, or why it did not run. It is
 // the page's line, not the person's words, so it is not drawn as theirs.
+// One run again follows no proposal, so it says itself which query it was.
 function resultHTML(t, i) {
+  const again = t.before ? `<div class="hint">${esc(fmtDateTime(t.before))} に実行した SQL を、もう一度実行しました。</div>${
+    sqlHTML({ query: (t.res || t.rowless || t).query, failed: t.sqlFailed }, '')}` : '';
   if (t.sqlFailed) {
-    return `<div class="ask-turn ask-result"><div class="hint">実行できませんでした</div><pre><code>${esc(t.error)}</code></pre></div>`;
+    return `<div class="ask-turn ask-result">${again}<div class="hint">実行できませんでした</div><pre><code>${esc(t.error)}</code></pre></div>`;
   }
-  if (!t.res) return rowlessHTML(t.rowless, i);
+  if (!t.res) return rowlessHTML(t.rowless, i, again);
   const r = t.res;
   const shown = r.rows.length < r.total ? `、先頭 ${r.rows.length} 行` : '';
   // Numbers line up on their last digit, the way a person compares them.
@@ -935,7 +946,7 @@ function resultHTML(t, i) {
   const td = (tag, c, i) => `<${tag}${num[i] ? ' class="num"' : ''}>${esc(c)}</${tag}>`;
   const head = r.fields.map((f, i) => td('th', f, i)).join('');
   const body = r.rows.map(row => `<tr>${row.map((c, i) => td('td', c, i)).join('')}</tr>`).join('');
-  return `<div class="ask-turn ask-result">
+  return `<div class="ask-turn ask-result">${again}
       <div class="hint">実行結果(全 ${r.total} 行${shown}、スキャン量 ${esc(fmtBytes(r.bytes))}${r.job ? `、${esc(fmtDateTime(r.job.at))} に実行` : ''})</div>
       ${chartHTML(r)}
       <div class="ask-table"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
@@ -944,13 +955,18 @@ function resultHTML(t, i) {
 
 // rowlessHTML stands where a result was, in a conversation taken up again.
 // Reading it takes the person's own sign-in, which only a click may ask
-// for, so it is offered and not done.
-function rowlessHTML({ job, why }, i) {
+// for, so it is offered and not done. Once it proved gone, running the
+// query again is offered in its place.
+function rowlessHTML({ job, why, gone }, i, again) {
   const at = job ? `${esc(fmtDateTime(job.at))} に実行した SQL の` : '';
   const can = job && (AGENT_CLIENT || PROXY_RUNS);
-  return `<div class="ask-turn ask-result"><div class="hint">${at}結果の表は保存していません。</div>
+  const act = gone
+    ? `<div class="hint">もう一度実行すると、現在のデータで集計し、結果を会話の最後に追加します。前の答えは変わりません。課金先は ${esc(project() || job.project)}、1 回のスキャン量の上限は ${fmtBytes(MAX_BYTES_BILLED)} です。</div>
+      <button type="button" class="btn" data-rerun data-i="${i}"${now.work ? ' disabled' : ''}>もう一度実行</button>`
+    : `<button type="button" class="btn" data-reread data-i="${i}">結果を表示</button>`;
+  return `<div class="ask-turn ask-result">${again}<div class="hint">${at}結果の表は保存していません。</div>
       ${why ? `<div class="hint" role="alert">${esc(why)}</div>` : ''}
-      ${can ? `<button type="button" class="btn" data-reread data-i="${i}">結果を表示</button>` : ''}</div>`;
+      ${can ? act : ''}</div>`;
 }
 
 // showResult reads a result back from its BigQuery job. Once it is on the
@@ -963,13 +979,29 @@ async function showResult(e) {
   try {
     const res = await reread(PROXY_RUNS ? null : await signIn(AGENT_CLIENT), job);
     t.res = { query, ...res };
-    t.text = asMessage(query, res);
+    t.text = asMessage(query, res, t.before);
     delete t.rowless;
     save();
   } catch (err) {
+    t.rowless.gone = !!err.gone;
     t.rowless.why = err.gone ? '結果を表示できません。BigQuery に残っていないか、読み取る権限がありません。' : failed('結果を読み込めませんでした', err);
   }
   drawIf(it);
+}
+
+// runAgain runs a query whose result is gone, as the person. The answer
+// written from the old result stays as it was: the new one joins the end of
+// the conversation with both dates, and the agent says what changed.
+async function runAgain(e) {
+  const btn = e.currentTarget, it = now;
+  const { query, job } = it.turns[Number(btn.dataset.i)].rowless;
+  btn.disabled = true;
+  try {
+    await execute(it, query, project() || job.project, job.at);
+  } catch (err) {
+    toast(failed('実行できませんでした', err), 8000);
+    btn.disabled = false;
+  }
 }
 
 async function runProposal() {
