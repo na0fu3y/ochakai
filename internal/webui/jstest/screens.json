@@ -31,7 +31,7 @@
     { "click": "これまでの会話", "on": "narrow" }, { "shot": "ask-conversations", "on": "narrow" },
     { "click": "先月のキャンセル率は？" }, { "shot": "ask-resumed" },
     { "click": "これまでの会話", "on": "narrow" }, { "shot": "ask-chosen", "on": "narrow" },
-    { "click": "会話を削除" }, { "shot": "ask-delete" }, { "click": "キャンセル" },
+    { "click": "「先月のキャンセル率は？」の操作" }, { "shot": "ask-chosen-menu" }, { "click": "会話を削除" }, { "shot": "ask-delete" }, { "click": "キャンセル" },
     { "click": "先月の売上は？" }, { "shot": "ask-past" },
     { "go": "#/access/in/metrics" }, { "shot": "directory-access" },
     { "click": "アクセスを付与" }, { "type": "tanaka@example.co.jp", "into": "名前" }, { "type": "編集", "into": "権限" }, { "shot": "access-grant" },

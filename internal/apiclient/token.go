@@ -52,6 +52,19 @@ func QueryTokenSource(ctx context.Context) (oauth2.TokenSource, error) {
 	return oauth2.ReuseTokenSource(nil, gcloudAccessSource{}), nil
 }
 
+// GcloudProject is the project gcloud is set to, or "" where gcloud is
+// absent or names none. It is what bq bills a query to when it is not told
+// otherwise, so it is the one to offer a person who has to name a project.
+func GcloudProject(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "gcloud", "config", "get-value", "project").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
 // gcloudAccessSource is gcloudSource's access-token twin. gcloud does not
 // say when the token expires, so it is reused for well under the hour
 // Google issues it for.

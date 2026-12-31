@@ -92,6 +92,7 @@
   - 取り込み元: `project.dataset`、または `project.dataset.table`。末尾の
     `*` は、その前の文字で始まる名前に絞る。
   - 課金するプロジェクト: `OCHAKAI_BIGQUERY_PROJECT` があれば出さない。
+    初期値は[エージェントの SQL と同じ](webui.md)である。
   - 置き場所。
 - 読むのは、`INFORMATION_SCHEMA.COLUMNS` に列の説明を結合したクエリ一本
   だけである。**一覧が 50,000 行を超えたら、一部だけを作ることはせず、

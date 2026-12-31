@@ -48,6 +48,21 @@ last entry.
   it was: the new result joins the end of the conversation with the times of
   both runs, and the agent is asked to set the numbers side by side where
   they differ.
+- **`ochakai ui` offers the project gcloud is set to as the one a query is
+  billed to.** Where `OCHAKAI_BIGQUERY_PROJECT` is not set, the field no
+  longer starts empty: it holds what the person last typed, or else
+  gcloud's project.
+
+### Changed
+
+- **The agent's page says less and points at what it means.** The proposed
+  SQL carries one line instead of four, 役に立った and 違っていた say that
+  they judge the answer, and the answer's コピー button and the note under
+  the list of conversations are gone. 会話を削除 moved into a ⋯ menu on
+  each conversation's row, so one can be deleted without opening it.
+- **たずねる on a concept attaches the concept.** The question used to start
+  with its title, which the agent then had to search for; it now starts
+  with `@` and the id, in a new conversation.
 
 ### Security
 

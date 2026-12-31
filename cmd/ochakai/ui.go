@@ -46,10 +46,13 @@ func cmdUI(ctx context.Context, args []string) error {
 	// Where no credential can run a query, the page falls back to
 	// signing the person in itself, as the team web UI does.
 	queries, qerr := apiclient.QueryTokenSource(ctx)
+	project := ""
 	if qerr != nil {
 		queries = nil
+	} else {
+		project = apiclient.GcloudProject(ctx)
 	}
-	handler, err := uiHandler(*target, c.TokenSource(), queries)
+	handler, err := uiHandler(*target, c.TokenSource(), queries, project)
 	if err != nil {
 		return err
 	}
@@ -64,11 +67,13 @@ func cmdUI(ctx context.Context, args []string) error {
 // and /mcp to target, replacing any browser-supplied credentials with
 // a fresh ID token from tokens (nil = plain-http development server,
 // forward without credentials). With queries, it also runs a query the
-// agent proposed, as you (uiquery.go); nil leaves that to the page. The delegation header is stripped too:
-// this proxy has no verified source for one (serve-ui gets its from
-// IAP, design doc 0032), and a page that could set it would be forging
-// an author on a server where you are permitted to delegate.
-func uiHandler(target string, tokens, queries oauth2.TokenSource) (http.Handler, error) {
+// agent proposed, as you (uiquery.go); nil leaves that to the page.
+// project is the one the page offers to bill such a query to, "" for none.
+// The delegation header is stripped too: this proxy has no verified source
+// for one (serve-ui gets its from IAP, design doc 0032), and a page that
+// could set it would be forging an author on a server where you are
+// permitted to delegate.
+func uiHandler(target string, tokens, queries oauth2.TokenSource, project string) (http.Handler, error) {
 	u, err := url.Parse(target)
 	if err != nil {
 		return nil, fmt.Errorf("invalid server URL %q: %w", target, err)
@@ -80,7 +85,7 @@ func uiHandler(target string, tokens, queries oauth2.TokenSource) (http.Handler,
 			}
 		}
 	})
-	mux := webUIMux(stripDelegation(proxy), queries != nil)
+	mux := webUIMux(stripDelegation(proxy), pageFacts{runsQueries: queries != nil, billingProject: project})
 	if queries != nil {
 		mux.Handle("/bigquery/v2/", queryHandler(queries))
 	}

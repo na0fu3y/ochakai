@@ -770,7 +770,8 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
   background: var(--raised); border: var(--hair) solid var(--line); border-radius: var(--r12); box-shadow: var(--float);
 }
 @media (max-width: 37.49em) { .menu-body { right: auto; left: 0; } }
-/* At the right edge of the bar, so it opens towards the page. */
+/* At a right edge, so they open towards what they are in. */
+#ask-past .menu-body { right: 0; left: auto; }
 .place .menu-body { right: 0; left: auto; width: max-content; max-width: min(var(--w336), 100vw - 2 * var(--margin)); }
 .menu.up > .menu-body { top: auto; bottom: calc(100% + var(--s4)); right: auto; left: 50%; transform: translateX(-50%); max-height: calc(100vh - var(--top) - var(--s64)); overflow-y: auto; }
 .menu-acts { display: flex; flex-direction: column; }
@@ -1107,14 +1108,20 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 :is(.ask-past-head, .ask-bar) .btn { gap: var(--s8); font-weight: 600; color: var(--ink); }
 #ask-past h2 { margin: var(--s16) 0 var(--s4); padding: 0 var(--s12); color: var(--sub); font-size: var(--t13); }
 #ask-past ul { list-style: none; margin: 0; padding: 0; }
-#ask-past [data-past] { display: block; width: 100%; min-height: var(--tap); padding: var(--s8) var(--s12); border: var(--hair) solid transparent; border-radius: var(--r12); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
-#ask-past [data-past]:hover { background: var(--pick); }
-#ask-past [data-past][aria-current] { background: var(--raised); border-color: var(--line); font-weight: 600; }
-#ask-past [data-delete] { font-size: var(--t13); }
+#ask-past li { display: flex; align-items: flex-start; border: var(--hair) solid transparent; border-radius: var(--r12); }
+#ask-past li:has(:is([data-past], summary):hover) { background: var(--pick); }
+#ask-past [data-past] { flex: 1; min-width: 0; min-height: var(--tap); padding: var(--s8) var(--s12); border: 0; border-radius: var(--r12); background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+#ask-past li:has([aria-current]) { background: var(--raised); border-color: var(--line); }
+#ask-past [data-past][aria-current] { font-weight: 600; }
+/* With a mouse the ⋯ comes with the pointer, as it does in the lists
+   people already know; a finger and a keyboard find it where it is. */
+#ask-past summary { padding: 0; font-size: var(--t14); }
+@media (hover: hover) {
+  #ask-past li:not(:hover, :focus-within, :has([aria-current], [open])) summary { opacity: 0; }
+}
 /* A question can be a page long; the row is for telling it from others. */
 #ask-past .t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 #ask-past .hint { margin: 0; padding: var(--s16) var(--s12) 0; font-size: var(--t13); }
-#ask-past > .hint { margin-top: auto; padding-bottom: var(--s8); }
 .ask-bar { display: flex; flex-wrap: wrap; justify-content: space-between; padding: var(--s4); border-bottom: var(--hair) solid var(--line); }
 /* The conversation stands in the middle of what is left, in a column of a
    document's width, with the box at its foot. */
@@ -1174,13 +1181,15 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
 .ask-result > .ask-sql { margin: var(--s12) 0; }
 /* What waits for the person: a query to run, a change to apply. */
 .ask-proposal, .ask-revision { border: var(--hair) solid var(--line); border-radius: var(--r12); padding: var(--s16); }
+.ask-proposed { font-size: var(--t14); font-weight: 600; }
 .ask-proposal textarea { font-family: var(--mono); margin: var(--s8) 0; }
 .ask-proposal .toolbar { margin: 0; }
+.ask-proposal .hint { margin: var(--s12) 0 0; }
 .ask-verdict { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; }
-.ask-meta > .ask-verdict { margin-top: var(--s8); margin-left: calc(-1 * var(--s8)); }
-.ask-verdict > :is(.copy-btn.inline, .btn) { min-height: var(--tap); padding: 0 var(--s8); font-size: var(--t14); font-weight: 600; }
+.ask-meta > .ask-verdict { margin-top: var(--s8); }
+.ask-verdict > .btn { min-height: var(--tap); padding: 0 var(--s8); font-size: var(--t14); font-weight: 600; }
 .ask-judged { color: var(--sub); font-size: var(--t13); }
-.ask-verdict-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s8) var(--s16); align-items: center; justify-content: flex-end; margin-left: var(--s8); }
+.ask-verdict-form { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s8) var(--s16); align-items: center; justify-content: flex-end; }
 .ask-ico { width: var(--s16); height: var(--s16); flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .ask-ico .solid { fill: currentColor; stroke: none; }
 /* A button that is one of several beside something else: its edge comes

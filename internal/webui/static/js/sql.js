@@ -11,6 +11,7 @@ const SCOPE = 'https://www.googleapis.com/auth/bigquery.readonly';
 // What one query may bill. A proposal the person did not expect to be
 // expensive fails with BigQuery's own message instead of running.
 export const MAX_BYTES_BILLED = 10 * 1024 ** 3;
+export const SCAN_CAP = fmtBytes(MAX_BYTES_BILLED).replace('.0 ', ' ');
 
 // What travels back into the conversation. The agent needs the shape of
 // the answer, not a dump: more than this is cut, and the message says so.
@@ -21,7 +22,24 @@ const MAX_CHARS = 8000;
 // the operator named none (OCHAKAI_BIGQUERY_PROJECT). One key for both
 // readers: the project a person may start a job in does not change with
 // what the job is for.
-export const PROJECT_KEY = 'ochakai.bq-project';
+const PROJECT_KEY = 'ochakai.bq-project';
+
+// billingProject is the project a query is billed to: the operator's, or
+// the one the person last named, or fallback — what gcloud is set to
+// (PROXY_PROJECT) — or '' where they still have to name one.
+export function billingProject(named, fallback) {
+  if (named) return named;
+  try { return localStorage.getItem(PROJECT_KEY) || fallback; } catch { return fallback; }
+}
+
+// rememberProject keeps the project a person ran a query in. The one that
+// is offered anyway is not kept, so that a change to it is followed.
+export function rememberProject(project, fallback) {
+  try {
+    if (project === fallback) localStorage.removeItem(PROJECT_KEY);
+    else localStorage.setItem(PROJECT_KEY, project);
+  } catch { /* for this run only */ }
+}
 
 let token = null; // { value, expires }
 

@@ -12,6 +12,7 @@ import { PREVIEW_MAX_BYTES, actorStr, conceptLogHash, conceptURL, crumbTrail, di
 import { frontmatterRefs } from '../frontmatter.js';
 import { checkTargets } from '../links.js';
 import { descHTML, md } from '../markdown.js';
+import { mentionText } from '../mention.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
 import { askConfirm, askRejectNote } from '../dialog.js';
 import { questionsIn } from '../questions.js';
@@ -886,9 +887,10 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         location.hash = '#/';
       } catch (e) { toast(failed('削除できませんでした', e), 6000); }
     },
-    // The question starts with what it is about, and the rest is typed.
+    // The question starts with the concept attached, as an @ attaches one,
+    // so the agent reads this one and not whatever a title finds.
     ask: () => {
-      try { sessionStorage.setItem('ochakai.ask.prefill', `「${displayTitle(entry)}」について: `); } catch { /* the box starts empty */ }
+      try { sessionStorage.setItem('ochakai.ask.prefill', mentionText(entry.id) + ' '); } catch { /* the box starts empty */ }
       location.hash = '#/ask';
     },
   };
