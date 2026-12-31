@@ -379,7 +379,7 @@ try {
   // text are drawn only once it is there to be ruled on.
   await check('what is waiting is listed, with the text and the acts of one of them',
     await waitFor(`${countOf('#review-list a[data-id]')} > 0 && ${countOf('#review-list a[aria-current]')} === 1
-      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-reject')} === 1`), shown);
+      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-delete')} === 1`), shown);
 
   await go('#/review/stats');
   // Eight weeks of review as one shape (design doc 0095). Drawn as

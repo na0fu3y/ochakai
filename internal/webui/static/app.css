@@ -760,10 +760,10 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .review-acts .btn { flex: 1; justify-content: center; }
 .review-acts #rule-edit:not(.primary) { display: none; }
 .review-steps { display: none; }
-.review-reject { margin-top: var(--s8); padding: var(--s16); background: var(--panel); border-radius: var(--r12); }
-.review-reject label { display: block; font-weight: 600; }
-.review-reject textarea { width: 100%; margin-top: var(--s4); }
-.review-reject .meta { margin: var(--s4) 0 var(--s8); }
+.review-delete { margin-top: var(--s8); padding: var(--s16); background: var(--panel); border-radius: var(--r12); }
+.review-delete label { display: block; font-weight: 600; }
+.review-delete textarea { width: 100%; margin-top: var(--s4); }
+.review-delete .meta { margin: var(--s4) 0 var(--s8); }
 .review kbd { display: none; }
 @media (min-width: 64em) {
   /* What is left of the window under a banner, so the page itself never
@@ -780,8 +780,8 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
   .review-steps { display: flex; gap: var(--s4); margin-left: calc(-1 * var(--s12)); }
   .review-acts .btn { flex: none; }
   .review-acts #rule-edit:not(.primary) { display: inline-flex; }
-  .review-reject { flex: 0 0 100%; }
-  .review-reject .review-acts { justify-content: flex-end; }
+  .review-delete { flex: 0 0 100%; }
+  .review-delete .review-acts { justify-content: flex-end; }
   .review kbd { display: inline-block; min-width: var(--s16); margin-left: var(--s8); padding: 0 var(--s4); border: var(--hair) solid currentColor; border-radius: var(--r4); font: inherit; font-size: var(--t13); font-weight: 400; text-align: center; }
 }
 /* What is rarer than reading and editing. */

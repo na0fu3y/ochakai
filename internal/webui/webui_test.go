@@ -509,9 +509,9 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 	// The review page's acts are drawn once, in the bar under the text.
 	for id, open := range map[string]string{
 		"rule-verify": `<div class="review-acts write-only">`,
-		"rule-reject": `<div class="review-acts write-only">`,
+		"rule-delete": `<div class="review-acts write-only">`,
 		"rule-edit":   `<div class="review-acts write-only">`,
-		"reject-send": `<div class="review-reject write-only"`,
+		"delete-send": `<div class="review-delete write-only"`,
 	} {
 		marker := `id="` + id + `"`
 		if n := strings.Count(page, marker); n != 1 {

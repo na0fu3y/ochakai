@@ -121,7 +121,7 @@ export async function movePrefixEntry(from, to) {
       // concepts end up (design doc 0135 §6). The server refuses it too;
       // refusing here keeps the gesture from looking like it worked.
       if ((to + '/').startsWith(from + '/')) return;
-      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\nディレクトリ内のナレッジとファイルをすべて移動します。却下済みと削除済みのナレッジも含まれます。`, '移動する')) {
+      if (await askConfirm('ディレクトリを移動しますか？', `${from}/ → ${to}/\nディレクトリ内のナレッジとファイルをすべて移動します。削除済みのナレッジも含まれます。`, '移動する')) {
         movePrefixEntry(from, to);
       }
       return;
@@ -220,28 +220,28 @@ export async function recordVerify(h, version, document_, on = {}) {
   on.sent?.(ruled);
 }
 
-export async function recordReject(h, note, on = {}) {
+export async function recordDelete(h, note, on = {}) {
   const name = `「${displayTitle(h)}」`;
   try {
-    await rejectEntry(h.id, note);
+    await deleteEntry(h.id, note);
   } catch (e) {
-    toast(failed(`${name}を却下できませんでした`, e), 10000);
+    toast(failed(`${name}を削除できませんでした`, e), 10000);
     on.failed?.(e);
     return;
   }
-  toast(`${name}を却下し、削除しました。`);
+  toast(`${name}を削除しました。`);
   refreshTree();
   on.sent?.();
 }
 
-// Rejecting removes the concept and puts the reason on the revision that
-// recorded the removal: a rejection is a deletion (design doc 0135), so
-// what a curator turned down is gone from every listing rather than
-// hidden in one, and the reason travels as an OKF SPEC §9 log entry.
+// Deleting removes the concept and puts the reason, where there is one, on
+// the revision that recorded the removal: what a curator turned down is
+// gone from every listing rather than hidden in one, and the reason
+// travels as an OKF SPEC §9 log entry (design doc 0135).
 // It blocks nothing — the id is writable again, MCP included (0135 §3) —
 // so the history is where the next writer meets the ruling.
-export async function rejectEntry(id, note) {
-  await api(conceptURL(id) + '?note=' + encodeURIComponent(note), { method: 'DELETE' });
+export async function deleteEntry(id, note = '') {
+  await api(conceptURL(id) + (note ? '?note=' + encodeURIComponent(note) : ''), { method: 'DELETE' });
   refreshQueues();
   return true;
 }
