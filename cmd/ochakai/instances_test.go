@@ -3,13 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/na0fu3y/ochakai/internal/apiclient"
+	"github.com/na0fu3y/ochakai/internal/domain"
 )
 
 func TestUseSavesSwitchesAndValidates(t *testing.T) {
@@ -128,39 +129,7 @@ func TestWhoamiAnnouncesTheSandboxPosture(t *testing.T) {
 	t.Setenv("OCHAKAI_URL", "")
 
 	var stats map[string]any
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("ok"))
-	})
-	mux.HandleFunc("GET /api/v1/bundle/index.md", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("# index\n"))
-	})
-	mux.HandleFunc("GET /api/v1/stats", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(stats)
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	run := func(t *testing.T) string {
-		t.Helper()
-		orig := os.Stdout
-		pr, pw, err := os.Pipe()
-		if err != nil {
-			t.Fatal(err)
-		}
-		os.Stdout = pw
-		err = cmdWhoami(context.Background(), []string{"--url", srv.URL})
-		pw.Close()
-		os.Stdout = orig
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err := io.ReadAll(pr)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(out)
-	}
+	run := whoamiAgainst(t, map[string]*map[string]any{"/api/v1/stats": &stats})
 
 	stats = map[string]any{"sandbox": true}
 	out := run(t)
@@ -192,39 +161,7 @@ func TestWhoamiNamesTheBuildOnTheOtherEnd(t *testing.T) {
 	t.Setenv("OCHAKAI_URL", "")
 
 	var stats map[string]any
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("ok"))
-	})
-	mux.HandleFunc("GET /api/v1/bundle/index.md", func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("# index\n"))
-	})
-	mux.HandleFunc("GET /api/v1/stats", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(stats)
-	})
-	srv := httptest.NewServer(mux)
-	defer srv.Close()
-
-	run := func(t *testing.T) string {
-		t.Helper()
-		orig := os.Stdout
-		pr, pw, err := os.Pipe()
-		if err != nil {
-			t.Fatal(err)
-		}
-		os.Stdout = pw
-		err = cmdWhoami(context.Background(), []string{"--url", srv.URL})
-		pw.Close()
-		os.Stdout = orig
-		if err != nil {
-			t.Fatal(err)
-		}
-		out, err := io.ReadAll(pr)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return string(out)
-	}
+	run := whoamiAgainst(t, map[string]*map[string]any{"/api/v1/stats": &stats})
 
 	stats = map[string]any{"version": "v9.9.9"}
 	if out := run(t); !strings.Contains(out, "version:   v9.9.9") {
@@ -233,5 +170,112 @@ func TestWhoamiNamesTheBuildOnTheOtherEnd(t *testing.T) {
 	stats = map[string]any{}
 	if out := run(t); strings.Contains(out, "version:") {
 		t.Errorf("a server that said no version was reported as having one:\n%s", out)
+	}
+}
+
+// whoamiAgainst runs `whoami` against a server that answers the paths in
+// answers with whatever each points at when it is asked, and returns what
+// it printed.
+func whoamiAgainst(t *testing.T, answers map[string]*map[string]any) func(*testing.T) string {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("GET /api/v1/bundle/index.md", func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("# index\n"))
+	})
+	for path, answer := range answers {
+		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, _ *http.Request) {
+			_ = json.NewEncoder(w).Encode(*answer)
+		})
+	}
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+
+	return func(t *testing.T) string {
+		t.Helper()
+		return captureStdout(t, func() {
+			if err := cmdWhoami(context.Background(), []string{"--url", srv.URL}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// Where a policy bounds the caller, `whoami` answers what a 404 raises:
+// is it absent, or outside my scope (decision 0170). The three answers —
+// nothing bounds you, no rule names you, these directories — are
+// different, and a blank for either of the last two would read as the
+// first.
+func TestWhoamiSaysWhereABoundedCallerStands(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("OCHAKAI_URL", "")
+
+	var access map[string]any
+	run := whoamiAgainst(t, map[string]*map[string]any{"/api/v1/access": &access})
+
+	access = map[string]any{"rules": []any{}}
+	if out := run(t); strings.Contains(out, "scope:") {
+		t.Errorf("a caller nothing bounds was given a scope:\n%s", out)
+	}
+	for want, mine := range map[string][]domain.AccessRule{
+		"nothing — no rule names this caller": {},
+		"read /":                              {{Prefix: ""}},
+		"read,write,admin finance":            {{Prefix: "finance", MayWrite: true, MayAdmin: true}},
+		"read metrics, tables; read,write drafts; read,write,admin finance": {
+			{Prefix: "finance", MayWrite: true, MayAdmin: true},
+			{Prefix: "metrics"},
+			{Prefix: "drafts", MayWrite: true},
+			{Prefix: "tables"},
+		},
+	} {
+		access = map[string]any{"rules": []any{}, "mine": mine}
+		if out := run(t); !strings.Contains(out, "scope:     "+want+"\n") {
+			t.Errorf("mine = %+v: want scope %q in:\n%s", mine, want, out)
+		}
+	}
+}
+
+// `ochakai access` prints two lists, and only the second is what -f takes
+// back: the rows that name a bounded caller, and the rules it may edit.
+// No policy at all is said in words, because an empty list would read as
+// nobody having access where everybody does.
+func TestAccessSaysWhoseRulesItPrints(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("OCHAKAI_URL", "")
+
+	metrics := domain.AccessRule{Prefix: "metrics", Principal: "*"}
+	root := domain.AccessRule{Principal: "human:sato@example.com", MayWrite: true, MayAdmin: true}
+	for _, tc := range []struct {
+		name string
+		body apiclient.AccessBody
+		want string
+	}{
+		{"no policy", apiclient.AccessBody{Version: "v1"},
+			"no rules: every caller that reaches this deployment reads and writes everything\nversion\tv1\n"},
+		{"unbounded", apiclient.AccessBody{Version: "v1", Rules: []domain.AccessRule{root}},
+			"/\thuman:sato@example.com\tread,write,admin\nversion\tv1\n"},
+		{"bounded, named by no rule", apiclient.AccessBody{Mine: &[]domain.AccessRule{}},
+			"granted to you: nothing — this caller sees no part of the bundle\nrules you may edit: none\n"},
+		{"bounded, editing nothing", apiclient.AccessBody{Mine: &[]domain.AccessRule{metrics}},
+			"granted to you:\n  metrics\t*\tread\nrules you may edit: none\n"},
+		{"bounded, editing a subtree", apiclient.AccessBody{Version: "v1", Mine: &[]domain.AccessRule{root}, Rules: []domain.AccessRule{metrics}},
+			"granted to you:\n  /\thuman:sato@example.com\tread,write,admin\nrules you may edit:\nmetrics\t*\tread\nversion\tv1\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_ = json.NewEncoder(w).Encode(tc.body)
+			}))
+			defer srv.Close()
+			got := captureStdout(t, func() {
+				if err := cmdAccess(context.Background(), []string{"--url", srv.URL}); err != nil {
+					t.Error(err)
+				}
+			})
+			if got != tc.want {
+				t.Errorf("printed:\n%s\nwant:\n%s", got, tc.want)
+			}
+		})
 	}
 }

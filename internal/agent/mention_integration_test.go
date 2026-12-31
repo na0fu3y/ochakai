@@ -133,4 +133,41 @@ func TestAnAtAttachesAConceptIntegration(t *testing.T) {
 	if got := handed(req.Contents[2]); !slices.Equal(got, want[:1]) || len(handed(req.Contents[0])) != maxAttached-1 {
 		t.Errorf("the newest message's attachment should come first: %q, %q", got, handed(req.Contents[0]))
 	}
+
+	// A pasted log holds many an @ that names nothing: the lookups stop
+	// at the bound, so what comes after it is not attached.
+	misses := func(n int) (text string) {
+		for i := range n {
+			text += fmt.Sprintf("@none/n%d ", i)
+		}
+		return text
+	}
+	for n, attached := range map[int][]string{maxMentionLookups - 1: want[:1], maxMentionLookups: nil} {
+		if _, req, err = ask(misses(n) + "@metrics/revenue"); err != nil {
+			t.Fatal(err)
+		}
+		if got := handed(req.Contents[0]); !slices.Equal(got, attached) {
+			t.Errorf("after %d names of nothing, attached %q, want %q", n, got, attached)
+		}
+	}
+
+	// The catalog names as many Skills as fit and counts the rest, and
+	// says nothing of a rest when all of them fit.
+	for i := range maxCatalog - 1 { // skills/close is the other one
+		create(fmt.Sprintf("skills/s%d", i), domain.TypeSkills, domain.StatusStable, true)
+	}
+	catalog := func(want string) {
+		t.Helper()
+		if _, req, err = ask("売上は?"); err != nil {
+			t.Fatal(err)
+		}
+		_, rest, _ := strings.Cut(req.System, "\n- ほかに ")
+		rest, _, _ = strings.Cut(rest, "。")
+		if n := strings.Count(req.System, "\n- skills/"); n != maxCatalog || rest != want {
+			t.Errorf("the system prompt names %d Skills and a rest of %q, want %d and %q", n, rest, maxCatalog, want)
+		}
+	}
+	catalog("")
+	create("skills/one-too-many", domain.TypeSkills, domain.StatusStable, true)
+	catalog("1 件ある")
 }

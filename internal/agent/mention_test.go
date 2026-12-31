@@ -38,4 +38,9 @@ func TestACatalogLineIsOneBoundedLine(t *testing.T) {
 	if strings.Contains(got, "\n") || !strings.HasPrefix(got, "- a/b「締め」: 一行目 二行目") || !strings.HasSuffix(got, "あ…") {
 		t.Errorf("a long Skill = %q", got)
 	}
+	// One that just fits is whole, and does not say it was cut.
+	fits := strings.Repeat("あ", maxSkillDescription)
+	if got := catalogLine("a/b", "", fits); got != "- a/b: "+fits {
+		t.Errorf("a Skill whose description just fits = %q", got)
+	}
 }
