@@ -988,7 +988,19 @@ body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible))
    the text, and what the document says about itself beside them, or after
    them where there is no room. */
 .editor { width: 100%; margin-inline: auto; padding-bottom: var(--s48); }
-.editor-mode { width: fit-content; max-width: 100%; margin-bottom: var(--s16); }
+.editor-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s8) var(--s16); margin-bottom: var(--s16); }
+/* Where the stamp goes: the dashed ring is the checkbox, and checking it
+   presses the stamp that saving will put there. The box itself lies
+   unseen over the whole of it, for the keyboard and the screen reader. */
+.stamp-place { position: relative; display: flex; align-items: center; gap: var(--s8); min-height: var(--tap); padding: 0 var(--s12) 0 var(--s8); border-radius: var(--r24); color: var(--sub); font-size: var(--t14); font-weight: 600; cursor: pointer; }
+.stamp-place:hover { background: var(--panel); }
+.stamp-place:has(:checked) { color: var(--ink); }
+.stamp-place:has(:focus-visible) { outline: var(--rule) solid var(--link); }
+.stamp-place input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.stamp-place input:checked ~ .unverified, .stamp-place input:not(:checked) ~ .human-reviewed { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .stamp-place input:checked ~ .human-reviewed { animation: stamp-press .28s ease-in both; }
+}
 .editor-wrong { margin-bottom: var(--s24); padding: var(--s16) var(--s24); border-radius: var(--r16); background: var(--pick); }
 .editor-wrong h2 { margin: 0; font-size: var(--t13); font-weight: 400; }
 .editor-wrong .ask { font-weight: 600; }

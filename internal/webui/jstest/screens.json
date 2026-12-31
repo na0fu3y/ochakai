@@ -24,7 +24,7 @@
     { "click": "メニューを開く", "on": "narrow" }, { "shot": "review-side", "on": "narrow" }, { "click": "メニューを閉じる", "on": "narrow" },
     { "click": "却下" }, { "shot": "review-reject" }, { "click": "やめる" },
     { "go": "#/review/stats" }, { "shot": "review-stats" },
-    { "go": "#/edit/metrics/revenue" }, { "shot": "editor" },
+    { "go": "#/edit/metrics/revenue" }, { "shot": "editor" }, { "click": "検証済みにする" }, { "shot": "editor-stamped" }, { "click": "検証済みにする" },
     { "click": "文書をそのまま直す" }, { "shot": "editor-document" },
     { "go": "#/new" }, { "shot": "editor-new" },
     { "go": "#/seed" }, { "shot": "seed" },

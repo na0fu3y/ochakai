@@ -168,9 +168,9 @@ last entry.
 - **The editor is set like the page it makes.** The title, the description
   and the text are written in reading order, with the type, the tags and
   the other fields beside them; 文書をそのまま直す shows the whole document,
-  frontmatter included. 保存 is the filled button; 保存して検証する
-  beside it saves and verifies the version that made, and a draft's
-  questions answered 違う are shown above the text. Somebody who came from
+  frontmatter included. With the stamp 検証済みにする pressed on the
+  document, 保存 also verifies the version it made; it starts unpressed
+  every time. A draft's questions answered 違う are shown above the text. Somebody who came from
   確認 goes back to where they were in it.
 - **A field left just before pressing 保存 is saved.** The editor sent the
   document without waiting for the last field to reach it, so that change

@@ -457,8 +457,14 @@ try {
       && await evalJS(`(document.querySelector('[aria-label="この回答は役に立った"]').focus(), ${judges}) === '1,1'`), shown);
   await evalJS(`sessionStorage.removeItem('ochakai.ask'); location.reload()`);
 
+  // Verifying is a place for the stamp on the document, empty every time
+  // the editor opens, and not there on a document nobody has saved.
+  await go('#/edit/metrics/revenue');
+  await check('the editor has a place for the stamp, empty',
+    await waitFor(`document.querySelector('#e-stamp')?.hidden === false && !document.querySelector('#e-verify').checked`), shown);
   await go('#/new');
   await check('the editor renders', await waitFor(`!!document.querySelector('#view textarea')`), shown);
+  await check('and no stamp for a new concept', await evalJS(`document.querySelector('#e-stamp').hidden`), shown);
   // The fields are drawn from the server's read of the document (design
   // doc 0130), so their arrival is the round trip landing.
   await check('the frontmatter is offered as fields',
