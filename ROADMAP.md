@@ -146,11 +146,11 @@ removed
     derived but is not reported. A turn keeps the ids it read (0144), and
     `stats` counts turns and verdicts, but nothing joins the two with the
     trust of what was read.
-  - **The time from a 👎 to a ruling** can be derived only loosely. The
-    turn that diagnoses names the drafts it wrote, and it shares the
-    conversation's first question and the person with the 👎 turn, so
-    the join is by question and person rather than by a key. The ruling is
-    the draft's next verify or delete.
+  - **The time from a 👎 to a ruling** can be derived but is not reported.
+    The turn that diagnoses names the drafts it wrote, and it shares its
+    `conversation` with the 👎 turn
+    ([0176](docs/decisions/0176-a-conversation-is-kept-until-its-asker-deletes-it.md)).
+    The ruling is the draft's next verify or delete.
   - **The clicks one question costs** are not recorded anywhere, and
     recording them would mean the page reporting its own events.
 
