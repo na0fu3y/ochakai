@@ -86,7 +86,12 @@ export async function launch(browser, { port = '9222', width = 1280, height = 90
   // Bounded, because a browser that is unhappy repeats itself.
   const chrome = spawn(browser, [
     '--headless=new', '--remote-debugging-port=' + port, '--no-sandbox',
-    '--disable-gpu', '--user-data-dir=' + profile, 'about:blank',
+    '--disable-gpu', '--user-data-dir=' + profile,
+    // A CI runner has no mouse, and a page there is told that nothing
+    // hovers; these are a mouse's values, so that the page is the one a
+    // laptop shows. A phone's are left as the emulation sets them.
+    ...(mobile ? [] : ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4']),
+    'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
   let said = '';
