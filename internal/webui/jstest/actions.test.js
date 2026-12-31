@@ -44,7 +44,7 @@ globalThis.fetch = async (url, init = {}) => {
   return new Response(JSON.stringify({ id: 'metrics/revenue', document: stored }), { status: 200 });
 };
 
-const { applyStatus, recordReject, recordVerify, verifyEntry } = await import('../static/js/actions.js');
+const { applyStatus, recordDelete, recordVerify, verifyEntry } = await import('../static/js/actions.js');
 
 const DOC = `---
 type: Metric
@@ -137,15 +137,24 @@ test('a ruling is on its way as soon as it is pressed, and says how it went', as
   const verified = recordVerify(h, '"v1"', undefined, on);
   assert.equal(calls[0].method, 'POST', 'nothing is waited for');
   await verified;
-  await recordReject(h, '定義が違う', on);
+  await recordDelete(h, '定義が違う', on);
   assert.ok(calls.some(c => c.method === 'DELETE'));
   const ok = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({ code: 'precondition_failed', error: 'no' }), { status: 412 });
   try {
     await recordVerify(h, '"v1"', undefined, on);
-    await recordReject(h, '定義が違う', on);
+    await recordDelete(h, '定義が違う', on);
   } finally {
     globalThis.fetch = ok;
   }
   assert.deepEqual(said, ['sent', 'sent', 'failed', 'failed']);
+});
+
+test('a deletion carries a reason only where one was written', async () => {
+  const h = { id: 'metrics/revenue', title: 'Revenue' };
+  for (const [note, end] of [['', 'metrics/revenue.md'], ['定義が違う', '?note=' + encodeURIComponent('定義が違う')]]) {
+    calls.length = 0;
+    await recordDelete(h, note);
+    assert.ok(calls.find(c => c.method === 'DELETE').url.endsWith(end), end);
+  }
 });

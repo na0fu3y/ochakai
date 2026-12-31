@@ -1,7 +1,7 @@
 // One concept, whole: the document, its provenance, its files, its
 // sources, and the actions a reader can take on it.
 
-import { applyStatus, moveEntry, recordVerify, rejectEntry } from '../actions.js';
+import { applyStatus, deleteEntry, moveEntry, recordVerify } from '../actions.js';
 import { BASE, FILES_VARIABLE, api, fetchText, toast } from '../api.js';
 import { hitCard, linkCard } from '../cards.js';
 import { COPY_ICON, copyText } from '../clipboard.js';
@@ -15,7 +15,7 @@ import { descHTML, md } from '../markdown.js';
 import { statusWord } from '../marks.js';
 import { mentionText } from '../mention.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
-import { INSTEAD, askConfirm, askDelete, askDeprecate, askRejectNote } from '../dialog.js';
+import { INSTEAD, askConfirm, askDelete, askDeprecate } from '../dialog.js';
 import { conceptBar } from '../place.js';
 import { questionsIn } from '../questions.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
@@ -67,7 +67,7 @@ function editLink(id, cls) {
 
 // What a standing line offers. A ruling and an edit go in a container a
 // read-only deployment hides; what only shows something does not.
-const RULINGS = { verify: '検証', reject: '却下…' };
+const RULINGS = { verify: '検証', delete: '削除…' };
 const LOOKS = {
   history: id => `<a class="btn" href="${conceptLogHash(id)}">変更箇所を見る</a>`,
   reports: () => '<button type="button" class="btn" data-pane="usage">報告を見る</button>',
@@ -180,7 +180,7 @@ export async function viewMissing(id) {
     else location.hash = '#/search';
   });
   // Unless somebody did write it: a deleted concept keeps its history,
-  // and that history — with the reason, when it was a rejection — is the
+  // and that history — with the reason, where one was given — is the
   // answer this page owes instead of "nobody has". Most missing addresses
   // have none and answer 404, which changes nothing here.
   const past = $('#missing-history');
@@ -282,7 +282,7 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // in the ledger once an edit has voided it, and still counts here.
   const canVerify = mayVerify(entry.id);
   const canRemove = mayRemove(entry.id, !!lastVerification(observed));
-  const held = [canVerify ? '' : 'verify', canRemove ? '' : 'reject'].filter(Boolean);
+  const held = [canVerify ? '' : 'verify', canRemove ? '' : 'delete'].filter(Boolean);
 
   const paneButton = name => `<button type="button" data-pane="${name}">${PANES[name]}${name === 'files' && atts.length ? `(${atts.length})` : ''}</button>`;
   const doing = `<button type="button" class="btn agent-only" data-do="ask">たずねる</button>
@@ -870,15 +870,14 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   const closeMenu = () => { $('#more-menu').open = false; };
   // What people have been reading is offered to be deprecated instead: a
   // draft nobody published has nobody to tell.
-  const remove = async question => {
-    const note = await question(entry.id, { published: !['draft', 'deprecated'].includes(entry.status) });
+  const remove = async () => {
+    const note = await askDelete(entry.id, { published: !['draft', 'deprecated'].includes(entry.status) });
     if (note === null) return;
     if (note === INSTEAD) { deprecate(); return; }
     try {
-      if (note) await rejectEntry(entry.id, note);
-      else await api(conceptURL(entry.id), { method: 'DELETE' });
+      await deleteEntry(entry.id, note);
     } catch (e) { toast(failed('削除できませんでした', e), 6000); return; }
-    toast(note ? '却下し、削除しました。' : '削除しました。');
+    toast('削除しました。');
     refreshTree();
     location.hash = '#/';
   };
@@ -903,13 +902,12 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         failed: () => { verifying = false; if (shown()) viewDetail(entry.id); },
       });
     },
-    reject: () => remove(askRejectNote),
     move: () => {
       $('#move-panel').hidden = false;
       $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + lastSeg)}">`).join('');
       $('#move-to').focus();
     },
-    delete: () => remove(askDelete),
+    delete: remove,
     // The question starts with the concept attached, as an @ attaches one,
     // so the agent reads this one and not whatever a title finds.
     ask: () => {

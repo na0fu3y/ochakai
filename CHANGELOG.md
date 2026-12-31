@@ -77,23 +77,25 @@ last entry.
 - **たずねる on a concept attaches the concept.** The question used to start
   with its title, which the agent then had to search for; it now starts
   with `@` and the id, in a new conversation.
-- **Every page of the web UI has one menu and one sidebar.** ナレッジ, 確認
-  and エージェント moved from tabs in the header to a menu that ☰ opens over
-  the page, as in the Google Cloud console, with ✕ where ☰ was. The sidebar
-  holds what the page on screen chooses from: the directories, the kinds
-  of review, or the conversations. The three had columns of three widths,
-  and 確認 had no way back to the tree; there is now one width, dragged
-  once for all of them, and a button that folds the column. The count of
-  what waits in 確認 is on ☰, so it shows on every page. On a phone the
-  sidebar's content is in the menu.
-- **What is deprecated steps aside, and rejecting says that it deletes.**
+- **Every page of the web UI has the same sidebar, and the header is one
+  row.** ナレッジ, 確認 and エージェント moved from tabs in the header to
+  the top of the sidebar, and under them stands what the page chooses
+  from: the directories, the kinds of review, or the conversations. The
+  three had columns of three widths, and 確認 had no way back to the tree;
+  there is now one width, dragged once for all of them. A button in the
+  sidebar folds it to a strip that keeps the three icons and the count of
+  what waits. On a phone it is a drawer that ☰ in the header opens, with
+  the same count on ☰.
+- **What is deprecated steps aside, and deleting has one name.**
   The home page, a directory and the tree fold their deprecated concepts
   under 非推奨 at the end; search still answers with them, labelled. A
   deprecated concept's page now shows why, from `x-ochakai-status-note`,
   which it never did, and leads to the concept its `superseded_by` names.
-  Rejecting is a deletion with a reason, so its dialog and button say
-  却下して削除, 却下… has left the ⋯ menu, and 削除… takes the reason. Both
-  offer to deprecate a published concept instead of deleting it.
+  Rejecting was always a deletion with a reason, so the web UI no longer
+  says 却下: there is 削除 everywhere, it asks for a reason and does not
+  insist on one, and it offers to deprecate a published concept instead.
+  `ochakai delete --note`, `log.md` and the wire are unchanged: a deletion
+  with a reason is still recorded there as a rejection.
 
 ### Security
 
@@ -174,7 +176,7 @@ last entry.
 - **確認 takes the place of レビュー: one list of what waits for a
   person.** Drafts, failed reports, expired concepts and ones changed
   since they were verified are one list beside the text of the one being
-  ruled on, with the acts under it and a key for each (J, K, V, R, E). On
+  ruled on, with the acts under it and a key for each (J, K, V, D, E). On
   a phone it is one text at a time. The queues keep their addresses, and
   the numbers moved to 利用状況 (`#/review/stats`).
 - **Verifying no longer asks first.** 検証 is recorded when it is pressed,

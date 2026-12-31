@@ -74,7 +74,7 @@ test('a concept that is gone says who removed it and why', () => {
   const by = { kind: 'human', name: 'suzuki@example.jp' };
   const at = '2026-08-02T12:00:00Z';
   const rejected = goneStanding({ change: 'reject', changed_by: by, changed_at: at, note: '定義が違う' });
-  assert.match(rejected.lead, /却下しました/);
+  assert.match(rejected.lead, /削除しました/);
   assert.equal(rejected.rest, '理由: 定義が違う');
   assert.match(goneStanding({ change: 'delete', changed_by: by, changed_at: at }).lead, /削除しました/);
 });

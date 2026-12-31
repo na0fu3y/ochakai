@@ -42,7 +42,7 @@ import { setAside, statusWord } from '../marks.js';
 import { mentionAt, placeMention } from '../mention.js';
 import { begins, conversations, dayOf, DIAGNOSE, resumed } from '../past.js';
 import { commandsOf, matching, typedCommand } from '../skills.js';
-import { leaveMenu } from '../sidebar.js';
+import { closeDrawer } from '../sidebar.js';
 import { smallStamp } from '../stamp.js';
 import { beside, idFromHash, readingHTML } from '../reading.js';
 import { chartHTML, NUMERIC_TYPES } from '../chart.js';
@@ -401,7 +401,7 @@ function turnTo(it, reading = null) {
   save();
   $('#ask-text').value = now.box;
   closeMenu();
-  leaveMenu();
+  closeDrawer();
   show('');
   draw();
 }

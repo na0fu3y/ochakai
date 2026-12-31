@@ -77,6 +77,13 @@ test('no plural branch survives — Japanese has no plural', () => {
   assert.deepEqual(found, [], 'a plural branch is untranslated copy');
 });
 
+test('deleting has one name', () => {
+  // The wire calls a deletion with a reason a rejection. On the page the
+  // two are one operation, and a second word for it made readers ask what
+  // the other one did.
+  assert.deepEqual(files.filter(f => copyOf(f).includes('却下')).map(rel), []);
+});
+
 test('a question mark after Japanese is full width', () => {
   // Mixed widths are the one punctuation rule this page needs of its
   // own: the repository writes half-width parentheses everywhere

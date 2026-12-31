@@ -7,9 +7,10 @@
 // next concept opens at once. What the draft itself asks (questions.js)
 // has to be answered first.
 
-import { recordReject, recordVerify } from '../actions.js';
+import { recordDelete, recordVerify } from '../actions.js';
 import { api } from '../api.js';
 import { staleWord, tierMark } from '../cards.js';
+import { DELETE_REASON } from '../dialog.js';
 import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import {
@@ -237,8 +238,8 @@ function drawList(error = '') {
   markOpen();
 }
 
-// The path is said with the count and in place of it: where there is no
-// column, the field that narrows the list is not on screen.
+// The path is said with the count and in place of it: where the sidebar is
+// a drawer, the field that narrows the list is not on screen.
 const within = () => (review.prefix ? `${esc(review.prefix)} の ` : '');
 const nothing = () => (review.prefix ? `${esc(review.prefix)} に確認待ちはありません。` : '確認待ちはありません。');
 
@@ -321,8 +322,8 @@ async function openItem(item, chosen = false) {
   current = { item, document: revision.document, questions, note };
   const { resolveFile, resolveEntry } = resolvers(h.id, h.files);
   read.innerHTML = `
-    <div class="read-only-note">読み取り専用のため、検証と却下はできません。</div>
-    ${canVerify(h) ? '' : `<p class="hint write-only">${canReject(h) ? '検証' : '検証と却下'}には「承認」の権限が必要です。</p>`}
+    <div class="read-only-note">読み取り専用のため、検証と削除はできません。</div>
+    ${canVerify(h) ? '' : `<p class="hint write-only">${canDelete(h) ? '検証' : '検証と削除'}には「承認」の権限が必要です。</p>`}
     <p class="reading-path"><span title="型: ${esc(h.type)}">${esc(typeLabel(h.type))}</span> <a class="mono" href="${entryHash(h)}">${esc(h.id)}</a></p>
     <h2>${esc(displayTitle(h))}</h2>
     <p class="meta">${[tierMark(h), h.status === 'draft' ? madeBy(h) : confirmed(h)].filter(Boolean).join(' ')}</p>
@@ -344,7 +345,7 @@ async function openItem(item, chosen = false) {
 // What this caller's grants let them rule on. The server sends when a
 // concept was last verified whether or not an edit has voided it since.
 const canVerify = h => mayVerify(h.id);
-const canReject = h => mayRemove(h.id, !!h.verified_at);
+const canDelete = h => mayRemove(h.id, !!h.verified_at);
 
 function confirmed(h) {
   const c = h.confirmation;
@@ -441,29 +442,29 @@ function drawBar() {
   bar.hidden = false;
   bar.innerHTML = `<div class="review-steps">${steps(at, list.length)}</div>
     <div class="review-acts write-only">
-      ${canReject(h) ? `<button type="button" class="btn" id="rule-reject" aria-label="却下" aria-expanded="false">却下${key('R')}</button>` : ''}
+      ${canDelete(h) ? `<button type="button" class="btn" id="rule-delete" aria-label="削除" aria-expanded="false">削除${key('D')}</button>` : ''}
       <button type="button" class="btn${edit ? ' primary' : ''}" id="rule-edit" aria-label="${wrong ? '本文を直す' : '直す'}">${wrong ? '本文を直す' : '直す'}${key('E')}</button>
       ${wrong || held ? '' : left
         ? `<button type="button" class="btn" id="rule-ask">あと ${left} 問</button>`
         : `<button type="button" class="btn${edit ? '' : ' primary'}" id="rule-verify" aria-label="検証する" title="表示中の内容を、検証済みとして記録します">検証する${key('V')}</button>`}
     </div>
-    <div class="review-reject write-only" id="review-reject" hidden>
-      <label for="reject-note">却下の理由</label>
-      <textarea id="reject-note" rows="2" placeholder="誤っている点と、正しい情報の参照先"></textarea>
-      <p class="meta">ナレッジは削除され、一覧にも検索結果にも表示されなくなります。理由は履歴に残ります。${h.status === 'draft' ? '' : `使われなくなっただけなら、<a href="${entryHash(h)}">このナレッジの画面</a>の「⋯」で deprecated にできます。`}</p>
-      <div class="review-acts"><button type="button" class="btn" id="reject-cancel">やめる</button><button type="button" class="btn danger" id="reject-send">却下して削除</button></div>
+    <div class="review-delete write-only" id="review-delete" hidden>
+      <label for="delete-note">削除する理由(任意)</label>
+      <textarea id="delete-note" rows="2" placeholder="${DELETE_REASON}"></textarea>
+      <p class="meta">一覧にも検索結果にも表示されなくなります。履歴は、理由と一緒に残ります。${h.status === 'draft' ? '' : `使われなくなっただけなら、<a href="${entryHash(h)}">このナレッジの画面</a>の「⋯」で deprecated にできます。`}</p>
+      <div class="review-acts"><button type="button" class="btn" id="delete-cancel">やめる</button><button type="button" class="btn danger" id="delete-send">削除する</button></div>
     </div>`;
-  $('#reject-note').addEventListener('keydown', e => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); reject(); }
+  $('#delete-note').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); remove(); }
     if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); askReason(false); }
   });
 }
 
 function askReason(on) {
-  if (!canReject(current.item.h)) return;
-  $('#review-reject').hidden = !on;
-  $('#rule-reject').setAttribute('aria-expanded', String(on));
-  $(on ? '#reject-note' : '#rule-reject').focus();
+  if (!canDelete(current.item.h)) return;
+  $('#review-delete').hidden = !on;
+  $('#rule-delete').setAttribute('aria-expanded', String(on));
+  $(on ? '#delete-note' : '#rule-delete').focus();
 }
 
 function verify() {
@@ -474,11 +475,10 @@ function verify() {
   rule(item, on => recordVerify(item.h, item.h.content_hash, questions.length ? withoutQuestions(text) : undefined, on));
 }
 
-function reject() {
-  const note = $('#reject-note').value.trim();
-  if (!note) { $('#reject-note').focus(); return; }
+function remove() {
+  const note = $('#delete-note').value.trim();
   const { item } = current;
-  rule(item, on => recordReject(item.h, note, on));
+  rule(item, on => recordDelete(item.h, note, on));
 }
 
 function edit() {
@@ -542,8 +542,8 @@ function onClick(e) {
   else if (!current) return;
   else if (b.dataset.answer) answer(Number(b.dataset.q), b.dataset.answer);
   else ({
-    'rule-verify': verify, 'rule-edit': edit, 'rule-ask': toQuestion, 'reject-send': reject,
-    'rule-reject': () => askReason($('#review-reject').hidden), 'reject-cancel': () => askReason(false),
+    'rule-verify': verify, 'rule-edit': edit, 'rule-ask': toQuestion, 'delete-send': remove,
+    'rule-delete': () => askReason($('#review-delete').hidden), 'delete-cancel': () => askReason(false),
   })[b.id]?.();
 }
 
@@ -556,7 +556,7 @@ document.addEventListener('keydown', e => {
   if (e.repeat || !current || document.body.classList.contains('read-only')) return;
   const act = {
     y: () => answer(unanswered(), 'yes'), n: () => answer(unanswered(), 'no'),
-    r: () => askReason(true), e: edit, v: verify,
+    d: () => askReason(true), e: edit, v: verify,
   }[key];
   if (act) { e.preventDefault(); act(); }
 });

@@ -95,7 +95,7 @@ function confirmation(entry, observed) {
   return {
     tone: 'unverified', lead: 'まだ誰も検証していません。',
     rest: by ? `${by} が ${fmtDate(entry.created_at)} に作成。` : '',
-    short: 'まだ誰も検証していません。', acts: ['verify', 'reject'], ask: true,
+    short: 'まだ誰も検証していません。', acts: ['verify', 'delete'], ask: true,
   };
 }
 
@@ -117,10 +117,9 @@ export function standingOf(entry, observed, { failed = [], now = Date.now() } = 
 // goneStanding is the same for a concept that is not there, out of the
 // newest revision its history holds.
 export function goneStanding(rev) {
-  const rejected = rev.change === 'reject';
   return {
     tone: 'gone', confirms: false, acts: [], ask: false,
-    lead: `${actorStr(rev.changed_by)} が ${fmtDate(rev.changed_at)} に${rejected ? '却下' : '削除'}しました。`,
+    lead: `${actorStr(rev.changed_by)} が ${fmtDate(rev.changed_at)} に削除しました。`,
     rest: rev.note ? `理由: ${rev.note}` : '',
   };
 }

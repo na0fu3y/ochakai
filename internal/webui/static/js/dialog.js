@@ -1,5 +1,5 @@
 // The questions the page asks before it acts: a yes/no before an act
-// that is hard to take back, and the reason a reject records. They were
+// that is hard to take back, and the reason a deletion records. They were
 // window.confirm() and window.prompt(). An embedded browser refuses
 // prompt() outright ("prompt() is not supported") and answers confirm()
 // with false without showing anything — so a delete, a move or leaving
@@ -85,34 +85,23 @@ export async function askConfirm(title, message, ok, { danger = false } = {}) {
   return (await ask({ title, message, ok, danger })) === true;
 }
 
-// The three ways a concept stops being used, each saying what becomes of
-// it. A rejection is a deletion with its reason (design doc 0135), so its
-// words say that it deletes; deprecating is the one that keeps the page.
+// The two ways a concept stops being used, each saying what becomes of it:
+// deleting, which takes the page away, and deprecating, which keeps it.
 const DEPRECATE = '削除せずに非推奨にする';
+export const DELETE_REASON = '誤っている点と、正しい情報の参照先(任意)';
 
-// askRejectNote resolves to the reason, INSTEAD, or null.
-export function askRejectNote(id, { published = false } = {}) {
-  return ask({
-    title: '却下して削除しますか？',
-    message: `${id} は削除され、一覧にも検索結果にも表示されなくなります。理由は履歴に残ります。`,
-    ok: '却下して削除',
-    danger: true,
-    note: true,
-    placeholder: '誤っている点と、正しい情報の参照先',
-    instead: published ? DEPRECATE : '',
-  });
-}
-
-// askDelete is the same without a reason to give, which may be given.
+// askDelete resolves to the reason, '' for none, INSTEAD, or null. A
+// deletion with a reason is what the wire and log.md call a rejection
+// (design doc 0135); here it is the same act under the same word.
 export function askDelete(id, { published = false } = {}) {
   return ask({
     title: '削除しますか？',
-    message: `${id} は一覧にも検索結果にも表示されなくなります。履歴は残ります。理由を書くと、却下として記録します。`,
+    message: `${id} は一覧にも検索結果にも表示されなくなります。履歴は、理由と一緒に残ります。`,
     ok: '削除する',
     danger: true,
     note: true,
     optional: true,
-    placeholder: '理由(任意)',
+    placeholder: DELETE_REASON,
     instead: published ? DEPRECATE : '',
   });
 }

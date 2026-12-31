@@ -163,18 +163,17 @@ try {
       sidebar: document.querySelector('.sidebar').getBoundingClientRect(),
     })`));
 
-  // The menu lies over the page, header included, and what closes it is
-  // where what opened it was: a second press in one place undoes the first.
-  await check('the menu opens over the header, and closes where it opened',
+  // Folded, the column keeps the places: the count of what waits and the
+  // way to it are not put away with the tree.
+  await check('the folded sidebar still leads to the places',
     await waitFor(`(() => {
-      const at = id => { const r = document.querySelector(id).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); };
-      const menu = document.querySelector('#menu'), was = at('#menu-open'), view = at('#view');
-      document.querySelector('#menu-open').focus();
-      document.querySelector('#menu-open').click();
-      const over = menu.open && at('#menu-close') === was && at('#view') === view
-        && menu.getBoundingClientRect().top === 0 && menu.querySelectorAll('#sections a[data-route]').length === 3;
-      document.querySelector('#menu-close').click();
-      return over && !menu.open && document.activeElement.id === 'menu-open';
+      const press = () => document.querySelector('#side-toggle').click();
+      const side = document.querySelector('.sidebar'), was = side.offsetWidth;
+      press();
+      const strip = side.offsetWidth < was / 2 && !document.querySelector('.side-body').offsetWidth
+        && [...document.querySelectorAll('#sections a:not(.agent-only)')].every(a => a.offsetWidth >= 24 && a.offsetWidth <= side.offsetWidth);
+      press();
+      return strip && side.offsetWidth === was;
     })()`), shown);
 
   await go('#/search');
@@ -380,7 +379,7 @@ try {
   // text are drawn only once it is there to be ruled on.
   await check('what is waiting is listed, with the text and the acts of one of them',
     await waitFor(`${countOf('#review-list a[data-id]')} > 0 && ${countOf('#review-list a[aria-current]')} === 1
-      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-reject')} === 1`), shown);
+      && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-delete')} === 1`), shown);
 
   await go('#/review/stats');
   // Eight weeks of review as one shape (design doc 0095). Drawn as

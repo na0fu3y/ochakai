@@ -60,7 +60,15 @@ test('names past the eighth fold', () => {
   assert.match(html, /<details><summary[^>]*>ほか 2 件を表示<\/summary><p><a[^>]*>c8</);
 });
 
-test('a job confirms, a rejection has its reason and no stamp', () => {
+test('a deletion is one word and one mark, with a reason or without', () => {
+  const said = change => logHTML([row('a.md', change, at(2, 12, 0))]);
+  assert.match(text(said('delete')), /が a を削除/);
+  assert.equal(said('reject'), said('delete'));
+  const ruled = LOG_KINDS.find(k => k.key === 'rulings');
+  assert.deepEqual(['verify', 'reject', 'delete', 'update'].map(change => ruled.has({ change })), [true, true, true, false]);
+});
+
+test('a job confirms, a deletion has its reason and no stamp', () => {
   assert.match(text(logHTML([row('a.md', 'verify', at(2, 12, 0), { changed_by: bot })])), /canary が a を自動で確認/);
   const html = logHTML([row('a.md', 'reject', at(2, 12, 0), { note: '<b>二重</b>' })]);
   assert.match(html, /&lt;b&gt;二重/);
