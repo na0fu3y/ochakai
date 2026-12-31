@@ -15,6 +15,7 @@ import { questionsIn, withoutQuestions } from '../questions.js';
 import { refreshQueues } from '../queues.js';
 import { resolvers } from '../reading.js';
 import { route, setUnsaved } from '../router.js';
+import { smallStamp } from '../stamp.js';
 import { refreshTree } from '../tree.js';
 import { fetchRevisions } from './history.js';
 import { answersKey, review } from './review.js';
@@ -124,12 +125,17 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       ${wrong.length ? `<section class="editor-wrong" aria-labelledby="wrong-head">
         <h2 id="wrong-head">「違う」と答えた問い</h2>
         ${wrong.map(ask => `<div class="ask md">${md(ask, resolveFile, resolveEntry)}</div>`).join('')}
-        <p id="wrong-goes" hidden>「保存して検証する」を押すと、問いは本文から消えます。</p>
+        <p id="wrong-goes" hidden>「検証済みにする」を付けて保存すると、問いは本文から消えます。</p>
       </section>` : ''}
       ${idField}
-      <div class="place-tabs editor-mode" role="group" aria-label="直し方">
-        <button type="button" data-mode="fields" aria-pressed="true">欄で直す</button>
-        <button type="button" data-mode="source" aria-pressed="false">文書をそのまま直す</button>
+      <div class="editor-bar">
+        <div class="place-tabs" role="group" aria-label="直し方">
+          <button type="button" data-mode="fields" aria-pressed="true">欄で直す</button>
+          <button type="button" data-mode="source" aria-pressed="false">文書をそのまま直す</button>
+        </div>
+        <label class="stamp-place write-only" id="e-stamp" title="保存した内容を、検証済みとして記録します。付けずに保存すると、未検証になります" hidden>
+          <input type="checkbox" id="e-verify">${smallStamp('unverified')}${smallStamp('human-reviewed')}検証済みにする
+        </label>
       </div>
       <div id="fm-error"></div>
       <div class="editor-fields" id="fm-fields">
@@ -149,13 +155,13 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     <div class="dock">
       <a class="btn quiet" href="${away}">キャンセル</a>
       <button class="btn primary write-only" type="submit" form="editor" id="e-save">${editing ? '保存' : '作成'}</button>
-      <button class="btn write-only" type="button" id="e-verify" hidden>保存して検証する</button>
     </div>`;
 
   const docEl = $('#e-doc');
   const bodyEl = $('#e-body');
   const fields = $('#fm-fields');
   let dirty = false;
+  let stamped = false; // put on here, and not saved
   // What #e-doc held when the fields last agreed with it. A hand
   // edit is anything that moves it away from this, and it is what the
   // fields have to be redrawn from — a field showing a value the text no
@@ -173,7 +179,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
 
   // show is which of the two the page has open.
   function show(mode) {
-    for (const b of document.querySelectorAll('.editor-mode button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+    for (const b of document.querySelectorAll('.editor-bar button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     fields.hidden = mode !== 'fields';
     $('#e-source').hidden = mode !== 'source';
   }
@@ -224,11 +230,13 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   }
 
   // What a draft asks has to have been answered before it is verified,
-  // the same as on 確認; a question written or reworded here has not been.
+  // the same as on 確認; a question written or reworded here has not been,
+  // and takes off a stamp put on before it.
   function drawActs() {
     const { questions } = questionsIn(splitDocument(docEl.value)[1]);
     const can = editing && !rev && questions.every(q => given.get(q.ask));
-    $('#e-verify').hidden = !can;
+    $('#e-stamp').hidden = !can;
+    if (!can) $('#e-verify').checked = false;
     if (wrong.length) $('#wrong-goes').hidden = !(can && questions.length);
   }
 
@@ -469,7 +477,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
 
   // Either way the round trips under way land first, so nobody types over
   // a document that is about to be replaced.
-  $('.editor-mode').addEventListener('click', ev => {
+  $('.editor-bar').addEventListener('click', ev => {
     const b = ev.target.closest('button');
     if (!b) return;
     inOrder(async () => {
@@ -485,13 +493,15 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   await inOrder(readBack);
   const opened = docEl.value;
 
-  $('#editor').addEventListener('input', () => { dirty = true; });
+  $('#editor').addEventListener('input', ev => {
+    if (ev.target.id === 'e-verify') stamped = ev.target.checked;
+    else dirty = true;
+  });
   // The router asks before a link in the page leaves this, and warns
   // before the tab does; it forgets the question on the next route.
-  setUnsaved(() => dirty);
+  setUnsaved(() => dirty || stamped);
 
-  $('#editor').addEventListener('submit', ev => { ev.preventDefault(); save(false); });
-  $('#e-verify').addEventListener('click', () => save(true));
+  $('#editor').addEventListener('submit', ev => { ev.preventDefault(); save(); });
 
   const errBox = $('#editor-error');
   function refuse(html) {
@@ -500,16 +510,16 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   }
 
   let saving = false;
-  async function save(verify) {
+  async function save() {
     if (saving) return;
     saving = true;
-    try { await saveOnce(verify); } finally { saving = false; }
+    try { await saveOnce(); } finally { saving = false; }
   }
 
-  // With verify, what is written is the document without the questions
+  // With the stamp on, what is written is the document without the questions
   // that have been answered, and the ruling stands on the version that
   // write made.
-  async function saveOnce(verify) {
+  async function saveOnce() {
     errBox.innerHTML = '';
     const entryId = editing ? entryID : $('#e-id').value.trim().replace(/^\/+|\/+$/g, '');
     if (!entryId) { refuse('パスを入力してください。'); return; }
@@ -517,8 +527,9 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     const before = refusals;
     await inOrder(() => {});
     if (refusals !== before) return;
+    const verify = $('#e-verify').checked;
     if (verify && wrong.length && docEl.value === opened) {
-      refuse('「違う」と答えた問いがあります。本文を直してから検証してください。');
+      refuse('「違う」と答えた問いがあります。本文を直すか、「検証済みにする」を外してください。');
       return;
     }
     const document_ = verify ? withoutQuestions(docEl.value) : docEl.value;
@@ -533,7 +544,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       const saved = await api(conceptURL(entryId), {
         method: 'PUT', doc: document_, onlyIfAbsent: !editing || deleted, ifMatch: version,
       });
-      dirty = false;
+      dirty = stamped = false;
       if (verify) {
         try {
           await verifyEntry(entryId, saved.etag);
