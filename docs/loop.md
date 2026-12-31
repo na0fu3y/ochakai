@@ -41,6 +41,11 @@
 - **却下**: concept は消え、理由が履歴と `log.md` に残る。同じ id には、また
   書ける(設計ドキュメント 0135 §3)。
 
+却下は、理由を残して削除することである。前は正しかったが、もう使わない concept は、
+却下せずに **deprecated** にする。「⋯」にあるステータスで選び、理由と、代わりに使う
+ナレッジを書く。画面も検索結果も残るので、古いレポートの数字を読み直す人や、その
+concept にリンクしている文書が困らない。Web UI の一覧では「非推奨」に畳まれる。
+
 status と trust は別のものである。status(draft / stable / deprecated)は
 書き手が決める段階で、trust(unverified / machine-confirmed / human-reviewed)
 は検証の台帳から決まる。書き手が stable と書いて入れた concept や、検証の

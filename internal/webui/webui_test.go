@@ -125,7 +125,7 @@ func TestFeedsAreLinkableFromTheReviewLoop(t *testing.T) {
 // it reads the document, changes the status line, and writes it back.
 func TestAStatusChangeEditsTheDocumentRatherThanRebuildingIt(t *testing.T) {
 	page := wholePage(t)
-	if !strings.Contains(page, "function withStatus(doc, status)") {
+	if !strings.Contains(page, "function withStatus(doc, status, note = '')") {
 		t.Fatal("the status change no longer goes through a document edit")
 	}
 	body := section(t, page, "async function applyStatus(", "\n}")
@@ -145,7 +145,7 @@ func TestAStatusChangeEditsTheDocumentRatherThanRebuildingIt(t *testing.T) {
 	// so a replace-only edit would report success and change nothing.
 	// The append path lives in withFrontmatterKey, which the type
 	// dropdown shares; a second copy is what this guard exists to stop.
-	fn := section(t, page, "function withStatus(doc, status)", "\n}")
+	fn := section(t, page, "function withStatus(doc, status, note = '')", "\n}")
 	if !strings.Contains(fn, "withFrontmatterKey(doc, 'status', status)") {
 		t.Errorf("withStatus no longer goes through the shared line edit:\n%s", fn)
 	}
@@ -466,7 +466,6 @@ func TestWriteAffordancesAreHiddenOnAReadOnlyDeployment(t *testing.T) {
 	for _, aff := range []struct{ what, marker, open, close string }{
 		{"adding a file", `id="att-upload"`, `<div class="toolbar write-only files-only"`, "</div>"},
 		{"Verify…", `data-do="verify"`, menu, "</div>"},
-		{"Reject…", `data-do="reject"`, menu, "</div>"},
 		{"Move…", `data-do="move"`, menu, "</div>"},
 		{"Delete…", `data-do="delete"`, menu, "</div>"},
 	} {

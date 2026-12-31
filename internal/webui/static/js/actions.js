@@ -132,22 +132,17 @@ export async function movePrefixEntry(from, to) {
   });
 }
 
-// Apply a status transition (full-replacement PUT), prompting for a
-// status_note when the transition needs a recorded reason. Returns true on
-// success, false if the user cancelled the note prompt. Throws on API
-// failure so callers can toast it. Shared by the detail view and the
-// review queue; the entry may be a full Knowledge or a SearchHit (which
-// embeds one), since both carry the writable fields.
-export async function applyStatus(id, status) {
+// Apply a status transition, with the reason for it where one was given:
+// a full-replacement PUT. Throws on API failure so callers can toast it.
+export async function applyStatus(id, status, note = '') {
   // Read the document, change the one line, write it back. The read is
   // what makes this safe: the page never holds the whole entry, only the
   // projection, so anything assembled from what it holds would be missing
   // the rest of the document.
   const v = await api(conceptURL(id));
   await api(conceptURL(id), {
-    method: 'PUT', doc: withStatus(v.document || '', status),
+    method: 'PUT', doc: withStatus(v.document || '', status, note),
   });
-  return true;
 }
 
 // The two rulings a curator makes. Verifying has its own endpoint and is
@@ -234,7 +229,7 @@ export async function recordReject(h, note, on = {}) {
     on.failed?.(e);
     return;
   }
-  toast(`${name}を却下しました。`);
+  toast(`${name}を却下し、削除しました。`);
   refreshTree();
   on.sent?.();
 }

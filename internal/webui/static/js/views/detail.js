@@ -15,14 +15,15 @@ import { descHTML, md } from '../markdown.js';
 import { statusWord } from '../marks.js';
 import { mentionText } from '../mention.js';
 import { headingAnchors, permalinks, tocHTML } from '../outline.js';
-import { askConfirm, askRejectNote } from '../dialog.js';
+import { INSTEAD, askConfirm, askDelete, askDeprecate, askRejectNote } from '../dialog.js';
 import { conceptBar } from '../place.js';
 import { questionsIn } from '../questions.js';
 import { bodyOf, idFromHash, resolvers } from '../reading.js';
 import { failedSince } from '../reports.js';
 import { smallStamp } from '../stamp.js';
-import { goneStanding, standingOf } from '../standing.js';
+import { goneStanding, standingOf, successorOf } from '../standing.js';
 import { knownDirs, refreshTree, revealInTree } from '../tree.js';
+import { STATUS_NOTE } from '../documents.js';
 import { STATUSES, foldType, groupByType, statusClass, typeLabel } from '../vocab.js';
 import { explore, viewExplore } from './explore.js';
 import { fetchRevisions, historyHTML } from './history.js';
@@ -69,6 +70,7 @@ const RULINGS = { verify: '検証', reject: '却下…' };
 const LOOKS = {
   history: id => `<a class="btn" href="${conceptLogHash(id)}">変更箇所を見る</a>`,
   reports: () => '<button type="button" class="btn" data-pane="usage">報告を見る</button>',
+  successor: (id, successor) => `<a class="btn" href="#/k/${idPath(successor)}">後継のナレッジを見る</a>`,
 };
 function writeActs(id, standing) {
   return standing.acts.map((act, i) => {
@@ -80,12 +82,13 @@ function writeActs(id, standing) {
 
 // The line under the title: the tier's own mark, whether the concept is
 // safe to use in a sentence, and what to do about it (standing.js).
-function standingHTML(id, standing, tier, pressed) {
+function standingHTML(entry, standing, tier, pressed) {
+  const { id } = entry;
   const mark = tier ? smallStamp(tier) : '';
   return `${mark ? `<span class="standing-mark" title="${esc(tier)}">${pressed ? mark.replace('class="stamp ', 'class="stamp pressed ') : mark}<span class="sr-only">${esc(tier)}</span></span>` : ''}
     <p><b>${esc(standing.lead)}</b> ${esc(standing.rest)}</p>
     <span class="standing-acts write-only">${writeActs(id, standing)}</span>
-    ${standing.acts.filter(a => LOOKS[a]).map(a => LOOKS[a](id)).join('')}`;
+    ${standing.acts.filter(a => LOOKS[a]).map(a => LOOKS[a](id, successorOf(entry))).join('')}`;
 }
 
 // A cited source, as the note beside the paragraph that cites it.
@@ -292,7 +295,6 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
               </select>
             </span>
             <button type="button" data-do="verify">${isVerified(entry) ? '再検証' : '検証'}</button>
-            <button type="button" class="danger" data-do="reject" title="誤りの理由を残して、このナレッジを却下します">却下…</button>
             <button type="button" data-do="move" title="別のパスへ移動します。このナレッジへのリンクは自動で更新されます">移動…</button>
             <button type="button" class="danger" data-do="delete">削除…</button>
           </div>
@@ -326,15 +328,22 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
     </article>`;
 
   // The standing line is drawn from the read, and again when the reports
-  // arrive if they say something has gone wrong since.
-  const drawStanding = (failures, landing) => {
+  // arrive if they say something has gone wrong since, and when the
+  // frontmatter does if it says why the concept has its status.
+  let failures = [];
+  const drawStanding = landing => {
     const el = $('#standing');
     if (!el) return;
     const standing = standingOf(entry, observed, { failed: failures });
     el.className = `standing ${standing.tone}${standing.confirms ? ' verified-mark' : ''}`;
-    el.innerHTML = standingHTML(entry.id, standing, tier, landing);
+    el.innerHTML = standingHTML(entry, standing, tier, landing);
   };
-  drawStanding([], pressed);
+  drawStanding(pressed);
+  frontmatter().then(({ values = {} }) => {
+    if (!values[STATUS_NOTE] || !body.isConnected) return;
+    entry.status_note = scalarText(values[STATUS_NOTE]);
+    drawStanding(false);
+  });
 
   const { canonicalPath, attPath, attURL, attAddr, findFile, resolveFile, resolveEntry } = resolvers(entry.id, atts);
   const lastSeg = entry.id.split('/').pop(); // the directory its own files sit in, as the body writes it
@@ -564,8 +573,8 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   let usageOnce;
   const usage = () => (usageOnce ??= api('/api/v1/usage/' + idPath(entry.id)));
   usage().then(u => {
-    const failures = failedSince(u.reports, lastVerification(observed)?.at);
-    if (failures.length && body.isConnected) drawStanding(failures, false);
+    failures = failedSince(u.reports, lastVerification(observed)?.at);
+    if (failures.length && body.isConnected) drawStanding(false);
   }).catch(() => { usageOnce = undefined; });
 
   const body = $('#tab-body');
@@ -822,25 +831,50 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
   // Status is a picker, not a row of transition buttons: any transition
   // the API allows is offered (provenance over authorization, design doc
   // 0002). It is the lifecycle value alone — confirming and rejecting are
-  // rulings with their own buttons beside it. Deprecating asks for a
-  // reason; a cancelled prompt puts the picker back.
+  // rulings with their own buttons. Deprecating asks for the reason, which
+  // is what the page then opens with; a cancelled question and a refused
+  // write put the picker back.
   const statusPick = $('#act-status');
-  statusPick.addEventListener('change', async () => {
-    const status = statusPick.value;
+  const setStatus = async (status, note) => {
     try {
-      if (await applyStatus(entry.id, status)) {
-        toast(`ステータスを ${status} に変更しました。`);
-        refreshTree(); // the tree shows status badges
-        viewDetail(entry.id);
-        return;
-      }
-    } catch (e) { toast(failed('ステータスを変更できませんでした', e), 6000); }
-    statusPick.value = entry.status;
+      await applyStatus(entry.id, status, note);
+    } catch (e) {
+      toast(failed('ステータスを変更できませんでした', e), 6000);
+      statusPick.value = entry.status;
+      return;
+    }
+    toast(status === 'deprecated' ? '非推奨にしました。' : `ステータスを ${status} に変更しました。`);
+    refreshTree(); // the tree shows status badges
+    viewDetail(entry.id);
+  };
+  const deprecate = async () => {
+    const note = await askDeprecate(entry.id);
+    if (note === null) statusPick.value = entry.status;
+    else setStatus('deprecated', note);
+  };
+  statusPick.addEventListener('change', () => {
+    if (statusPick.value !== 'deprecated') { setStatus(statusPick.value); return; }
+    closeMenu();
+    deprecate();
   });
   // The Move panel: a destination input seeded with the current path,
   // with every directory the tree has loaded (plus the root) offered as
   // a completion — pick one or edit the path directly.
   const closeMenu = () => { $('#more-menu').open = false; };
+  // What people have been reading is offered to be deprecated instead: a
+  // draft nobody published has nobody to tell.
+  const remove = async question => {
+    const note = await question(entry.id, { published: !['draft', 'deprecated'].includes(entry.status) });
+    if (note === null) return;
+    if (note === INSTEAD) { deprecate(); return; }
+    try {
+      if (note) await rejectEntry(entry.id, note);
+      else await api(conceptURL(entry.id), { method: 'DELETE' });
+    } catch (e) { toast(failed('削除できませんでした', e), 6000); return; }
+    toast(note ? '却下し、削除しました。' : '削除しました。');
+    refreshTree();
+    location.hash = '#/';
+  };
   let verifying = false;
   const acts = {
     verify: () => {
@@ -862,30 +896,13 @@ export async function viewDetail(id, heading = '', { pressed = false } = {}) {
         failed: () => { verifying = false; if (shown()) viewDetail(entry.id); },
       });
     },
-    reject: async () => {
-      const note = await askRejectNote(entry.id);
-      if (note === null) return;
-      try {
-        await rejectEntry(entry.id, note);
-        toast('却下しました。');
-        refreshTree();
-        location.hash = '#/';
-      } catch (e) { toast(failed('却下できませんでした', e), 6000); }
-    },
+    reject: () => remove(askRejectNote),
     move: () => {
       $('#move-panel').hidden = false;
       $('#move-dirs').innerHTML = knownDirs().map(p => `<option value="${esc(p + lastSeg)}">`).join('');
       $('#move-to').focus();
     },
-    delete: async () => {
-      if (!await askConfirm('削除しますか？', `${entry.id} を削除します。履歴は残ります。`, '削除する', { danger: true })) return;
-      try {
-        await api(conceptURL(entry.id), { method: 'DELETE' });
-        toast('削除しました。');
-        refreshTree();
-        location.hash = '#/';
-      } catch (e) { toast(failed('削除できませんでした', e), 6000); }
-    },
+    delete: () => remove(askDelete),
     // The question starts with the concept attached, as an @ attaches one,
     // so the agent reads this one and not whatever a title finds.
     ask: () => {

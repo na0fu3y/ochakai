@@ -69,6 +69,7 @@ export function withBody(document_, body) {
 // document assembled from it would drop everything the projection does
 // not carry — the citations, the contract, the body (design doc 0035 §4
 // is the same bug with fewer fields).
+// A value of null takes the key out.
 export function withFrontmatterKey(doc, key, value) {
   const line = key + ': ' + value;
   // Only the frontmatter is searched: a body line that happens to start
@@ -80,7 +81,7 @@ export function withFrontmatterKey(doc, key, value) {
   const [, open, front, rest] = m;
   const lines = front.split('\n');
   const at = lines.findIndex(l => l.startsWith(key + ':'));
-  if (at < 0) return open + front + line + '\n' + rest;
+  if (at < 0) return value === null ? doc : open + front + line + '\n' + rest;
   // The value the key holds now may run on below its line — a block
   // scalar, or a quoted or plain one folded over lines, which a status
   // may be (decision 0166). Its lines are the indented ones that follow,
@@ -92,10 +93,19 @@ export function withFrontmatterKey(doc, key, value) {
     else if (lines[i].trim() !== '') break;
   }
   const eol = lines[at].endsWith('\r') ? '\r' : '';
-  lines.splice(at, end - at, line + eol);
+  lines.splice(at, end - at, ...(value === null ? [] : [line + eol]));
   return open + lines.join('\n') + rest;
 }
 
-export function withStatus(doc, status) {
-  return withFrontmatterKey(doc, 'status', status);
+// The reason a status has, as the document spells it (okf.StatusNoteKey).
+export const STATUS_NOTE = 'x-ochakai-status-note';
+
+// withStatus changes the status and nothing else but its reason: one given
+// here goes in, and the reason a concept was deprecated goes when it is not
+// deprecated any more.
+export function withStatus(doc, status, note = '') {
+  const was = /^---\r?\n[\s\S]*?^status:\s*["']?deprecated\b[\s\S]*?^---/m.test(doc);
+  const out = withFrontmatterKey(doc, 'status', status);
+  if (note) return withFrontmatterKey(out, STATUS_NOTE, JSON.stringify(note));
+  return was && status !== 'deprecated' ? withFrontmatterKey(out, STATUS_NOTE, null) : out;
 }

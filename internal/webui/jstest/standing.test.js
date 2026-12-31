@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { goneStanding, standingOf } from '../static/js/standing.js';
+import { goneStanding, standingOf, successorOf } from '../static/js/standing.js';
 
 const now = Date.parse('2026-08-10T00:00:00Z');
 const human = (name, at) => ({ by: { kind: 'human', name }, at });
@@ -45,9 +45,13 @@ test('what a reader has to act on first is the sentence, and the rest follows it
   assert.deepEqual(wrong.acts, ['edit', 'reports']);
 
   const old = said({ trust: 'human-reviewed', status: 'deprecated', status_note: '新しい売上に置き換えました。' }, { verified });
-  assert.equal(old.lead, '新しい売上に置き換えました。');
-  assert.match(old.rest, /使わないでください/);
-  assert.equal(old.rest.includes('新しい売上'), false);
+  assert.equal(old.lead, '非推奨です。');
+  assert.match(old.rest, /^このナレッジは使わないでください。新しい売上に置き換えました。/);
+  assert.deepEqual(old.acts, []);
+  // The successor the document names is what a reader needs next.
+  const replaced = said({ status: 'deprecated', links: [{ target: 'metrics/net', text: '純売上' }, { target: 'metrics/new', text: 'superseded_by' }] }, {});
+  assert.deepEqual(replaced.acts, ['successor']);
+  assert.equal(successorOf({ status: 'stable', links: [{ target: 'metrics/new', text: 'superseded_by' }] }), '');
 });
 
 test('a deadline that has not passed says nothing, and one nobody can read says so', () => {

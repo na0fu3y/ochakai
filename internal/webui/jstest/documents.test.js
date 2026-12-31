@@ -116,3 +116,15 @@ test('a seed shows the shape of the type it opens', () => {
   assert.doesNotMatch(insight, /^resource:/m);
   assert.doesNotMatch(insight, /^runtime:/m);
 });
+
+test('a reason goes in with the status it explains, and out with it', () => {
+  const doc = '---\ntype: Metric\nstatus: stable\n---\n\n本文\n';
+  const old = withStatus(doc, 'deprecated', '粗利に "置き換えた"。\n理由は記録を参照');
+  assert.equal(old, '---\ntype: Metric\nstatus: deprecated\nx-ochakai-status-note: "粗利に \\"置き換えた\\"。\\n理由は記録を参照"\n---\n\n本文\n');
+  assert.equal(withStatus(old, 'stable'), doc);
+  // Deprecating again without a reason keeps the one that is there.
+  assert.equal(withStatus(old, 'deprecated'), old);
+  // A note on a status that is not leaving deprecated is the writer's.
+  const noted = '---\ntype: Metric\nstatus: draft\nx-ochakai-status-note: 来期に見直す\n---\n';
+  assert.match(withStatus(noted, 'stable'), /来期に見直す/);
+});

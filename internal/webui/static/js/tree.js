@@ -2,7 +2,7 @@
 // navigation (design docs 0014, 0016).
 
 import { READ_ONLY, api } from './api.js';
-import { treeMark } from './marks.js';
+import { retiredHTML, setAside, treeMark } from './marks.js';
 import { descendSingleRoad } from './descend.js';
 import { $, LOADING } from './dom.js';
 import { esc } from './escape.js';
@@ -120,7 +120,8 @@ function setOpen(d, on) {
 }
 
 // levelHTML renders one browse response: subdirectories, then the
-// concepts at this level — title-first with a short status hint; the id
+// concepts at this level, the deprecated ones behind a line of their own —
+// title-first with a short status hint; the id
 // and full status ride in the tooltip. Concepts and directories are both draggable: dropping one
 // on a directory moves it there, and a directory takes everything under
 // it in one server-side transaction (references rewritten either way) — except on a read-only
@@ -129,13 +130,14 @@ function setOpen(d, on) {
 // the time this runs; the drag handlers check it again at drag time.
 export function levelHTML(res, prefix) {
   const dirs = (res.dirs || []).map(dir => nodeHTML(prefix + dir.name + '/', dir)).join('');
-  const concepts = (res.concepts || []).map(e => `
+  const { current, retired } = setAside(res.concepts);
+  const rows = list => list.map(e => `
     <a class="tree-entry${e.status === 'deprecated' ? ' deprecated' : ''}" data-id="${esc(e.id)}" href="#/k/${idPath(e.id)}" draggable="${READ_ONLY ? 'false' : 'true'}"
        title="${esc(e.id)}(${esc(e.status)})">
       <span class="entry-title">${esc(displayTitle(e))}</span>
       ${treeMark(e)}
     </a>`).join('');
-  return dirs + concepts;
+  return dirs + rows(current) + retiredHTML(retired, rows(retired), `<span class="twist">${CHEVRON}</span>`);
 }
 
 // wireNodes attaches lazy loading to every not-yet-wired node under
@@ -209,6 +211,8 @@ export function markTreeSelection() {
     a.classList.toggle('active', on);
     if (on) active = a;
   });
+  const retired = active?.closest('.retired');
+  if (retired) retired.open = true;
   const dm = location.hash.match(/^#\/(?:dir|access\/in|log\/in)\/(.+)$/);
   const dirPrefix = dm ? dm[1].split('/').map(decodeURIComponent).join('/').replace(/\/*$/, '/') : null;
   document.querySelectorAll('#tree .node').forEach(d => {

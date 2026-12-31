@@ -73,6 +73,14 @@ last entry.
   once for all of them, and a button that folds the column. The count of
   what waits in 確認 is on ☰, so it shows on every page. On a phone the
   sidebar's content is in the menu.
+- **What is deprecated steps aside, and rejecting says that it deletes.**
+  The home page, a directory and the tree fold their deprecated concepts
+  under 非推奨 at the end; search still answers with them, labelled. A
+  deprecated concept's page now shows why, from `x-ochakai-status-note`,
+  which it never did, and leads to the concept its `superseded_by` names.
+  Rejecting is a deletion with a reason, so its dialog and button say
+  却下して削除, 却下… has left the ⋯ menu, and 削除… takes the reason. Both
+  offer to deprecate a published concept instead of deleting it.
 
 ### Security
 

@@ -258,7 +258,10 @@ dialog::backdrop { background: var(--shade); }
 /* The message keeps its lines: what taking a grant away changes is one
    line per person. */
 #ask-message { white-space: pre-line; }
-.dialog-actions { display: flex; justify-content: flex-end; gap: var(--s8); margin-top: var(--s16); }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s8); margin-top: var(--s16); }
+.dialog-actions .btn { white-space: nowrap; }
+#ask-instead { margin-right: auto; }
+@media (max-width: 37.49em) { #ask-instead { flex: 1 0 100%; } }
 /* Alone in its dialog and focused the whole time it is open, so its own
    line says so rather than a ring around the dialog's top. */
 input#palette-q { border: 0; border-bottom: var(--rule) solid var(--line); border-radius: 0; background: none; font-size: var(--t16); padding: var(--s12) var(--s16); }
@@ -526,6 +529,10 @@ body.read-only .badge.status-pick::after { content: none; }
   .loading, .loading span, .stamp.pressed { animation: none; }
 }
 .weak-matches > summary { color: var(--sub); }
+/* The deprecated ones, at the end of the list they came out of. */
+.retired { margin-top: var(--s16); }
+.retired > summary { width: fit-content; color: var(--sub); cursor: pointer; }
+.retired > .words { margin-top: var(--s16); }
 .truncation-note { color: var(--sub); font-size: var(--t13); padding: var(--s8) 0; }
 /* Where the tree or a table starts, when that is not the bundle's root.
    Above the first row, because it is context rather than an entry. */
@@ -928,7 +935,7 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 .browse .twist { align-self: stretch; flex: 0 0 var(--row); display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r8); background: none; color: var(--sub); cursor: pointer; }
 .browse .twist:hover { color: var(--ink); }
 .browse .twist svg { width: var(--s16); height: var(--s16); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--quick); }
-.browse .twist[aria-expanded=true] svg { transform: rotate(90deg); }
+.browse :is(.twist[aria-expanded=true], [open] > summary > .twist) svg { transform: rotate(90deg); }
 .browse .children { margin-left: var(--s16); }
 .browse .dir-name { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: var(--s8); padding-right: var(--s8); border-radius: var(--r8); overflow-wrap: anywhere; }
 /* A title starts where a directory's name does: past the marker. */
@@ -946,6 +953,10 @@ mark, ::selection { background: var(--mark); color: var(--ink); }
 body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible)) .count { opacity: 0; }
 .browse .node-new:hover { background: var(--pick); }
 .browse .entry-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A row like a directory's, with its marker. */
+.browse .retired { margin-top: 0; }
+.browse .retired > summary { display: flex; align-items: center; width: auto; min-height: var(--row); padding: 0 var(--s8) 0 0; border-radius: var(--r8); }
+.browse .retired > summary:hover { background: var(--pick); }
 /* Not for use any more, so it steps back from the ones that are. */
 .browse .tree-entry.deprecated .entry-title { color: var(--sub); }
 /* Drag-and-drop move targets (directories and the root). */

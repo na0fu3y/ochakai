@@ -426,6 +426,7 @@ function acts() {
 function drawBar() {
   const bar = $('#review-bar');
   const { left, wrong, edit } = acts();
+  const { h } = current.item;
   const list = visible(), at = list.indexOf(current.item);
   const key = k => `<kbd aria-hidden="true">${k}</kbd>`;
   bar.hidden = false;
@@ -440,8 +441,8 @@ function drawBar() {
     <div class="review-reject write-only" id="review-reject" hidden>
       <label for="reject-note">却下の理由</label>
       <textarea id="reject-note" rows="2" placeholder="誤っている点と、正しい情報の参照先"></textarea>
-      <p class="meta">一覧と検索結果に表示されなくなり、理由は履歴に残ります。</p>
-      <div class="review-acts"><button type="button" class="btn" id="reject-cancel">やめる</button><button type="button" class="btn danger" id="reject-send">却下する</button></div>
+      <p class="meta">ナレッジは削除され、一覧にも検索結果にも表示されなくなります。理由は履歴に残ります。${h.status === 'draft' ? '' : `使われなくなっただけなら、<a href="${entryHash(h)}">このナレッジの画面</a>の「⋯」で deprecated にできます。`}</p>
+      <div class="review-acts"><button type="button" class="btn" id="reject-cancel">やめる</button><button type="button" class="btn danger" id="reject-send">却下して削除</button></div>
     </div>`;
   $('#reject-note').addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); reject(); }

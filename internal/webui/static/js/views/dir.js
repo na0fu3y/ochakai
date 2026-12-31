@@ -7,6 +7,7 @@ import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { failed, idPath, trustOf } from '../format.js';
 import { kindsOf, reviewedLine, startingKind } from '../home.js';
+import { retiredHTML, setAside } from '../marks.js';
 import { ofPlace, placeBar, placeName } from '../place.js';
 import { loadDirAccess } from './access.js';
 import { browse, revealInTree } from '../tree.js';
@@ -19,15 +20,18 @@ const TRUNCATED = 'この階層の先頭 1000 件を表示しています。残�
 // (which the caller seeded with a placeholder). Concept rows are the
 // search result's — browse concepts carry no attrs/files, so they render
 // as title, status, and description. The concepts are grouped under a
-// heading per type, which is what lets a row leave its type out.
+// heading per type, which is what lets a row leave its type out, and the
+// deprecated ones come last, folded.
 async function loadDirIndex(container, prefix, emptyText) {
   try {
     const res = await api(prefix ? `/api/v1/bundle/${idPath(prefix)}/index.md` : '/api/v1/bundle/index.md');
     if (!container.isConnected) return; // navigated away while loading
     const dirs = (res.dirs || []).map(d => dirCard(prefix, d)).join('');
-    const concepts = groupByType(res.concepts || []).map(g =>
+    const { current, retired } = setAside(res.concepts);
+    const byType = list => groupByType(list).map(g =>
       `<h2 class="type-group"><span class="type-name" title="型: ${esc(g.type)}">${esc(typeLabel(g.type))}</span> <span class="count">${g.concepts.length} 件</span></h2>`
       + g.concepts.map(h => hitCard(h, { inDir: true })).join('')).join('');
+    const concepts = byType(current) + retiredHTML(retired, byType(retired));
     const files = (res.files || []).map(fileCard).join('');
     const note = res.truncated ? `<div class="truncation-note">${TRUNCATED}</div>` : '';
     container.innerHTML = ((dirs && `<div class="dirs">${dirs}</div>`) + concepts + files + note) || `<div class="empty">${emptyText}</div>`;
@@ -111,11 +115,14 @@ async function loadHome(box, emptyText) {
     const list = $('#home-list');
 
     const draw = ({ hits = [], cursor }, key, expanded = false) => {
-      const rows = expanded ? hits : hits.slice(0, SHOWN);
-      list.innerHTML = (rows.length ? `<ul class="words">${rows.map(wordRow).join('')}</ul>`
-        : all.length ? '<div class="empty">この種類のナレッジはありません。</div>' : '')
-        + (rows.length < hits.length ? `<p><button type="button" class="btn" id="home-more">ほか ${hits.length - rows.length} 件を表示</button></p>`
+      const { current, retired } = setAside(hits);
+      const rows = expanded ? current : current.slice(0, SHOWN);
+      const words = concepts => `<ul class="words">${concepts.map(wordRow).join('')}</ul>`;
+      list.innerHTML = (rows.length ? words(rows)
+        : all.length && !retired.length ? '<div class="empty">この種類のナレッジはありません。</div>' : '')
+        + (rows.length < current.length ? `<p><button type="button" class="btn" id="home-more">ほか ${current.length - rows.length} 件を表示</button></p>`
           : cursor ? `<div class="truncation-note">よく使われる順に ${LIMIT} 件を表示しています。ほかのナレッジは、検索するか、ツリーから開いてください。</div>` : '')
+        + retiredHTML(retired, words(retired))
         + (key === '' ? files.map(fileCard).join('') : '');
       $('#home-more')?.addEventListener('click', () => {
         draw({ hits, cursor }, key, true);

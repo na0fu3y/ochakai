@@ -10,6 +10,13 @@
 
 import { actorStr, editedSinceVerified, fmtDate, fmtDateTime, isVerified, lastVerification, trustOf } from './format.js';
 
+// successorOf is the concept a deprecated one names as its replacement
+// (OKF SPEC §5.4), as the server resolved the path, or ''.
+export function successorOf(entry) {
+  if (entry.status !== 'deprecated') return '';
+  return (entry.links || []).find(l => l.text === 'superseded_by')?.target || '';
+}
+
 // Every condition that holds, the one a reader has to act on first:
 //   lead   the sentence, when it comes first
 //   rest   what is said after it then
@@ -20,8 +27,8 @@ function conditions(entry, observed, failed, now) {
   const out = [];
   if (entry.status === 'deprecated') {
     out.push({
-      tone: 'old', lead: entry.status_note || '非推奨になりました。',
-      rest: 'このナレッジは使わないでください。', acts: [],
+      tone: 'old', lead: '非推奨です。',
+      rest: `このナレッジは使わないでください。${entry.status_note || ''}`, acts: successorOf(entry) ? ['successor'] : [],
     });
   }
   if (failed.length) {
