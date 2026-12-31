@@ -84,3 +84,18 @@ test('a command called in the summarised part goes on calling its Skill', () => 
   assert.deepEqual(sent.slice(0, 4).map(m => m.role), ['user', 'agent', 'user', 'agent']);
   assert.ok(!sent.some(m => m.text === '/old 1'));
 });
+
+test('a conversation far too long for one summary is summarised a stretch at a time', () => {
+  for (const turns of [talk(121), talk(61, i => (i % 2 ? 'あ'.repeat(2000) : 'q'))]) {
+    let rounds = 0;
+    for (let at; (at = digestAt(turns)) >= 0; rounds++) {
+      assert.equal(turns[at].digest, undefined, 'each summary reaches further than the last');
+      const ask = [...outbound(turns.slice(0, at + 1)), { role: 'user', text: ASK }];
+      assert.ok(ask.length <= MAX_TURNS && bytes(ask) <= MAX_CONVERSATION_BYTES);
+      turns[at].digest = 'まとめ';
+    }
+    assert.ok(rounds > 1);
+    const sent = outbound(turns);
+    assert.ok(sent.length <= MAX_TURNS && bytes(sent) <= MAX_CONVERSATION_BYTES);
+  }
+});

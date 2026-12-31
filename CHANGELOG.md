@@ -34,6 +34,14 @@ last entry.
   asker reads them, so [the operating guide](docs/guides/operating.md#conversations)
   has the SQL that clears a leaver's without reading them (decision
   [0176](docs/decisions/0176-a-conversation-is-kept-until-its-asker-deletes-it.md)).
+- **A past conversation with the agent can be taken up again.** Choosing
+  one on the agent's page shows it as it was and goes on from its last
+  answer. A result's rows were not kept, so 結果を表示 reads them back from
+  the BigQuery job as the person, without running the query again, for as
+  long as BigQuery has them; the agent is told which results it is not
+  shown and when each ran. Starting or choosing another conversation no
+  longer stops an answer being waited for. Conversations from before the
+  upgrade have no answers to go on from and can still only be read.
 
 ### Security
 

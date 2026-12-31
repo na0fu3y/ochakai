@@ -117,6 +117,21 @@ jobs:
           keep "$turns" '{"asked": "リピート購入率はどう計算していますか？", "read": ["metrics/repeat-purchase-rate"]}'
           turn=$(keep "$turns" '{"asked": "先月の売上は？", "read": ["metrics/revenue", "computations/monthly-revenue", "insights/reading-revenue"], "sql": "SELECT ROUND(SUM(sale_price), 2) AS revenue\nFROM `bigquery-public-data.thelook_ecommerce.order_items`\nWHERE status = '"'Complete'"'"}' | jq -r .turn.id)
           keep "$turns/$turn" '{"verdict": "good", "note": "レポートと同じ数字だった"}'
+          # The API takes no conversation from outside, so one the agent's
+          # page can take up again is written where the server keeps it.
+          docker exec -i "$PG" psql -q -v ON_ERROR_STOP=1 -U t t <<'SQL'
+          INSERT INTO agent_turn (at, actor_kind, actor_name, actor_via, producer, asked, latest, read_ids, proposed_sql, conversation, answer, job)
+          SELECT now() + t.after, a.actor_kind, a.actor_name, a.actor_via, a.producer, '先月のキャンセル率は？', t.latest,
+            t.read_ids, t.proposed_sql, 'screens', t.answer, t.job
+          FROM (SELECT * FROM agent_turn WHERE asked = '先月の売上は？') a, (VALUES
+            (interval '1 second', '先月のキャンセル率は？', ARRAY['metrics/revenue'],
+              E'SELECT ROUND(COUNTIF(status = \'Cancelled\') / COUNT(*), 3) AS cancel_rate\nFROM `bigquery-public-data.thelook_ecommerce.orders`',
+              'キャンセル率の定義は、ナレッジにありません。注文のうち `Cancelled` の割合として、次の SQL で確かめます。', NULL::jsonb),
+            (interval '2 seconds', E'実行 SQL(1.2 MB 読み取り)\n\n```sql\nSELECT ROUND(COUNTIF(status = \'Cancelled\') / COUNT(*), 3) AS cancel_rate\nFROM `bigquery-public-data.thelook_ecommerce.orders`\n```',
+              ARRAY['metrics/revenue'], '', '先月のキャンセル率は **14.9%** です。',
+              '{"project": "screens", "location": "US", "id": "job_screens", "at": "2026-12-01T05:20:00Z"}'::jsonb)
+          ) t (after, latest, read_ids, proposed_sql, answer, job);
+          SQL
           stop "$server"
 
           for side in before after; do

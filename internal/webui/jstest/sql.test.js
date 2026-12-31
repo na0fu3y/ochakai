@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { asFailure, asMessage, fold, queryIn } from '../static/js/sql.js';
+import { asFailure, asMessage, errorIn, fold, queryIn, reread } from '../static/js/sql.js';
 
 const bytes = msgs => msgs.reduce((n, m) => n + new TextEncoder().encode(m.text).length, 0);
 
@@ -56,6 +56,36 @@ test('the query is read back out of what the page wrote, and out of nothing else
   assert.deepEqual(queryIn(asFailure('SELECT y\nFROM t', new Error('x'))), { query: 'SELECT y\nFROM t', failed: true, whole: true });
   assert.deepEqual(queryIn(asFailure('SELECT yyy', new Error('x')).slice(0, 27)), { query: 'SELECT y', failed: true, whole: false });
   assert.equal(queryIn('実行できませんでした。なぜですか？'), null);
+});
+
+test('what BigQuery said is read back out of a failure', () => {
+  assert.equal(errorIn(asFailure('SELECT 1', new Error('a\nb'))), 'a\nb');
+  assert.equal(errorIn(result(1)), '');
+});
+
+const job = { project: 'p', location: 'US', id: 'job_1', at: '2026-12-31T05:20:33Z' };
+
+test('a result says when it ran', () => {
+  const text = asMessage('SELECT 1', { fields: ['x'], rows: [['1']], total: 1, bytes: 1024, job });
+  assert.ok(text.startsWith('実行 SQL(2026-12-31 05:20 UTC に実行、1.0 KB 読み取り)\n\n```sql\n'));
+  assert.equal(queryIn(text).query, 'SELECT 1');
+});
+
+test('a result is read from its job, and one that is gone says so', async t => {
+  const asked = [];
+  let answer = { ok: true, status: 200, body: { jobComplete: true, schema: { fields: [{ name: 'x', type: 'INTEGER' }] }, rows: [{ f: [{ v: '1' }] }], totalRows: '1', totalBytesProcessed: '1024' } };
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    asked.push([url, init.method]);
+    return { ok: answer.ok, status: answer.status, json: async () => answer.body };
+  });
+  assert.deepEqual(await reread(null, job), { fields: ['x'], types: ['INTEGER'], rows: [['1']], total: 1, bytes: 1024, job });
+  assert.equal(asked.length, 1);
+  assert.match(asked[0][0], /^\/bigquery\/v2\/projects\/p\/queries\/job_1\?location=US&/);
+  assert.equal(asked[0][1], 'GET', 'nothing runs');
+  for (const [status, gone] of [[404, true], [403, true], [500, false]]) {
+    answer = { ok: false, status, body: { error: { message: 'Not found' } } };
+    await assert.rejects(reread(null, job), e => e.gone === gone && e.message === 'Not found');
+  }
 });
 
 test('the server can tell where the rows begin, to leave them out of the turn it keeps', () => {

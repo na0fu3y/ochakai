@@ -78,12 +78,35 @@ export async function run(tok, project, query, signal) {
   const at = new Date().toISOString();
   const { r } = await start(tok, project, query, MAX_ROWS, signal);
   const ref = r.jobReference;
+  return { ...shown(r), job: ref?.jobId ? { project: ref.projectId || project, location: ref.location || '', id: ref.jobId, at } : null };
+}
+
+// reread is the result of a query that already ran, read from its job
+// with the reader's own permission: nothing runs and nothing is billed.
+// BigQuery keeps a result for a time only, so it can be gone; that and a
+// reader who may not see it come as an error marked gone.
+export async function reread(tok, job) {
+  let r;
+  try {
+    r = await caller(tok, job.project)(`/queries/${encodeURIComponent(job.id)}?` + new URLSearchParams({
+      location: job.location || '', timeoutMs: '10000', maxResults: String(MAX_ROWS),
+    }), { method: 'GET' });
+  } catch (e) {
+    e.gone = e.status === 403 || e.status === 404;
+    throw e;
+  }
+  if (!r.jobComplete) throw new Error('クエリがまだ完了していません。');
+  return { ...shown(r), job };
+}
+
+// shown is the part of BigQuery's answer the page draws and the agent
+// reads.
+function shown(r) {
   const schema = r.schema?.fields || [];
   const fields = schema.map(f => f.name);
   const types = schema.map(f => (f.mode === 'REPEATED' ? 'REPEATED' : f.type));
   const rows = (r.rows || []).map(row => row.f.map((c, i) => cell(c.v, types[i])));
-  return { fields, types, rows, total: Number(r.totalRows || rows.length), bytes: Number(r.totalBytesProcessed || 0),
-    job: ref?.jobId ? { project: ref.projectId || project, location: ref.location || '', id: ref.jobId, at } : null };
+  return { fields, types, rows, total: Number(r.totalRows || rows.length), bytes: Number(r.totalBytesProcessed || 0) };
 }
 
 // runAll is run for a result the page reads whole rather than shows —
@@ -111,17 +134,21 @@ export async function runAll(tok, project, query, limit) {
   return { rows: out, bytes: Number(first.totalBytesProcessed || 0) };
 }
 
-async function start(tok, project, query, maxResults, signal) {
+function caller(tok, project, signal) {
   const base = `${tok ? 'https://bigquery.googleapis.com' : ''}/bigquery/v2/projects/${encodeURIComponent(project)}`;
-  const call = async (path, init) => {
+  return async (path, init) => {
     const headers = { 'Content-Type': 'application/json' };
     if (tok) headers.Authorization = 'Bearer ' + tok;
     const res = await fetch(base + path, { ...init, headers, signal });
     const body = await res.json().catch(() => ({}));
     signal?.throwIfAborted();
-    if (!res.ok) throw new Error(body.error?.message || `BigQuery ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(body.error?.message || `BigQuery ${res.status}`), { status: res.status });
     return body;
   };
+}
+
+async function start(tok, project, query, maxResults, signal) {
+  const call = caller(tok, project, signal);
   let r = await call('/queries', {
     method: 'POST',
     body: JSON.stringify({ query, useLegacySql: false, maximumBytesBilled: String(MAX_BYTES_BILLED), timeoutMs: 20000, maxResults }),
@@ -150,13 +177,25 @@ function cell(v, type) {
 // asMessage is the result as the person's next message: what ran and
 // the rows as tab-separated text the agent can read. The project is not
 // said — it bills the query and changes nothing the agent reads from it.
+// When it ran is, because a conversation can be taken up again on another
+// day, with data that has moved since.
 export function asMessage(query, res) {
   let table = [res.fields.join('\t'), ...res.rows.map(r => r.join('\t'))].join('\n');
   let cut = res.rows.length < res.total;
   if (table.length > MAX_CHARS) { table = table.slice(0, MAX_CHARS); cut = true; }
-  return `実行 SQL(${fmtBytes(res.bytes)} 読み取り)\n\n`
+  return `実行 SQL(${res.job ? `${ranAt(res.job)} に実行、` : ''}${fmtBytes(res.bytes)} 読み取り)\n\n`
     + '```sql\n' + query + '\n```\n\n'
     + `結果(全 ${res.total} 行${cut ? '、先頭だけ' : ''}):\n\n` + '```\n' + table + '\n```';
+}
+
+// ranAt is in UTC, as the date the agent is told is.
+const ranAt = job => `${new Date(job.at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+
+// withoutRows is a query that ran in a conversation taken up again, as
+// the message goes back to the agent: the turn kept the query and not its
+// result, and the agent is told so rather than left to guess the numbers.
+export function withoutRows(text, job) {
+  return `${text}\n\n結果: 会話を再開したため、ここにはありません。この SQL は${job ? ` ${ranAt(job)} に` : ''}実行済みで、そのあとの答えは結果を読んで書かれています。`;
 }
 
 // asFailure is a query that did not run, as the person's next message:
@@ -172,6 +211,11 @@ export function asFailure(query, err) {
 export function queryIn(text) {
   const m = /^(?:実行 SQL\([^\n]*\)|(実行できませんでした))\n\n```sql\n([\s\S]*?)(\n```|$)/.exec(text);
   return m && { query: m[2], failed: !!m[1], whole: !!m[3] };
+}
+
+// errorIn is what BigQuery said in a message asFailure wrote.
+export function errorIn(text) {
+  return /\n```\n\nエラー: ([\s\S]*)$/.exec(text)?.[1] || '';
 }
 
 // The server refuses a conversation carrying more text than this
