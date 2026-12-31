@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { begins, conversations, dayOf, resumed } from '../static/js/past.js';
 import { outbound } from '../static/js/digest.js';
-import { asFailure } from '../static/js/sql.js';
+import { asFailure, asMessage } from '../static/js/sql.js';
 
 let n = 0;
 const turn = (asked, latest = asked, more = {}) => ({
@@ -57,6 +57,7 @@ test('a conversation taken up again reads as it did, without the rows', () => {
   assert.equal(turns[2].sqlFailed, true);
   assert.equal(turns[2].error, 'Unrecognized name: x');
   assert.deepEqual(turns[4].rowless, { query: 'SELECT 1', job });
+  assert.equal(turns[4].before, '');
   assert.equal(turns[5].verdict, 'bad');
   assert.equal(turns[5].diagnosed, true);
   assert.equal(turns[3].diagnosed, false);
@@ -64,6 +65,21 @@ test('a conversation taken up again reads as it did, without the rows', () => {
   assert.equal(sent[1].text, '確かめます。\n\n```sql\nSELECT x\n```');
   assert.match(sent[4].text, /SELECT 1[\s\S]*結果: 会話を再開したため[\s\S]*2026-12-01 05:20 UTC に実行済み/);
   assert.equal(sent[4].result, false, 'there is nothing in it to fold');
+});
+
+test('a query run again still says when it ran before', () => {
+  const before = '2026-11-01T01:02:00Z', c = { conversation: 'A', answer: 'はい' };
+  const res = { fields: ['x'], rows: [['1']], total: 1, bytes: 1024, job };
+  const kept = asMessage('SELECT 1', res, before).split('\n\n結果(')[0]; // as the server keeps it
+  const turns = resumed(conversations([
+    turn('粗利は？', '粗利は？', c), turn('粗利は？', kept, { ...c, job }),
+    turn('粗利は？', asFailure('SELECT 1', new Error('no'), before), c),
+  ].reverse())[0]);
+  assert.equal(turns[2].before, before);
+  assert.deepEqual(turns[2].rowless, { query: 'SELECT 1', job });
+  assert.match(turns[2].text, /前回は 2026-11-01 01:02 UTC に実行[\s\S]*2026-12-01 05:20 UTC に実行済み/);
+  assert.equal(turns[4].before, before);
+  assert.equal(turns[4].query, 'SELECT 1');
 });
 
 test('what this page still holds of it is taken as it is, with its results', () => {

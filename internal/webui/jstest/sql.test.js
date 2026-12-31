@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { asFailure, asMessage, errorIn, fold, queryIn, reread } from '../static/js/sql.js';
+import { asFailure, asMessage, beforeIn, errorIn, fold, queryIn, reread } from '../static/js/sql.js';
 
 const bytes = msgs => msgs.reduce((n, m) => n + new TextEncoder().encode(m.text).length, 0);
 
@@ -69,6 +69,24 @@ test('a result says when it ran', () => {
   const text = asMessage('SELECT 1', { fields: ['x'], rows: [['1']], total: 1, bytes: 1024, job });
   assert.ok(text.startsWith('実行 SQL(2026-12-31 05:20 UTC に実行、1.0 KB 読み取り)\n\n```sql\n'));
   assert.equal(queryIn(text).query, 'SELECT 1');
+});
+
+test('a query run again carries both dates, and folds like any other', () => {
+  const job = { project: 'p', location: 'US', id: 'j', at: '2026-12-31T05:20:00Z' };
+  const text = asMessage('SELECT 1', { fields: ['x'], rows: [['1']], total: 1, bytes: 1024, job }, '2026-12-01T05:20:30Z');
+  assert.match(text, /^実行 SQL\(2026-12-31 05:20 UTC に実行、前回は 2026-12-01 05:20 UTC に実行、1\.0 KB 読み取り\)/);
+  assert.match(text, /両方の数字を実行日時と並べて/);
+  assert.deepEqual(queryIn(text), { query: 'SELECT 1', failed: false, whole: true });
+  assert.equal(beforeIn(text), '2026-12-01T05:20:00Z');
+  assert.equal(beforeIn(result(1)), '');
+  const msgs = [{ role: 'user', text, result: true }, { role: 'user', text: result(1), result: true }];
+  const folded = fold(msgs, 1)[0].text;
+  assert.doesNotMatch(folded, /結果\(全|並べて/);
+  assert.match(folded, /前回は 2026-12-01/);
+  const failed = asFailure('SELECT 1', new Error('x'), job.at);
+  assert.deepEqual(queryIn(failed), { query: 'SELECT 1', failed: true, whole: true });
+  assert.equal(beforeIn(failed), '2026-12-31T05:20:00Z');
+  assert.equal(errorIn(failed), 'x');
 });
 
 test('a result is read from its job, and one that is gone says so', async t => {

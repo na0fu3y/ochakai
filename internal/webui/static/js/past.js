@@ -4,7 +4,7 @@
 // the message it answered: which conversation it belongs to is read from
 // the order the turns came in.
 
-import { errorIn, queryIn, withoutRows } from './sql.js';
+import { beforeIn, errorIn, queryIn, withoutRows } from './sql.js';
 
 // The producer this deployment's own agent signs its turns with. A turn
 // some other agent kept was not a conversation on this page.
@@ -64,8 +64,9 @@ export function resumed(c, held = []) {
 function message({ latest, job }) {
   const ran = queryIn(latest);
   if (!ran) return { role: 'user', text: latest };
-  if (ran.failed) return { role: 'user', text: latest, sqlFailed: true, error: errorIn(latest), query: ran.query };
-  return { role: 'user', text: withoutRows(latest, job), sqlResult: true, rowless: { query: ran.query, job } };
+  const before = beforeIn(latest);
+  if (ran.failed) return { role: 'user', text: latest, before, sqlFailed: true, error: errorIn(latest), query: ran.query };
+  return { role: 'user', text: withoutRows(latest, job), before, sqlResult: true, rowless: { query: ran.query, job } };
 }
 
 // dayOf is the heading a conversation stands under, with the year where it
