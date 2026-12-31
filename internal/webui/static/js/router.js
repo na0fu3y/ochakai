@@ -6,7 +6,7 @@
 import { askConfirm } from './dialog.js';
 import { view } from './dom.js';
 import { parseKPath } from './format.js';
-import { closeDrawer, showSection } from './sidebar.js';
+import { leaveMenu, showSection } from './sidebar.js';
 import { markTreeSelection } from './tree.js';
 import { viewAsk } from './views/ask.js';
 import { viewDetail } from './views/detail.js';
@@ -164,9 +164,9 @@ export function route() {
     viewHome();
   }
   markTreeSelection();
-  // Left open across a navigation, the drawer covered the page the tap in
+  // Left open across a navigation, the menu covered the page the tap in
   // it had asked for.
-  closeDrawer();
+  leaveMenu();
   // A navigation replaced the main region in place. Focus follows it, so
   // the next Tab continues inside the new view and a screen reader reads
   // it out — but not on the first render, where the browser has just

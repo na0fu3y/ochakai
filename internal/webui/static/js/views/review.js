@@ -236,8 +236,8 @@ function drawList(error = '') {
   markOpen();
 }
 
-// The path is said with the count and in place of it: where the sidebar is
-// a drawer, the field that narrows the list is not on screen.
+// The path is said with the count and in place of it: where there is no
+// column, the field that narrows the list is not on screen.
 const within = () => (review.prefix ? `${esc(review.prefix)} の ` : '');
 const nothing = () => (review.prefix ? `${esc(review.prefix)} に確認待ちはありません。` : '確認待ちはありません。');
 

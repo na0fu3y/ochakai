@@ -156,7 +156,7 @@ async function inspect(page) {
           + ' ' + Math.round(r.width) + 'x' + Math.round(r.height));
       }
     }
-    for (const el of document.querySelectorAll('#view *, .sidebar *, header *')) {
+    for (const el of document.querySelectorAll('#view *, .sidebar *, #menu[open] *, header *')) {
       if (!el.childNodes.length || ![...el.childNodes].some(c => c.nodeType === 3 && c.textContent.trim())) continue;
       const px = parseFloat(getComputedStyle(el).fontSize);
       if (px < 12) out.tiny.push(el.textContent.trim().slice(0, 30) + ' ' + px + 'px');

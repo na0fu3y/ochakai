@@ -63,14 +63,15 @@ last entry.
 - **たずねる on a concept attaches the concept.** The question used to start
   with its title, which the agent then had to search for; it now starts
   with `@` and the id, in a new conversation.
-- **Every page of the web UI has the same sidebar, and the header is one
-  row.** ナレッジ, 確認 and エージェント moved from tabs in the header to
-  the top of the sidebar, and under them stands what the page chooses
-  from: the directories, the kinds of review, or the conversations. The
-  three had columns of three widths, and 確認 had no way back to the tree;
-  there is now one width, dragged once for all of them. ☰ at the left end
-  of the header folds it. On a phone it is a drawer, so 確認 and its count
-  are one tap further away.
+- **Every page of the web UI has one menu and one sidebar.** ナレッジ, 確認
+  and エージェント moved from tabs in the header to a menu that ☰ opens over
+  the page, as in the Google Cloud console, with ✕ where ☰ was. The sidebar
+  holds what the page on screen chooses from: the directories, the kinds
+  of review, or the conversations. The three had columns of three widths,
+  and 確認 had no way back to the tree; there is now one width, dragged
+  once for all of them, and a button that folds the column. The count of
+  what waits in 確認 is on ☰, so it shows on every page. On a phone the
+  sidebar's content is in the menu.
 
 ### Security
 

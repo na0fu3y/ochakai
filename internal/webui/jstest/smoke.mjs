@@ -164,6 +164,20 @@ try {
       sidebar: document.querySelector('.sidebar').getBoundingClientRect(),
     })`));
 
+  // The menu lies over the page, header included, and what closes it is
+  // where what opened it was: a second press in one place undoes the first.
+  await check('the menu opens over the header, and closes where it opened',
+    await waitFor(`(() => {
+      const at = id => { const r = document.querySelector(id).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); };
+      const menu = document.querySelector('#menu'), was = at('#menu-open'), view = at('#view');
+      document.querySelector('#menu-open').focus();
+      document.querySelector('#menu-open').click();
+      const over = menu.open && at('#menu-close') === was && at('#view') === view
+        && menu.getBoundingClientRect().top === 0 && menu.querySelectorAll('#sections a[data-route]').length === 3;
+      document.querySelector('#menu-close').click();
+      return over && !menu.open && document.activeElement.id === 'menu-open';
+    })()`), shown);
+
   await go('#/search');
   // Guarded rather than assumed: on a page that did not finish loading
   // there is no box to type in, and the failure worth printing is the

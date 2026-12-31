@@ -1,51 +1,44 @@
-// The one sidebar, on every page: the three places to be, and under them
-// what the place on screen is walked by — the tree, the review queues, or
-// the conversations with the agent.
+// The frame's two ways to move: the menu, which is the places to be, and
+// the column, which is what the place on screen is walked by — the tree,
+// the review queues, or the conversations with the agent.
 
 import { $ } from './dom.js';
 
-// It is a column where there is room for one, and a drawer over the page
-// where there is not. The button at the head of the top bar opens and
-// closes either; the drawer lies under the bar, so the button stays where
-// it was pressed. Escape, a press on the shade and going somewhere close
-// the drawer too.
 const shell = $('#shell');
-const wide = matchMedia('(min-width: 52.5em)');
+const menu = $('#menu');
 const toggle = $('#side-toggle');
 
-// As a column, the collapsed choice persists per browser. A drawer is
-// closed on every page.
+// The menu lies over the page at every width. showModal() keeps the
+// keyboard inside and closes on Escape, and closing gives the focus back
+// to the button that opened it.
+$('#menu-open').addEventListener('click', () => menu.showModal());
+$('#menu-close').addEventListener('click', () => menu.close());
+// A press on the shade reaches the dialog itself, as one on the menu's own
+// ground does. A link to the page
+// already on screen moves nothing, so the router does not hear of it; one
+// that did something here instead (tree.js) leaves the menu open to show it.
+menu.addEventListener('click', e => {
+  if ((e.target === menu && e.clientX >= menu.offsetWidth) || (e.target.closest('a') && !e.defaultPrevented)) menu.close();
+});
+
+// leaveMenu puts the menu away when what was asked for in it is on the page.
+export function leaveMenu() {
+  menu.close();
+}
+
+// Where there is no room for a column, what would be in it stands in the
+// menu under the places: a phone has one thing to open, not two.
+const wide = matchMedia('(min-width: 52.5em)');
+const settle = () => (wide.matches ? $('#sidebar') : menu).append($('#side-body'));
+wide.addEventListener('change', settle);
+settle();
+
+// The collapsed choice persists per browser. The button stays where it
+// was, at the head of the strip that is left.
+const sayOpen = () => toggle.setAttribute('aria-expanded', String(!shell.classList.contains('side-collapsed')));
 if (localStorage.getItem('ochakai.sidebar') === 'collapsed') shell.classList.add('side-collapsed');
-const isOpen = () => (wide.matches ? !shell.classList.contains('side-collapsed') : shell.classList.contains('side-open'));
-const sayOpen = () => toggle.setAttribute('aria-expanded', String(isOpen()));
-wide.addEventListener('change', sayOpen);
 sayOpen();
-
-function setDrawer(on) {
-  shell.classList.toggle('side-open', on);
-  sayOpen();
-}
-
-// closeDrawer puts the drawer away, and answers whether there was one.
-export function closeDrawer() {
-  const was = !wide.matches && isOpen();
-  setDrawer(false);
-  return was;
-}
-const dismiss = () => { if (closeDrawer()) toggle.focus(); };
-shell.addEventListener('click', e => { if (e.target === shell) dismiss(); }); // the shade
-document.addEventListener('keydown', e => { if (e.key === 'Escape') dismiss(); });
-// A link to the page already on screen moves nothing, so the router does
-// not hear of it. One that did something here instead (tree.js) leaves the
-// drawer open to show it.
-$('#sidebar').addEventListener('click', e => { if (e.target.closest('a') && !e.defaultPrevented) closeDrawer(); });
 toggle.addEventListener('click', () => {
-  if (!wide.matches) {
-    setDrawer(!isOpen());
-    // A drawer lies over the page, so the keyboard goes into it.
-    if (isOpen()) $('#sections .active').focus();
-    return;
-  }
   const collapsed = shell.classList.toggle('side-collapsed');
   localStorage.setItem('ochakai.sidebar', collapsed ? 'collapsed' : 'open');
   sayOpen();
@@ -78,7 +71,8 @@ resize.addEventListener('dblclick', () => {
   localStorage.removeItem('ochakai.sidebar-width');
 });
 
-// showSection marks the place on screen and shows what it is walked by.
+// showSection marks the place on screen, names the column after it and
+// shows what it is walked by.
 // here is whether the page is the one the row leads to, rather than one
 // further in.
 export function showSection(route, here) {
@@ -89,6 +83,7 @@ export function showSection(route, here) {
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', here ? 'page' : 'true');
     else a.removeAttribute('aria-current');
+    if (on) $('#side-name').textContent = a.querySelector('.name').textContent;
   });
   $('#side-tree').hidden = route !== 'home';
   $('#side-view').replaceChildren(); // its view writes it again
