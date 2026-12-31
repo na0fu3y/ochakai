@@ -4,52 +4,54 @@
 
 import { $ } from './dom.js';
 
-// It is a column where there is room for one, and a drawer over the page
-// where there is not. The button at the head of the top bar opens and
-// closes either; the drawer lies under the bar, so the button stays where
-// it was pressed. Escape, a press on the shade and going somewhere close
-// the drawer too.
 const shell = $('#shell');
+
+// Where there is room it is a column, and the button at its head folds it
+// to a strip with the places' icons. The button stays where it was, and
+// the choice persists per browser.
 const wide = matchMedia('(min-width: 52.5em)');
 const toggle = $('#side-toggle');
+let folded = localStorage.getItem('ochakai.sidebar') === 'collapsed';
+function fold() {
+  shell.classList.toggle('side-collapsed', folded && wide.matches);
+  toggle.setAttribute('aria-expanded', String(!folded));
+}
+fold();
+toggle.addEventListener('click', () => {
+  folded = !folded;
+  localStorage.setItem('ochakai.sidebar', folded ? 'collapsed' : 'open');
+  fold();
+});
 
-// As a column, the collapsed choice persists per browser. A drawer is
-// closed on every page.
-if (localStorage.getItem('ochakai.sidebar') === 'collapsed') shell.classList.add('side-collapsed');
-const isOpen = () => (wide.matches ? !shell.classList.contains('side-collapsed') : shell.classList.contains('side-open'));
-const sayOpen = () => toggle.setAttribute('aria-expanded', String(isOpen()));
-wide.addEventListener('change', sayOpen);
-sayOpen();
-
+// Where there is not, it is a drawer over the page, closed on every page.
+// The button in the top bar opens and closes it; the drawer lies under the
+// bar, so the button stays where it was pressed. Escape, a press on the
+// shade and going somewhere close it too.
+const opener = $('#side-open');
+const isOpen = () => shell.classList.contains('side-open');
 function setDrawer(on) {
   shell.classList.toggle('side-open', on);
-  sayOpen();
+  opener.setAttribute('aria-expanded', String(on));
 }
+opener.addEventListener('click', () => {
+  setDrawer(!isOpen());
+  // A drawer lies over the page, so the keyboard goes into it.
+  if (isOpen()) $('#sections .active').focus();
+});
+wide.addEventListener('change', () => { setDrawer(false); fold(); });
 
-// closeDrawer puts the drawer away, and answers whether there was one.
+// closeDrawer puts the drawer away when what was asked for in it is on
+// the page.
 export function closeDrawer() {
-  const was = !wide.matches && isOpen();
   setDrawer(false);
-  return was;
 }
-const dismiss = () => { if (closeDrawer()) toggle.focus(); };
+const dismiss = () => { if (isOpen()) { setDrawer(false); opener.focus(); } };
 shell.addEventListener('click', e => { if (e.target === shell) dismiss(); }); // the shade
 document.addEventListener('keydown', e => { if (e.key === 'Escape') dismiss(); });
 // A link to the page already on screen moves nothing, so the router does
 // not hear of it. One that did something here instead (tree.js) leaves the
 // drawer open to show it.
 $('#sidebar').addEventListener('click', e => { if (e.target.closest('a') && !e.defaultPrevented) closeDrawer(); });
-toggle.addEventListener('click', () => {
-  if (!wide.matches) {
-    setDrawer(!isOpen());
-    // A drawer lies over the page, so the keyboard goes into it.
-    if (isOpen()) $('#sections .active').focus();
-    return;
-  }
-  const collapsed = shell.classList.toggle('side-collapsed');
-  localStorage.setItem('ochakai.sidebar', collapsed ? 'collapsed' : 'open');
-  sayOpen();
-});
 
 // The divider drags: the raw pointer x is the width, and app.css clamps
 // it where it is used, so nothing here needs to know the bounds. The

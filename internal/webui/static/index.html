@@ -48,7 +48,10 @@
 </head>
 <body>
 <header class="topbar">
-  <button id="side-toggle" title="サイドバーを開閉" aria-label="サイドバーを開閉" aria-controls="sidebar">☰</button>
+  <!-- Where the sidebar is a drawer, this is what opens it, and what is
+       waiting is said on it too (queues.js): the row that says it is in
+       the drawer. -->
+  <button type="button" class="icon-btn" id="side-open" title="メニュー" aria-label="メニューを開閉" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg><span class="waiting" id="open-waiting" aria-hidden="true" hidden></span></button>
   <!-- The name, and the build answering as it. One flex item rather than
        two, because the topbar's own gap is the distance between
        controls: at that distance the version reads as belonging to the
@@ -71,15 +74,21 @@
 </header>
 <div class="shell" id="shell">
   <!-- One sidebar on every page: the three places to be, and under them
-       what the place on screen is walked by. The tree is ナレッジ's and
-       is kept while another place is shown; the review queues and the
-       conversations are written into #side-view by their own views. -->
+       what the place on screen is walked by. The tree is ナレッジ's and is
+       kept while another place is shown; the review queues and the
+       conversations are written into #side-view by their own views.
+       Folded, it is a strip with the places' icons. -->
   <aside class="sidebar" id="sidebar" aria-label="サイドバー">
+    <div class="side-top">
+      <span class="lbl">メニュー</span>
+      <button type="button" class="icon-btn" id="side-toggle" title="サイドバーを開閉" aria-label="サイドバーを開閉" aria-controls="sidebar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2zM6 3v10"/></svg></button>
+    </div>
     <nav class="sections" id="sections" aria-label="メインナビゲーション">
-      <a href="#/" data-route="home">ナレッジ</a><a href="#/review" data-route="review">確認<span class="waiting" id="nav-waiting" hidden></span></a>
+      <a href="#/" data-route="home" title="ナレッジ"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.5C6.5 3.4 4.4 3 2 3v9c2.4 0 4.5.4 6 1.5 1.5-1.1 3.6-1.5 6-1.5V3c-2.4 0-4.5.4-6 1.5zM8 4.5v9"/></svg><span class="name">ナレッジ</span></a>
+      <a href="#/review" data-route="review" title="確認"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5l1.3 1.3L6 3M8.5 4.5H14M2 11.5l1.3 1.3L6 10M8.5 11.5H14"/></svg><span class="name">確認</span><span class="waiting" id="nav-waiting" hidden></span></a>
       <!-- エージェント is the deployment's own agent (design doc 0142): off
            by default, so the row is drawn only where stats says it answers. -->
-      <a href="#/ask" data-route="ask" class="agent-only">エージェント</a>
+      <a href="#/ask" data-route="ask" title="エージェント" class="agent-only"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H8l-3.5 2.5V11H3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/></svg><span class="name">エージェント</span></a>
     </nav>
     <div class="side-body">
       <div id="side-tree">

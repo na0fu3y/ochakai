@@ -164,6 +164,19 @@ try {
       sidebar: document.querySelector('.sidebar').getBoundingClientRect(),
     })`));
 
+  // Folded, the column keeps the places: the count of what waits and the
+  // way to it are not put away with the tree.
+  await check('the folded sidebar still leads to the places',
+    await waitFor(`(() => {
+      const press = () => document.querySelector('#side-toggle').click();
+      const side = document.querySelector('.sidebar'), was = side.offsetWidth;
+      press();
+      const strip = side.offsetWidth < was / 2 && !document.querySelector('.side-body').offsetWidth
+        && [...document.querySelectorAll('#sections a:not(.agent-only)')].every(a => a.offsetWidth >= 24 && a.offsetWidth <= side.offsetWidth);
+      press();
+      return strip && side.offsetWidth === was;
+    })()`), shown);
+
   await go('#/search');
   // Guarded rather than assumed: on a page that did not finish loading
   // there is no box to type in, and the failure worth printing is the

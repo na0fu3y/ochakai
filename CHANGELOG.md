@@ -68,9 +68,10 @@ last entry.
   the top of the sidebar, and under them stands what the page chooses
   from: the directories, the kinds of review, or the conversations. The
   three had columns of three widths, and 確認 had no way back to the tree;
-  there is now one width, dragged once for all of them. ☰ at the left end
-  of the header folds it. On a phone it is a drawer, so 確認 and its count
-  are one tap further away.
+  there is now one width, dragged once for all of them. A button in the
+  sidebar folds it to a strip that keeps the three icons and the count of
+  what waits. On a phone it is a drawer that ☰ in the header opens, with
+  the same count on ☰.
 
 ### Security
 

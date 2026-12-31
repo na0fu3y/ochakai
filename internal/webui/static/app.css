@@ -197,6 +197,18 @@ pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
   .ver.differs { overflow: hidden; text-overflow: ellipsis; }
 }
 
+/* A button that is one mark, in the frame. */
+.icon-btn { position: relative; display: grid; place-items: center; flex: none; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: var(--r8); background: none; color: var(--ink); cursor: pointer; }
+.icon-btn:hover { background: var(--pick); }
+:is(.icon-btn, .sections) svg { width: var(--s16); height: var(--s16); flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn svg { width: var(--t20); height: var(--t20); }
+/* Only where the sidebar is a drawer. */
+@media (min-width: 52.5em) { #side-open { display: none; } }
+/* How much is waiting, over the corner of the mark that leads to it.
+   Absent rather than zero when there is nothing: a number that is always
+   there stops being read. */
+:is(#open-waiting, .side-collapsed .waiting) { position: absolute; left: 55%; top: 0; padding: 0 var(--s4); border-radius: var(--r8); background: var(--ink); color: var(--bg); font-size: var(--t13); font-weight: 600; line-height: var(--lh-head); }
+
 /* ---- quick open (Ctrl+K) and dialogs ---- */
 .palette-btn {
   font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: var(--s8);
@@ -257,10 +269,10 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
   display: grid; --side-col: clamp(var(--w192), var(--side-w, var(--w256)), min(var(--w544), 45vw));
   grid-template-columns: var(--side-col) minmax(0, 1fr); position: relative; min-height: calc(100vh - var(--top));
 }
-/* The topbar toggle collapses the sidebar for reading room; the choice
-   persists (sidebar.js). */
-.shell.side-collapsed { grid-template-columns: minmax(0, 1fr); }
-.shell.side-collapsed :is(.sidebar, .side-resize) { display: none; }
+/* Collapsed for reading room, it is a strip with the places' icons and
+   the button that brings it back; the choice persists (sidebar.js). */
+.shell.side-collapsed { grid-template-columns: max-content minmax(0, 1fr); }
+.shell.side-collapsed :is(.side-body, .side-resize) { display: none; }
 /* The handle rides the sidebar's right edge for the shell's full height.
    Wide enough to be grabbed; visible only on hover or mid-drag. */
 .side-resize { position: absolute; top: 0; bottom: 0; left: calc(var(--side-col) - var(--s4)); width: var(--s8); cursor: col-resize; touch-action: none; }
@@ -268,28 +280,31 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 /* The second cell holds the view and whatever banner sits above it, so
    a banner never becomes a grid row of its own. */
 .content { min-width: 0; }
-#side-toggle { font: inherit; font-size: var(--t16); background: none; border: 0; cursor: pointer; color: var(--ink); min-width: var(--tap); min-height: var(--tap); padding: 0; margin-right: calc(-1 * var(--s16)); border-radius: var(--r8); }
-#side-toggle:hover { background: var(--pick); }
 .sidebar {
   display: flex; flex-direction: column; position: sticky; top: var(--top); height: calc(100vh - var(--top));
   border-right: var(--hair) solid var(--line); background: var(--panel);
 }
 /* The places to be stay put; what the place is walked by scrolls under
    them. */
-.sections { flex: none; padding: var(--s8); border-bottom: var(--hair) solid var(--line); }
-.sections a { display: flex; align-items: center; min-height: var(--row); padding: 0 var(--s8); border-radius: var(--r8); }
+.side-top { display: flex; align-items: center; justify-content: space-between; flex: none; padding: var(--s8) var(--s8) 0 var(--s16); }
+.sections { flex: none; padding: 0 var(--s8) var(--s8); border-bottom: var(--hair) solid var(--line); }
+.sections a { position: relative; display: flex; align-items: center; gap: var(--s12); min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
 .sections a:hover { background: var(--pick); }
 .sections a.active { background: var(--pick); font-weight: 600; }
-/* How much is waiting, on the row that leads to it (design doc 0049).
-   Absent rather than zero when there is nothing: a number that is always
-   there stops being read. */
-.sections .waiting { margin-left: auto; font-size: var(--t13); font-weight: 400; }
+.shell:not(.side-collapsed) .sections .waiting { margin-left: auto; font-size: var(--t13); font-weight: 400; }
+.side-collapsed .side-top { padding-left: var(--s8); }
+.side-collapsed .side-top .lbl { display: none; }
+.side-collapsed .sections { border-bottom: 0; }
+.side-collapsed .sections a { width: var(--tap); padding: 0; justify-content: center; }
+/* Still the row's name to who hears it. */
+.side-collapsed .sections .name { position: absolute; width: var(--hair); height: var(--hair); overflow: hidden; clip-path: inset(50%); }
 .side-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s8) var(--s8) var(--s32); }
 .filterbar > summary::-webkit-details-marker { display: none; }
 .filterbar > summary::before { content: '▸'; color: var(--sub); margin-right: var(--s8); }
 .filterbar[open] > summary::before { content: '▾'; }
 .side-head { display: flex; align-items: center; margin-bottom: var(--s4); }
-.side-head .lbl { padding-left: var(--s8); color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-head .lbl { padding-left: var(--s8); }
+.sidebar .lbl { color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-head .btn { min-width: var(--tap); padding: 0; border-color: transparent; background: none; }
 .side-head .btn:hover { background: var(--pick); }
 /* Where there is no room for a column it is a drawer over the page, under
@@ -297,11 +312,11 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
    shell's own, so that a press on it reaches the shell and closes the
    drawer. */
 @media (max-width: 52.49em) {
-  #side-toggle { margin-right: 0; }
-  .side-resize { display: none; }
-  .shell, .shell.side-collapsed { display: block; min-height: 0; }
+  .side-resize, .side-top { display: none; }
+  .shell { display: block; min-height: 0; }
   .shell .sidebar { display: none; }
   .shell.side-open .sidebar { display: flex; position: fixed; inset: var(--top) 14% 0 0; height: auto; max-width: var(--w384); z-index: 20; }
+  .sections { padding-top: var(--s8); }
   .side-body { overscroll-behavior: contain; }
   .shell.side-open::before { content: ''; position: fixed; inset: var(--top) 0 0; z-index: 15; background: var(--shade); }
 }
