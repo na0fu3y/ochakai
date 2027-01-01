@@ -30,6 +30,12 @@ last entry.
   history is a page under the concept: its path leads back to it, and the
   directory's tabs are no longer on it. The same act has the same word
   everywhere: 編集, 検証, 下書き and アクセスを許可.
+- **The web UI's editor no longer asks its writer to know Markdown.** Buttons
+  over the body write headings, bold, code, lists, links and tables, and stay
+  in reach in a long text. A link is chosen from a list of the base's concepts,
+  or is a URL pasted there. Enter goes on with a list or a table. プレビュー
+  shows the page as it will read, before it is saved. What is stored is the
+  same Markdown as before.
 
 ### Fixed
 
