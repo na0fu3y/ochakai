@@ -38,7 +38,7 @@ if (!await reachable(BASE + '/')) {
   unavailable(`nothing serving the UI at ${BASE} (start \`ochakai ui\`)`);
 }
 
-const { evalJS, events, kill } = await launch(browser);
+const { send, evalJS, events, kill } = await launch(browser);
 
 // Every view renders from a fetch, so there is nothing synchronous to
 // wait for — and a fixed sleep is the wrong answer to that. It has to be
@@ -526,7 +526,7 @@ try {
     t.value = 'スモーク'; t.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await check('a field edit lands in the document',
     await waitFor(`document.querySelector('#e-doc').value.includes('title: スモーク')
-      && document.querySelector('#e-doc').value.endsWith('本文の一行')`), shown);
+      && document.querySelector('#e-doc').value.endsWith('本文の一行\\n')`), () => evalJS(`document.querySelector('#e-doc').value`));
 
   // The body is written as it reads, and its markdown goes to the document.
   // What the buttons and the keys do is writing.mjs's to check.
