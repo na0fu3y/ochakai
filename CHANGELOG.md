@@ -30,15 +30,20 @@ last entry.
   history is a page under the concept: its path leads back to it, and the
   directory's tabs are no longer on it. The same act has the same word
   everywhere: 編集, 検証, 下書き and アクセスを許可.
-- **The web UI's editor no longer asks its writer to know Markdown.** Buttons
-  over the body write headings, bold, code, lists, links and tables, and stay
-  in reach in a long text. A link is chosen from a list of the base's concepts,
-  or is a URL pasted there. Enter goes on with a list or a table. プレビュー
-  shows the page as it will read, before it is saved. What is stored is the
-  same Markdown as before.
+- **The web UI's editor no longer asks its writer to know Markdown.** A
+  concept's body is edited as it reads. Buttons on the field make headings,
+  bold, code, lists, links and tables, and say which of them the caret is in;
+  a link is chosen from a list of the base's concepts, or is a URL pasted
+  there. Markdown that is typed becomes what it says: `## ` at the start of a
+  line, `- `, `**bold**`. What is pasted from a word processor or a
+  spreadsheet keeps its headings, lists and tables. What is stored is
+  Markdown as before, and only the block that was edited is written again, so
+  a diff is the edit. 「文書をそのまま編集」 still shows the document itself.
 
 ### Fixed
 
+- **An asterisk beside a space is an asterisk.** The web UI drew the middle
+  of `2 * 3 * 4` in italics.
 - **Enter on a question that has just opened no longer deletes.** The web
   UI's windows for an act that cannot be undone open on キャンセル, or on the
   reason where there is one. In 確認 the button that deletes is red, as it is

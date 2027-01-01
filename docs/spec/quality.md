@@ -13,8 +13,8 @@ scripts/check --db     # 使い捨ての PostgreSQL で store のテストも
 
 gofmt・`go vet`・`go fix -diff`・`go test -race`・静的ビルド・Web UI の
 `node --test`・golangci-lint・zizmor(GitHub Actions)・govulncheck。
-ブラウザで画面をひととおり操作する検査(`internal/webui/jstest/smoke.mjs`)
-だけは、データベースとサーバーと Chrome が要るので、CI の `webui` ジョブで
+ブラウザで画面をひととおり操作する検査(`internal/webui/jstest/smoke.mjs`)と、
+本文のエディタで書いて読み戻す検査(`writing.mjs`)だけは、データベースとサーバーと Chrome が要るので、CI の `webui` ジョブで
 実行する。
 
 ## PR で確かめること、リリースで確かめること

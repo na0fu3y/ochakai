@@ -110,8 +110,9 @@ export function md(src, resolveFile, resolveEntry) {
   const inline = s => {
     const codes = [];
     const t = esc(s).replace(/`([^`]+)`/g, (m, c) => { codes.push(`<code>${c}</code>`); return CODE + (codes.length - 1) + CODE; })
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, '$1<em>$2</em>')
+      // An asterisk beside a space is a multiplication, or a star.
+      .replace(/\*\*([^*\s](?:[^*]*[^*\s])?)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|\W)\*([^*\s](?:[^*\n]*[^*\s])?)\*(?=\W|$)/g, '$1<em>$2</em>')
       // The footnote pass runs before the link pass: `[^x]` carries no
       // parentheses, so the link notation never matches it, but reading
       // the two in the other order would leave the choice to an accident.

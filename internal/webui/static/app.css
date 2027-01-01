@@ -1026,22 +1026,28 @@ body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible))
 .editor-side { margin-top: var(--s32); }
 /* What is written in is as wide as the box it gets when it is pointed at,
    so that the words themselves start on the page's edge. */
-:is(.editor-head, .editor-text) textarea { width: calc(100% + 2 * var(--s12)); max-width: none; margin-inline: calc(-1 * var(--s12)); padding-inline: var(--s12); }
-.editor-head textarea { display: block; resize: none; border-color: transparent; }
+.editor-head textarea { display: block; width: calc(100% + 2 * var(--s12)); max-width: none; margin-inline: calc(-1 * var(--s12)); padding-inline: var(--s12); resize: none; border-color: transparent; }
 .editor-head #f-title { font-family: var(--serif); font-size: var(--t32); font-weight: 600; line-height: var(--lh-head); }
 .editor-head #f-description { font-size: var(--t16); color: var(--sub); }
 .editor textarea { field-sizing: content; }
-/* The buttons that write markdown, over the text and in reach however far
-   down it the writer is. The first is a word, which starts on the page's
-   edge too, and all of them fit a phone. */
-.editor-format { position: sticky; top: var(--top); z-index: 4; display: flex; margin-inline: calc(-1 * var(--s12)); padding-block: var(--s4); background: var(--bg); }
-.editor-format .btn.quiet { flex: none; padding: 0 var(--s12); color: var(--ink); }
+/* One field to the eye: the buttons, and under them the text they are for.
+   It takes the focus ring for the text in it. */
+.editor-text { margin: var(--s8) calc(-1 * var(--s12)) 0; border: var(--hair) solid var(--edge); border-radius: var(--r8); }
+.editor-text:hover { border-color: var(--ink); }
+.editor-text:has(#e-body:focus-visible) { outline: var(--rule) solid var(--link); outline-offset: calc(-1 * var(--hair)); }
+/* In reach however far down the text the writer is. */
+.editor-format { position: sticky; top: var(--top); z-index: 4; display: flex; padding: var(--s4); border-bottom: var(--hair) solid var(--line); border-radius: var(--r8) var(--r8) 0 0; background: var(--bg); }
+.editor-format [aria-pressed=true] { background: var(--chosen); }
 @media (min-width: 52.5em) {
   .editor-format { top: calc(var(--top) + var(--s48)); gap: var(--s4); }
 }
-.editor-preview { max-width: var(--measure); }
-.preview-title { margin: 0 0 var(--s16); font-family: var(--serif); font-size: var(--t32); line-height: var(--lh-head); }
-#e-body { min-height: var(--w336); line-height: var(--lh-text); }
+#e-body { min-height: var(--w336); padding: var(--s16) var(--s12); outline: none; cursor: text; }
+#e-body > :first-child { margin-top: 0; }
+#e-body > :last-child { margin-bottom: 0; }
+#e-body:has(> p:only-child > br:only-child)::before { content: attr(data-placeholder); float: left; height: 0; color: var(--sub); }
+#e-body a { color: var(--link); text-decoration-line: underline; }
+#e-body sup { font-size: var(--t13); line-height: 0; color: var(--sub); }
+#e-body :is(td, th) { min-width: var(--s64); }
 #e-doc { min-height: var(--w384); line-height: var(--lh-text); }
 @container (min-width: 48rem) {
   .editor-fields { grid-template-columns: minmax(0, 1fr) var(--w256); grid-template-rows: auto 1fr; column-gap: var(--s48); }

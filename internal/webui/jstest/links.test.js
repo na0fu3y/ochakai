@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { checkTargets, targetPath } from '../static/js/links.js';
+import { checkTargets, linkTarget, targetPath, webTarget } from '../static/js/links.js';
 
 const notFound = () => Object.assign(new Error('not found'), { code: 'not_found' });
 
@@ -97,4 +97,15 @@ test('a target is read as the path it names, the way the server reads it', () =>
   for (const [ref, want] of cases) {
     assert.equal(targetPath(ref), want, `targetPath(${JSON.stringify(ref)})`);
   }
+});
+
+test('a concept is a target the server reads back as its id', () => {
+  assert.equal(linkTarget('metrics/revenue'), '/metrics/revenue.md');
+  assert.equal(linkTarget('指標/売上 (税抜)'), '/指標/売上%20%28税抜%29.md');
+  assert.equal(linkTarget('a/100%'), '/a/100%25.md');
+});
+
+test('an address is one only when it is whole and on the web', () => {
+  assert.equal(webTarget('https://example.com/a_(b)?q=売上'), 'https://example.com/a_%28b%29?q=売上');
+  for (const typed of ['売上', 'https://', 'https://example.com/a b', 'javascript:alert(1)', 'example.com']) assert.equal(webTarget(typed), '');
 });

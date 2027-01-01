@@ -16,9 +16,9 @@
 import { api } from './api.js';
 import { $ } from './dom.js';
 import { esc } from './escape.js';
-import { linkTarget, webTarget } from './formatting.js';
 import { displayTitle, entryHash, failed } from './format.js';
 import { highlightIn, terms } from './highlight.js';
+import { linkTarget, webTarget } from './links.js';
 import { tierMark } from './cards.js';
 import { statusWord } from './marks.js';
 import { debounce, explore, viewExplore } from './views/explore.js';
