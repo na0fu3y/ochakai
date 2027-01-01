@@ -243,6 +243,9 @@ jobs:
       - run: node internal/webui/jstest/smoke.mjs http://127.0.0.1:8098
         env:
           OCHAKAI_TEST_SMOKE_REQUIRED: "1"
+      - run: node internal/webui/jstest/writing.mjs http://127.0.0.1:8098
+        env:
+          OCHAKAI_TEST_SMOKE_REQUIRED: "1"
 
   # The workflows themselves, and `dependabot.yml` beside them — zizmor
   # collects what GitHub reads, and letting it choose is what keeps this

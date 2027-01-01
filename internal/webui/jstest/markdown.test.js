@@ -211,3 +211,9 @@ test('emphasis may enclose a code span, and markup inside code stays text', () =
     '<p><strong>原価を <code>inventory_item_id</code> で引かない。</strong>あと</p>');
   assert.equal(md('`**not bold**`'), '<p><code>**not bold**</code></p>');
 });
+
+test('an asterisk beside a space marks nothing', () => {
+  assert.equal(md('2 * 3 * 4'), '<p>2 * 3 * 4</p>');
+  assert.equal(md('a ** b ** c'), '<p>a ** b ** c</p>');
+  assert.equal(md('**強い** *弱い 所*'), '<p><strong>強い</strong> <em>弱い 所</em></p>');
+});

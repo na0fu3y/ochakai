@@ -60,3 +60,12 @@ export function targetPath(ref) {
     return s;
   }
 }
+
+const encoded = (s, out) => s.replace(out, c => encodeURIComponent(c).replace(/[()]/g, p => '%' + p.charCodeAt(0).toString(16)));
+
+// linkTarget is a concept as the server writes a link to it
+// (domain.EncodeTarget): letters of any script as they are.
+export const linkTarget = id => '/' + encoded(id, /[^\w\-.~!$&'*+,;=:@/\u0080-\u{10ffff}]|\s/gu) + '.md';
+
+// A page elsewhere, typed or pasted where a concept is looked for.
+export const webTarget = typed => (/^https?:\/\/[^\s/]+\S*$/.test(typed) ? encoded(typed, /[()]/g) : '');

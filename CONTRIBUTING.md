@@ -203,6 +203,12 @@ would have drawn is simply blank. A missing browser or an unreachable UI
 is a skip locally and a failure under `OCHAKAI_TEST_SMOKE_REQUIRED=1`, which
 is how CI runs it: a skip there would be a green run that tested nothing.
 
+`writing.mjs` is beside it, and is run the same way after a change to the
+body's editor (`sheet.js`, `writing.js`, `undo.js`) or to `markdown.js`. It
+types, converts, pastes and undoes in a real browser, reads every document in
+`kb/` and `examples/` back, and then makes random edits; a third argument sets
+how many. It needs no concept in the base, and writes none.
+
 ### Measuring before proposing
 
 `scripts/duplicate-distances.sql` is the shape a measurement takes here:

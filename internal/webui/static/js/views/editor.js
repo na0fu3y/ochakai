@@ -7,11 +7,10 @@ import { splitDocument, templateDocument, TYPE_REQUIRED, withBody } from '../doc
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, idPath } from '../format.js';
-import { bold, bullets, code, heading, linkTo, newline, numbers, table } from '../formatting.js';
 import {
   chipMarkup, FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
-import { descHTML, md } from '../markdown.js';
+import { md } from '../markdown.js';
 import { openPalette } from '../palette.js';
 import { questionsIn, withoutQuestions } from '../questions.js';
 import { refreshQueues } from '../queues.js';
@@ -20,26 +19,23 @@ import { mayVerify } from '../rights.js';
 import { route, setUnsaved } from '../router.js';
 import { smallStamp } from '../stamp.js';
 import { refreshTree } from '../tree.js';
+import { writing } from '../writing.js';
 import { fetchRevisions } from './history.js';
 import { answersKey, review } from './review.js';
 
 const LINK_HINT = '<div class="hint">ほかのナレッジには <code>[売上](/metrics/revenue.md)</code> の形でリンクします。</div>';
 
-// The body's own buttons, for a writer who does not know the notation.
-// What each does to the text is formatting.js's. A heading has no mark
-// everybody reads, so it is the one that is a word.
+// The body's own buttons. What each does is writing.js's.
 const FORMATS = [
-  { name: '見出し', act: heading, title: '行を見出しにします' },
-  { name: '太字', act: bold, title: '選んだ文字を太字にします', icon: '<path d="M4.5 3h4a2.4 2.4 0 0 1 0 4.8h-4zM4.5 7.8h4.7a2.6 2.6 0 0 1 0 5.2H4.5z" stroke-width="2"/>' },
-  { name: 'コード', act: code, title: '選んだ文字や行を、列名や SQL のようなコードとして書きます', icon: '<path d="M5 4.5 1.5 8 5 11.5M11 4.5 14.5 8 11 11.5M9.2 3 6.8 13"/>' },
-  { name: '箇条書き', act: bullets, title: '行を箇条書きにします', icon: '<path d="M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>' },
-  { name: '番号付き', act: numbers, title: '行に番号を付けます', icon: '<path d="M7 4h7M7 8h7M7 12h7M2 3.2l1.2-.7v4M1.8 10.2c.3-1.2 2.3-1 2 .3-.2.8-1.3 1.3-2 2.5h2.2"/>' },
-  { name: 'リンク', title: 'ほかのナレッジやページへのリンクを挿入します', icon: '<path d="M7 9a2.8 2.8 0 0 0 4 0l2.4-2.4a2.8 2.8 0 0 0-4-4L8.2 3.8M9 7a2.8 2.8 0 0 0-4 0L2.6 9.4a2.8 2.8 0 0 0 4 4l1.2-1.2"/>' },
-  { name: '表', act: table, title: '表を挿入します', icon: '<path d="M2 3h12v10H2zM2 6.4h12M2 9.7h12M7 3v10"/>' },
+  { act: 'heading', name: '見出し', title: '行を見出しにします', icon: '<path d="M4 3v10M12 3v10M4 8h8" stroke-width="2"/>' },
+  { act: 'bold', name: '太字', title: '選んだ文字を太字にします', icon: '<path d="M4.5 3h4a2.4 2.4 0 0 1 0 4.8h-4zM4.5 7.8h4.7a2.6 2.6 0 0 1 0 5.2H4.5z" stroke-width="2"/>' },
+  { act: 'code', name: 'コード', title: '選んだ文字や行を、列名や SQL のようなコードとして書きます', icon: '<path d="M5 4.5 1.5 8 5 11.5M11 4.5 14.5 8 11 11.5M9.2 3 6.8 13"/>' },
+  { act: 'bullets', name: '箇条書き', title: '行を箇条書きにします', icon: '<path d="M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>' },
+  { act: 'numbers', name: '番号付き', title: '行に番号を付けます', icon: '<path d="M7 4h7M7 8h7M7 12h7M2 3.2l1.2-.7v4M1.8 10.2c.3-1.2 2.3-1 2 .3-.2.8-1.3 1.3-2 2.5h2.2"/>' },
+  { act: 'link', name: 'リンク', title: 'ほかのナレッジやページへのリンクを挿入します。リンクの上では、リンク先を変えます', icon: '<path d="M7 9a2.8 2.8 0 0 0 4 0l2.4-2.4a2.8 2.8 0 0 0-4-4L8.2 3.8M9 7a2.8 2.8 0 0 0-4 0L2.6 9.4a2.8 2.8 0 0 0 4 4l1.2-1.2"/>' },
+  { act: 'table', name: '表', title: '表を挿入します', icon: '<path d="M2 3h12v10H2zM2 6.4h12M2 9.7h12M7 3v10"/>' },
 ];
-const formatButton = (f, i) => (f.icon
-  ? `<button type="button" class="icon-btn" data-format="${i}" aria-label="${f.name}" title="${f.name}: ${f.title}"><svg viewBox="0 0 16 16" aria-hidden="true">${f.icon}</svg></button>`
-  : `<button type="button" class="btn quiet" data-format="${i}" title="${f.title}">${f.name}</button>`);
+const formatButton = f => `<button type="button" class="icon-btn" data-format="${f.act}" aria-pressed="false" aria-label="${f.name}" title="${f.name}: ${f.title}"><svg viewBox="0 0 16 16" aria-hidden="true">${f.icon}</svg></button>`;
 
 // answered is what a person told 確認 about this version of a draft: each
 // question it asks, by its text, and the answer it was given.
@@ -152,7 +148,6 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         <div class="place-tabs" role="group" aria-label="編集のしかた">
           <button type="button" data-mode="fields" aria-pressed="true">欄で編集</button>
           <button type="button" data-mode="source" aria-pressed="false">文書をそのまま編集</button>
-          <button type="button" data-mode="preview" aria-pressed="false">プレビュー</button>
         </div>
         <label class="stamp-place write-only" id="e-stamp" title="保存した内容を、検証済みとして記録します。付けずに保存すると、未検証になります" hidden>
           <input type="checkbox" id="e-verify">${smallStamp('unverified')}${smallStamp('human-reviewed')}検証済みにする
@@ -163,7 +158,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         <div class="editor-head" id="fm-head"></div>
         <div class="editor-text">
           <div class="editor-format" role="group" aria-label="本文の書式">${FORMATS.map(formatButton).join('')}</div>
-          <textarea id="e-body" rows="24" class="mono" spellcheck="false" aria-label="本文" placeholder="本文"></textarea>
+          <div id="e-body" class="md" role="textbox" aria-multiline="true" aria-label="本文" data-placeholder="本文" spellcheck="false"></div>
         </div>
         <div class="editor-side"><div id="fm-side"></div><div id="fm-other"></div></div>
       </div>
@@ -171,7 +166,6 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         <textarea id="e-doc" rows="30" class="mono" spellcheck="false" aria-label="文書">${esc(doc)}</textarea>
         ${LINK_HINT}
       </div>
-      <div class="editor-preview" id="e-preview" hidden></div>
       <div id="editor-error"></div>
     </form>
     <div class="dock">
@@ -180,9 +174,14 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     </div>`;
 
   const docEl = $('#e-doc');
-  const bodyEl = $('#e-body');
   const fields = $('#fm-fields');
   let dirty = false;
+  const format = $('.editor-format');
+  const prose = writing($('#e-body'), {
+    resolveFile,
+    changed: bodyChanged,
+    placed: names => { for (const b of format.children) b.setAttribute('aria-pressed', String(names.includes(b.dataset.format))); },
+  });
   let stamped = false; // put on here, and not saved
   // What #e-doc held when the fields last agreed with it. A hand
   // edit is anything that moves it away from this, and it is what the
@@ -199,12 +198,11 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   // that finds one landed while it waited stops, and the person reads why.
   let refusals = 0;
 
-  // show is which of the three the page has open.
+  // show is which of the two the page has open.
   function show(mode) {
     for (const b of document.querySelectorAll('.editor-bar button')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
     fields.hidden = mode !== 'fields';
     $('#e-source').hidden = mode !== 'source';
-    $('#e-preview').hidden = mode !== 'preview';
   }
 
   // frontmatter posts the document to the structured face and hands back
@@ -233,7 +231,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   // its own box, where somebody may have gone on typing meanwhile.
   function take(out) {
     docEl.value = out.document;
-    docEl.value = withBody(docEl.value, bodyEl.value);
+    docEl.value = withBody(docEl.value, prose.value);
     drawn = docEl.value;
     drawOther(out.keys);
     drawActs();
@@ -248,7 +246,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   // drawAll is draw for a document whose body did not come from this
   // page's box: the first one, and one edited as it stands.
   function drawAll(out) {
-    bodyEl.value = splitDocument(out.document)[1];
+    prose.value = splitDocument(out.document)[1];
     draw(out);
   }
 
@@ -298,15 +296,6 @@ export async function viewEditor(id, prefix = '', rev = 0) {
     $('#fm-other').innerHTML = rest.length
       ? `<div class="hint">その他のキー: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。「文書をそのまま編集」で変更できます。</div>`
       : '';
-  }
-
-  // preview draws what is written the way the concept's page will.
-  function preview() {
-    const [title, description] = ['title', 'description'].map(key => valueIn(fields.querySelector(`[data-fm-key="${key}"]`)).trim());
-    $('#e-preview').innerHTML = `
-      ${title ? `<h2 class="preview-title">${esc(title)}</h2>` : ''}
-      ${description ? descHTML(description, 'lead') : ''}
-      ${bodyEl.value.trim() ? `<div class="md">${md(bodyEl.value, resolveFile, resolveEntry)}</div>` : '<div class="empty">本文はまだありません。</div>'}`;
   }
 
   // One round trip at a time, in the order they were asked for. Every
@@ -397,49 +386,21 @@ export async function viewEditor(id, prefix = '', rev = 0) {
 
   // The body is written straight into the document, and the frontmatter
   // above it is left as it is.
-  bodyEl.addEventListener('input', () => {
+  function bodyChanged() {
     const agreed = docEl.value === drawn;
-    docEl.value = withBody(docEl.value, bodyEl.value);
+    docEl.value = withBody(docEl.value, prose.value);
     if (agreed) drawn = docEl.value;
+    dirty = true;
     drawActs();
-  });
-
-  // rewrite makes one edit to the body, as if it had been typed: the
-  // browser's own undo takes it back, and the input it fires is what the
-  // rest of this page listens to.
-  function rewrite(edit) {
-    if (!edit) return;
-    bodyEl.focus();
-    bodyEl.setSelectionRange(edit.start, edit.end);
-    const typed = edit.start === edit.end && !edit.text
-      || document.execCommand(edit.text ? 'insertText' : 'delete', false, edit.text);
-    if (!typed) {
-      bodyEl.setRangeText(edit.text, edit.start, edit.end);
-      bodyEl.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-    bodyEl.setSelectionRange(edit.from, edit.to);
   }
-  const format = (act, ...rest) => rewrite(act(bodyEl.value, bodyEl.selectionStart, bodyEl.selectionEnd, ...rest));
 
-  $('.editor-format').addEventListener('click', ev => {
-    const button = ev.target.closest('button');
-    const f = FORMATS[button?.dataset.format];
-    if (!f) return;
-    if (f.act) { format(f.act); return; }
-    // A dialog hands the focus back to where it was, and a textarea given
-    // it back has its caret at the start. Safari leaves the focus in the
-    // text when a button is clicked, so the button takes it here.
-    button.focus();
-    openPalette(({ name, target }) => format(linkTo, name, target));
-  });
-
-  bodyEl.addEventListener('keydown', ev => {
-    if (ev.isComposing || ev.keyCode === 229 || ev.altKey || ev.shiftKey) return;
-    const held = ev.ctrlKey || ev.metaKey;
-    if (held && ev.key.toLowerCase() === 'b') { ev.preventDefault(); format(bold); return; }
-    if (held || ev.key !== 'Enter') return;
-    const edit = newline(bodyEl.value, bodyEl.selectionStart, bodyEl.selectionEnd);
-    if (edit) { ev.preventDefault(); rewrite(edit); }
+  // Pressing a button leaves the caret where it is.
+  format.addEventListener('mousedown', ev => ev.preventDefault());
+  format.addEventListener('click', ev => {
+    const act = ev.target.closest('button')?.dataset.format;
+    if (act !== 'link') { if (act) prose.act(act); return; }
+    const where = prose.place();
+    openPalette(({ name, target }) => prose.act('link', [name, target], where));
   });
 
   // A change, not an input: a field is sent when its writer has finished
@@ -555,7 +516,6 @@ export async function viewEditor(id, prefix = '', rev = 0) {
         await readBack();
         if (docEl.value !== drawn) return;
       }
-      if (b.dataset.mode === 'preview') preview();
       show(b.dataset.mode);
     });
   });

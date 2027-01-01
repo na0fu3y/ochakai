@@ -41,6 +41,7 @@ export const COPY_ICON = '<svg class="copy-ico" viewBox="0 0 16 16" aria-hidden=
 // mutation, so the observer sees its own work and comes straight back.
 function decorate(root) {
   for (const pre of root.querySelectorAll('pre:not([data-copy-wired])')) {
+    if (pre.closest('[contenteditable=true]')) continue; // what is being written holds only what is written
     pre.dataset.copyWired = '1';
     const btn = document.createElement('button');
     btn.type = 'button';

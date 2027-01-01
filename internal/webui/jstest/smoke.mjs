@@ -518,43 +518,33 @@ try {
     await waitFor(`!!document.querySelector('#fm-fields [data-fm-key="type"]')
       && !!document.querySelector('#fm-fields [data-fm-rows="sources"]')`), shown);
   // And a field edit reaches the document, the body with it.
-  await evalJS(`(() => { const t = document.querySelector('#e-body');
-    t.value = '本文の一行'; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const choose = (from, to) => evalJS(`(() => { const t = document.querySelector('#e-body p').firstChild;
+    document.querySelector('#e-body').focus(); getSelection().setBaseAndExtent(t, ${from}, t, ${to}); })()`);
+  await evalJS(`document.querySelector('#e-body').focus()`);
+  await send('Input.insertText', { text: '本文の一行' });
   await evalJS(`(() => { const t = document.querySelector('#fm-fields [data-fm-key="title"]');
     t.value = 'スモーク'; t.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await check('a field edit lands in the document',
     await waitFor(`document.querySelector('#e-doc').value.includes('title: スモーク')
       && document.querySelector('#e-doc').value.endsWith('本文の一行')`), shown);
 
-  // The body's buttons write what the preview then draws, and a link is
-  // chosen from a list rather than typed.
-  const format = name => evalJS(`[...document.querySelectorAll('.editor-format button')].find(b => (b.ariaLabel || b.textContent) === '${name}').click()`);
-  await evalJS(`document.querySelector('#e-body').setSelectionRange(0, 2)`);
+  // The body is written as it reads, and its markdown goes to the document.
+  // What the buttons and the keys do is writing.mjs's to check.
+  const format = name => evalJS(`document.querySelector('.editor-format [aria-label="${name}"]').click()`);
+  const body = () => evalJS(`document.querySelector('#e-doc').value.split('\\n---\\n').at(-1).trim()`);
+  await choose(0, 2);
   await format('太字');
   await check('a button makes the chosen words bold',
-    await waitFor(`document.querySelector('#e-body').value === '**本文**の一行'
-      && document.querySelector('#e-doc').value.endsWith('**本文**の一行')`), shown);
-  await evalJS(`document.execCommand('undo')`);
-  await check('undo takes a button back', await waitFor(`document.querySelector('#e-body').value === '本文の一行'`), shown);
-  await evalJS(`document.querySelector('#e-body').setSelectionRange(0, 2)`);
-  await format('コード');
-  const coded = await waitFor(`document.querySelector('#e-body').value === '\\\`本文\\\`の一行'`);
-  await format('コード');
-  await check('a button marks words as code, and takes the mark off',
-    coded && await waitFor(`document.querySelector('#e-body').value === '本文の一行'`), shown);
-  await evalJS(`document.querySelector('#e-body').setSelectionRange(0, 2)`);
-  await format('太字');
-  await evalJS(`(() => { const t = document.querySelector('#e-body'); t.setSelectionRange(t.value.length, t.value.length); })()`);
+    await waitFor(`!!document.querySelector('#e-body :is(b, strong)')`) && await body() === '**本文**の一行', body);
+  await check('and says it is on', await waitFor(`document.querySelector('.editor-format [aria-label="太字"]').ariaPressed === 'true'`), shown);
+  await evalJS(`getSelection().collapse(document.querySelector('#e-body p'), document.querySelector('#e-body p').childNodes.length)`);
   await format('リンク');
   await check('a link is offered the concepts to go to',
     await waitFor(`document.querySelector('#palette').open && !!document.querySelector('#palette-list .palette-row[data-hit]')`), shown);
   await evalJS(`document.querySelector('#palette-list .palette-row[data-hit]').click()`);
   await check('the concept chosen is linked and the page stays',
-    await waitFor(`/の一行\\[[^\\]]+\\]\\(\\/.+\\.md\\)$/.test(document.querySelector('#e-body').value) && location.hash === '#/new'`), shown);
-  await evalJS(`document.querySelector('.editor-bar [data-mode="preview"]').click()`);
-  await check('the preview draws what was written',
-    await waitFor(`document.querySelector('#e-preview strong')?.textContent === '本文' && !!document.querySelector('#e-preview .md a')
-      && document.querySelector('#e-preview').textContent.includes('スモーク')`), shown);
+    await waitFor(`!!document.querySelector('#e-body a') && location.hash === '#/new'`)
+      && /^\*\*本文\*\*の一行\[[^\]]+\]\(\/.+\.md\)$/.test(await body()), body);
 
   // The edit is unsaved, so leaving asks first and the URL stays on the
   // editor until it is answered. The answer here is to discard.

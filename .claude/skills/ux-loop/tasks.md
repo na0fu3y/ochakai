@@ -82,10 +82,9 @@ designed for.
 - **Goal** Add to an existing concept a heading, a list with a word in
   bold, and a link to another concept, and see how it will look.
 - **Start** `#/k/metrics/gross-margin`
-- **Success** The preview shows the heading, the list, the bold word and
-  the link, with no notation typed by hand.
-- **Shortest** 7: 編集, 見出し, 箇条書き, 太字, リンク, the concept,
-  プレビュー.
+- **Success** The body shows the heading, the list, the bold word and the
+  link, with no notation typed by hand.
+- **Shortest** 6: 編集, 見出し, 箇条書き, 太字, リンク, the concept.
 
 ### reader-on-a-phone
 
