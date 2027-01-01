@@ -8,10 +8,15 @@
 // the same empty-query behavior: nothing typed lists by demand
 // (sort=usage), which is this page's version of "recent pages" — the
 // entries this base is actually asked for.
+//
+// The editor opens the same list to choose what a link goes to: picking
+// then hands the row back instead of opening it, and an address typed or
+// pasted into the box is a row too.
 
 import { api } from './api.js';
 import { $ } from './dom.js';
 import { esc } from './escape.js';
+import { linkTarget, webTarget } from './formatting.js';
 import { displayTitle, entryHash, failed } from './format.js';
 import { highlightIn, terms } from './highlight.js';
 import { tierMark } from './cards.js';
@@ -26,12 +31,18 @@ const dialog = () => $('#palette');
 // belongs there.
 let rows = [];
 let active = 0;
+// What is done with the row chosen, where it is not opened.
+let pick = null;
 
 function render() {
   const list = $('#palette-list');
   const q = $('#palette-q').value.trim();
   const attrs = i => `class="palette-row${i === active ? ' active' : ''}"${i === active ? ' id="palette-active"' : ''} role="option" aria-selected="${i === active}" data-i="${i}"`;
-  const items = rows.map((r, i) => r.search
+  const items = rows.map((r, i) => r.web
+    ? `<div ${attrs(i)}>
+         <span class="palette-title">${esc(r.web)}</span><span class="palette-id">このページにリンク</span>
+       </div>`
+    : r.search
     ? `<div ${attrs(i)}>
          <span class="palette-title">「${esc(q)}」を検索</span><span class="palette-id">検索結果を開く</span>
        </div>`
@@ -68,12 +79,18 @@ function render() {
 async function load() {
   const q = $('#palette-q').value.trim();
   const my = load._seq = (load._seq || 0) + 1;
+  if (pick && webTarget(q)) {
+    rows = [{ web: q }];
+    active = 0;
+    render();
+    return;
+  }
   try {
     const p = q ? 'q=' + encodeURIComponent(q) : 'sort=usage';
     const { hits = [] } = await api(`/api/v1/search?${p}&limit=8`);
     if (my !== load._seq || !dialog().open) return; // a newer keystroke answered
     rows = hits.map(hit => ({ hit }));
-    if (q) rows.push({ search: true });
+    if (q && !pick) rows.push({ search: true });
     active = 0;
     render();
   } catch (e) {
@@ -86,6 +103,7 @@ function go(i) {
   const r = rows[i];
   if (!r) return;
   dialog().close();
+  if (pick) { pick(r.web ? { name: r.web, target: webTarget(r.web) } : { name: displayTitle(r.hit), target: linkTarget(r.hit.id) }); return; }
   if (r.search) {
     // Hand the words to the search view the way its own box would. A
     // hash set to its current value fires no hashchange, so the view is
@@ -98,9 +116,16 @@ function go(i) {
   location.hash = entryHash(r.hit);
 }
 
-export function openPalette() {
+// openPalette opens the list to go somewhere, or, given `picked`, to say
+// what a link goes to.
+export function openPalette(picked = null) {
   const d = dialog();
   if (d.open) return;
+  pick = picked;
+  d.setAttribute('aria-label', pick ? 'リンク先の選択' : 'ナレッジを開く');
+  $('#palette-q').setAttribute('aria-label', pick ? 'リンク先を検索' : 'ナレッジを検索');
+  $('#palette-q').placeholder = pick ? 'ナレッジのタイトル、または URL' : 'ナレッジのタイトルまたはパス';
+  $('#palette-enter').textContent = pick ? 'リンク' : '開く';
   d.showModal();
   const input = $('#palette-q');
   input.value = '';
@@ -125,7 +150,7 @@ export function initPalette() {
       d.open ? d.close() : openPalette();
     }
   });
-  $('#palette-btn').addEventListener('click', openPalette);
+  $('#palette-btn').addEventListener('click', () => openPalette());
   // A click on the backdrop is a click on the <dialog> itself — its box
   // only ever receives clicks on its children.
   d.addEventListener('click', e => { if (e.target === d) d.close(); });

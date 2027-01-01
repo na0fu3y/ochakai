@@ -71,6 +71,22 @@ verified and one failure reported.
 - **Success** The new concept's page, status draft.
 - **Shortest** 5: 新規作成, ID, 型, タイトル, 作成.
 
+### newcomer-writes-a-page
+
+Signal: the owner, 2027-01-01 — the web UI is being handed to people who
+are not engineers, and those who are not at home with a PC are to be
+designed for.
+
+- **Persona** Somebody in sales who writes in a word processor, has never
+  seen Markdown, and does not use keyboard shortcuts.
+- **Goal** Add to an existing concept a heading, a list with a word in
+  bold, and a link to another concept, and see how it will look.
+- **Start** `#/k/metrics/gross-margin`
+- **Success** The preview shows the heading, the list, the bold word and
+  the link, with no notation typed by hand.
+- **Shortest** 7: 編集, 見出し, 箇条書き, 太字, リンク, the concept,
+  プレビュー.
+
 ### reader-on-a-phone
 
 - **Persona** A manager on a phone, sent a link to a concept.
