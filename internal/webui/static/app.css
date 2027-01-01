@@ -1032,12 +1032,12 @@ body:not(.read-only) .browse .node-row:is(:hover, :has(.node-new:focus-visible))
 .editor-head #f-description { font-size: var(--t16); color: var(--sub); }
 .editor textarea { field-sizing: content; }
 /* The buttons that write markdown, over the text and in reach however far
-   down it the writer is. Their words start on the page's edge too. */
-.editor-format { position: sticky; top: var(--top); z-index: 4; display: flex; overflow-x: auto; margin-inline: calc(-1 * var(--s12)); padding-block: var(--s4); background: var(--bg); }
-.editor-format .btn { flex: none; padding: 0 var(--s8); color: var(--ink); }
+   down it the writer is. The first is a word, which starts on the page's
+   edge too, and all of them fit a phone. */
+.editor-format { position: sticky; top: var(--top); z-index: 4; display: flex; margin-inline: calc(-1 * var(--s12)); padding-block: var(--s4); background: var(--bg); }
+.editor-format .btn.quiet { flex: none; padding: 0 var(--s12); color: var(--ink); }
 @media (min-width: 52.5em) {
   .editor-format { top: calc(var(--top) + var(--s48)); gap: var(--s4); }
-  .editor-format .btn { padding: 0 var(--s12); }
 }
 .editor-preview { max-width: var(--measure); }
 .preview-title { margin: 0 0 var(--s16); font-family: var(--serif); font-size: var(--t32); line-height: var(--lh-head); }

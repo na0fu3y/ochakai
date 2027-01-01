@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bold, bullets, heading, linkTarget, linkTo, newline, numbers, table, webTarget } from '../static/js/formatting.js';
+import { bold, bullets, code, heading, linkTarget, linkTo, newline, numbers, table, webTarget } from '../static/js/formatting.js';
 
 // A text with its selection written in it: ‹ and › around what is chosen,
 // or ‸ where the caret is. Both the input and the result are read this way.
@@ -141,4 +141,35 @@ test('an empty first line is a line like any other', () => {
 test('an address is one only when it is whole and on the web', () => {
   assert.equal(webTarget('https://example.com/a_(b)?q=売上'), 'https://example.com/a_%28b%29?q=売上');
   for (const typed of ['売上', 'https://', 'https://example.com/a b', 'javascript:alert(1)', 'example.com']) assert.equal(webTarget(typed), '');
+});
+
+test('words in a line are made code, and made plain again', () => {
+  assert.equal(did(code, '列は ‹order_id› です'), '列は `‹order_id›` です');
+  assert.equal(did(code, '列は `‹order_id›` です'), '列は ‹order_id› です');
+  assert.equal(did(code, '列は `order_‸id` です'), '列は order_‸id です');
+  assert.equal(did(code, '列は‹ order_id ›です'), '列は `‹order_id›` です');
+  assert.equal(did(code, '- ‹order_id›'), '- `‹order_id›`');
+  assert.equal(did(code, '列は‸'), '列は`‹コード›`');
+});
+
+test('code keeps the bold, the links and the cells it is put in', () => {
+  assert.equal(did(code, '**‹order_id›**'), '**`‹order_id›`**');
+  assert.equal(did(code, 'a ‹b **c›d**'), 'a `‹b c›`**d**');
+  assert.equal(did(code, '[‹売上›](/a.md)'), '[`‹売上›`](/a.md)');
+  assert.equal(did(code, '‹見る [売上](/a.md)›'), '`‹見る` [`売上›`](/a.md)');
+  assert.equal(did(code, '| ‹a | b› |'), '| `‹a` | `b›` |');
+  assert.equal(did(code, '‹a `b` c›'), '`‹a b c›`');
+});
+
+test('lines, or an empty one, are made a block of code, and made plain again', () => {
+  assert.equal(did(code, '前\n‹SELECT 1\nFROM t›\n後'), '前\n```\n‹SELECT 1\nFROM t›\n```\n後');
+  assert.equal(did(code, '前\n\n‸\n後'), '前\n\n```\n‸\n```\n後');
+  assert.equal(did(code, '前\n```sql\n‹SELECT 1\nFROM t›\n```\n後'), '前\n‹SELECT 1\nFROM t›\n後');
+  assert.equal(did(code, '前\n```sql\nSELECT‸ 1\n```\n後'), '前\nSELECT‸ 1\n後');
+  assert.equal(did(code, '前\n‹```\nSELECT 1\n```›\n後'), '前\n‹SELECT 1›\n後');
+});
+
+test('what code has no words for is left alone', () => {
+  assert.equal(code('|---|---|', 0, 9), null);
+  assert.equal(code('a   b', 1, 3), null);
 });

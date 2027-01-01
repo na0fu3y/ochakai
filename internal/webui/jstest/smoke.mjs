@@ -528,7 +528,7 @@ try {
 
   // The body's buttons write what the preview then draws, and a link is
   // chosen from a list rather than typed.
-  const format = name => evalJS(`[...document.querySelectorAll('.editor-format button')].find(b => b.textContent === '${name}').click()`);
+  const format = name => evalJS(`[...document.querySelectorAll('.editor-format button')].find(b => (b.ariaLabel || b.textContent) === '${name}').click()`);
   await evalJS(`document.querySelector('#e-body').setSelectionRange(0, 2)`);
   await format('太字');
   await check('a button makes the chosen words bold',
@@ -536,6 +536,12 @@ try {
       && document.querySelector('#e-doc').value.endsWith('**本文**の一行')`), shown);
   await evalJS(`document.execCommand('undo')`);
   await check('undo takes a button back', await waitFor(`document.querySelector('#e-body').value === '本文の一行'`), shown);
+  await evalJS(`document.querySelector('#e-body').setSelectionRange(0, 2)`);
+  await format('コード');
+  const coded = await waitFor(`document.querySelector('#e-body').value === '\\\`本文\\\`の一行'`);
+  await format('コード');
+  await check('a button marks words as code, and takes the mark off',
+    coded && await waitFor(`document.querySelector('#e-body').value === '本文の一行'`), shown);
   await evalJS(`document.querySelector('#e-body').setSelectionRange(0, 2)`);
   await format('太字');
   await evalJS(`(() => { const t = document.querySelector('#e-body'); t.setSelectionRange(t.value.length, t.value.length); })()`);

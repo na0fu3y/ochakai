@@ -122,6 +122,81 @@ export function bold(text, start, end) {
   return { start: from, end: to, text: out, from: from + first, to: from + last };
 }
 
+const CODE = 'コード';
+
+// The words from a to b of a line that can be code: a link's words and not
+// where it goes, and a table's cell by cell.
+function wordsIn(plain, a, b) {
+  const out = new Set();
+  for (const m of plain.matchAll(LINK)) {
+    const close = m[0].indexOf('](');
+    for (let i = 0; i < m[0].length; i++) if (i <= m[0].indexOf('[') || i >= close) out.add(m.index + i);
+  }
+  const row = /^\s*\|/.test(plain);
+  const not = i => i >= b || out.has(i) || (row && plain[i] === '|');
+  const runs = [];
+  for (let i = a; i < b; i++) {
+    let end = i;
+    while (!not(end)) end++;
+    const words = plain.slice(i, end);
+    if (words.trim()) runs.push([i + words.length - words.trimStart().length, i + words.trimEnd().length]);
+    i = end;
+  }
+  return runs;
+}
+
+// unfenced takes the fence off the block of code a position is in, and
+// keeps what is chosen of the lines inside it.
+function unfenced(text, start, end) {
+  let open = lineStart(text, start);
+  while (open && !(text.startsWith('```', open) && !fenced(text, open))) open = lineStart(text, open - 1);
+  const first = Math.min(lineEnd(text, open) + 1, text.length);
+  const close = text.slice(first).search(/^```/m);
+  const last = close < 0 ? text.length : first + close;
+  const body = text.slice(first, last).replace(/\n$/, '');
+  const at = i => open + Math.min(Math.max(i - first, 0), body.length);
+  return { start: open, end: close < 0 ? last : lineEnd(text, last), text: body, from: at(start), to: at(end) };
+}
+
+// code goes around words in a line; over lines, or on an empty one, it is
+// a block. On code that is there it takes it off.
+export function code(text, start, end) {
+  const { from, to, lines } = linesOf(text, start, end);
+  if (fenced(text, start) || lines[0].startsWith('```')) return unfenced(text, start, end);
+  if (lines.length > 1 || blank(lines[0])) {
+    const body = lines.filter(line => !line.startsWith('```')).join('\n');
+    return { start: from, end: to, text: '```\n' + body + '\n```', from: from + 4, to: from + 4 + body.length };
+  }
+  const { plain, on, at } = boldIn(lines[0]);
+  const spans = [...plain.matchAll(/`[^`]+`/g)].map(m => [m.index, m.index + m[0].length]);
+  let a = at[start - from], b = at[Math.min(end, to) - from], runs;
+  if (start === end) {
+    runs = spans.filter(([x, y]) => a > x && a < y);
+    if (!runs.length) return { start, end, text: '`' + CODE + '`', from: start + 1, to: start + 1 + CODE.length };
+  } else {
+    if (DIVIDER.test(lines[0])) return null;
+    for (const [x, y] of spans) if (a < y && b > x) { a = Math.min(a, x); b = Math.max(b, y); }
+    runs = wordsIn(plain, Math.max(a, LEAD.exec(plain)[0].length), b);
+    if (!runs.length) return null;
+  }
+  const off = runs.every(([x, y]) => /^`[^`]+`$/.test(plain.slice(x, y)));
+  let out = '', first = -1, last = 0, caret = 0;
+  const is = [];
+  const put = (c, strong) => { out += c; is.push(strong); };
+  for (let i = 0; i <= plain.length; i++) {
+    const run = runs.find(([x, y]) => i >= x && i < y);
+    const strong = run ? on.slice(...run).every(Boolean) : on[i];
+    if (run?.[0] === i) { if (!off) put('`', strong); if (first < 0) first = out.length; }
+    if (i === a) caret = out.length;
+    if (i < plain.length && !(run && plain[i] === '`')) put(plain[i], strong);
+    if (run?.[1] === i + 1) { last = out.length; if (!off) put('`', strong); }
+  }
+  const w = writeBold(out, is);
+  const edit = { start: from, end: to, text: w.out };
+  return start === end ? { ...edit, from: from + w.starts[caret], to: from + w.starts[caret] }
+    : { ...edit, from: from + w.starts[first], to: from + w.ends[last] };
+}
+
 // relined writes each line again with `marked`, and keeps the caret on the
 // character it was at; lines that were chosen stay chosen.
 function relined(text, start, end, marked, after = '') {

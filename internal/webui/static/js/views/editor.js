@@ -7,7 +7,7 @@ import { splitDocument, templateDocument, TYPE_REQUIRED, withBody } from '../doc
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { actorStr, conceptURL, crumbTrail, displayTitle, failed, fmtDate, idPath } from '../format.js';
-import { bold, bullets, heading, linkTo, newline, numbers, table } from '../formatting.js';
+import { bold, bullets, code, heading, linkTo, newline, numbers, table } from '../formatting.js';
 import {
   chipMarkup, FIELDS, fieldsMarkup, listItemMarkup, otherKeys, rowMarkup, valueOf,
 } from '../frontmatter.js';
@@ -26,15 +26,20 @@ import { answersKey, review } from './review.js';
 const LINK_HINT = '<div class="hint">ほかのナレッジには <code>[売上](/metrics/revenue.md)</code> の形でリンクします。</div>';
 
 // The body's own buttons, for a writer who does not know the notation.
-// What each does to the text is formatting.js's.
+// What each does to the text is formatting.js's. A heading has no mark
+// everybody reads, so it is the one that is a word.
 const FORMATS = [
   { name: '見出し', act: heading, title: '行を見出しにします' },
-  { name: '太字', act: bold, title: '選んだ文字を太字にします' },
-  { name: '箇条書き', act: bullets, title: '行を箇条書きにします' },
-  { name: '番号付き', act: numbers, title: '行に番号を付けます' },
-  { name: '表', act: table, title: '表を挿入します' },
-  { name: 'リンク', title: 'ほかのナレッジやページへのリンクを挿入します' },
+  { name: '太字', act: bold, title: '選んだ文字を太字にします', icon: '<path d="M4.5 3h4a2.4 2.4 0 0 1 0 4.8h-4zM4.5 7.8h4.7a2.6 2.6 0 0 1 0 5.2H4.5z" stroke-width="2"/>' },
+  { name: 'コード', act: code, title: '選んだ文字や行を、列名や SQL のようなコードとして書きます', icon: '<path d="M5 4.5 1.5 8 5 11.5M11 4.5 14.5 8 11 11.5M9.2 3 6.8 13"/>' },
+  { name: '箇条書き', act: bullets, title: '行を箇条書きにします', icon: '<path d="M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/>' },
+  { name: '番号付き', act: numbers, title: '行に番号を付けます', icon: '<path d="M7 4h7M7 8h7M7 12h7M2 3.2l1.2-.7v4M1.8 10.2c.3-1.2 2.3-1 2 .3-.2.8-1.3 1.3-2 2.5h2.2"/>' },
+  { name: 'リンク', title: 'ほかのナレッジやページへのリンクを挿入します', icon: '<path d="M7 9a2.8 2.8 0 0 0 4 0l2.4-2.4a2.8 2.8 0 0 0-4-4L8.2 3.8M9 7a2.8 2.8 0 0 0-4 0L2.6 9.4a2.8 2.8 0 0 0 4 4l1.2-1.2"/>' },
+  { name: '表', act: table, title: '表を挿入します', icon: '<path d="M2 3h12v10H2zM2 6.4h12M2 9.7h12M7 3v10"/>' },
 ];
+const formatButton = (f, i) => (f.icon
+  ? `<button type="button" class="icon-btn" data-format="${i}" aria-label="${f.name}" title="${f.name}: ${f.title}"><svg viewBox="0 0 16 16" aria-hidden="true">${f.icon}</svg></button>`
+  : `<button type="button" class="btn quiet" data-format="${i}" title="${f.title}">${f.name}</button>`);
 
 // answered is what a person told 確認 about this version of a draft: each
 // question it asks, by its text, and the answer it was given.
@@ -157,8 +162,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       <div class="editor-fields" id="fm-fields">
         <div class="editor-head" id="fm-head"></div>
         <div class="editor-text">
-          <div class="editor-format" role="group" aria-label="本文の書式">${FORMATS.map((f, i) =>
-            `<button type="button" class="btn quiet" data-format="${i}" title="${f.title}">${f.name}</button>`).join('')}</div>
+          <div class="editor-format" role="group" aria-label="本文の書式">${FORMATS.map(formatButton).join('')}</div>
           <textarea id="e-body" rows="24" class="mono" spellcheck="false" aria-label="本文" placeholder="本文"></textarea>
         </div>
         <div class="editor-side"><div id="fm-side"></div><div id="fm-other"></div></div>
