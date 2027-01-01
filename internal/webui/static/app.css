@@ -4,13 +4,14 @@
 :root {
   color-scheme: light dark; /* the controls the UA draws itself follow the theme too */
   /* A white page under one bar of matcha. --panel is code and what the
-     pointer is on, --pick is what is chosen and what the agent said,
-     --raised is what floats. Vermilion is the stamp's and nobody else's,
+     pointer is on, --pick is the same inside the frame and what was said
+     to the agent, --chosen is what is chosen, --raised is what floats. Vermilion is the stamp's and nobody else's,
      so a red ring on this page is always a person's confirmation. */
   --bg: #ffffff;
   --panel: #f5f8f1;
   --raised: #ffffff;
   --pick: #edf5e4;
+  --chosen: #cfe6b8;
   --head: #a6d17f;                       /* the top bar */
   --ink: #1b211b;
   --sub: #4a5347;
@@ -36,7 +37,7 @@
   --s4: .25rem; --s8: .5rem; --s12: .75rem; --s16: 1rem;
   --s24: 1.5rem; --s32: 2rem; --s48: 3rem; --s64: 4rem;
   --t13: .8125rem; --t14: .875rem; --t16: 1rem; --t17: 1.0625rem; --t20: 1.25rem; --t21: 1.3125rem; --t24: 1.5rem;
-  --t32: 2rem; --t44: 2.75rem; --t52: 3.25rem;    /* a concept's name, on its own page */
+  --t32: 2rem; --t52: 3.25rem;    /* a concept's name, on its own page */
   --lh-head: 1.2; --lh-title: 1.4; --lh-ui: 1.6; --lh-text: 1.85; --lh-read: 1.95;
   --hair: 1px; --rule: 2px;
   /* Corners grow with what they are on: a word or a cell, a control or a
@@ -48,7 +49,7 @@
   --w96: 6rem; --w128: 8rem; --w152: 9.5rem; --w192: 12rem; --w256: 16rem; --w336: 21rem; --w384: 24rem; --w544: 34rem;
   --rail: 15.5rem;                       /* the column beside a document */
   --measure: 42rem;                      /* 42 characters of the document's text */
-  --wide: 52rem;                         /* the same page where it holds a table or code */
+  --wide: 52rem;                         /* the same page's head, and a table or code on it */
   --content: 64rem;
   --margin: var(--s16);
   --tap: 2rem;                           /* a button, a field */
@@ -72,6 +73,7 @@
     --panel: #20251f;
     --raised: #262b24;
     --pick: #2a3526;
+    --chosen: #35502f;
     --head: #2b4a2e;
     --ink: #e8ede4;
     --sub: #c3ccbe;
@@ -250,8 +252,10 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 #palette-list { max-height: var(--w384); overflow-y: auto; padding: var(--s8); }
 #palette-list .empty { padding: var(--s12); }
 .palette-row { display: flex; align-items: center; gap: var(--s8); cursor: pointer; min-height: var(--tap); padding: var(--s4) var(--s8); border-radius: var(--r8); }
-.palette-row.active { background: var(--pick); }
-.palette-row.active :is(.palette-id, .tier) { color: var(--ink); }
+.palette-row.active { background: var(--chosen); }
+/* A chosen row says everything in ink: the quieter colours and the ones
+   that mean something are too close to its ground. Its stamp is a shape. */
+:is(.palette-row.active, .review-list a[aria-current], .ask-cols .cited li:has([aria-current])) :not(.stamp, .stamp *) { color: var(--ink); }
 .palette-row .palette-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-row .palette-id { color: var(--sub); font-size: var(--t13); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .palette-row .tier { font-size: var(--t13); }
@@ -293,7 +297,7 @@ input#palette-q:focus { outline: none; border-bottom-color: var(--link); }
 .sections { flex: none; padding: 0 var(--s8) var(--s8); border-bottom: var(--hair) solid var(--line); }
 .sections a { position: relative; display: flex; align-items: center; gap: var(--s12); min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
 .sections a:hover { background: var(--pick); }
-.sections a.active { background: var(--pick); font-weight: 600; }
+.sections a.active { background: var(--chosen); font-weight: 600; }
 .shell:not(.side-collapsed) .sections .waiting { margin-left: auto; font-size: var(--t13); font-weight: 400; }
 .side-collapsed .side-top { padding-left: var(--s8); }
 .side-collapsed .side-top .lbl { display: none; }
@@ -395,7 +399,7 @@ input[type=date]:not(:focus):invalid, input[type=date]:not(:focus):placeholder-s
 .search-label { display: block; margin-bottom: var(--s4); }
 /* Whether anyone confirmed it, asked beside the words and not below them. */
 .trust-toggle { min-height: calc(var(--tap) + var(--s8)); padding: 0 var(--s12); border: var(--hair) solid var(--edge); white-space: nowrap; }
-.trust-toggle:has(:checked) { background: var(--pick); }
+.trust-toggle:has(:checked) { background: var(--chosen); }
 .searchbox .feed-banner { flex: 1 1 var(--w384); margin-bottom: 0; }
 
 /* ---- listings ---- */
@@ -572,11 +576,17 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
   main > .crumbs, .place { position: sticky; top: var(--top); z-index: 5; background: var(--bg); }
   :is(#tab-body, #move-to, .md [id]) { scroll-margin-top: calc(var(--top) + var(--s64)); }
 }
-.place-tabs { display: flex; flex-wrap: wrap; border: var(--hair) solid var(--edge); border-radius: var(--r12); padding: var(--s4); gap: var(--s4); }
+.place-tabs { display: flex; flex-wrap: wrap; gap: var(--s4); }
 :is(.place-tabs, .kinds) button { font: inherit; border: 0; background: none; color: inherit; cursor: pointer; }
 :is(.place-tabs :is(a, button), .kinds button) { display: inline-flex; align-items: center; justify-content: center; min-height: var(--tap); padding: 0 var(--s12); border-radius: var(--r8); }
 :is(.place-tabs :is(a, button), .kinds button):hover { background: var(--panel); }
-:is(.place-tabs [aria-current], .place-tabs [aria-pressed=true], .kinds [aria-pressed=true]) { background: var(--pick); font-weight: 600; }
+/* The tabs of a directory lead to its other pages, and the one open is
+   underlined; a switch stays on the page, and is a box with one side on. */
+.place-tabs a { border-bottom: var(--rule) solid transparent; border-radius: var(--r8) var(--r8) 0 0; }
+.place-tabs [aria-current] { border-bottom-color: var(--link); font-weight: 600; }
+.place-tabs[role=group] { border: var(--hair) solid var(--edge); border-radius: var(--r12); padding: var(--s4); }
+:is(.place-tabs, .kinds) [aria-pressed=true] { background: var(--chosen); font-weight: 600; }
+.kinds [aria-pressed=true] .count { color: inherit; }
 @media (max-width: 37.49em) {
   .place > .place-tabs { flex: 1 1 100%; }
   /* One row to push along, so that the entries start on the first screen. */
@@ -617,14 +627,12 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
    A page to read: its kind, its name, one line on whether it is safe to
    use, and the text. Everything else is behind その他 and takes the
    text's place when it is asked for. */
-.sheet { width: 100%; max-width: var(--measure); margin-inline: auto; padding: var(--s16) 0 var(--s48); }
-.sheet.wide { max-width: var(--wide); }
+.sheet { width: 100%; max-width: var(--wide); padding: var(--s16) 0 var(--s48); }
 .kind { margin: 0; color: var(--sub); }
 .kind .status-word { font-size: inherit; }
 .sheet-head h1 { margin: var(--s4) 0 var(--s16); font-family: var(--serif); font-size: var(--t32); line-height: var(--lh-head); overflow-wrap: anywhere; }
 @container (min-width: 40rem) {
   .sheet-head h1 { font-size: var(--t52); }
-  .sheet.wide .sheet-head h1 { font-size: var(--t44); }
 }
 .standing { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s8) var(--s12); padding: var(--s12) 0; border-block: var(--hair) solid var(--line); margin-bottom: var(--s24); }
 .standing p { flex: 1 1 var(--w256); min-width: 0; margin: 0; color: var(--sub); overflow-wrap: anywhere; }
@@ -644,7 +652,6 @@ main > .crumbs, .place { min-height: var(--s48); margin: 0 calc(-1 * var(--margi
 .noted { display: flex; flex-direction: column; }
 .noted > .note { order: 1; }
 @container (min-width: 60rem) {
-  .sheet.has-notes { max-width: calc(var(--measure) + var(--s32) + var(--rail)); padding-right: calc(var(--s32) + var(--rail)); }
   .has-notes .noted { display: block; }
   .has-notes .noted > .note { float: right; clear: right; width: var(--rail); margin-right: calc(-1 * (var(--rail) + var(--s32))); }
 }
@@ -719,7 +726,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .review-list li a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4) var(--s8); padding: var(--s12) var(--s16); border-left: var(--s4) solid transparent; color: inherit; text-decoration-line: none; }
 .review-list li a:hover { background: var(--panel); }
 .review-list li a:focus-visible { outline-offset: calc(-1 * var(--rule)); }
-.review-list li a[aria-current] { background: var(--pick); border-left-color: var(--fill); }
+.review-list li a[aria-current] { background: var(--chosen); border-left-color: var(--fill); }
 .review-list .t { font-weight: 600; overflow-wrap: anywhere; }
 .review-list :is(.n, .w) { color: var(--sub); font-size: var(--t13); }
 .review-list .w { grid-column: 1 / -1; overflow-wrap: anywhere; }
@@ -747,7 +754,7 @@ dl.record .when { color: var(--sub); white-space: nowrap; }
 .review-ask .why { margin-top: var(--s4); color: var(--sub); font-size: var(--t16); }
 .review-ask .answers { display: flex; flex-wrap: wrap; gap: var(--s8); margin-top: var(--s12); }
 .review-ask .answers .btn { border-radius: var(--r24); padding-inline: var(--s16); }
-.review-ask .answers .btn[aria-pressed=true] { background: var(--pick); border-color: var(--link); color: var(--link); font-weight: 600; }
+.review-ask .answers .btn[aria-pressed=true] { background: var(--chosen); border-color: var(--link); color: var(--ink); font-weight: 600; }
 #review-first:not(:empty) { margin-top: var(--s32); padding: var(--s16); background: var(--panel); border-radius: var(--r16); }
 #review-first h3 { margin: 0; font-size: var(--t14); }
 #review-first p { margin: var(--s4) 0; color: var(--sub); font-size: var(--t14); }
@@ -1190,7 +1197,7 @@ main:has(> .ask-page) { max-width: none; padding: 0; }
   .ask-cols > .reading { display: block; }
   .ask-cols .cited li { cursor: pointer; }
   .ask-cols .cited li:hover { background: var(--panel); }
-  .ask-cols .cited li:has([aria-current]) { background: var(--pick); }
+  .ask-cols .cited li:has([aria-current]) { background: var(--chosen); }
   .ask-cols.open { grid-template-columns: minmax(0, 1fr) var(--w384); }
   .ask-cols.open > .reading { align-self: start; position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto; padding: var(--s16); background: var(--panel); border-left: var(--hair) solid var(--line); }
 }
@@ -1304,7 +1311,7 @@ table.grants tr.own .who { font-weight: 600; }
 #access-edit p { margin: 0 0 var(--s16); overflow-wrap: anywhere; }
 #access-edit label { display: block; font-weight: 600; margin: var(--s16) 0 var(--s4); }
 #access-name { margin-top: var(--s8); }
-#access-edit .dialog-actions { justify-content: flex-start; margin-block: var(--s24) var(--s16); }
+#access-edit .dialog-actions { margin-block: var(--s24) var(--s16); }
 .access-changes { border: var(--hair) solid var(--line); border-radius: var(--r12); padding: var(--s12) var(--s16); margin-top: var(--s24); }
 .access-changes h3 { font-size: inherit; margin: 0 0 var(--s4); }
 .access-changes ul { margin: 0; padding-left: var(--s16); overflow-wrap: anywhere; }

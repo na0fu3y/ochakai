@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { LOG_KINDS, byDay, gather, goneFiles, logHTML, revisionSaid } from '../static/js/log.js';
-import { conceptBar, ofPlace, placeBar } from '../static/js/place.js';
+import { conceptBar, conceptLogBar, ofPlace, placeBar } from '../static/js/place.js';
 
 const suzuki = { kind: 'human', name: 'suzuki@example.jp' };
 const bot = { kind: 'process', name: 'canary' };
@@ -104,10 +104,6 @@ test('the bar says which directory and which page of it', () => {
   assert.match(bar, /<span aria-current="page">metrics<\/span>/);
   assert.match(bar, /<a href="#\/log\/in\/sales\/metrics" aria-current="page">履歴/);
   assert.match(bar, /<a class="policy-only" href="#\/access\/in\/sales\/metrics">/);
-  // Narrowed to one concept, both lead to the directory.
-  const within = placeBar('sales/metrics', 'log', { within: true });
-  assert.match(within, /<a href="#\/dir\/sales\/metrics">metrics<\/a>/);
-  assert.match(within, /aria-current="true">履歴/);
   assert.match(placeBar('', 'index'), /<span aria-current="page">ナレッジ全体<\/span>[\s\S]*<a href="#\/" aria-current="page">内容/);
   // What can be done here comes between the path and the tabs.
   assert.match(placeBar('sales', 'index', { acts: '<b>x</b>' }), /<\/nav>\s*<div class="place-acts"><b>x<\/b><\/div>\s*<nav class="place-tabs"/);
@@ -116,6 +112,10 @@ test('the bar says which directory and which page of it', () => {
   const concept = conceptBar('sales/metrics/revenue', '売上', '<b>x</b>');
   assert.match(concept, /<a href="#\/dir\/sales\/metrics">metrics<\/a>[\s\S]*<span aria-current="page">売上<\/span>[\s\S]*<div class="place-acts"><b>x<\/b><\/div>/);
   assert.doesNotMatch(concept, /place-tabs/);
+  // Its history is a page under it, and the path leads back.
+  const log = conceptLogBar('sales/metrics/revenue', '売上');
+  assert.match(log, /<a href="#\/dir\/sales\/metrics">metrics<\/a><a href="#\/k\/sales\/metrics\/revenue">売上<\/a><span aria-current="page">履歴<\/span>/);
+  assert.doesNotMatch(log, /place-tabs/);
   assert.equal(ofPlace('metrics', '履歴'), 'metrics の履歴');
   assert.equal(ofPlace('売上', '履歴'), '売上の履歴');
 });

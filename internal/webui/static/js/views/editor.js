@@ -37,7 +37,7 @@ function answered(id, etag, document_) {
 // page writes to it (design doc 0130). The fields are drawn from the
 // server's read of it, and every field edit goes back through the same
 // face and lands in it; the body has a box of its own, which replaces
-// what follows the frontmatter and nothing before it. 「文書をそのまま直す」
+// what follows the frontmatter and nothing before it. 「文書をそのまま編集」
 // shows #e-doc itself.
 //
 // Design doc 0130 §3.1 records why the fields were taken away, and
@@ -130,9 +130,9 @@ export async function viewEditor(id, prefix = '', rev = 0) {
       </section>` : ''}
       ${idField}
       <div class="editor-bar">
-        <div class="place-tabs" role="group" aria-label="直し方">
-          <button type="button" data-mode="fields" aria-pressed="true">欄で直す</button>
-          <button type="button" data-mode="source" aria-pressed="false">文書をそのまま直す</button>
+        <div class="place-tabs" role="group" aria-label="編集のしかた">
+          <button type="button" data-mode="fields" aria-pressed="true">欄で編集</button>
+          <button type="button" data-mode="source" aria-pressed="false">文書をそのまま編集</button>
         </div>
         <label class="stamp-place write-only" id="e-stamp" title="保存した内容を、検証済みとして記録します。付けずに保存すると、未検証になります" hidden>
           <input type="checkbox" id="e-verify">${smallStamp('unverified')}${smallStamp('human-reviewed')}検証済みにする
@@ -274,7 +274,7 @@ export async function viewEditor(id, prefix = '', rev = 0) {
   function drawOther(keys) {
     const rest = otherKeys(keys);
     $('#fm-other').innerHTML = rest.length
-      ? `<div class="hint">その他のキー: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。「文書をそのまま直す」で編集できます。</div>`
+      ? `<div class="hint">その他のキー: ${rest.map(k => `<code>${esc(k)}</code>`).join('、')}。「文書をそのまま編集」で変更できます。</div>`
       : '';
   }
 

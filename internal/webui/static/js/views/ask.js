@@ -441,7 +441,7 @@ const lastKept = c => (c.turns ? c.turns.at(-1).id : c.it.turns.findLast(t => t.
 // one.
 async function deletePast(c, btn) {
   const name = c.name || (c.it && nameOf(c.it));
-  if (!await askConfirm('会話を削除しますか？', 'この会話を削除します。元に戻せません。作成した draft と、回答への評価は残ります。', '削除する', { danger: true })) return;
+  if (!await askConfirm('会話を削除しますか？', 'この会話を削除します。元に戻せません。作成した下書きと、回答への評価は残ります。', '削除する', { danger: true })) return;
   btn.disabled = true;
   try {
     for (const id of name ? [lastKept(c)] : c.turns.map(t => t.id)) {
@@ -765,7 +765,7 @@ function verdictHTML(t, i) {
   if (t.verdict) {
     const done = `<div class="ask-verdict"><span class="ask-judged">${THUMBS[t.verdict]}${judged(t.verdict)}</span></div>`;
     return t.verdict === 'good' || t.diagnosed ? done
-      : `${done}<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${now.work ? ' disabled' : ''}>修正案を作る</button> <span class="hint">エージェントが原因を調べ、修正案を draft として作成します。</span></div>`;
+      : `${done}<div class="write-only"><button type="button" class="btn" data-diagnose data-i="${i}"${now.work ? ' disabled' : ''}>修正案を作る</button> <span class="hint">エージェントが原因を調べ、修正案を下書きとして作成します。</span></div>`;
   }
   const earlier = i < now.turns.findLastIndex(u => u.turn);
   return `<div class="ask-verdict write-only${earlier ? ' earlier' : ''}" role="group" aria-label="この回答への評価">
@@ -820,7 +820,7 @@ async function diagnose(e) {
   t.diagnosed = true;
   it.turns.push({
     role: 'user',
-    text: `${DIAGNOSE}${t.note ? `: ${t.note}` : '。'}\n原因を調べて、修正案の draft を作成してください。`,
+    text: `${DIAGNOSE}${t.note ? `: ${t.note}` : '。'}\n原因を調べて、修正案の下書きを作成してください。`,
   });
   save();
   const answered = answer(it);
@@ -1137,7 +1137,7 @@ async function showRevisionDiff(e) {
     const cur = await api(conceptURL(r.id));
     const diff = diffHTML(cur.document || '', r.document);
     out.classList.remove('hint');
-    out.innerHTML = diff || '<span class="hint">現在の draft と同じ内容です。</span>';
+    out.innerHTML = diff || '<span class="hint">現在の下書きと同じ内容です。</span>';
     d.dataset.loaded = '1';
   } catch (err) {
     out.textContent = failed('差分を読み込めませんでした', err);
@@ -1175,7 +1175,7 @@ async function applyRevision(e) {
       return;
     }
     toast(err.code === 'precondition_failed'
-      ? '修正案の作成後に draft が更新されたため、適用できませんでした。差分を確認し、エージェントに修正を依頼し直してください。'
+      ? '修正案の作成後に下書きが更新されたため、適用できませんでした。差分を確認し、エージェントに修正を依頼し直してください。'
       : failed('適用できませんでした', err), 8000);
   }
 }
@@ -1185,7 +1185,7 @@ async function applyRevision(e) {
 function draftLine(ids) {
   if (!ids || !ids.length) return '';
   const links = ids.map(id => `<a href="${esc(entryHash({ id }))}"><code>${esc(id)}</code></a>`).join(' ');
-  return `<div class="hint">作成した draft: ${links}</div>`;
+  return `<div class="hint">作成した下書き: ${links}</div>`;
 }
 
 async function send() {
@@ -1272,8 +1272,8 @@ async function answer(it) {
     const last = it.turns.at(-1);
     if (!(last && (last.sqlResult || last.sqlFailed))) it.turns.pop();
     save();
-    const left = drafts.length ? `作成済みの draft(${drafts.join('、')})は、確認待ちに残っています。` : '';
-    toast(ctl.signal.aborted ? '回答を停止しました。' + (left || '停止前に draft が作成されていた場合は、確認待ちに残っています。')
+    const left = drafts.length ? `作成済みの下書き(${drafts.join('、')})は、確認待ちに残っています。` : '';
+    toast(ctl.signal.aborted ? '回答を停止しました。' + (left || '停止前に下書きが作成されていた場合は、確認待ちに残っています。')
       : e.code === 'not_found' && name ? 'この会話は削除されているため、続けられません。「新しい会話」から始めてください。'
       : left + failed(e.digest ? '会話を要約できなかったため、回答を取得できませんでした' : '回答を取得できませんでした', e), 8000);
     drawIf(it);

@@ -84,6 +84,13 @@ test('deleting has one name', () => {
   assert.deepEqual(files.filter(f => copyOf(f).includes('却下')).map(rel), []);
 });
 
+test('an act and a count have one name on every page', () => {
+  // The other word each of these once had on another page.
+  const other = ['やめる', '欄で直す', 'そのまま直す', '使われたナレッジ', 'アクセスを付与'];
+  const found = files.flatMap(f => other.filter(w => copyOf(f).includes(w)).map(w => `${rel(f)}: ${w}`));
+  assert.deepEqual(found, [], 'say キャンセル, 編集, 利用されたナレッジ or アクセスを許可');
+});
+
 test('a question mark after Japanese is full width', () => {
   // Mixed widths are the one punctuation rule this page needs of its
   // own: the repository writes half-width parentheses everywhere

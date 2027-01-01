@@ -108,7 +108,7 @@ function grantsTable(rows, place, { dir = null, editable = false, edit = () => f
         return `<tr${own ? ' class="own"' : ''}><td class="who">${whoHTML(r.principal)}</td>
           <td class="level">${esc(LEVEL_LABELS[levelOf(r)])}</td>
           <td class="from" data-h="${place}">${own ? '' : `<a href="${accessHash(at)}">${esc(at || 'ナレッジ全体')}</a>`}</td>${
-            editable ? `<td class="edit write-only">${edit(r) ? `<button type="button" class="pencil write-only" data-edit="${esc(r.principal)}" aria-label="${esc(nameOf(r.principal))} の権限を直す">${PENCIL}</button>` : ''}</td>` : ''}</tr>`;
+            editable ? `<td class="edit write-only">${edit(r) ? `<button type="button" class="pencil write-only" data-edit="${esc(r.principal)}" aria-label="${esc(nameOf(r.principal))} の権限を編集">${PENCIL}</button>` : ''}</td>` : ''}</tr>`;
       }).join('')}</tbody></table>`;
 }
 
@@ -118,7 +118,7 @@ const HELP = `<details class="access-help">
         <li>権限は「閲覧」「編集」「承認」「管理」の順に広くなり、広い権限には狭い権限がすべて含まれます。</li>
         <li>「編集」があると、ナレッジを作成、編集できます。検証はできません。一度も検証されていないナレッジは、削除、移動もできます。</li>
         <li>「承認」があると、ナレッジを検証できます。一度でも検証されたナレッジを削除、移動できるのは、「承認」以上の権限があるユーザーだけです。</li>
-        <li>「管理」があると、そのディレクトリ以下のアクセスを付与できます。</li>
+        <li>「管理」があると、そのディレクトリ以下のアクセスを許可できます。</li>
         <li>上位のディレクトリの権限は、下位のディレクトリに継承されます。下位で権限を弱めることはできません。</li>
         <li>権限のないディレクトリは、一覧にも検索結果にも表示されません。アクセスを拒否する設定はありません。</li>
         <li>権限はディレクトリ単位で適用されます。<code>sales</code> の権限は <code>sales/orders</code> に適用され、<code>sales-legacy</code> には適用されません。</li>
@@ -204,7 +204,7 @@ export async function loadDirAccess(box, dir) {
     const b = e.target.closest('[data-edit]');
     if (b) openGrant(policy, dir, here.find(r => r.principal === b.dataset.edit), again);
   });
-  $('#title-acts').innerHTML = '<button type="button" class="btn primary write-only" id="access-grant">アクセスを付与</button>';
+  $('#title-acts').innerHTML = '<button type="button" class="btn primary write-only" id="access-grant">アクセスを許可</button>';
   $('#access-grant').addEventListener('click', () => openGrant(policy, dir, null, again));
 }
 
@@ -229,7 +229,7 @@ function openGrant({ rules, version, mine }, dir, old, done) {
   const levels = LEVELS.filter(l => l !== 'admin' || (dir && mine === undefined));
   const by = old && [old.granted_by ? esc(nameOf(old.granted_by)) : '', fmtDate(old.granted_at)].filter(Boolean).join('、');
   d.innerHTML = `<form id="access-form">
-      <h2 id="access-title">${old ? '権限を直す' : 'アクセスを付与'}</h2>
+      <h2 id="access-title">${old ? '権限を編集' : 'アクセスを許可'}</h2>
       <p class="hint">${dir ? `${esc(dir)} と、その下のすべてに効きます。` : 'ナレッジ全体に効きます。'}</p>
       ${old ? `<p><b>${whoHTML(old.principal)}</b>${by ? `<br><span class="hint">付与: ${by}</span>` : ''}</p>` : `
       <label for="access-kind">だれに</label>
@@ -239,8 +239,8 @@ function openGrant({ rules, version, mine }, dir, old, done) {
       <select id="access-level">${levels.map(l => `<option value="${l}"${l === start ? ' selected' : ''}>${LEVEL_LABELS[l]}</option>`).join('')}</select>
       <div id="access-changes" aria-live="polite"></div>
       <div id="access-error"></div>
-      <div class="dialog-actions"><button class="btn primary" id="access-save">保存</button>
-        <button type="button" class="btn" id="access-cancel">キャンセル</button></div>
+      <div class="dialog-actions"><button type="button" class="btn" id="access-cancel">キャンセル</button>
+        <button class="btn primary" id="access-save">保存</button></div>
       ${old ? '<button type="button" class="btn danger" id="access-remove">この権限を外す</button>' : ''}
     </form>`;
 
@@ -305,7 +305,7 @@ function openGrant({ rules, version, mine }, dir, old, done) {
       return;
     }
     if (old && level === start) { d.close(); return; }
-    save(given(level), old ? '権限を変更しました。' : 'アクセスを付与しました。');
+    save(given(level), old ? '権限を変更しました。' : 'アクセスを許可しました。');
   });
   $('#access-cancel').addEventListener('click', () => d.close());
   $('#access-remove')?.addEventListener('click', async () => {
