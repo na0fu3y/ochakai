@@ -33,11 +33,12 @@ last entry.
 
 ### Fixed
 
-- **Enter on a question that has just opened no longer deletes.** The web
-  UI's windows for an act that cannot be undone open on キャンセル, or on the
-  reason where there is one. In 確認 the button that deletes is red, as it is
-  elsewhere, and the other verdicts are put away, buttons and keys, while the
-  reason is being written.
+- **Enter on a question that has just opened no longer deletes, or discards
+  an edit.** The web UI's windows for an act that cannot be undone open on
+  キャンセル, or on the reason where there is one, and the window for leaving
+  an edit that is not saved is one of them. In 確認 the button that deletes
+  is red, as it is elsewhere, and the other verdicts are put away, buttons
+  and keys, while the reason is being written.
 
 ## [0.38.0] - 2027-01-01
 

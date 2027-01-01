@@ -350,6 +350,17 @@ try {
         const d = (document.querySelector('#e-doc') || {}).value || '';
         return d.includes('type: Metric') && !/^(generated|verified|x-ochakai-created-by):/m.test(d);
       })()`), async () => evalJS(`(document.querySelector('#e-doc') || {}).value || document.querySelector('#view').textContent`));
+
+    // Leaving with something written asks first. What Enter would do is
+    // stay, and discarding goes where the reader was going.
+    await evalJS(`(() => { const d = document.querySelector('#e-doc'); if (!d) return;
+      d.value += '\\nx'; d.dispatchEvent(new Event('input', { bubbles: true }));
+      location.hash = '#/dir/metrics'; })()`);
+    await waitFor(`document.querySelector('#ask-dialog').open`);
+    const leaving = await evalJS(`[document.activeElement.id, document.querySelector('#ask-ok').classList.contains('danger')].join()`);
+    await check('leaving an edit opens on キャンセル, and discarding is red', leaving === 'ask-cancel,true', () => leaving);
+    await evalJS(`document.querySelector('#ask-ok').click()`);
+    await check('and discarding goes on to the page', await waitFor(`location.hash === '#/dir/metrics' && !document.querySelector('#e-doc')`), shown);
   }
 
   // The directory's history, and the narrowing: only the counts and the
