@@ -10,7 +10,7 @@ import { $, LOADING, view } from '../dom.js';
 import { esc } from '../escape.js';
 import { failed, idPath, logHash } from '../format.js';
 import { LOG_KINDS, byDay, dayHTML, goneFiles, logHTML, reasonHTML, revisionSaid, rowHTML } from '../log.js';
-import { ofPlace, placeBar, placeName } from '../place.js';
+import { conceptLogBar, ofPlace, placeName } from '../place.js';
 import { revealInTree } from '../tree.js';
 
 // The most each address answers with, asked for whole.
@@ -62,22 +62,23 @@ export async function loadDirLog(container, dir) {
   show('all');
 }
 
-// viewConceptLog is one concept's history, on the 履歴 of the directory it
-// is in. The title comes from the log at the concept's own path, because
+// viewConceptLog is one concept's history, a page under the concept's. The title comes from the log at the concept's own path, because
 // reading the concept would count as a use of it.
 export async function viewConceptLog(id) {
   revealInTree(id);
   const segs = id.split('/');
   const dir = segs.slice(0, -1).join('/');
   view.innerHTML = `
-    ${placeBar(dir, 'log', { within: true })}
+    ${conceptLogBar(id, segs.at(-1))}
     <h1 class="section-title" id="log-title">${esc(ofPlace(segs.at(-1), '履歴'))}</h1>
     <p class="log-scope"><a href="${logHash(dir)}">${esc(ofPlace(placeName(dir), '履歴'))}</a>のうち、<a href="#/k/${idPath(id)}">このナレッジ</a>の分です。</p>
     <div id="log-rows">${LOADING}</div>`;
   const box = $('#log-rows');
   logOf(id).then(rows => {
     const named = rows.find(r => r.path === id + '.md' && r.title);
-    if (named && box.isConnected) $('#log-title').textContent = ofPlace(named.title, '履歴');
+    if (!named || !box.isConnected) return;
+    $('#log-title').textContent = ofPlace(named.title, '履歴');
+    view.querySelector('.crumbs a:last-of-type').textContent = named.title;
   }).catch(() => { /* the page is named by the path */ });
   try {
     const revs = await fetchRevisions(id);

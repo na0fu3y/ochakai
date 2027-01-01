@@ -144,7 +144,7 @@ async function loadCounts() {
   const missed = s.misses?.recording && !s.misses?.withheld ? s.misses.count ?? 0 : '–';
   out.innerHTML = `<h2>直近 ${s.window_days} 日</h2><dl>
     <dt>検証</dt><dd>${s.review?.verifications ?? 0}</dd>
-    <dt>使われたナレッジ</dt><dd>${s.outcomes?.concepts_used ?? 0}</dd>
+    <dt>利用されたナレッジ</dt><dd>${s.outcomes?.concepts_used ?? 0}</dd>
     <dt>一致しなかった検索${Array.isArray(s.scope) ? '(全体)' : ''}</dt><dd>${missed}</dd></dl>`;
 }
 
@@ -441,18 +441,18 @@ function drawBar() {
   const key = k => `<kbd aria-hidden="true">${k}</kbd>`;
   bar.hidden = false;
   bar.innerHTML = `<div class="review-steps">${steps(at, list.length)}</div>
-    <div class="review-acts write-only">
-      ${canDelete(h) ? `<button type="button" class="btn" id="rule-delete" aria-label="削除" aria-expanded="false">削除${key('D')}</button>` : ''}
-      <button type="button" class="btn${edit ? ' primary' : ''}" id="rule-edit" aria-label="${wrong ? '本文を直す' : '直す'}">${wrong ? '本文を直す' : '直す'}${key('E')}</button>
+    <div class="review-acts write-only" id="review-acts">
+      ${canDelete(h) ? `<button type="button" class="btn" id="rule-delete" aria-label="削除">削除${key('D')}</button>` : ''}
+      <button type="button" class="btn${edit ? ' primary' : ''}" id="rule-edit" aria-label="${wrong ? '本文を編集' : '編集'}">${wrong ? '本文を編集' : '編集'}${key('E')}</button>
       ${wrong || held ? '' : left
         ? `<button type="button" class="btn" id="rule-ask">あと ${left} 問</button>`
-        : `<button type="button" class="btn${edit ? '' : ' primary'}" id="rule-verify" aria-label="検証する" title="表示中の内容を、検証済みとして記録します">検証する${key('V')}</button>`}
+        : `<button type="button" class="btn${edit ? '' : ' primary'}" id="rule-verify" aria-label="検証" title="表示中の内容を、検証済みとして記録します">検証${key('V')}</button>`}
     </div>
     <div class="review-delete write-only" id="review-delete" hidden>
       <label for="delete-note">削除する理由(任意)</label>
       <textarea id="delete-note" rows="2" placeholder="${DELETE_REASON}"></textarea>
-      <p class="meta">一覧にも検索結果にも表示されなくなります。履歴は、理由と一緒に残ります。${h.status === 'draft' ? '' : `使われなくなっただけなら、<a href="${entryHash(h)}">このナレッジの画面</a>の「⋯」で deprecated にできます。`}</p>
-      <div class="review-acts"><button type="button" class="btn" id="delete-cancel">やめる</button><button type="button" class="btn danger" id="delete-send">削除する</button></div>
+      <p class="meta">一覧にも検索結果にも表示されなくなります。履歴は、理由と一緒に残ります。${h.status === 'draft' ? '' : `使われなくなっただけなら、<a href="${entryHash(h)}">このナレッジの画面</a>の「⋯」で非推奨にできます。`}</p>
+      <div class="review-acts"><button type="button" class="btn" id="delete-cancel">キャンセル</button><button type="button" class="btn primary danger" id="delete-send">削除する</button></div>
     </div>`;
   $('#delete-note').addEventListener('keydown', e => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); remove(); }
@@ -463,7 +463,7 @@ function drawBar() {
 function askReason(on) {
   if (!canDelete(current.item.h)) return;
   $('#review-delete').hidden = !on;
-  $('#rule-delete').setAttribute('aria-expanded', String(on));
+  $('#review-acts').hidden = on;
   $(on ? '#delete-note' : '#rule-delete').focus();
 }
 
@@ -554,6 +554,7 @@ document.addEventListener('keydown', e => {
   const key = pressed(e);
   if (key === 'j' || key === 'k') { e.preventDefault(); move(key === 'j' ? 1 : -1); return; }
   if (e.repeat || !current || document.body.classList.contains('read-only')) return;
+  if (!$('#review-delete').hidden) return; // the bar asks for a reason, and offers nothing else
   const act = {
     y: () => answer(unanswered(), 'yes'), n: () => answer(unanswered(), 'no'),
     d: () => askReason(true), e: edit, v: verify,

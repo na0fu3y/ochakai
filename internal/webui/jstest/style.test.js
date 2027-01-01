@@ -104,6 +104,9 @@ for (const [name, dark, more] of [['light', false, false], ['dark', true, false]
     // seen at 3:1.
     pairs.push(...['--head', '--mark', '--add', '--del'].map(s => ['--ink', s, 7]),
       ['--miss', '--del', 7], ['--on-fill', '--fill', 7],
+      ['--ink', '--chosen', 7],
+      // What is chosen is told from what the pointer is on.
+      ...['--bg', '--panel', '--pick'].map(s => ['--chosen', s, 1.15]),
       ...['--bg', '--head'].map(s => ['--brand', s, 4.5]), ['--link', '--head', 3],
       ...['--bg', '--panel', '--raised', '--pick'].map(s => ['--seal', s, 4.5]),
       ...['--bg', '--panel', '--raised'].map(s => ['--edge', s, 3]));

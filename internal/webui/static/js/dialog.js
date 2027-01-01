@@ -39,7 +39,9 @@ function ask({ title, message, ok, note = false, optional = false, placeholder =
   text.value = '';
   text.placeholder = placeholder;
   d.showModal();
-  (note ? text : $('#ask-ok')).focus();
+  // Enter on a question that has just opened takes the way back, not the
+  // act that cannot be taken back.
+  (note ? text : danger ? cancel : $('#ask-ok')).focus();
   return new Promise(resolve => {
     const done = value => {
       pending = null;
@@ -95,7 +97,7 @@ export const DELETE_REASON = '誤っている点と、正しい情報の参照�
 // (design doc 0135); here it is the same act under the same word.
 export function askDelete(id, { published = false } = {}) {
   return ask({
-    title: '削除しますか？',
+    title: 'ナレッジを削除しますか？',
     message: `${id} は一覧にも検索結果にも表示されなくなります。履歴は、理由と一緒に残ります。`,
     ok: '削除する',
     danger: true,
@@ -108,7 +110,7 @@ export function askDelete(id, { published = false } = {}) {
 
 export function askDeprecate(id) {
   return ask({
-    title: '非推奨にしますか？',
+    title: 'ナレッジを非推奨にしますか？',
     message: `${id} の画面と検索結果に deprecated と表示し、一覧では「非推奨」に畳みます。内容は消えません。`,
     ok: '非推奨にする',
     note: true,

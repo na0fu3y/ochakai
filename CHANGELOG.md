@@ -21,6 +21,24 @@ last entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The web UI is more consistent from page to page.** A concept's title
+  keeps its place and size whichever of its views is open. What is chosen
+  has a deeper green than what the pointer is over, and the tabs of a
+  directory (内容, 履歴 and アクセス) are marked by an underline. A concept's
+  history is a page under the concept: its path leads back to it, and the
+  directory's tabs are no longer on it. The same act has the same word
+  everywhere: 編集, 検証, 下書き and アクセスを許可.
+
+### Fixed
+
+- **Enter on a question that has just opened no longer deletes.** The web
+  UI's windows for an act that cannot be undone open on キャンセル, or on the
+  reason where there is one. In 確認 the button that deletes is red, as it is
+  elsewhere, and the other verdicts are put away, buttons and keys, while the
+  reason is being written.
+
 ## [0.38.0] - 2027-01-01
 
 ### Added

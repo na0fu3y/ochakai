@@ -8,7 +8,7 @@
 import { AGENT_CLIENT, AGENT_PROJECT, PROXY_PROJECT, PROXY_RUNS, api, toast } from '../api.js';
 import { $, view } from '../dom.js';
 import { esc } from '../escape.js';
-import { causeOf, failed as failedText, idPath } from '../format.js';
+import { causeOf, crumbTrail, failed as failedText, idPath } from '../format.js';
 import { mentionText } from '../mention.js';
 import { parseSource, project, schemaQuery } from '../seed.js';
 import { SCAN_CAP, billingProject, fmtBytes, rememberProject, runAll, signIn } from '../sql.js';
@@ -24,8 +24,9 @@ export function viewSeed() {
   pending = null;
   const runs = AGENT_CLIENT || PROXY_RUNS;
   view.innerHTML = `
+    <nav class="crumbs" aria-label="場所">${crumbTrail([], 'BigQuery からの取り込み')}</nav>
     <h1 class="section-title">BigQuery からの取り込み</h1>
-    <p class="seed-lead">データセットのスキーマを読み取り、テーブルごとに draft のナレッジを作成します。テーブルの用途と列の注意点は、確認のときに追記してください。</p>
+    <p class="seed-lead">データセットのスキーマを読み取り、テーブルごとに下書きのナレッジを作成します。テーブルの用途と列の注意点は、確認のときに追記してください。</p>
     ${runs ? FORM() : `<p class="seed-off">この環境では、BigQuery への接続が設定されていません。環境変数 <code>OCHAKAI_OAUTH_CLIENT_ID</code> を設定するか、ローカルで <code>ochakai ui</code> または <code>ochakai seed</code> を実行してください。</p>`}
     <div id="seed-result"></div>`;
   $('#seed-form')?.addEventListener('submit', e => { e.preventDefault(); read(); });
@@ -80,7 +81,7 @@ function drawPreview(bytes) {
     <div class="hint">${concepts.length} 件${folded ? `(うち ${folded} 件は日付別テーブルを統合)` : ''}、スキャン量 ${esc(fmtBytes(bytes))}(上限 ${SCAN_CAP})</div>
     <div class="ask-table"><table><thead><tr><th>作成するナレッジ</th><th class="num">列数</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="hint">既存のナレッジは上書きしません。</p>
-    <div class="write-only"><button class="btn" id="seed-write">draft として作成(${concepts.length} 件)</button></div>
+    <div class="write-only"><button class="btn" id="seed-write">下書きとして作成(${concepts.length} 件)</button></div>
     <div id="seed-progress"></div>`;
   $('#seed-write').addEventListener('click', write);
 }
@@ -108,7 +109,7 @@ async function write() {
   }
   const dir = concepts[0].id.split('/').slice(0, -1).join('/');
   progress.innerHTML = `
-    <p>${created} 件の draft を作成しました。${kept ? `既存の ${kept} 件は変更していません。` : ''}</p>
+    <p>${created} 件の下書きを作成しました。${kept ? `既存の ${kept} 件は変更していません。` : ''}</p>
     ${failed.length ? `<div class="error-banner" role="alert">${failed.length} 件を作成できませんでした。<ul>${failed.map(f => `<li><span class="mono">${esc(f.id)}</span>: ${esc(f.message)}</li>`).join('')}</ul></div>` : ''}
     <p class="home-links"><a href="#/dir/${idPath(dir)}">${esc(dir)} を開く</a><a href="#/review">確認を開く</a>${document.body.classList.contains('has-agent') ? `<a href="#/ask" data-ask="${esc(`${mentionText(concepts[0].id)} の説明文の下書きを手伝ってください`)}">エージェントと説明文を書く</a>` : ''}</p>`;
   // The agent's link opens the conversation with the first table's

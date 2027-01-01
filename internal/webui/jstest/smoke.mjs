@@ -219,6 +219,17 @@ try {
 
   await go('#/k/metrics/revenue');
   await check('a concept renders', await waitFor(`${textOf('#view h1')}.includes('売上')`), shown);
+  // The name stays where it is whatever is open under it.
+  const nameAt = `(() => { const left = q => Math.round(document.querySelector(q).getBoundingClientRect().left);
+    return [left('.sheet-head h1') - left('.place .crumbs'), getComputedStyle(document.querySelector('.sheet-head h1')).fontSize].join(); })()`;
+  await opened('files');
+  const named = await evalJS(nameAt);
+  await pane('files');
+  await waitFor(`!!document.querySelector('.pane-top')`);
+  const then = await evalJS(nameAt);
+  await check('its name stands on the line of the path, in every view',
+    named.startsWith('0,') && then === named, () => `${named} and then ${then}`);
+  await back();
   await check('its body renders as markdown', await waitFor(`${countOf('#view .md *')} > 0`), shown);
 
   // examples/demo's metrics/revenue cites a source with a footnote, which
@@ -380,6 +391,14 @@ try {
   await check('what is waiting is listed, with the text and the acts of one of them',
     await waitFor(`${countOf('#review-list a[data-id]')} > 0 && ${countOf('#review-list a[aria-current]')} === 1
       && ${countOf('#review-read h2')} === 1 && ${countOf('#review-bar #rule-delete')} === 1`), shown);
+  // While a reason is being written, sending it is the only ruling on
+  // the page, and cancelling puts the reader back where they were.
+  await evalJS(`document.querySelector('#rule-delete').click()`);
+  const asking = await evalJS(`[document.querySelector('#review-acts').offsetHeight === 0, document.activeElement.id].join()`);
+  await evalJS(`document.querySelector('#delete-cancel').click()`);
+  const after = await evalJS(`[document.querySelector('#review-acts').offsetHeight > 0, document.activeElement.id].join()`);
+  await check('asking for a reason puts the other verdicts away until it is cancelled',
+    asking === 'true,delete-note' && after === 'true,rule-delete', () => `${asking} and then ${after}`);
 
   await go('#/review/stats');
   // Eight weeks of review as one shape (design doc 0095). Drawn as
@@ -414,7 +433,7 @@ try {
   // instance's and cannot be anything else (design doc 0069 §5.1) — the
   // one number that did not narrow says so on its tile.
   await check('a scoped reading marks the number it could not scope',
-    await waitFor(`${textOf('#loop-stats')}.includes('キーワードが一致しなかった検索(全体)')`), shown);
+    await waitFor(`${textOf('#loop-stats')}.includes('一致しなかった検索(全体)')`), shown);
 
   // The access policy (design doc 0109 §5). The tab beside a place is
   // absent until the server answers for it, so this is also the check
@@ -447,6 +466,16 @@ try {
   await go('#/access/in/metrics');
   await check('a directory leads to the whole base for the first rule',
     await waitFor(`!!document.querySelector('#dir-index a[href="#/access"]') && !document.querySelector('#access-grant')`), shown);
+
+  // Enter on a question that has just opened must not be what destroys
+  // something.
+  const focused = danger => evalJS(`import('./js/dialog.js').then(m => {
+    m.askConfirm('t', 'm', 'ok', { danger: ${danger} });
+    const at = document.activeElement.id;
+    document.querySelector('#ask-cancel').click();
+    return at; })`);
+  const opens = [await focused(true), await focused(false)].join();
+  await check('a destructive question opens on キャンセル', opens === 'ask-cancel,ask-ok', () => opens);
 
   // The agent's page draws without an agent, up to sending: an example
   // is placed in the box, and there is something to send only then.

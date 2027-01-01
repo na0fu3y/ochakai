@@ -164,7 +164,7 @@ export async function loadLoopStats() {
         ['失敗の報告', s.outcomes?.failed ?? 0],
         ['利用されたナレッジ', s.outcomes?.concepts_used ?? 0],
         ['結果の報告があったナレッジ', s.outcomes?.concepts_reported ?? 0],
-        [`キーワードが一致しなかった検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}`, (withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)],
+        [`一致しなかった検索${withheld ? '(非公開)' : (scoped ? '(全体)' : '')}`, (withheld || !s.misses?.recording) ? '–' : (s.misses.count ?? 0)],
       ].map(([k, n]) => `<tr><td class="k">${k}</td><td class="n">${n}</td></tr>`).join('')}
     </table>` + sparkline(s.review?.weekly) + (dropped ? `
     <p class="review-note">
@@ -172,7 +172,7 @@ export async function loadLoopStats() {
     <p class="review-note">
       本文が長い ${truncated} 件(${s.embedding.vectors} 件中)は、後半が意味検索の対象になっていません。ナレッジを分割してください。</p>` : '') + (gaps.length ? `
     <details class="review-gaps">
-      <summary class="muted-summary">キーワードが一致しなかった検索</summary>
+      <summary class="muted-summary">一致しなかった検索</summary>
       <p class="gaps-lead">直近 ${s.window_days} 日の検索語です(検索回数の多い順)。</p>
       ${gaps.map(g => `<div class="gap-row">
         <span class="badge">${g.count} 回</span>
